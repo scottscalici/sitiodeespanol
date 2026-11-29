@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase.js';
@@ -159,8 +159,38 @@ export default function StudentLearningPath() {
   const legacyBranchKey = !isFlatPath
     ? (unitData?.branches?.vocab?.pods?.length ? 'vocab' : unitData?.branches?.verbs?.pods?.length ? 'verbs' : 'practical')
     : null;
-  const pods = isFlatPath ? unitData.pods : (unitData?.branches?.[legacyBranchKey]?.pods || []);
+  // Memoized so the `|| []` legacy-branch fallback doesn't hand out a new
+  // empty-array reference every render — that would defeat the
+  // activeWorkoutHistory memo just below, which depends on `pods`.
+  const pods = useMemo(
+    () => (isFlatPath ? unitData.pods : (unitData?.branches?.[legacyBranchKey]?.pods || [])),
+    [isFlatPath, unitData, legacyBranchKey]
+  );
   const currentPodRef = useRef(null);
+
+  // Everything every EARLIER segment in this path introduced, split by kind
+  // (concepts as `history`, pinned sentences as `sentenceHistory`) — memoized
+  // so it's only rebuilt when the active segment or the path's own pods
+  // actually change, not on every unrelated re-render of this page (e.g. the
+  // periodic userData refresh in AuthContext). Without this, WorkoutEngine's
+  // own effect (keyed on `history`) saw a brand-new array reference on every
+  // render and re-ran its whole concept/verb-group refetch while a workout
+  // was still open, multiplying reads for no reason.
+  const activeWorkoutHistory = useMemo(() => {
+    if (!activeWorkoutSegment) return { history: [], sentenceHistory: [] };
+    let conceptHist = [];
+    let sentenceHist = [];
+    let found = false;
+    for (const pod of pods) {
+      for (const seg of pod.segments) {
+        if (seg.id === activeWorkoutSegment.id) { found = true; break; }
+        if (seg.introduced_concepts) conceptHist = [...conceptHist, ...seg.introduced_concepts];
+        if (seg.pinned_sentences) sentenceHist = [...sentenceHist, ...seg.pinned_sentences];
+      }
+      if (found) break;
+    }
+    return { history: conceptHist, sentenceHistory: sentenceHist };
+  }, [pods, activeWorkoutSegment]);
 
   const contentType = isFlatPath ? (unitData?.contentType || 'vocab') : (legacyBranchKey === 'verbs' ? 'verb' : 'vocab');
   const contentConfig = CONTENT_TYPES[contentType] || CONTENT_TYPES.vocab;
@@ -442,26 +472,8 @@ export default function StudentLearningPath() {
         <WorkoutEngine
           segment={activeWorkoutSegment}
           podIndex={pods.findIndex((p) => p.segments.some((s) => s.id === activeWorkoutSegment.id))}
-          {...(() => {
-            // Everything every EARLIER segment in this path introduced,
-            // split by kind — concepts (vocab/verbs) as `history`, pinned
-            // sentences as `sentenceHistory`. WorkoutEngine draws from these
-            // instead of the active segment's own content at a rate the
-            // segment's reviewMode sets ("Solo nuevo" never does, "Solo
-            // repaso" always does when there's anything to draw from).
-            let conceptHist = [];
-            let sentenceHist = [];
-            let found = false;
-            for (const pod of pods) {
-              for (const seg of pod.segments) {
-                if (seg.id === activeWorkoutSegment.id) { found = true; break; }
-                if (seg.introduced_concepts) conceptHist = [...conceptHist, ...seg.introduced_concepts];
-                if (seg.pinned_sentences) sentenceHist = [...sentenceHist, ...seg.pinned_sentences];
-              }
-              if (found) break;
-            }
-            return { history: conceptHist, sentenceHistory: sentenceHist };
-          })()}
+          history={activeWorkoutHistory.history}
+          sentenceHistory={activeWorkoutHistory.sentenceHistory}
           onClose={() => setActiveWorkoutSegment(null)}
           onComplete={async (segId, score, numQs, regularCount = 0, sentenceCount = 0) => {
             setActiveWorkoutSegment(null);
