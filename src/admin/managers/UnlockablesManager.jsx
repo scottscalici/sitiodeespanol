@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { collection, doc, addDoc, updateDoc, deleteDoc, setDoc } from 'firebase/firestore';
+import { collection, doc, addDoc, updateDoc, deleteDoc, deleteField, setDoc } from 'firebase/firestore';
 import { db } from '../../firebase';
 import { getCachedCollection, invalidateCollectionCache, invalidateDocCache } from '../../utils/firestoreCache';
 import ImageUploadField from '../shared/ImageUploadField';
 import { getChestConfig, DEFAULT_CHEST_CONFIG } from '../../utils/chests';
+import { isAccessoryActive } from '../../utils/unlockableSeason';
 
 // Generic points-gated rewards (the Calma theme toggle in Header.jsx via
 // ThemeUnlockToggle.jsx, and avatar accessories in AvatarBuilderPage.jsx) —
@@ -16,7 +17,16 @@ const TYPE_OPTIONS = [
   { value: 'avatar_accessory', label: 'Accesorio de Avatar (imagen personalizada)' },
 ];
 
-const BLANK_DRAFT = { label: '', type: 'theme', targetId: '', unlockPoints: 10000, imageUrl: '', rarity: '' };
+const BLANK_DRAFT = {
+  label: '',
+  type: 'theme',
+  targetId: '',
+  unlockPoints: 10000,
+  imageUrl: '',
+  rarity: '',
+  seasonStart: '',
+  seasonEnd: '',
+};
 
 export default function UnlockablesManager() {
   const [items, setItems] = useState([]);
@@ -126,6 +136,9 @@ export default function UnlockablesManager() {
     setSaving(true);
     setStatus('');
     try {
+      const seasonStart = draft.seasonStart.trim();
+      const seasonEnd = draft.seasonEnd.trim();
+      const hasSeason = !!(seasonStart && seasonEnd);
       await addDoc(collection(db, 'unlockables'), {
         label: draft.label.trim(),
         type: draft.type,
@@ -133,7 +146,14 @@ export default function UnlockablesManager() {
         unlockPoints: Number(draft.unlockPoints),
         imageUrl: draft.imageUrl.trim(),
         ...(draft.type === 'avatar_accessory'
-          ? { rarity: draft.rarity || chestConfig.tiers[chestConfig.tiers.length - 1]?.id, active: true }
+          ? {
+              rarity: draft.rarity || chestConfig.tiers[chestConfig.tiers.length - 1]?.id,
+              // A season window starts in "Automático" (no `active` field at
+              // all) so it's governed by the date range from day one —
+              // otherwise it would need a manual flip before the schedule
+              // ever took effect. No window = the old always-on behavior.
+              ...(hasSeason ? { seasonStart, seasonEnd } : { active: true }),
+            }
           : {}),
       });
       invalidateCollectionCache('unlockables');
@@ -178,7 +198,9 @@ export default function UnlockablesManager() {
   // AvatarBuilderPage.jsx) without touching students who already own it via
   // `ownedAccessoryIds` — built for seasonal items (a Halloween pumpkin that
   // should stop being obtainable once the season's over, then come back
-  // next year).
+  // next year). Used directly only for an item with NO season window (a
+  // plain on/off switch); one WITH a window goes through
+  // handleUpdateActiveMode below instead, since it has a third state.
   const handleUpdateActive = async (item, newActive) => {
     try {
       await updateDoc(doc(db, 'unlockables', item.id), { active: newActive });
@@ -186,6 +208,59 @@ export default function UnlockablesManager() {
       setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, active: newActive } : i)));
     } catch (error) {
       console.error('Error updating unlockable active state:', error);
+    }
+  };
+
+  // For an item with a seasonStart/seasonEnd window, `active` is tri-state:
+  // 'auto' deletes the field entirely so the date range decides on its own
+  // every year; 'true'/'false' pins it one way for this year only, as an
+  // override a teacher can lift later by switching back to Automático.
+  const handleUpdateActiveMode = async (item, mode) => {
+    try {
+      if (mode === 'auto') {
+        await updateDoc(doc(db, 'unlockables', item.id), { active: deleteField() });
+        invalidateCollectionCache('unlockables');
+        setItems((prev) =>
+          prev.map((i) => {
+            if (i.id !== item.id) return i;
+            const copy = { ...i };
+            delete copy.active;
+            return copy;
+          })
+        );
+      } else {
+        const newActive = mode === 'true';
+        await updateDoc(doc(db, 'unlockables', item.id), { active: newActive });
+        invalidateCollectionCache('unlockables');
+        setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, active: newActive } : i)));
+      }
+    } catch (error) {
+      console.error('Error updating unlockable active mode:', error);
+    }
+  };
+
+  // Blank clears the window entirely (back to a plain always-on item);
+  // both fields need a value before the date range does anything, so a
+  // half-filled pair is left stored as-is rather than guessed at.
+  const handleUpdateSeason = async (item, field, value) => {
+    const trimmed = value.trim();
+    if (trimmed === (item[field] || '')) return;
+    try {
+      await updateDoc(doc(db, 'unlockables', item.id), { [field]: trimmed || deleteField() });
+      invalidateCollectionCache('unlockables');
+      setItems((prev) =>
+        prev.map((i) => {
+          if (i.id !== item.id) return i;
+          if (!trimmed) {
+            const copy = { ...i };
+            delete copy[field];
+            return copy;
+          }
+          return { ...i, [field]: trimmed };
+        })
+      );
+    } catch (error) {
+      console.error('Error updating unlockable season window:', error);
     }
   };
 
@@ -226,7 +301,9 @@ export default function UnlockablesManager() {
 
         <p className="text-slate-400 text-xs">
           Recompensas que un estudiante desbloquea con puntos totales (ej. el tema "Calma"). Agrega una fila nueva para
-          cada recompensa futura — no requiere código nuevo.
+          cada recompensa futura — no requiere código nuevo. Un accesorio de avatar puede llevar un rango de fechas
+          (MM-DD) para que se active y desactive solo cada año — deja "Automático" para que las fechas decidan, o
+          elige Activo/Inactivo para anular el calendario solo esta vez.
         </p>
 
         <div className="space-y-2">
@@ -266,16 +343,59 @@ export default function UnlockablesManager() {
                 <span className="text-slate-500 text-[10px] font-bold uppercase">pts</span>
               </div>
               {item.type === 'avatar_accessory' && (
-                <label className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-slate-400 cursor-pointer select-none">
+                <div className="flex items-center gap-1 text-[10px] text-slate-400">
                   <input
-                    type="checkbox"
-                    checked={item.active !== false}
-                    onChange={(e) => handleUpdateActive(item, e.target.checked)}
-                    className="accent-indigo-500"
+                    type="text"
+                    defaultValue={item.seasonStart || ''}
+                    onBlur={(e) => handleUpdateSeason(item, 'seasonStart', e.target.value)}
+                    placeholder="Inicio MM-DD"
+                    title="Inicio de temporada (MM-DD)"
+                    className="w-20 bg-slate-800 border border-slate-700 text-white rounded-md px-1.5 py-1 font-mono focus:outline-none focus:border-indigo-500"
                   />
-                  Activo
-                </label>
+                  <span>–</span>
+                  <input
+                    type="text"
+                    defaultValue={item.seasonEnd || ''}
+                    onBlur={(e) => handleUpdateSeason(item, 'seasonEnd', e.target.value)}
+                    placeholder="Fin MM-DD"
+                    title="Fin de temporada (MM-DD)"
+                    className="w-20 bg-slate-800 border border-slate-700 text-white rounded-md px-1.5 py-1 font-mono focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
               )}
+              {item.type === 'avatar_accessory' &&
+                (item.seasonStart && item.seasonEnd ? (
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      value={item.active === true ? 'true' : item.active === false ? 'false' : 'auto'}
+                      onChange={(e) => handleUpdateActiveMode(item, e.target.value)}
+                      className="bg-slate-800 border border-slate-700 text-white rounded-md px-2 py-1.5 text-xs focus:outline-none focus:border-indigo-500"
+                    >
+                      <option value="auto">Automático (fechas)</option>
+                      <option value="true">Activo</option>
+                      <option value="false">Inactivo</option>
+                    </select>
+                    {item.active === undefined && (
+                      <span
+                        className={`text-[9px] font-black uppercase tracking-widest ${
+                          isAccessoryActive(item) ? 'text-emerald-400' : 'text-slate-500'
+                        }`}
+                      >
+                        ahora: {isAccessoryActive(item) ? 'activo' : 'inactivo'}
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <label className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-slate-400 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={item.active !== false}
+                      onChange={(e) => handleUpdateActive(item, e.target.checked)}
+                      className="accent-indigo-500"
+                    />
+                    Activo
+                  </label>
+                ))}
               <button
                 onClick={() => handleDelete(item)}
                 className="text-rose-400 hover:text-rose-300 text-xs font-bold px-2"
@@ -343,6 +463,20 @@ export default function UnlockablesManager() {
                     </option>
                   ))}
                 </select>
+                <input
+                  type="text"
+                  value={draft.seasonStart}
+                  onChange={(e) => setDraft((d) => ({ ...d, seasonStart: e.target.value }))}
+                  placeholder="Inicio temporada MM-DD (opcional)"
+                  className="bg-slate-900 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-indigo-500"
+                />
+                <input
+                  type="text"
+                  value={draft.seasonEnd}
+                  onChange={(e) => setDraft((d) => ({ ...d, seasonEnd: e.target.value }))}
+                  placeholder="Fin temporada MM-DD (opcional)"
+                  className="bg-slate-900 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-indigo-500"
+                />
               </>
             )}
           </div>

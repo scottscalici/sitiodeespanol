@@ -8,6 +8,7 @@ import { parseHeaderGradientStyle } from '../utils/parseHeaderGradient';
 import { getCachedCollection } from '../utils/firestoreCache';
 import { awardPoints } from '../utils/pointsHelper';
 import { getChestConfig, DEFAULT_CHEST_CONFIG, pickRandomItem } from '../utils/chests';
+import { isAccessoryActive } from '../utils/unlockableSeason';
 
 // Visual flourish by rarity RANK (array index), not a hardcoded id, since
 // tiers are fully admin-configurable (UnlockablesManager.jsx) — rank 0 is
@@ -57,11 +58,12 @@ export default function MisCofresPage() {
     try {
       const tierConfig = chestConfig.tiers.find((t) => t.id === chest.rarity) || chestConfig.tiers[chestConfig.tiers.length - 1];
       const basePoints = tierConfig?.points || 0;
-      // active !== false excludes a seasonal item an admin has temporarily
-      // turned off (e.g. a Halloween pumpkin after October) from the drop
-      // pool — it can still be WORN by anyone who already owns it, it just
-      // can't be newly rolled while inactive.
-      const pool = accessories.filter((a) => a.rarity === chest.rarity && a.active !== false);
+      // isAccessoryActive excludes a seasonal item that's currently off —
+      // either explicitly (an admin toggled it off) or automatically (its
+      // seasonStart/seasonEnd window has passed) — from the drop pool. It
+      // can still be WORN by anyone who already owns it, it just can't be
+      // newly rolled while inactive.
+      const pool = accessories.filter((a) => a.rarity === chest.rarity && isAccessoryActive(a));
       const userRef = doc(db, 'users', currentUser.uid);
 
       await updateDoc(userRef, { pendingChests: arrayRemove(chest) });

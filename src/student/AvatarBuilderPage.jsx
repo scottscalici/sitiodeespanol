@@ -7,6 +7,7 @@ import { useActiveTheme } from '../context/ThemeContext';
 import { parseHeaderGradientStyle } from '../utils/parseHeaderGradient';
 import { getCachedCollection } from '../utils/firestoreCache';
 import { AVATAR_STYLE_ID, AVATAR_FEATURES, DEFAULT_AVATAR_OPTIONS } from '../utils/avatarCatalog';
+import { isAccessoryActive } from '../utils/unlockableSeason';
 import StudentAvatar from '../components/StudentAvatar';
 
 export default function AvatarBuilderPage() {
@@ -174,11 +175,12 @@ export default function AvatarBuilderPage() {
               Ninguno
             </button>
             {accessories.map((item) => {
-              // A seasonal item an admin has turned off (active: false) stops being
-              // newly reachable by points, but a student who already owns it (via
-              // ownedAccessoryIds — e.g. from a past chest pull) keeps it regardless.
+              // A seasonal item that's currently off (explicitly, or because its
+              // seasonStart/seasonEnd window has passed) stops being newly reachable
+              // by points, but a student who already owns it (via ownedAccessoryIds —
+              // e.g. from a past chest pull) keeps it regardless.
               const unlocked =
-                (item.active !== false && totalPoints >= (item.unlockPoints || 0)) ||
+                (isAccessoryActive(item) && totalPoints >= (item.unlockPoints || 0)) ||
                 ownedAccessoryIds.includes(item.id);
               const selected = accessory?.id === item.id;
               return (
