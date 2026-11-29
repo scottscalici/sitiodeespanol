@@ -7,7 +7,7 @@ import {
   onAuthStateChanged,
   sendPasswordResetEmail,
 } from 'firebase/auth';
-import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { app, db } from '../firebase';
 
 const auth = getAuth(app);
@@ -71,29 +71,49 @@ const register = async (email, password, firstName, lastName, course, section) =
     return sendPasswordResetEmail(auth, email);
   };
 
+  // Lets a page pull a fresh copy right after it knows it just wrote points/
+  // chests/etc., instead of waiting for the next 30s poll.
+  const refreshUserData = async () => {
+    if (!currentUser) return;
+    try {
+      const docSnap = await getDoc(doc(db, 'users', currentUser.uid));
+      if (docSnap.exists()) setUserData(docSnap.data());
+    } catch (error) {
+      console.error('Error refreshing user profile:', error);
+    }
+  };
+
   // 5. MASTER LISTENER (Fires every time the app loads or user logs in/out)
   useEffect(() => {
-    let unsubscribeUserDoc = () => {};
+    let intervalId = null;
 
     const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
       setCurrentUser(user);
-      unsubscribeUserDoc(); // stop watching the previous user's doc, if any
+      if (intervalId) clearInterval(intervalId);
 
       if (user) {
-        // Live-subscribe to their profile so points/progress pills update
-        // in real time as soon as any activity writes to it — no reload needed.
         const docRef = doc(db, 'users', user.uid);
-        unsubscribeUserDoc = onSnapshot(
-          docRef,
-          (docSnap) => {
+        const fetchUserData = async () => {
+          try {
+            const docSnap = await getDoc(docRef);
             if (docSnap.exists()) setUserData(docSnap.data());
-            setLoading(false);
-          },
-          (error) => {
-            console.error('Error listening to user profile:', error);
-            setLoading(false);
+          } catch (error) {
+            console.error('Error fetching user profile:', error);
           }
-        );
+        };
+
+        fetchUserData().finally(() => setLoading(false));
+
+        // Points/streak/chests are written very often (pointsHelper.js's
+        // awardPoints runs on nearly every point-earning action, for every
+        // student) — a live onSnapshot here used to bill a read for every
+        // single one of those writes, anywhere in the app. Polling on a
+        // fixed interval instead (only while the tab is actually visible)
+        // keeps the points/streak pill close to real time at a small,
+        // predictable cost instead of an unbounded one.
+        intervalId = setInterval(() => {
+          if (document.visibilityState === 'visible') fetchUserData();
+        }, 30000);
       } else {
         setUserData(null);
         setLoading(false);
@@ -101,7 +121,7 @@ const register = async (email, password, firstName, lastName, course, section) =
     });
 
     return () => {
-      unsubscribeUserDoc();
+      if (intervalId) clearInterval(intervalId);
       unsubscribeAuth();
     };
   }, []);
@@ -113,6 +133,7 @@ const register = async (email, password, firstName, lastName, course, section) =
     register,
     logout,
     resetPassword,
+    refreshUserData,
   };
 
   return (
