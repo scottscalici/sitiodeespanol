@@ -178,7 +178,20 @@ stable across unrelated re-renders.
   what goes *into* `introduced_concepts` differs. `grammar` segments
   always have `introduced_concepts: []` and drive everything off
   `pinned_sentences` (self-contained snapshot sentences with `[[blank]]`
-  markup, never live-linked to `sentence_bank`). `vocab` segments'
+  markup, never live-linked to `sentence_bank`). **The path-level
+  `contentType` is informational, not an enforced switch** — the actual
+  per-segment behavior is whatever `WorkoutEngine.jsx`'s own
+  `isGrammarTurn` check sees (`introduced_concepts.length === 0` → grammar
+  turn, pulls from `pinned_sentences`; non-empty → verb/vocab turn, live
+  re-fetches by `id`). A path declared `contentType: 'grammar'` can still
+  have a "Formación" pod whose segments are genuinely `verb`-shaped
+  (`targetTense` set to a real tense, `introduced_concepts` pointing at
+  real `verbs` doc ids) sitting next to a "Usos"/adjectival pod that's
+  pure `pinned_sentences` — `s2_imperfecto_subjuntivo` does this, and so do
+  `s2_participios_pasados`/`s2_futuro` (built the same way on purpose: Pod
+  1 = real conjugation drill via `verbs`, Pod 2 = hand-authored sentences).
+  Don't assume a `grammar`-typed path must have `introduced_concepts: []`
+  on every segment — check the segment itself. `vocab` segments'
   `introduced_concepts` carry `{id, label, tags, fullData:{palabra,
   traduccion, metadata,...}}`. `verb` segments carry `{id, label, tags,
   tenses:[...], isGroup, verbIds?, fullData}` where `id` **must match a
