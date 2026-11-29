@@ -390,6 +390,13 @@ stable across unrelated re-renders.
 - **Admin preview-as-student** (`Dashboard.jsx`, `PREVIEW_SECTIONS`) only
   offers `1B`, `4A`, `4B` even though Scott's roster has other sections —
   those three are the only ones that matter for previewing.
+- **`s2_condicional`/`s4_condicional` (`learning_paths`) deliberately
+  excludes si-clauses** (hypothetical "si + imperfecto de subjuntivo,
+  condicional" constructions) — Pod 2's sentences are plain standalone
+  conditional usage only (politeness, wishes, condicional de
+  probabilidad), with every sentence checked to contain no `si` at
+  build time. Si-clauses are planned as their own separate path later —
+  don't merge them into this one.
 
 ## Firestore collections (the ones that come up most)
 
