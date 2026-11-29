@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { doc, getDoc, setDoc, collection, getDocs } from 'firebase/firestore';
 import { db } from '../../firebase'; 
-import { useCalendarMap } from '../../hooks/useCalendarMap'; 
+import { useCalendarMap } from '../../hooks/useCalendarMap';
+import { parseIds, joinIds } from '../../utils/gramaticaIds';
 
 const GramaticaSequencer = () => {
   const [scheduleS2, setScheduleS2] = useState([]);
@@ -106,12 +107,6 @@ const GramaticaSequencer = () => {
       setScheduleS4(prev => prev.map(row => row.dia === dia ? { ...row, [field]: value } : row));
     }
   };
-
-  // 🔁 Toggle helpers for the unified picker — read/write the day's
-  // enlaces/recursos CSV fields as arrays, so checkbox state always reflects
-  // what's actually saved (selections persist across reopens for free).
-  const parseIds = (str) => (str || '').split(',').map((s) => s.trim()).filter(Boolean);
-  const joinIds = (arr) => arr.join(', ');
 
   const getRow = (dia) => {
     const targetSchedule = activeCourse === 's2' ? scheduleS2 : scheduleS4;
@@ -266,6 +261,7 @@ const GramaticaSequencer = () => {
                   <textarea
                     ref={(el) => { textareaRefs.current[`${row.dia}_introText`] = el; }}
                     value={row.introText} onChange={(e) => handleInputChange(row.dia, 'introText', e.target.value)}
+                    placeholder="Un tema por línea. Si una línea es de otra categoría que Recursos, empiézala con 'Categoría: ...'"
                     className="w-full bg-transparent border border-slate-200 focus:border-indigo-500 rounded-md p-1.5 text-xs outline-none min-h-[100px]"
                   />
                 </div>
@@ -274,6 +270,7 @@ const GramaticaSequencer = () => {
                   <textarea
                     ref={(el) => { textareaRefs.current[`${row.dia}_repasoText`] = el; }}
                     value={row.repasoText} onChange={(e) => handleInputChange(row.dia, 'repasoText', e.target.value)}
+                    placeholder="Un tema por línea. Si una línea es de otra categoría que Recursos, empiézala con 'Categoría: ...'"
                     className="w-full bg-transparent border border-slate-200 focus:border-indigo-500 rounded-md p-1.5 text-xs outline-none min-h-[100px]"
                   />
                 </div>
