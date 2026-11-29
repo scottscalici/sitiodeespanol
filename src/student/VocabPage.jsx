@@ -27,6 +27,21 @@ const getTabuClue = (nivel2) => {
   return null;
 };
 
+// A word embedded in a vocab_bundles snapshot carries its FULL
+// metadata.secciones — including tags from any OTHER chapter it also
+// repeats in (publishChapters embeds the word's complete current doc, not
+// a copy trimmed to just this chapter) — so grouping/sorting/labeling a
+// word by "its section" must first narrow secciones down to only the
+// entries that actually belong to the chapter this bundle IS, or a repeat
+// word spawns a phantom section (e.g. "Sección 3.1", holding just that one
+// word) on an otherwise all-this-chapter page. A section string is
+// "<chapter>.<subsection>" (including "<chapter>.referencias"), so the
+// chapter is always the part before the first ".".
+const sectionsInChapter = (secciones, chapter) => {
+  const ch = String(chapter ?? '').trim();
+  return (secciones || []).filter((s) => typeof s === 'string' && s.split('.')[0] === ch);
+};
+
 // Font/column sizing tuned so a section's word list fits a projector
 // screen in one glance without scrolling — fewer words means bigger text,
 // more words means more columns and smaller text.
@@ -76,6 +91,14 @@ export default function VocabPage() {
   const courseOverride = searchParams.get('course');
   const [bundleData, setBundleData] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  // Flashcard-badge label for a word — same chapter-scoping as the List
+  // View's grouping above (see sectionsInChapter), so a repeat word's own
+  // other-chapter tag never shows up on its study card either.
+  const sectionLabelForWord = (word) => {
+    const sec = sectionsInChapter(word?.metadata?.secciones, bundleData?.chapter)[0];
+    return isReferenceSection(sec) ? 'Referencias' : `Sec. ${sec || '-'}`;
+  };
 
   // View Modes: 'lista', 'tarjetas', 'tabu'
   const [viewMode, setViewMode] = useState('lista');
@@ -128,42 +151,46 @@ export default function VocabPage() {
   const { sortedWords, groupedWords, allSections } = useMemo(() => {
     if (!bundleData || !bundleData.words) return { sortedWords: [], groupedWords: {}, allSections: [] };
 
-    // Filter out words without sections
-    const validWords = bundleData.words.filter(w => w.metadata?.secciones && w.metadata.secciones.length > 0);
+    // Pair each word with only the sections it has IN THIS CHAPTER (see
+    // sectionsInChapter above) — a repeat word's other chapters' tags must
+    // never leak into this bundle's own grouping/sorting/section list.
+    const withSecs = bundleData.words
+      .map((w) => ({ w, secs: sectionsInChapter(w.metadata?.secciones, bundleData.chapter) }))
+      .filter(({ secs }) => secs.length > 0);
 
-    // A word tagged with more than one section (e.g. ["9.1", "9.2"]) used to
-    // only ever count toward its FIRST section everywhere below — invisible
-    // under any other section's checkbox/filter/projector view no matter how
-    // many sections its own doc actually listed. "Earliest" section (for
-    // sorting) is the lowest-sorting value across ALL of a word's sections,
-    // not just whichever happened to be first in the array.
-    const earliestSection = (word) =>
-      [...word.metadata.secciones].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))[0];
+    // A word tagged with more than one section in this chapter (e.g.
+    // ["9.1", "9.2"]) used to only ever count toward its FIRST section
+    // everywhere below — invisible under any other section's checkbox/
+    // filter/projector view no matter how many sections its own doc
+    // actually listed. "Earliest" section (for sorting) is the
+    // lowest-sorting value across ALL of a word's sections in this
+    // chapter, not just whichever happened to be first in the array.
+    const earliestSection = (secs) =>
+      [...secs].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))[0];
 
     // Sort chronologically by (earliest) section tag
-    const sorted = validWords.sort((a, b) => {
-      const secA = earliestSection(a);
-      const secB = earliestSection(b);
-      return secA.localeCompare(secB, undefined, { numeric: true, sensitivity: 'base' });
-    });
+    const sorted = [...withSecs].sort((a, b) =>
+      earliestSection(a.secs).localeCompare(earliestSection(b.secs), undefined, { numeric: true, sensitivity: 'base' })
+    );
 
-    // Extract unique sections — every section any word lists, not just each
-    // word's first one.
-    const sectionsSet = new Set(validWords.flatMap(w => w.metadata.secciones));
+    // Extract unique sections — every in-chapter section any word lists,
+    // not just each word's first one.
+    const sectionsSet = new Set(withSecs.flatMap(({ secs }) => secs));
     const uniqueSections = Array.from(sectionsSet).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
     // Group for the List View — a multi-section word appears under EACH of
-    // its sections (same "appears under every group it belongs to" pattern
-    // as the Referencias grouping above), not just the first.
-    const grouped = sorted.reduce((acc, word) => {
-      word.metadata.secciones.forEach((sec) => {
+    // its sections in this chapter (same "appears under every group it
+    // belongs to" pattern as the Referencias grouping above), not just the
+    // first, and never under a different chapter's section.
+    const grouped = sorted.reduce((acc, { w, secs }) => {
+      secs.forEach((sec) => {
         if (!acc[sec]) acc[sec] = [];
-        acc[sec].push(word);
+        acc[sec].push(w);
       });
       return acc;
     }, {});
 
-    return { sortedWords: sorted, groupedWords: grouped, allSections: uniqueSections };
+    return { sortedWords: sorted.map(({ w }) => w), groupedWords: grouped, allSections: uniqueSections };
   }, [bundleData]);
 
   // Referencias view: the reference section's words grouped first by each
@@ -179,7 +206,7 @@ export default function VocabPage() {
     if (!bundleData?.words) return { referenciaGroups: [], hasReferenciaWords: false };
 
     const refWords = bundleData.words.filter((w) =>
-      (w.metadata?.secciones || []).some((s) => isReferenceSection(s))
+      sectionsInChapter(w.metadata?.secciones, bundleData.chapter).some((s) => isReferenceSection(s))
     );
     if (refWords.length === 0) return { referenciaGroups: [], hasReferenciaWords: false };
 
@@ -538,9 +565,7 @@ export default function VocabPage() {
                   <div className="absolute inset-0 w-full h-full bg-white border border-slate-200 rounded-[2rem] p-8 flex flex-col justify-center items-center text-center shadow-xl" style={{ backfaceVisibility: 'hidden' }}>
                     <div className="absolute top-6 left-6 flex gap-2">
                       <span className="bg-slate-100 text-slate-500 text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-lg border border-slate-200">
-                        {isReferenceSection(currentStudyWord.metadata?.secciones?.[0])
-                          ? 'Referencias'
-                          : `Sec. ${currentStudyWord.metadata?.secciones?.[0] || '-'}`}
+                        {sectionLabelForWord(currentStudyWord)}
                       </span>
                       <span className="bg-indigo-50 text-indigo-500 text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-lg border border-indigo-100">
                         {currentStudyWord.metadata?.tipo || 'Término'}
@@ -566,6 +591,7 @@ export default function VocabPage() {
               <TypeCard
                 key={`${currentStudyWord.id || activeCardIndex}-${cardDirection}`}
                 word={currentStudyWord}
+                chapter={bundleData?.chapter}
                 direction={cardDirection}
                 onCorrectAnswer={handleTypedCorrect}
                 onNext={nextCard}
@@ -702,7 +728,7 @@ const stripLeadingTo = (s) => {
   return stripped !== (s || '').trim() ? stripped : '';
 };
 
-function TypeCard({ word, direction, onCorrectAnswer, onNext }) {
+function TypeCard({ word, chapter, direction, onCorrectAnswer, onNext }) {
   const [value, setValue] = useState('');
   const [result, setResult] = useState(null); // null | { correct, correctAnswer }
 
@@ -741,9 +767,10 @@ function TypeCard({ word, direction, onCorrectAnswer, onNext }) {
     <div className="relative w-full min-h-[400px] bg-white border border-slate-200 rounded-[2rem] p-8 flex flex-col justify-center items-center text-center shadow-xl gap-6">
       <div className="absolute top-6 left-6 flex gap-2">
         <span className="bg-slate-100 text-slate-500 text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-lg border border-slate-200">
-          {isReferenceSection(word.metadata?.secciones?.[0])
-            ? 'Referencias'
-            : `Sec. ${word.metadata?.secciones?.[0] || '-'}`}
+          {(() => {
+            const sec = sectionsInChapter(word.metadata?.secciones, chapter)[0];
+            return isReferenceSection(sec) ? 'Referencias' : `Sec. ${sec || '-'}`;
+          })()}
         </span>
         <span className="bg-indigo-50 text-indigo-500 text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-lg border border-indigo-100">
           {word.metadata?.tipo || 'Término'}
