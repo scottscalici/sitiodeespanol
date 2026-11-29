@@ -45,6 +45,39 @@ normalize array-shaped fields on load (see `MusicaEditor.jsx`'s `toArray`
 helper) rather than assuming the data was always saved in the current
 expected shape.
 
+## Landmine: Firestore read costs — don't reintroduce a live listener on `users/{uid}`
+
+`AuthContext.jsx` used to keep a permanent `onSnapshot` subscription on a
+student's own `users/{uid}` doc, "so points/progress pills update in real
+time with no reload needed." That billed a Firestore read for **every
+single write to that doc, from anything** — and that doc gets written very
+often (every `awardPoints()` call — see `pointsHelper.js`, invoked from
+~15 different student engines — plus streaks, chests, and more). This was
+the single biggest driver of a real, noticeable monthly Firestore bill.
+
+Fixed by replacing the listener with a one-time `getDoc` on login plus a
+30-second poll while `document.visibilityState === 'visible'`. A page that
+needs the freshest data right after it knows it just wrote something can
+call `refreshUserData()` (exposed from `useAuth()`) instead of waiting for
+the next poll tick. **Don't add a live `onSnapshot` back onto this doc** —
+if something needs faster-than-30s updates, that's a real tradeoff to
+re-raise, not a bug to silently "fix."
+
+A second, related gotcha this surfaced: **a prop passed into
+`WorkoutEngine` that's rebuilt as a new array/object on every render of its
+parent will re-trigger its whole question-generation effect** (that
+effect's dependency array includes `history`) — including the live
+per-concept vocab/verb refetch — even when nothing the student is actually
+doing has changed. `StudentLearningPath.jsx` hit this for real: its
+`history`/`sentenceHistory` props (every earlier segment's words/sentences
+in the path) used to be built inline on every render, so ANY unrelated
+re-render of that page while a workout was open — e.g. the AuthContext
+poll above firing — silently re-ran the full refetch. Fixed by memoizing
+that computation (and the `pods` derivation feeding it) with `useMemo`,
+keyed on the path's own pods array and the active segment. If this code is
+touched again, keep anything passed into `WorkoutEngine` referentially
+stable across unrelated re-renders.
+
 ## Shared systems
 
 - **Question-type engine** (`src/shared/questionTypes/`): a pluggable
@@ -436,6 +469,8 @@ that's called out explicitly.
 }
 ```
 No validation on bulk import (`VocabVault.jsx`'s Importer tab) — a missing `palabra`/`textbook` still writes a malformed-id doc. Omit `id`/`lastUpdated` on import (auto-generated). The legacy `/admin-secret-portal-vocab` "Vocab Uploader" (`src/admin/uploaders/VocabUploader.jsx`) writes the same collection but expects an entirely different nested-by-section wrapper shape and is stale/unmaintained — never use it.
+
+**Landmine: a doc's own Firestore path id and its internal `id` field can disagree.** Discovered building the Descubre 2 chapter 5 content: ~23 of those docs have an ACCENTED path id (e.g. `descubre_2_el_cajero_automático`) rather than the usual accent-stripped slug most docs use (`descubre_2_el_cajero_automatico`), and some of those same docs' own stored `id` field inside the document body is the (wrong, stripped) version — a leftover from however they were originally created/edited. A script that builds `{id: d.id, ...d.data()}` has the field order backwards for this case: the spread's stale internal `id` silently overwrites the real path id. Build it as `{...d.data(), id: d.id}` instead (path id last) whenever reading this collection directly with a script. Also never guess/slugify a word's id from its `palabra` — query the real doc and use `d.id`. A `learning_paths`/`practice_pods` segment's `introduced_concepts[].id` built from a guessed id silently resolves to nothing at runtime (same silent-failure shape as the informal-tú-commands gotcha above) — zero questions drawn, no error shown anywhere.
 
 ### `vocab_bundles`
 **Keyed by:** `${book.replace(/\s+/g,'_').toLowerCase()}_ch${chapter}` (e.g. `reporteros_4_ch1`). Published (not hand-authored) by `VocabVault.jsx`'s "🚀 Sync Chapter Bundles" button (`publishChapters`), which compiles `vocabulary` into one read-optimized doc per textbook+chapter.
