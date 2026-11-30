@@ -54,7 +54,7 @@ const Curiosidad = ({ curiosidades = [], userData }) => {
               style={{ backgroundColor: bannerColor }}
             >
               <span className="font-black uppercase tracking-wide text-white text-base sm:text-lg [text-shadow:1px_1px_0_rgba(0,0,0,0.15)]">
-                ¿Sabías que...?
+                Curiosidad
               </span>
             </div>
 
