@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { useGymData } from '../hooks/useGymData';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '../firebase';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getCachedCollection, getCachedQuery, getCachedDoc } from '../utils/firestoreCache';
 import { useActiveTheme, ThemeContext, ThemeStyleSync } from '../context/ThemeContext';
@@ -95,6 +95,7 @@ const Dashboard = () => {
   // picked preview section overrides this the same way it overrides course.
   const userCiclo = previewSection ? previewSection.cycle : userData?.section ? userData.section.slice(-1).toUpperCase() : 'A';
   const { data, loading, liveDia, setLiveDia, course } = useGymData(activeCourse, userCiclo);
+  const navigate = useNavigate();
 
   // The day being viewed keeps ITS OWN calendar date's theme permanently —
   // browsing an old lesson day shows that day's era-correct theme instead of
@@ -165,7 +166,14 @@ const Dashboard = () => {
   const [activeLecturas, setActiveLecturas] = useState([]);
   // null when no sentence set is assigned to this course/day; otherwise its
   // (possibly blank) title, shown on the Dashboard card.
-  const [sentenceSetTitle, setSentenceSetTitle] = useState(null);
+  // One entry per sentence_sets doc assigned today — {id, title} — not just
+  // the first match (see the Oraciones whiteboard card below, which merges
+  // every matching set into one card instead of silently dropping extras).
+  const [sentenceSets, setSentenceSets] = useState([]);
+  // Oraciones whiteboard: starts wiped clean each día; the eraser-wipe
+  // reveal (hover on desktop, first tap on touch — see the card's own
+  // onMouseEnter/onClick below) sets this true.
+  const [oracionesRevealed, setOracionesRevealed] = useState(false);
   const [warmupBreakdown, setWarmupBreakdown] = useState([]);
   const [showWarmupModal, setShowWarmupModal] = useState(false);
   const [practiceCards, setPracticeCards] = useState([]);
@@ -333,10 +341,10 @@ const Dashboard = () => {
         // whole collection on every liveDia/course change (every click of
         // the day-navigator); now only refetches once per 5-minute window.
         const allSets = await getCachedCollection('sentence_sets');
-        const matchingSet = allSets.find((set) =>
+        const matching = allSets.filter((set) =>
           (set.assignments || []).some((a) => a.course === course && Number(a.dia) === Number(liveDia))
         );
-        setSentenceSetTitle(matchingSet ? matchingSet.title || '' : null);
+        setSentenceSets(matching.map((s) => ({ id: s.id, title: s.title || 'Oraciones' })));
       } catch (error) {
         console.error('Error checking sentence sets:', error);
       }
@@ -344,10 +352,24 @@ const Dashboard = () => {
     checkSentenceSets();
   }, [course, liveDia]);
 
-  // Tareas sticky note — one more Caveat consumer alongside Estructura.jsx's
-  // red-pen correction and VocabFlashcard.jsx's handwritten card.
+  // Wiped clean on every new día/course — the student has to trigger the
+  // reveal again rather than it staying permanently open from a prior
+  // visit. Reset during render (the React-recommended way to adjust state
+  // when an input changes) rather than in an effect, which would call
+  // setState synchronously in the effect body.
+  const oracionesDayKey = `${course}-${liveDia}`;
+  const [prevOracionesDayKey, setPrevOracionesDayKey] = useState(oracionesDayKey);
+  if (oracionesDayKey !== prevOracionesDayKey) {
+    setPrevOracionesDayKey(oracionesDayKey);
+    setOracionesRevealed(false);
+  }
+
+  // Tareas sticky note (Caveat, same as Estructura.jsx's red-pen correction
+  // and VocabFlashcard.jsx's handwritten card) and the Oraciones whiteboard
+  // (Permanent Marker, a dry-erase-style face) — both load once on mount.
   useEffect(() => {
     loadGoogleFont('Caveat', [600, 700]);
+    loadGoogleFont('Permanent Marker', [400]);
   }, []);
 
   // Per-Dominio-tarea progress, to decide which lines on the sticky note get
@@ -680,40 +702,131 @@ const Dashboard = () => {
               {/* 🏗️ ESTRUCTURA — its own "Índice" button lives in the card's header */}
               <Estructura estructura={data?.estructura?.[course] || []} liveDia={liveDia} course={course} />
 
-              {/* ✍️ ORACIONES DE PRÁCTICA/EJEMPLO — WIDGET STYLE */}
-              {sentenceSetTitle != null && (
-                <Link
-                  to={`/practica/oraciones/${course}/${liveDia}`}
-                  className="group relative block overflow-hidden rounded-2xl bg-gradient-to-br from-sky-600 via-cyan-700 to-slate-900 p-6 shadow-xl transition-all hover:shadow-2xl hover:-translate-y-1"
-                  style={cardTheme('oraciones').style}
-                >
-                  <CardOverlay overlay={cardTheme('oraciones').overlay} />
-                  <CardCornerDecoration decoration={cardTheme('oraciones').cornerDecoration} />
-                  <div className="absolute -bottom-8 -left-8 w-32 h-32 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+              {/* ✍️ ORACIONES — WHITEBOARD WIDGET: wipe-and-write reveal.
+                  Every matching sentence_sets doc for today merges onto one
+                  board (was previously first-match-only, silently dropping
+                  any extras) — each title its own link via a `?set=` param
+                  SampleSentencesPage.jsx now reads; clicking the board
+                  anywhere else opens the first set, matching the old
+                  single-link card's behavior. The reveal (desktop hover,
+                  first tap on touch) is driven by `oracionesRevealed`
+                  rather than CSS :hover, so both input types share the same
+                  "reveal, then a separate commit opens a link" state
+                  machine — a mouse's hover already sets it true before any
+                  click lands, so a mouse user's first click still opens
+                  the board immediately; a touch tap has no hover, so its
+                  first tap only reveals and a second tap commits. */}
+              {sentenceSets.length > 0 && (() => {
+                const firstHref = `/practica/oraciones/${course}/${liveDia}?set=${sentenceSets[0].id}`;
+                const commit = () => navigate(firstHref);
+                return (
+                  <div
+                    role="link"
+                    tabIndex={0}
+                    aria-label={`Oraciones, Día ${liveDia}`}
+                    className={`oraciones-wb group relative block overflow-hidden rounded-2xl bg-gradient-to-br from-sky-600 via-cyan-700 to-slate-900 p-6 shadow-xl transition-all hover:shadow-2xl hover:-translate-y-1 cursor-pointer ${oracionesRevealed ? 'oraciones-wb--revealed' : ''}`}
+                    style={cardTheme('oraciones').style}
+                    onMouseEnter={() => setOracionesRevealed(true)}
+                    onFocus={() => setOracionesRevealed(true)}
+                    onClick={() => (oracionesRevealed ? commit() : setOracionesRevealed(true))}
+                    onKeyDown={(e) => {
+                      if (e.key !== 'Enter' && e.key !== ' ') return;
+                      e.preventDefault();
+                      oracionesRevealed ? commit() : setOracionesRevealed(true);
+                    }}
+                  >
+                    <style>{`
+                      .oraciones-wb .wb-example, .oraciones-wb .wb-smudge, .oraciones-wb .wb-titles {
+                        position: absolute; top: 0; left: 0; right: 0;
+                      }
+                      .oraciones-wb .wb-smudge, .oraciones-wb .wb-titles { opacity: 0; }
+                      .oraciones-wb .wb-titles { pointer-events: none; }
+                      .oraciones-wb--revealed .wb-titles { pointer-events: auto; }
+                      .oraciones-wb--revealed .wb-example { animation: oracionesFadeExample 0.45s ease forwards; animation-delay: 0.55s; }
+                      .oraciones-wb--revealed .wb-smudge { animation: oracionesSmudge 1.3s ease forwards; animation-delay: 0.35s; }
+                      .oraciones-wb--revealed .wb-eraser { animation: oracionesEraserSweep 1.3s ease-in-out forwards; }
+                      .oraciones-wb--revealed .wb-titles { animation: oracionesTitlesIn 0.55s ease forwards; animation-delay: 1.35s; }
+                      @keyframes oracionesFadeExample { to { opacity: 0; } }
+                      @keyframes oracionesSmudge { 0% { opacity: 0; } 35% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0.3; } }
+                      @keyframes oracionesTitlesIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+                      @keyframes oracionesEraserSweep {
+                        0% { transform: translate(0,0) rotate(0deg); }
+                        12% { transform: translate(-2px,-11px) rotate(-12deg); }
+                        50% { transform: translate(148px,-9px) rotate(5deg); }
+                        88% { transform: translate(148px,0) rotate(0deg); }
+                        100% { transform: translate(0,0) rotate(0deg); }
+                      }
+                    `}</style>
 
-                  <div className="flex items-center gap-4">
-                    <div className="w-16 h-16 shrink-0 rounded-2xl bg-white/15 backdrop-blur-sm flex items-center justify-center shadow-inner overflow-hidden">
-                      {isImageUrl(themeImage('oraciones')) ? (
-                        <img src={themeImage('oraciones')} alt="" className="w-full h-full object-cover" />
-                      ) : (
-                        <span className="text-3xl drop-shadow">{themeImage('oraciones') || '✍️'}</span>
-                      )}
+                    <CardOverlay overlay={cardTheme('oraciones').overlay} />
+                    <CardCornerDecoration decoration={cardTheme('oraciones').cornerDecoration} />
+                    <div className="absolute -bottom-8 -left-8 w-32 h-32 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+
+                    <div className="relative flex items-center gap-4 mb-4">
+                      <div className="w-16 h-16 shrink-0 rounded-2xl bg-white/15 backdrop-blur-sm flex items-center justify-center shadow-inner overflow-hidden">
+                        {isImageUrl(themeImage('oraciones')) ? (
+                          <img src={themeImage('oraciones')} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <span className="text-3xl drop-shadow">{themeImage('oraciones') || '✍️'}</span>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <span className="block text-xs font-black uppercase tracking-widest text-sky-100 mb-1">Día {liveDia}</span>
+                        <h3 className="text-lg font-black text-white uppercase tracking-tighter" style={{ color: cardTheme('oraciones').headingColor }}>Oraciones</h3>
+                      </div>
                     </div>
 
-                    <div className="min-w-0 flex-1">
-                      <span className="block text-xs font-black uppercase tracking-widest text-sky-100 mb-1">Día {liveDia}</span>
-                      <h3 className="text-2xl font-black text-white uppercase tracking-tighter" style={{ color: cardTheme('oraciones').headingColor }}>{sentenceSetTitle || 'Oraciones'}</h3>
-                      <p className="text-sky-50/90 text-sm font-medium mt-1 line-clamp-2" style={{ color: cardTheme('oraciones').textColor }}>Completa oraciones con las palabras que faltan.</p>
+                    {/* silver frame */}
+                    <div className="relative rounded-2xl p-[7px]" style={{ background: 'linear-gradient(145deg, #f1f5f9 0%, #94a3b8 45%, #cbd5e1 100%)', boxShadow: '0 10px 24px rgba(0,0,0,0.35)' }}>
+                      {/* glossy board surface */}
+                      <div className="relative rounded-[10px] overflow-hidden" style={{ background: '#fafafa', padding: '16px 14px 10px', boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.12)' }}>
+                        <div className="absolute inset-0 pointer-events-none" style={{ background: 'linear-gradient(115deg, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0) 30%, rgba(255,255,255,0) 70%, rgba(255,255,255,0.4) 100%)' }}></div>
+
+                        <div className="relative" style={{ fontFamily: "'Permanent Marker', cursive", color: '#1d4ed8', fontSize: '22px', lineHeight: 1 }}>Oraciones</div>
+
+                        <div className="relative" style={{ height: 56, marginTop: 10 }}>
+                          <div className="wb-example" style={{ fontFamily: "'Permanent Marker', cursive", color: '#4b5563', fontSize: '13px', lineHeight: 1.3 }}>
+                            Es un ejemplo de una oración.
+                          </div>
+
+                          <div
+                            aria-hidden="true"
+                            className="wb-smudge"
+                            style={{ height: 18, width: '92%', top: 1, background: 'linear-gradient(90deg, transparent, rgba(100,116,139,0.35) 20%, rgba(100,116,139,0.35) 80%, transparent)', filter: 'blur(2px)' }}
+                          ></div>
+
+                          <div className="wb-titles flex flex-col gap-1">
+                            {sentenceSets.map((set, idx) => (
+                              <Link
+                                key={set.id}
+                                to={`/practica/oraciones/${course}/${liveDia}?set=${set.id}`}
+                                onClick={(e) => e.stopPropagation()}
+                                className="hover:underline truncate"
+                                style={{
+                                  fontFamily: "'Permanent Marker', cursive",
+                                  color: idx === 0 ? '#0e7490' : idx === 1 ? '#166534' : '#9a3412',
+                                  fontSize: '13.5px',
+                                  lineHeight: 1.2,
+                                }}
+                              >
+                                {set.title}
+                              </Link>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* marker tray */}
+                      <div className="flex items-center justify-center gap-2 mt-[7px]" style={{ height: 30, borderRadius: '0 0 8px 8px', background: '#1e293b', boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.4)' }}>
+                        <div style={{ width: 34, height: 9, borderRadius: 999, background: 'linear-gradient(90deg, #991b1b, #dc2626)', boxShadow: '0 1px 2px rgba(0,0,0,0.3)' }}></div>
+                        <div style={{ width: 34, height: 9, borderRadius: 999, background: 'linear-gradient(90deg, #1e3a8a, #2563eb)', boxShadow: '0 1px 2px rgba(0,0,0,0.3)' }}></div>
+                        <div style={{ width: 34, height: 9, borderRadius: 999, background: 'linear-gradient(90deg, #14532d, #16a34a)', boxShadow: '0 1px 2px rgba(0,0,0,0.3)' }}></div>
+                        <div className="wb-eraser" style={{ width: 28, height: 12, borderRadius: 4, background: 'linear-gradient(180deg, #f8fafc 0%, #e2e8f0 48%, #1e3a8a 48%, #1e40af 100%)', boxShadow: '0 1px 2px rgba(0,0,0,0.3)' }}></div>
+                      </div>
                     </div>
                   </div>
-
-                  <div className="mt-5 flex justify-end">
-                    <span className="bg-white/15 group-hover:bg-white text-white group-hover:text-sky-700 font-black text-sm px-6 py-2.5 rounded-lg text-center uppercase tracking-wider transition-colors shadow-sm inline-flex items-center gap-2">
-                      Practicar <span>→</span>
-                    </span>
-                  </div>
-                </Link>
-              )}
+                );
+              })()}
   
               {/* 🗣️ CONVERSACIÓN — WIDGET STYLE, chat-bubble tail */}
               {activeConversaciones.map((conv) => {

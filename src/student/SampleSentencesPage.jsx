@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
@@ -9,6 +9,12 @@ import { parseBlankSentence } from '../utils/sentenceBlanks';
 
 const SampleSentencesPage = () => {
   const { courseId, targetDia } = useParams();
+  // Optional: the Dashboard's Oraciones whiteboard links each merged set's
+  // own title to just that one set, via ?set=<doc id>. Omitted (an old
+  // link, or the board's own "click elsewhere" default) still pools every
+  // set assigned today, same as before this param existed.
+  const [searchParams] = useSearchParams();
+  const requestedSetId = searchParams.get('set');
   const { userData } = useAuth();
   const isAdmin = userData?.role === 'admin';
   const { theme } = useActiveTheme();
@@ -34,6 +40,7 @@ const SampleSentencesPage = () => {
         let firstTitle = null;
 
         snap.forEach((docSnap) => {
+          if (requestedSetId && docSnap.id !== requestedSetId) return;
           const set = docSnap.data();
           const matches = (set.assignments || []).some(
             (a) => a.course === courseId && Number(a.dia) === targetDiaNum
@@ -53,7 +60,7 @@ const SampleSentencesPage = () => {
       }
     };
     fetchSentences();
-  }, [courseId, targetDia]);
+  }, [courseId, targetDia, requestedSetId]);
 
   const toggleReveal = (index) => setRevealed((prev) => ({ ...prev, [index]: !prev[index] }));
 
