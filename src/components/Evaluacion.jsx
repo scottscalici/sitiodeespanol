@@ -5,6 +5,21 @@ import { resolveCardTheme } from '../utils/resolveCardTheme';
 import { CardCornerDecoration, CardOverlay } from './CardDecorations';
 import { isImageUrl } from '../utils/isImageUrl';
 
+// Default Evaluación badge icon — an exam sheet with a graded checkmark
+// stamp, replacing the stock 📋 emoji fallback (which rendered
+// inconsistently across platforms). A themed icon override still takes
+// priority over this; it's only the default when none is set.
+const EvaluacionIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M6 2h7l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="none" stroke="#fff" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
+    <path d="M13 2v5h5" fill="none" stroke="#fff" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
+    <line x1="7" y1="12" x2="14" y2="12" stroke="#fff" strokeWidth="1.3" strokeLinecap="round" opacity="0.7" />
+    <line x1="7" y1="15.3" x2="12" y2="15.3" stroke="#fff" strokeWidth="1.3" strokeLinecap="round" opacity="0.7" />
+    <circle cx="17" cy="18" r="4.3" fill="#fff" />
+    <path d="M15 18.1l1.3 1.3 2.6-2.8" fill="none" stroke="#9f1239" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
 const Evaluacion = ({ evals = [], liveDia, course, cal = [] }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
@@ -83,8 +98,10 @@ const Evaluacion = ({ evals = [], liveDia, course, cal = [] }) => {
           <span className="w-10 h-10 rounded-xl bg-white/15 backdrop-blur-sm flex items-center justify-center text-xl shrink-0 overflow-hidden">
             {isImageUrl(theme?.styles?.imageOverrides?.evaluacion) ? (
               <img src={theme.styles.imageOverrides.evaluacion} alt="" className="w-full h-full object-cover" />
+            ) : theme?.styles?.imageOverrides?.evaluacion ? (
+              theme.styles.imageOverrides.evaluacion
             ) : (
-              theme?.styles?.imageOverrides?.evaluacion || '📋'
+              <EvaluacionIcon />
             )}
           </span>
           Evaluación
