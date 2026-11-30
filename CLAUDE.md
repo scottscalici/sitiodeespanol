@@ -1009,6 +1009,7 @@ A lightweight "share a photo" card, distinct from Curiosidades (interactive ques
 - `subtitulo` (string, "tema"), `imagen` (string), `tag` (string)
 - `escenario` (string)
 - `instrucciones` (string[], fixed length 2)
+- `incluye` (string[], unbounded) — a per-activity-authored "Incluye" checklist (e.g. "Una descripción de la imagen", "Una conexión cultural"), rendered in `ActivityPage.jsx`'s Pantalla Completa (projector) view as a checkbox-icon list in a dedicated indigo box. **Takes over from `instrucciones` in projector mode whenever it has content** — `instrucciones` only renders there as a fallback for older activities authored before this field existed (both fields still coexist and `instrucciones` still renders as-is in the regular, non-projector card view and its own prompt box). Authored via `FormConversaciones.jsx`'s own textarea (same `handleArrayLinesChange` pattern as `expansion_tema`/`banco_palabras`, one item per line, not gated by `VisibilidadCheckbox` — matches `instrucciones`'s always-visible convention) or via the paste-parser's `incluye` header (`type: 'lines'`).
 - `modelo` (string), `extracto` (string)
 - `preguntas` (object) — `{ "1": string[], "2": string[], "3": string[] }` (one array per difficulty level)
 - `descripcion` (string), `relacion_tema` (string)

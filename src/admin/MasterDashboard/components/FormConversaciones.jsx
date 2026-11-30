@@ -321,6 +321,15 @@ export default function FormConversaciones({ actividad, setActividad, handleChan
           <input value={actividad.instrucciones?.[0] || ""} onChange={(e) => handleInstruccionChange(0, e.target.value)} placeholder="Instrucción 1..." style={{ padding: '8px' }} />
           <input value={actividad.instrucciones?.[1] || ""} onChange={(e) => handleInstruccionChange(1, e.target.value)} placeholder="Instrucción 2..." style={{ padding: '8px' }} />
         </div>
+        <div style={{ display: 'flex', flexDirection: 'column', marginBottom: '15px', gap: '6px' }}>
+          <label>Incluye (lista de verificación, una por línea — reemplaza a Instrucciones en el Proyector cuando tiene contenido)</label>
+          <textarea
+            value={(actividad.incluye || []).join('\n')}
+            onChange={(e) => handleArrayLinesChange('incluye', e.target.value)}
+            placeholder={'Una descripción de la imagen\nUna conexión cultural\nUna conexión personal\nHabla del tema (más allá de la foto)'}
+            style={{ padding: '8px', minHeight: '90px', whiteSpace: 'pre-wrap' }}
+          />
+        </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <label>Modelo de Respuesta</label>

@@ -1008,23 +1008,38 @@ const ConversacionLayout = ({ activity }) => {
 
           <div className={`flex-1 min-h-0 flex flex-col md:flex-row gap-8 ${activity.img ? '' : 'items-center'}`}>
             {activity.img && (
-              <div className="md:w-2/5 shrink-0 flex items-center justify-center">
+              <div className="md:w-3/5 shrink-0 flex items-center justify-center">
                 <img src={activity.img} alt={activity.title} className="max-w-full max-h-[80vh] object-contain rounded-2xl shadow-md" />
               </div>
             )}
 
-            <div className={`flex-1 min-h-0 overflow-y-auto flex flex-col gap-6 ${activity.img ? '' : 'max-w-3xl w-full'}`}>
+            <div className={`flex-1 min-h-0 overflow-y-auto flex flex-col gap-6 text-left ${activity.img ? '' : 'max-w-3xl w-full'}`}>
               {raw.escenario && (
-                <div>
+                <div className="text-left">
                   <h3 className="text-xs font-black uppercase tracking-widest text-indigo-500 mb-1">Escenario</h3>
-                  <p className="text-2xl sm:text-3xl font-bold text-slate-800 leading-snug">{raw.escenario}</p>
+                  <p className="text-2xl sm:text-3xl font-bold text-slate-800 leading-snug text-left">{raw.escenario}</p>
                 </div>
               )}
 
-              {(raw.instrucciones || []).filter(Boolean).length > 0 && (
-                <div>
+              {(raw.incluye || []).filter(Boolean).length > 0 ? (
+                <div className="bg-indigo-50 border border-indigo-100 rounded-2xl p-5 sm:p-6 text-left">
+                  <h3 className="text-xs font-black uppercase tracking-widest text-indigo-700 mb-3">Incluye</h3>
+                  <div className="flex flex-col gap-2.5">
+                    {raw.incluye.filter(Boolean).map((item, i) => (
+                      <div key={i} className="flex items-start gap-2.5">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" className="shrink-0 mt-0.5">
+                          <rect x="3" y="3" width="18" height="18" rx="5" stroke="#4f46e5" strokeWidth="1.6" />
+                          <path d="M8 12.5l2.5 2.5L16 9.5" stroke="#4f46e5" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                        <span className="text-xl sm:text-2xl font-bold text-indigo-900">{item}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (raw.instrucciones || []).filter(Boolean).length > 0 && (
+                <div className="text-left">
                   <h3 className="text-xs font-black uppercase tracking-widest text-indigo-500 mb-1">Instrucciones</h3>
-                  <ul className="list-disc list-inside space-y-1">
+                  <ul className="list-disc list-inside space-y-1 text-left">
                     {raw.instrucciones.filter(Boolean).map((instr, i) => (
                       <li key={i} className="text-xl sm:text-2xl font-semibold text-slate-700">{instr}</li>
                     ))}
@@ -1033,31 +1048,27 @@ const ConversacionLayout = ({ activity }) => {
               )}
 
               {raw.descripcion && (
-                <div>
+                <div className="text-left">
                   <h3 className="text-xs font-black uppercase tracking-widest text-indigo-500 mb-1">Descripción</h3>
-                  <p className="text-xl sm:text-2xl font-medium text-slate-700 leading-snug whitespace-pre-wrap">{raw.descripcion}</p>
+                  <p className="text-xl sm:text-2xl font-medium text-slate-700 leading-snug whitespace-pre-wrap text-left">{raw.descripcion}</p>
                 </div>
               )}
 
               {((raw.expansion_tema || []).length > 0 || (raw.banco_palabras || []).length > 0) && (
-                <div>
+                <div className="text-left">
                   <h3 className="text-xs font-black uppercase tracking-widest text-fuchsia-600 mb-2">Estructuras y Vocabulario a Incluir</h3>
-                  {(raw.expansion_tema || []).length > 0 && (
-                    <ul className="list-disc list-inside space-y-1 mb-3">
-                      {raw.expansion_tema.map((frase, i) => (
-                        <li key={i} className="text-xl sm:text-2xl font-semibold text-slate-800">{frase}</li>
-                      ))}
-                    </ul>
-                  )}
-                  {(raw.banco_palabras || []).length > 0 && (
-                    <div className="flex flex-wrap gap-2">
-                      {raw.banco_palabras.map((word, i) => (
-                        <span key={i} className="text-lg sm:text-xl font-bold text-fuchsia-700 bg-fuchsia-50 border border-fuchsia-200 px-4 py-1.5 rounded-full">
-                          {word}
-                        </span>
-                      ))}
-                    </div>
-                  )}
+                  <div className="flex flex-wrap gap-2">
+                    {(raw.expansion_tema || []).map((frase, i) => (
+                      <span key={`et-${i}`} className="text-lg sm:text-xl font-bold text-fuchsia-700 bg-fuchsia-50 border border-fuchsia-200 px-4 py-1.5 rounded-full">
+                        {frase}
+                      </span>
+                    ))}
+                    {(raw.banco_palabras || []).map((word, i) => (
+                      <span key={`bp-${i}`} className="text-lg sm:text-xl font-bold text-fuchsia-700 bg-fuchsia-50 border border-fuchsia-200 px-4 py-1.5 rounded-full">
+                        {word}
+                      </span>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>

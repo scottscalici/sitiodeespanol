@@ -31,6 +31,7 @@ const FIELD_DEFS = [
   { headers: ['preguntas interpretativas'], field: 'preguntas_interpretativas', type: 'lines' },
   { headers: ['preguntas personales', 'preguntas personales globales', 'preguntas personales y globales'], field: 'preguntas_personales', type: 'lines' },
   { headers: ['conexion personal'], field: 'conexion_personal', type: 'lines' },
+  { headers: ['incluye'], field: 'incluye', type: 'lines' },
   { headers: ['expansion del tema', 'expansion tema'], field: 'expansion_tema', type: 'lines' },
   { headers: ['banco de palabras'], field: 'banco_palabras', type: 'lines' },
   { headers: ['autoevaluacion'], field: 'autoevaluacion', type: 'lines' },
