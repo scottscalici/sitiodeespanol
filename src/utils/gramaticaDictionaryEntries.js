@@ -71,13 +71,25 @@ export function buildDictionaryEntries(lesson, pagesById) {
 
   const primaryCategory = dayCategories[0];
 
-  // recursos is stored as a lowercased slug — prefer a linked page's own
-  // .category value (real casing/accents) as the display headword
-  // whenever one matches; fall back to the recursos text itself only when
-  // nothing links to it yet.
-  const displayNameFor = (raw) => {
-    const matchingPage = enlaces.find((e) => e.category && categoryMatches(e.category, raw));
-    return matchingPage?.category || raw;
+  // Several of a day's own categories can legitimately relate to each
+  // other — a compound name ("Pretérito e Imperfecto") literally contains
+  // a shorter one ("Imperfecto") as a substring, and a teacher may list
+  // both as separate recursos the same day. Matching something against
+  // ALL day categories independently (the simple categoryMatches check
+  // alone) would attach it to EVERY one that loosely contains or is
+  // contained by it — confirmed against real data: a single linked note
+  // was showing up under three different headword cards at once.
+  // Preferring whichever day category is closest in length (an exact
+  // match has zero length difference, so it always wins outright) keeps
+  // it on the one entry it actually belongs to.
+  const bestDayCategoryFor = (raw) => {
+    const candidates = dayCategories.filter((c) => categoryMatches(c, raw));
+    if (candidates.length === 0) return null;
+    return candidates.reduce((best, c) =>
+      Math.abs(categoryKey(c).length - categoryKey(raw).length) < Math.abs(categoryKey(best).length - categoryKey(raw).length)
+        ? c
+        : best
+    );
   };
 
   const senses = [
@@ -85,17 +97,40 @@ export function buildDictionaryEntries(lesson, pagesById) {
     ...splitLines(lesson.repasoText).map((line) => ({ type: 'repasar', ...parseLine(line, primaryCategory) })),
   ];
 
-  // Bucket each sense under whichever of the day's own categories it
+  // Bucket each sense under whichever of the day's own categories it best
   // matches (a "Categoría:" prefix, or the day's default/primary category
   // when a line has none — see parseLine). A prefix matching none of them
   // keeps its own raw text as a one-off orphan bucket, picked up below.
   const senseBucketsByKey = new Map(); // categoryKey -> { raw, senses: [] }
   senses.forEach((sense) => {
-    const known = dayCategories.find((c) => categoryMatches(c, sense.category)) || sense.category;
+    const known = bestDayCategoryFor(sense.category) || sense.category;
     const key = categoryKey(known);
     if (!senseBucketsByKey.has(key)) senseBucketsByKey.set(key, { raw: known, senses: [] });
     senseBucketsByKey.get(key).senses.push({ type: sense.type, text: sense.text });
   });
+
+  // Each enlace attaches to exactly ONE entry — whichever day category it
+  // best matches — never more than one, for the same reason senses are
+  // bucketed this way above. An enlace matching none of the day's
+  // categories at all is left out entirely, same as before.
+  const enlacesByKey = new Map(); // categoryKey -> enlace[]
+  enlaces.forEach((e) => {
+    if (!e.category) return;
+    const known = bestDayCategoryFor(e.category);
+    if (!known) return;
+    const key = categoryKey(known);
+    if (!enlacesByKey.has(key)) enlacesByKey.set(key, []);
+    enlacesByKey.get(key).push(e);
+  });
+
+  // recursos is stored as a lowercased slug — prefer a linked page's own
+  // .category value (real casing/accents) as the display headword
+  // whenever this entry has a note of its own linked; fall back to the
+  // recursos text itself when it doesn't (never borrow a NEIGHBORING
+  // entry's enlace just because it loosely relates — that previously
+  // relabeled an empty "Pretérito" entry as "Pretérito e Imperfecto"
+  // purely because some OTHER entry's linked note happened to match).
+  const displayNameFor = (raw, attachedEnlaces) => (attachedEnlaces || []).find((e) => e.category)?.category || raw;
 
   // One entry per day-category the teacher actually listed (recursos, or
   // every distinct enlace category when recursos is empty) — built from
@@ -116,9 +151,10 @@ export function buildDictionaryEntries(lesson, pagesById) {
     .map((raw) => {
       const key = categoryKey(raw);
       const entrySenses = senseBucketsByKey.get(key)?.senses || [];
-      const landing = enlaces.find((e) => e.type === 'landing' && e.category && categoryMatches(e.category, raw));
-      const crossRefs = enlaces.filter((e) => e.type !== 'landing' && e.category && categoryMatches(e.category, raw));
-      return { category: displayNameFor(raw), landingPageId: landing?.id || null, senses: entrySenses, crossRefs };
+      const entryEnlaces = enlacesByKey.get(key) || [];
+      const landing = entryEnlaces.find((e) => e.type === 'landing');
+      const crossRefs = entryEnlaces.filter((e) => e.type !== 'landing');
+      return { category: displayNameFor(raw, entryEnlaces), landingPageId: landing?.id || null, senses: entrySenses, crossRefs };
     })
     .filter((entry) => entry.senses.length > 0 || entry.crossRefs.length > 0 || entry.landingPageId);
 
