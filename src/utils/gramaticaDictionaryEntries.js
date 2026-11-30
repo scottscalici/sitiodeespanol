@@ -15,6 +15,18 @@ const categoryKey = (str) =>
     .trim()
     .toLowerCase();
 
+// A plain-text category (typed into recursos, e.g. "mandatos") rarely
+// matches a real grammar_pages category string verbatim (e.g. "Mandatos
+// informales (tú)") — one contains the other instead. Every place that
+// decides "is this enlace/recurso the same category as that one" needs
+// this same fuzzy check, not strict equality, or a correctly-typed
+// recursos value silently fails to resolve its own linked notes at all.
+const categoryMatches = (a, b) => {
+  const ka = categoryKey(a);
+  const kb = categoryKey(b);
+  return ka === kb || (ka && kb && (ka.includes(kb) || kb.includes(ka)));
+};
+
 // A line can open with "Categoría: resto" (or "Category: ...") to file it
 // under a different category than whatever this day's content defaults
 // to — the one authoring convention this card introduces, for a day that
@@ -64,8 +76,7 @@ export function buildDictionaryEntries(lesson, pagesById) {
   // whenever one matches; fall back to the recursos text itself only when
   // nothing links to it yet.
   const displayNameFor = (raw) => {
-    const key = categoryKey(raw);
-    const matchingPage = enlaces.find((e) => e.category && categoryKey(e.category) === key);
+    const matchingPage = enlaces.find((e) => e.category && categoryMatches(e.category, raw));
     return matchingPage?.category || raw;
   };
 
@@ -73,11 +84,7 @@ export function buildDictionaryEntries(lesson, pagesById) {
   // day's longer category name ("posesivos tónicos") — prefer whichever
   // of the day's own known categories contains/is-contained-by it.
   const canonicalize = (raw) => {
-    const key = categoryKey(raw);
-    const known = dayCategories.find((c) => {
-      const k = categoryKey(c);
-      return k === key || k.includes(key) || key.includes(k);
-    });
+    const known = dayCategories.find((c) => categoryMatches(c, raw));
     return displayNameFor(known || raw);
   };
 
