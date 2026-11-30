@@ -10,8 +10,6 @@ import { parseHeaderGradientStyle } from '../utils/parseHeaderGradient';
 import { resolveCardTheme } from '../utils/resolveCardTheme';
 import { getAssignedWarmups, getAssignedCuriosidades, buildWarmupBreakdown, weightedAverageFromBreakdown } from '../utils/warmupBreakdown';
 import { getAssignedDominioTasks, isArchivedAndVisible } from '../utils/learningPathProgress';
-import { getVocabUnitWord } from '../utils/vocabUnitLabel';
-import { getCanonicalTextbookName } from '../utils/textbookAccess';
 import { isImageUrl } from '../utils/isImageUrl';
 
 // Components
@@ -37,6 +35,7 @@ import LeaderboardCard from '../components/LeaderboardCard';
 import HallOfFameCard from '../components/HallOfFameCard';
 import PracticeCard from '../components/PracticeCard';
 import ReadingCard from '../components/ReadingCard';
+import VocabFlashcard from '../components/VocabFlashcard';
 
 const PLATFORM_TAREA_INFO = {
   VHL: {
@@ -833,105 +832,18 @@ const Dashboard = () => {
                 </Link>
               )}
   
-              {/* 📖 VOCABULARY CARDS — FLASHCARD-DECK STYLE. Always at least
-                  one card here — when nothing is assigned for today, it
-                  falls back to pointing straight at the index instead of
-                  the whole section disappearing for a day or two. */}
-              {activeVocabBundles.length === 0 && (
-                <div className="relative group">
-                  <Link
-                    to={`/vocabulario${isAdmin ? `?course=${course}` : ''}`}
-                    className="relative block overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-600 via-teal-700 to-slate-900 p-6 shadow-xl transition-all hover:shadow-2xl hover:-translate-y-1"
-                    style={cardTheme('vocabulario').style}
-                  >
-                    <CardOverlay overlay={cardTheme('vocabulario').overlay} />
-                    <CardCornerDecoration decoration={cardTheme('vocabulario').cornerDecoration} />
-                    <div className="absolute -top-8 -left-8 w-32 h-32 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
-
-                    <div className="flex items-center gap-5">
-                      <div className="relative w-16 h-16 shrink-0">
-                        <div className="absolute inset-0 rotate-6 rounded-xl bg-white/10"></div>
-                        <div className="absolute inset-0 -rotate-3 rounded-xl bg-white/15"></div>
-                        <div className="relative inset-0 rounded-xl bg-white/25 backdrop-blur-sm flex items-center justify-center h-full shadow-inner overflow-hidden">
-                          {isImageUrl(themeImage('vocabulario')) ? (
-                            <img src={themeImage('vocabulario')} alt="" className="w-full h-full object-cover" />
-                          ) : (
-                            <span className="text-2xl drop-shadow">{themeImage('vocabulario') || '🧠'}</span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="min-w-0 flex-1">
-                        <span className="block text-xs font-black uppercase tracking-widest text-emerald-200 mb-1">Vocabulario</span>
-                        <h3 className="text-xl font-black text-white uppercase tracking-tighter font-mono truncate" style={{ color: cardTheme('vocabulario').headingColor }}>Explora el Índice</h3>
-                        <p className="text-emerald-100/80 text-sm font-medium mt-1 line-clamp-2" style={{ color: cardTheme('vocabulario').textColor }}>No hay un capítulo asignado hoy — busca cualquier palabra de cualquier capítulo aquí.</p>
-                      </div>
-                    </div>
-
-                    <div className="mt-5 flex justify-end">
-                      <span className="bg-white/15 group-hover:bg-white text-white group-hover:text-emerald-700 font-black text-sm px-6 py-2.5 rounded-lg text-center uppercase tracking-wider transition-colors shadow-sm inline-flex items-center gap-2">
-                        Ver Índice <span>→</span>
-                      </span>
-                    </div>
-                  </Link>
-                </div>
-              )}
-
-              {activeVocabBundles.map(bundleId => {
-                const bundleDetails = vocabBundleDetails[bundleId];
-                const bundleTitle = bundleDetails
-                  ? `${getCanonicalTextbookName(bundleDetails.textbook)} — ${getVocabUnitWord(bundleDetails.textbook)} ${bundleDetails.chapter}`
-                  : bundleId.replace(/_/g, ' ');
-
-                return (
-                <div key={bundleId} className="relative group">
-                <Link
-                  to={`/vocabulario/${bundleId}${isAdmin ? `?course=${course}` : ''}`}
-                  className="relative block overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-600 via-teal-700 to-slate-900 p-6 shadow-xl transition-all hover:shadow-2xl hover:-translate-y-1"
-                  style={cardTheme('vocabulario').style}
-                >
-                  <CardOverlay overlay={cardTheme('vocabulario').overlay} />
-                  <CardCornerDecoration decoration={cardTheme('vocabulario').cornerDecoration} />
-                  <div className="absolute -top-8 -left-8 w-32 h-32 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
-
-                  <div className="flex items-center gap-5">
-                    {/* Layered Flashcard Deck Visual */}
-                    <div className="relative w-16 h-16 shrink-0">
-                      <div className="absolute inset-0 rotate-6 rounded-xl bg-white/10"></div>
-                      <div className="absolute inset-0 -rotate-3 rounded-xl bg-white/15"></div>
-                      <div className="relative inset-0 rounded-xl bg-white/25 backdrop-blur-sm flex items-center justify-center h-full shadow-inner overflow-hidden">
-                        {isImageUrl(themeImage('vocabulario')) ? (
-                          <img src={themeImage('vocabulario')} alt="" className="w-full h-full object-cover" />
-                        ) : (
-                          <span className="text-2xl drop-shadow">{themeImage('vocabulario') || '🧠'}</span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <span className="block text-xs font-black uppercase tracking-widest text-emerald-200 mb-1">Vocabulario</span>
-                      <h3 className="text-xl font-black text-white uppercase tracking-tighter font-mono truncate" style={{ color: cardTheme('vocabulario').headingColor }}>{bundleTitle}</h3>
-                      <p className="text-emerald-100/80 text-sm font-medium mt-1 line-clamp-2" style={{ color: cardTheme('vocabulario').textColor }}>Aquí puedes ver una lista de palabras y usar tarjetas de estudio.</p>
-                    </div>
-                  </div>
-
-                  <div className="mt-5 flex justify-end">
-                    <span className="bg-white/15 group-hover:bg-white text-white group-hover:text-emerald-700 font-black text-sm px-6 py-2.5 rounded-lg text-center uppercase tracking-wider transition-colors shadow-sm inline-flex items-center gap-2">
-                      Estudiar <span>→</span>
-                    </span>
-                  </div>
-                </Link>
-
-                <Link
-                  to={`/vocabulario${isAdmin ? `?course=${course}` : ''}`}
-                  className="absolute top-4 right-4 bg-white/15 hover:bg-white/30 backdrop-blur-sm rounded-lg px-3 py-1.5 text-xs font-black uppercase tracking-widest text-white transition-colors"
-                  title="Buscar cualquier palabra de cualquier capítulo"
-                >
-                  📚 Índice
-                </Link>
-                </div>
-                );
-              })}
+              {/* 📖 VOCABULARY — handwritten flip flashcard, see
+                  VocabFlashcard.jsx. Always renders something here — when
+                  nothing is assigned for today, it falls back to pointing
+                  straight at the index instead of the whole section
+                  disappearing for a day or two; on a chapter-transition day
+                  it shows both chapters as one staggered stack. */}
+              <VocabFlashcard
+                bundleIds={activeVocabBundles}
+                bundleDetails={vocabBundleDetails}
+                isAdmin={isAdmin}
+                course={course}
+              />
 
               <ActivityGrid activities={data?.activities} liveDia={liveDia} course={course} />
   

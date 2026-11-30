@@ -1,0 +1,281 @@
+import { useState, useRef, useEffect, useMemo } from 'react';
+import { Link } from 'react-router-dom';
+import { useActiveTheme } from '../context/ThemeContext';
+import { resolveCardTheme } from '../utils/resolveCardTheme';
+import { CardCornerDecoration, CardOverlay } from './CardDecorations';
+import { getVocabUnitWord } from '../utils/vocabUnitLabel';
+import { getCanonicalTextbookName } from '../utils/textbookAccess';
+import { getChapterSections, getFirstChapterSection } from '../utils/vocabChapterSections';
+import { formatVocabSectionLabel } from '../utils/vocabSectionLabel';
+import { loadGoogleFont } from '../utils/loadGoogleFont';
+
+// Hovering the card previews the back (mouse only) — but the front also
+// carries two real links in its own corner, which sit inside the same
+// hoverable area. A short hover-intent delay alone isn't enough to protect
+// them: it only changes the odds of a race between the timer and a click
+// landing, so a cursor moving at normal speed can still have the card flip
+// away right as it reaches a link. Tracking the pointer with onMouseMove
+// instead, and refusing to arm (or immediately disarming) the hover timer
+// whenever it's currently over an <a>, removes the race entirely — a link
+// can never disappear out from under an approaching cursor.
+const HOVER_INTENT_DELAY_MS = 200;
+
+const cardBoxShadow = '3px 4px 0 0 rgba(0,0,0,0.18), 0 10px 22px rgba(0,0,0,0.14)';
+
+// One physical flashcard: a front (chapter + two quick links) and a 3D-
+// flipped back (every section in this chapter, plus "todo el capítulo").
+// Only the current FRONT card in a stack is hoverable/flippable — a card
+// peeking out from behind just waits for a click to be brought forward.
+function FlipCard({ bundleId, bundle, isAdmin, course, cardTheme, transform, zIndex, isFront, onBringToFront }) {
+  const [hovering, setHovering] = useState(false);
+  const [clicked, setClicked] = useState(false);
+  const hoverTimerRef = useRef(null);
+  // Gating on isFront here (rather than resetting hovering/clicked when a
+  // card stops being front) is enough on its own — a card that's no longer
+  // front always shows its own front face regardless of whatever stale
+  // hover/click state it's still carrying internally.
+  const flipped = isFront && (hovering || clicked);
+
+  useEffect(() => () => clearTimeout(hoverTimerRef.current), []);
+
+  const armHoverTimer = () => {
+    clearTimeout(hoverTimerRef.current);
+    hoverTimerRef.current = setTimeout(() => setHovering(true), HOVER_INTENT_DELAY_MS);
+  };
+  const handleMouseEnter = (e) => {
+    if (!isFront) return;
+    if (e.target.closest('a')) return; // entered the card already on a link (e.g. via keyboard focus scroll) — never arm
+    armHoverTimer();
+  };
+  const handleMouseMove = (e) => {
+    if (!isFront) return;
+    if (e.target.closest('a')) {
+      // Over a real link — never let it vanish out from under the cursor.
+      clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+      setHovering(false);
+    } else if (!hoverTimerRef.current && !hovering) {
+      armHoverTimer();
+    }
+  };
+  const handleMouseLeave = () => {
+    clearTimeout(hoverTimerRef.current);
+    hoverTimerRef.current = null;
+    setHovering(false);
+  };
+  const handleActivate = () => {
+    if (!isFront) {
+      onBringToFront();
+      return;
+    }
+    setClicked((c) => !c);
+  };
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      handleActivate();
+    }
+  };
+  // A link inside the card must navigate on its own, never also toggle
+  // the flip or bring-to-front behavior of the card it sits on.
+  const stopBubble = (e) => e.stopPropagation();
+
+  const adminQuery = isAdmin ? `?course=${course}` : '';
+  const adminQueryAmp = isAdmin ? `&course=${course}` : '';
+  const sections = useMemo(() => getChapterSections(bundle), [bundle]);
+  const firstSection = useMemo(() => getFirstChapterSection(bundle), [bundle]);
+  const unitWord = bundle ? getVocabUnitWord(bundle.textbook) : '';
+  const chapterLabel = bundle ? `${unitWord} ${bundle.chapter}` : bundleId.replace(/_/g, ' ');
+  const textbookLabel = bundle ? getCanonicalTextbookName(bundle.textbook) : '';
+
+  const faceStyle = { backfaceVisibility: 'hidden', boxShadow: cardBoxShadow, ...cardTheme.style };
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      aria-label={`${chapterLabel} — tarjeta de vocabulario`}
+      onMouseEnter={handleMouseEnter}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      onClick={handleActivate}
+      onKeyDown={handleKeyDown}
+      className="absolute inset-0 cursor-pointer select-none outline-none"
+      style={{ transform, zIndex, transition: 'transform 0.4s ease' }}
+    >
+      <div className="relative w-full h-full" style={{ perspective: '1200px' }}>
+        <div
+          className="relative w-full h-full transition-transform duration-500 ease-in-out"
+          style={{ transformStyle: 'preserve-3d', transform: flipped ? 'rotateY(180deg)' : 'rotateY(0)' }}
+        >
+          {/* FRONT */}
+          <div
+            className="absolute inset-0 rounded-2xl border-2 border-black/10 p-6 flex flex-col justify-between bg-teal-700"
+            style={faceStyle}
+          >
+            <CardOverlay overlay={cardTheme.overlay} />
+            <CardCornerDecoration decoration={cardTheme.cornerDecoration} />
+            <div className="relative min-w-0">
+              <span
+                className="block text-xs font-black uppercase tracking-widest truncate"
+                style={{ color: cardTheme.textColor || 'rgba(255,255,255,0.75)' }}
+              >
+                {textbookLabel || 'Vocabulario'}
+              </span>
+              <h3
+                className="text-5xl leading-tight truncate"
+                style={{ fontFamily: "'Caveat', cursive", color: cardTheme.headingColor || '#fff' }}
+              >
+                {chapterLabel}
+              </h3>
+            </div>
+
+            <div className="relative flex items-center justify-between gap-2">
+              <Link
+                to={`/vocabulario${adminQuery}`}
+                onClick={stopBubble}
+                className="text-[11px] font-black uppercase tracking-widest px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/30 text-white transition-colors"
+              >
+                Índice
+              </Link>
+              {firstSection && (
+                <Link
+                  to={`/vocabulario/${bundleId}?section=${encodeURIComponent(firstSection)}${adminQueryAmp}`}
+                  onClick={stopBubble}
+                  className="text-[11px] font-black uppercase tracking-widest px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/30 text-white transition-colors"
+                >
+                  Sección {firstSection} →
+                </Link>
+              )}
+            </div>
+          </div>
+
+          {/* BACK */}
+          <div
+            className="absolute inset-0 rounded-2xl border-2 border-black/10 p-6 overflow-y-auto bg-teal-700"
+            style={{ ...faceStyle, transform: 'rotateY(180deg)' }}
+          >
+            <span
+              className="block text-[11px] font-black uppercase tracking-widest mb-3"
+              style={{ color: cardTheme.textColor || 'rgba(255,255,255,0.75)' }}
+            >
+              Secciones
+            </span>
+            <ul className="space-y-2">
+              {sections.map((sec) => (
+                <li key={sec}>
+                  <Link
+                    to={`/vocabulario/${bundleId}?section=${encodeURIComponent(sec)}${adminQueryAmp}`}
+                    onClick={stopBubble}
+                    className="text-white/90 hover:text-white font-bold text-lg underline decoration-white/30 hover:decoration-white underline-offset-2"
+                  >
+                    {formatVocabSectionLabel(sec)}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <Link
+              to={`/vocabulario/${bundleId}${adminQuery}`}
+              onClick={stopBubble}
+              className="mt-4 inline-block text-[11px] font-black uppercase tracking-widest px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/30 text-white transition-colors"
+            >
+              Todo el capítulo →
+            </Link>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const STACK_OFFSET_PX = 22;
+const STACK_TILT_DEG = 1.6;
+
+export default function VocabFlashcard({ bundleIds = [], bundleDetails = {}, isAdmin, course }) {
+  const { theme } = useActiveTheme() || {};
+  const cardTheme = resolveCardTheme(theme, 'vocabulario');
+
+  useEffect(() => {
+    loadGoogleFont('Caveat', [600, 700]);
+  }, []);
+
+  // Newest chapter (highest number) in front by default, on load or
+  // whenever the actual set of bundles for today changes (a new día).
+  const orderedIds = useMemo(() => {
+    return [...bundleIds].sort((a, b) => {
+      const chA = Number(bundleDetails[a]?.chapter);
+      const chB = Number(bundleDetails[b]?.chapter);
+      if (!Number.isNaN(chA) && !Number.isNaN(chB)) return chB - chA;
+      return b.localeCompare(a);
+    });
+  }, [bundleIds, bundleDetails]);
+
+  const [frontBundleId, setFrontBundleId] = useState(orderedIds[0]);
+  // Reset to the newest chapter whenever today's actual bundle set changes
+  // (a new día) — compared during render against state (not a ref, which
+  // React disallows reading/writing mid-render), per React's documented
+  // pattern for resetting state from a changed input rather than an effect.
+  const bundleIdsKey = bundleIds.join(',');
+  const [prevBundleIdsKey, setPrevBundleIdsKey] = useState(bundleIdsKey);
+  if (prevBundleIdsKey !== bundleIdsKey) {
+    setPrevBundleIdsKey(bundleIdsKey);
+    setFrontBundleId(orderedIds[0]);
+  }
+
+  const safeFront = orderedIds.includes(frontBundleId) ? frontBundleId : orderedIds[0];
+  const displayOrder = useMemo(
+    () => [safeFront, ...orderedIds.filter((id) => id !== safeFront)],
+    [orderedIds, safeFront]
+  );
+
+  if (bundleIds.length === 0) {
+    return (
+      <div className="relative" style={{ height: 190 }}>
+        <Link
+          to={`/vocabulario${isAdmin ? `?course=${course}` : ''}`}
+          className="absolute inset-0 rounded-2xl border-2 border-black/10 p-6 flex flex-col justify-between bg-teal-700 transition-transform hover:-translate-y-1"
+          style={{ transform: 'rotate(-1deg)', boxShadow: cardBoxShadow, ...cardTheme.style }}
+        >
+          <CardOverlay overlay={cardTheme.overlay} />
+          <CardCornerDecoration decoration={cardTheme.cornerDecoration} />
+          <div className="relative">
+            <span className="block text-xs font-black uppercase tracking-widest" style={{ color: cardTheme.textColor || 'rgba(255,255,255,0.75)' }}>
+              Vocabulario
+            </span>
+            <h3 className="text-5xl leading-tight" style={{ fontFamily: "'Caveat', cursive", color: cardTheme.headingColor || '#fff' }}>
+              Explora el índice
+            </h3>
+          </div>
+          <p className="relative text-sm font-medium" style={{ color: cardTheme.textColor || 'rgba(255,255,255,0.85)' }}>
+            No hay un capítulo asignado hoy — busca cualquier palabra de cualquier capítulo aquí.
+          </p>
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative" style={{ height: 230, marginBottom: (displayOrder.length - 1) * STACK_OFFSET_PX }}>
+      {displayOrder.map((bundleId, distance) => {
+        const isFront = distance === 0;
+        const transform = isFront
+          ? `rotate(${STACK_TILT_DEG}deg)`
+          : `translate(${distance * STACK_OFFSET_PX}px, ${distance * STACK_OFFSET_PX}px) rotate(${-STACK_TILT_DEG - (distance - 1) * 1.1}deg)`;
+        return (
+          <FlipCard
+            key={bundleId}
+            bundleId={bundleId}
+            bundle={bundleDetails[bundleId]}
+            isAdmin={isAdmin}
+            course={course}
+            cardTheme={cardTheme}
+            transform={transform}
+            zIndex={displayOrder.length - distance}
+            isFront={isFront}
+            onBringToFront={() => setFrontBundleId(bundleId)}
+          />
+        );
+      })}
+    </div>
+  );
+}

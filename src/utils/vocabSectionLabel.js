@@ -9,8 +9,8 @@ export const isReferenceSection = (sec) => typeof sec === 'string' && /\.referen
 // teacher or student (dropdown options, checkboxes, card badges) — renders
 // a reference section as just "Referencias" instead of the raw "1.referencias".
 export const formatVocabSectionLabel = (sec) => {
-  if (!sec || sec === 'all') return 'All Sections';
-  if (sec.startsWith('chapter_')) return `Chapter ${sec.replace('chapter_', '')}`;
+  if (!sec || sec === 'all') return 'Todas las secciones';
+  if (sec.startsWith('chapter_')) return `Capítulo ${sec.replace('chapter_', '')}`;
   if (isReferenceSection(sec)) return 'Referencias';
-  return `Section ${sec}`;
+  return `Sección ${sec}`;
 };

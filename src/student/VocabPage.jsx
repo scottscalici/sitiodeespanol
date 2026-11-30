@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { checkAnswerLeniently } from '../utils/checkAnswer';
 import { awardPoints } from '../utils/pointsHelper';
 import { isReferenceSection, formatVocabSectionLabel } from '../utils/vocabSectionLabel';
+import { sectionsInChapter } from '../utils/vocabChapterSections';
 
 // The vocab collection has words in two different shapes for
 // definiciones.nivelN, depending on which tool/import created them:
@@ -25,21 +26,6 @@ const getTabuClue = (nivel2) => {
   if (Array.isArray(nivel2)) return nivel2[1] || nivel2[0] || null;
   if (nivel2 && typeof nivel2 === 'object') return nivel2.definition || nivel2.context || null;
   return null;
-};
-
-// A word embedded in a vocab_bundles snapshot carries its FULL
-// metadata.secciones — including tags from any OTHER chapter it also
-// repeats in (publishChapters embeds the word's complete current doc, not
-// a copy trimmed to just this chapter) — so grouping/sorting/labeling a
-// word by "its section" must first narrow secciones down to only the
-// entries that actually belong to the chapter this bundle IS, or a repeat
-// word spawns a phantom section (e.g. "Sección 3.1", holding just that one
-// word) on an otherwise all-this-chapter page. A section string is
-// "<chapter>.<subsection>" (including "<chapter>.referencias"), so the
-// chapter is always the part before the first ".".
-const sectionsInChapter = (secciones, chapter) => {
-  const ch = String(chapter ?? '').trim();
-  return (secciones || []).filter((s) => typeof s === 'string' && s.split('.')[0] === ch);
 };
 
 // Font/column sizing tuned so a section's word list fits a projector
@@ -245,11 +231,19 @@ export default function VocabPage() {
     return { referenciaGroups: groups, hasReferenciaWords: true };
   }, [bundleData]);
 
-  // 3. Initialize Filters (Check all sections by default when data loads)
+  // 3. Initialize Filters (Check all sections by default when data loads) —
+  // unless the page was opened with a `?section=` deep link (see the
+  // Dashboard flip-flashcard's "jump straight into the chapter" and
+  // section-list links), in which case only that one section starts
+  // checked. Only ever runs once per bundle load (activeFilters.length ===
+  // 0 is false after this first run), so it never fights a student's own
+  // later checkbox changes.
   useEffect(() => {
     if (allSections.length > 0 && activeFilters.length === 0) {
-      setActiveFilters(allSections);
+      const requestedSection = searchParams.get('section');
+      setActiveFilters(requestedSection && allSections.includes(requestedSection) ? [requestedSection] : allSections);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allSections]);
 
   // 4. Build the Randomized Study Deck based on active filters
