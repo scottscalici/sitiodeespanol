@@ -39,7 +39,19 @@ const ImageUploadField = ({
 
   return (
     <div className="w-full">
-      <div className="flex items-center gap-2 w-full">
+      <div className="flex items-center gap-2 w-full flex-wrap">
+        {/* A thumbnail so "is something actually set here" is visible at a
+            glance, instead of having to read a raw URL in a narrow text
+            field — hides itself if the URL turns out to be broken rather
+            than showing a broken-image icon. */}
+        {value && (
+          <img
+            src={value}
+            alt=""
+            className="w-8 h-8 rounded object-cover border border-gray-300 shrink-0"
+            onError={(e) => { e.currentTarget.style.display = 'none'; }}
+          />
+        )}
         <input
           type="text"
           value={value || ''}
@@ -72,6 +84,17 @@ const ImageUploadField = ({
         >
           🖼️ Elegir
         </button>
+        {value && (
+          <button
+            type="button"
+            onClick={() => onChange('')}
+            disabled={uploading}
+            title="Quitar esta imagen"
+            className="shrink-0 px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-black uppercase tracking-widest rounded-lg disabled:opacity-50 transition-colors"
+          >
+            ✕ Quitar
+          </button>
+        )}
       </div>
       {error && <p className="text-[10px] text-rose-500 font-bold mt-1">{error}</p>}
 

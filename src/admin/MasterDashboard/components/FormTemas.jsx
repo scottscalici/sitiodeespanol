@@ -818,7 +818,7 @@ export default function FormTemas({ actividad, setActividad }) {
                     <span className="text-[9px] font-bold uppercase tracking-wider text-gray-400 bg-gray-100 border border-gray-200 px-1.5 py-0.5 rounded">⏳ Aún no conectado</span>
                   )}
                 </span>
-                <div className="w-56">
+                <div className="w-72">
                   <ImageUploadField
                     value={imageOverrides[key] || ''}
                     onChange={(url) => handleImageOverrideChange(key, url)}
