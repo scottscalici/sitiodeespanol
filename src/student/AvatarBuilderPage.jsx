@@ -13,7 +13,16 @@ import StudentAvatar from '../components/StudentAvatar';
 export default function AvatarBuilderPage() {
   const { currentUser, userData } = useAuth();
   const { theme } = useActiveTheme() || {};
-  const pageBgClass = theme?.styles?.pageBackground || 'bg-slate-900';
+  // Deliberately NOT theme?.styles?.pageBackground — every button/text/border
+  // color on this page (bg-white/10, text-slate-300, border-white/10, …) is
+  // hardcoded assuming a dark backdrop. A light theme's pageBackground (e.g.
+  // Calma's pale blue) made the whole page unreadable, not just decorative —
+  // confirmed live: a student with Calma active (by date, or by their own
+  // manual theme choice, which persists independently of the date window)
+  // saw every control at near-zero contrast. Same "a themed surface this
+  // page's own styling can't support opts out of it" convention already
+  // used by Curiosidad.jsx/Estructura.jsx for their paper backgrounds.
+  const pageBgClass = 'bg-slate-900';
   const pageBgStyle = parseHeaderGradientStyle(pageBgClass);
 
   const [options, setOptions] = useState(DEFAULT_AVATAR_OPTIONS);
