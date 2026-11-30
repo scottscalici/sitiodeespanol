@@ -7,19 +7,40 @@ import { CardCornerDecoration, CardOverlay } from './CardDecorations';
 import { renderFormattedText } from '../utils/formattedText';
 import { syllabify } from '../utils/syllabify';
 import { buildDictionaryEntries } from '../utils/gramaticaDictionaryEntries';
+import { loadGoogleFont } from '../utils/loadGoogleFont';
 
 const normalizeGrammarId = (raw) => raw.trim().toLowerCase().replace(/\s+/g, '_');
 
-// The card's own label, "gramatica" (no accent) — flagged with a red wavy
-// underline on hover, the same generic mark a spell-checker or a
-// teacher's red pen uses for "something's off here," rather than
-// animating in the specific fix. Transparent at rest so it doesn't read
-// as an actual typo until the card is hovered; pure CSS, no React state.
-const GramaticaLabel = () => (
-  <span className="font-sans text-xs font-black uppercase tracking-widest text-stone-500 underline decoration-wavy decoration-2 decoration-red-600/0 group-hover:decoration-red-600 transition-colors duration-300">
-    gramatica
-  </span>
-);
+// The card's own label: "hoy's gramática" — the kind of literal-English
+// possessive a Spanish learner reaches for by habit, which doesn't exist
+// in Spanish — struck through on hover with the real phrasing ("la
+// gramática de hoy") handwritten in red above it, the same red-pen
+// mechanic a teacher's correction uses.
+const GramaticaLabel = () => {
+  useEffect(() => {
+    loadGoogleFont('Caveat', [600, 700]);
+  }, []);
+
+  return (
+    <span className="relative inline-block">
+      <span
+        aria-hidden="true"
+        className="absolute -top-5 left-0 whitespace-nowrap text-red-600 opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300 pointer-events-none"
+        style={{ fontFamily: "'Caveat', cursive", fontSize: '1.25rem', lineHeight: 1 }}
+      >
+        la gramática de hoy
+      </span>
+      <span className="relative inline-block font-sans text-xs font-bold tracking-wide text-stone-500 transition-colors duration-300 group-hover:text-stone-400">
+        hoy&rsquo;s gramática
+        <span
+          aria-hidden="true"
+          className="absolute left-0 top-1/2 h-[2px] bg-red-600 transition-all duration-500 ease-out w-0 group-hover:w-full"
+          style={{ transform: 'translateY(-50%) rotate(-2deg)' }}
+        />
+      </span>
+    </span>
+  );
+};
 
 // One dictionary-style headword entry — headword (linked to its category's
 // landing note, or the category hub page if no landing note exists yet),
