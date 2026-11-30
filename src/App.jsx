@@ -32,6 +32,7 @@ import VocabPage from './student/VocabPage';
 import VocabIndexPage from './student/VocabIndexPage';
 import GrammarIndexPage from './student/GrammarIndexPage';
 import GrammarCategoryPage from './student/GrammarCategoryPage';
+import GrammarChapterIndexPage from './student/GrammarChapterIndexPage';
 import GrammarPrintView from './student/GrammarPrintView';
 import LecturaPage from './student/LecturaPage'; // 👈 NEW STUDENT READING ROUTE
 import GlosarioIdiomaticoPage from './student/GlosarioIdiomaticoPage';
@@ -116,6 +117,7 @@ import DailyControlPanel from './admin/managers/DailyControlPanel';
 import EvaluacionesSequencer from './admin/sequencers/EvaluacionesSequencer';
 import GramaticaSequencer from './admin/sequencers/GramaticaSequencer';
 import GrammarNotesManager from './admin/managers/GrammarNotesManager';
+import GrammarChapterIndexManager from './admin/managers/GrammarChapterIndexManager';
 import GrammarNotesUploader from './admin/uploaders/GrammarNotesUploader';
 import FormLearningPath from './admin/FormLearningPath/FormLearningPath';
 import VocabSequencer from './admin/sequencers/VocabSequencer';
@@ -252,6 +254,7 @@ function App() {
             <Route path="/gramatica" element={<GrammarIndexPage />} />
             <Route path="/gramatica/imprimir" element={<GrammarPrintView />} />
             <Route path="/gramatica/categoria/:categoryName" element={<GrammarCategoryPage />} />
+            <Route path="/gramatica/capitulo/:course/:chapter" element={<GrammarChapterIndexPage />} />
             <Route path="/gramatica/:noteId" element={<GrammarNoteViewer />} />
             <Route path="/vocabulario" element={<VocabIndexPage />} />
             <Route path="/vocabulario/:bundleId" element={<VocabPage />} />
@@ -679,6 +682,14 @@ function App() {
               element={
                 <AdminRoute user={user} role={role}>
                   <GrammarNotesUploader />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/admin-grammar-chapter-index"
+              element={
+                <AdminRoute user={user} role={role}>
+                  <GrammarChapterIndexManager />
                 </AdminRoute>
               }
             />

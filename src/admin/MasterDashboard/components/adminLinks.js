@@ -51,6 +51,7 @@ export const ADMIN_SECTIONS = [
     links: [
       { to: '/admin-grammar-notes', label: 'Notas de Gramática', emoji: '📚' },
       { to: '/admin-grammar-notes-upload', label: 'Importar Notas', emoji: '📥' },
+      { to: '/admin-grammar-chapter-index', label: 'Índices por Capítulo', emoji: '🗂️' },
       { to: '/admin-secret-portal-practice-cards', label: 'Tarjetas de Práctica', emoji: '✏️' },
       { to: '/admin-practice-cards-upload', label: 'Importar Práctica', emoji: '📥' },
       { to: '/admin-practice-cards-sequencer', label: 'Práctica (Sequencer)', emoji: '🗓️' },

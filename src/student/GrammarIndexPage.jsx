@@ -35,6 +35,7 @@ export default function GrammarIndexPage() {
   const [pages, setPages] = useState([]);
   const [categoryColors, setCategoryColors] = useState({});
   const [sequences, setSequences] = useState({ s2: [], s4: [] });
+  const [chapterIndexes, setChapterIndexes] = useState([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -49,14 +50,16 @@ export default function GrammarIndexPage() {
     const load = async () => {
       setLoading(true);
       try {
-        const [pagesData, colorsDoc, sequencesDoc] = await Promise.all([
+        const [pagesData, colorsDoc, sequencesDoc, indexesData] = await Promise.all([
           getCachedCollection('grammar_pages'),
           getCachedDoc('config', 'grammar_categories'),
           getCachedDoc('config', 'grammar_sequences'),
+          getCachedCollection('grammar_chapter_indexes'),
         ]);
         setPages(pagesData);
         setCategoryColors(colorsDoc || {});
         setSequences({ s2: sequencesDoc?.s2 || [], s4: sequencesDoc?.s4 || [] });
+        setChapterIndexes(indexesData);
       } catch (err) {
         console.error('Error loading grammar index:', err);
       }
@@ -66,6 +69,14 @@ export default function GrammarIndexPage() {
   }, []);
 
   const mySequence = useMemo(() => sequences[course] || [], [sequences, course]);
+
+  const myChapters = useMemo(
+    () =>
+      chapterIndexes
+        .filter((ci) => ci.course === course)
+        .sort((a, b) => Number(a.chapter) - Number(b.chapter)),
+    [chapterIndexes, course]
+  );
 
   useEffect(() => {
     if (!loading && !hasSetDefaultView.current) {
@@ -168,6 +179,24 @@ export default function GrammarIndexPage() {
           placeholder="Buscar una nota específica..."
           className="w-full bg-white border-2 border-slate-200 rounded-xl px-4 py-3 text-sm font-medium outline-none focus:border-indigo-400 mb-6"
         />
+
+        {myChapters.length > 0 && !search.trim() && (
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 mb-6">
+            <p className="text-xs font-black text-slate-400 uppercase tracking-widest mb-3">📖 Por Capítulo</p>
+            <div className="flex flex-wrap gap-2">
+              {myChapters.map((ci) => (
+                <Link
+                  key={ci.id}
+                  to={`/gramatica/capitulo/${course}/${ci.chapter}`}
+                  className="px-4 py-2 rounded-xl text-sm font-black uppercase tracking-wide bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition-colors"
+                >
+                  Cap. {ci.chapter}
+                  {ci.title && <span className="font-medium normal-case tracking-normal"> · {ci.title}</span>}
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
 
         {search.trim() ? (
           searchResults.length === 0 ? (

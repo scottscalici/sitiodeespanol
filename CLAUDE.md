@@ -418,6 +418,7 @@ table stays as a quick index.
 | `sentence_bank` | doc id | grammar/vocab-in-context sentences, tagged for Learning Path distractor pools |
 | `verbs` | bucketed (`items.<verbId>`) | conjugation tables; `tenses.<tense>.<subject>.{target,english}`; informal tú commands often empty (no auto-deriver, see above) |
 | `verbGroups` | doc id | named verb groups (e.g. "ar stem-changers") a Learning Path `verb` segment can assign as a whole via `verbIds` |
+| `grammar_chapter_indexes` | `${course}_cap${chapter}` | curated ordered `noteIds[]` referencing `grammar_pages`, grouped by category on the student chapter page |
 
 ## Firestore data shapes
 
@@ -959,6 +960,20 @@ A lightweight "share a photo" card, distinct from Curiosidades (interactive ques
     { "type": "example", "items": [{ "es": "Yo jugaba fútbol todos los días.", "en": "I used to play soccer every day." }] }
   ]
 }
+```
+
+### `grammar_chapter_indexes`
+**Keyed by:** `${course}_cap${chapter}` (e.g. `s2_cap9`). A curated, ordered subset of `grammar_pages` for one course+chapter — notes are REFERENCED by id, never copied, so editing a note's title/category/blocks is automatically reflected everywhere it's indexed. One note can appear in several chapter indexes and in both courses. Sits alongside the full all-notes index (`GrammarIndexPage.jsx`), never replaces it. Built by `src/admin/managers/GrammarChapterIndexManager.jsx` (route `/admin-grammar-chapter-index`); rendered to students by `src/student/GrammarChapterIndexPage.jsx` (route `/gramatica/capitulo/:course/:chapter`), which groups `noteIds` by their real `grammar_pages.category` (first-appearance order, preserving the admin's chosen note order within each group) — each category header links to that category's landing note (or the plain `GrammarCategoryPage` fallback) exactly like `GrammarIndexPage`'s own category gallery.
+**Required fields:**
+- `course` (string) — `'s2'`|`'s4'` (course/chapter are locked once saved — same convention as a `grammar_pages` note's own id)
+- `chapter` (number)
+- `noteIds` (string[], non-empty) — real `grammar_pages` doc ids, in the order students should see them within each category group
+- `updatedAt` (ISO string)
+**Optional fields:**
+- `title` (string)
+**Example:**
+```json
+{ "course": "s2", "chapter": 9, "title": "El pretérito", "noteIds": ["preterito:regular", "preterito:irregular_uir", "preterito:cambios_ortograficos"], "updatedAt": "2026-09-14T14:20:00.000Z" }
 ```
 
 ### `curiosidades`

@@ -36,6 +36,12 @@ const GrammarNotesManager = () => {
   const [colorsModalOpen, setColorsModalOpen] = useState(false);
   const [sequences, setSequences] = useState({ s2: [], s4: [] });
   const [sequenceModalCourse, setSequenceModalCourse] = useState(null); // null | 's2' | 's4'
+  // Chapter-index usage ("which chapter indexes is this note in") — lazily
+  // fetched once, the first time any row's indicator is opened, rather than
+  // eagerly for every row on page load (grammar_chapter_indexes is a small
+  // collection, but there's no reason to pay for it unless this is used).
+  const [chapterIndexes, setChapterIndexes] = useState(null); // null = not yet fetched
+  const [indexPopoverFor, setIndexPopoverFor] = useState(null); // null | note id
 
   useEffect(() => {
     const fetchConfig = async () => {
@@ -150,6 +156,34 @@ const GrammarNotesManager = () => {
     [items]
   );
 
+  const chapterIndexesByNoteId = useMemo(() => {
+    const map = new Map();
+    (chapterIndexes || []).forEach((ci) => {
+      (ci.noteIds || []).forEach((noteId) => {
+        if (!map.has(noteId)) map.set(noteId, []);
+        map.get(noteId).push(ci);
+      });
+    });
+    return map;
+  }, [chapterIndexes]);
+
+  const toggleIndexPopover = async (noteId) => {
+    if (indexPopoverFor === noteId) {
+      setIndexPopoverFor(null);
+      return;
+    }
+    if (chapterIndexes === null) {
+      try {
+        const snap = await getDocs(collection(db, 'grammar_chapter_indexes'));
+        setChapterIndexes(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      } catch (err) {
+        console.error('Error fetching grammar chapter indexes:', err);
+        setChapterIndexes([]);
+      }
+    }
+    setIndexPopoverFor(noteId);
+  };
+
   const [exportCategory, setExportCategory] = useState('');
   const [exportedJson, setExportedJson] = useState('');
   const [exportCopyStatus, setExportCopyStatus] = useState('');
@@ -230,6 +264,12 @@ const GrammarNotesManager = () => {
             <p className="text-sm font-bold text-slate-400 uppercase tracking-widest mt-1">Gestor de notas de gramática (nuevo sistema de bloques)</p>
           </div>
           <div className="flex items-center gap-3">
+            <Link
+              to="/admin-grammar-chapter-index"
+              className="bg-white hover:bg-slate-50 text-slate-500 border border-slate-200 px-5 py-3 rounded-lg font-black uppercase tracking-widest text-xs transition-colors"
+            >
+              📚 Índices por Capítulo
+            </Link>
             <Link
               to="/admin-grammar-notes-upload"
               className="bg-white hover:bg-slate-50 text-slate-500 border border-slate-200 px-5 py-3 rounded-lg font-black uppercase tracking-widest text-xs transition-colors"
@@ -335,6 +375,7 @@ const GrammarNotesManager = () => {
           <div className="col-span-2">Tema</div>
           <div className="col-span-1 text-center">Tipo</div>
           <div className="col-span-2 text-center">Contenido</div>
+          <div className="col-span-1 text-center">Índices</div>
           <div className="col-span-1 text-center">Borrar</div>
         </div>
 
@@ -415,6 +456,34 @@ const GrammarNotesManager = () => {
                   >
                     📑 {item.subtopics.length}
                   </button>
+                )}
+              </div>
+
+              <div className="col-span-1 text-center relative">
+                <button
+                  type="button"
+                  onClick={() => toggleIndexPopover(item.id)}
+                  disabled={item.isNew}
+                  className="text-[10px] font-black uppercase tracking-widest text-slate-500 hover:text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg px-2 py-1.5 border border-slate-200 transition-colors disabled:opacity-30"
+                  title="¿En qué índices por capítulo está esta nota?"
+                >
+                  📂 {chapterIndexes === null ? '?' : (chapterIndexesByNoteId.get(item.id) || []).length}
+                </button>
+                {indexPopoverFor === item.id && (
+                  <div className="absolute z-20 right-0 top-full mt-1 w-64 bg-white border border-slate-200 rounded-lg shadow-lg p-3 text-left">
+                    {(chapterIndexesByNoteId.get(item.id) || []).length === 0 ? (
+                      <p className="text-xs text-slate-400 italic">No está en ningún índice por capítulo todavía.</p>
+                    ) : (
+                      <ul className="space-y-1">
+                        {(chapterIndexesByNoteId.get(item.id) || []).map((ci) => (
+                          <li key={ci.id} className="text-xs text-slate-600 font-medium">
+                            {ci.course.toUpperCase()} — Capítulo {ci.chapter}
+                            {ci.title && <span className="text-slate-400"> · {ci.title}</span>}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 )}
               </div>
 
