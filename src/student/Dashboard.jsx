@@ -40,6 +40,17 @@ import ReadingCard from '../components/ReadingCard';
 import VocabFlashcard from '../components/VocabFlashcard';
 import { ForgeFlameIcon, ForgeHeatGauge, ForgeStamp } from '../components/ForgeCardDecorations';
 
+// Derives a thumbnail for the Video movie-theatre card's screen when a
+// teacher never filled in `thumbnail_url` — the old TV-icon card could get
+// away with no image at all, but a curtain reveal needs something real
+// behind it. Only ever reads the real `video_url` (never `page_url`,
+// which can point anywhere) — see `vid.raw.video_url` at the call site.
+const getYoutubeThumbnail = (url) => {
+  if (!url) return null;
+  const match = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{6,})/);
+  return match ? `https://img.youtube.com/vi/${match[1]}/hqdefault.jpg` : null;
+};
+
 const PLATFORM_TAREA_INFO = {
   VHL: {
     logo: 'https://raw.githubusercontent.com/scottscalici/imagenes/main/planes/vhl-logo.png',
@@ -364,12 +375,26 @@ const Dashboard = () => {
     setOracionesRevealed(false);
   }
 
+  // Video movie theatre: same reveal-then-commit state machine as the
+  // Oraciones whiteboard, plus which ticket (if any) is currently selected.
+  // Wiped clean on every new día/course the same render-time way.
+  const [videoRevealed, setVideoRevealed] = useState(false);
+  const [activeVideoIndex, setActiveVideoIndex] = useState(0);
+  const [prevVideoDayKey, setPrevVideoDayKey] = useState(oracionesDayKey);
+  if (oracionesDayKey !== prevVideoDayKey) {
+    setPrevVideoDayKey(oracionesDayKey);
+    setVideoRevealed(false);
+    setActiveVideoIndex(0);
+  }
+
   // Tareas sticky note (Caveat, same as Estructura.jsx's red-pen correction
-  // and VocabFlashcard.jsx's handwritten card) and the Oraciones whiteboard
-  // (Permanent Marker, a dry-erase-style face) — both load once on mount.
+  // and VocabFlashcard.jsx's handwritten card), the Oraciones whiteboard
+  // (Permanent Marker, a dry-erase-style face), and the Video movie-theatre
+  // marquee (Oswald, a bold condensed display face) — all load once on mount.
   useEffect(() => {
     loadGoogleFont('Caveat', [600, 700]);
     loadGoogleFont('Permanent Marker', [400]);
+    loadGoogleFont('Oswald', [600, 700]);
   }, []);
 
   // Per-Dominio-tarea progress, to decide which lines on the sticky note get
@@ -917,49 +942,145 @@ const Dashboard = () => {
                 );
               })}
 
-              {/* 📺 VIDEO — TV WIDGET STYLE */}
-              {activeVideos.map((vid) => (
-                <Link
-                  key={vid.id}
-                  to={`/actividad/video/${vid.id}`}
-                  className="group relative block overflow-hidden rounded-2xl bg-gradient-to-br from-red-600 via-rose-800 to-slate-900 p-6 shadow-xl transition-all hover:shadow-2xl hover:-translate-y-1"
-                  style={cardTheme('video').style}
-                >
-                  <CardOverlay overlay={cardTheme('video').overlay} />
-                  <CardCornerDecoration decoration={cardTheme('video').cornerDecoration} />
-                  <div className="absolute -bottom-8 -right-8 w-32 h-32 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+              {/* 📺 VIDEO — MOVIE THEATRE: curtain-reveal screen, merging
+                  every video assigned today onto one card (was previously
+                  one full card per video) with a ticket per extra video.
+                  Same reveal-then-commit state machine as the Oraciones
+                  whiteboard, plus which ticket is currently selected. */}
+              {activeVideos.length > 0 && (() => {
+                const videoEntries = activeVideos.map((vid) => ({
+                  ...vid,
+                  thumb: vid.img || getYoutubeThumbnail(vid.raw?.video_url) || null,
+                }));
+                const active = videoEntries[Math.min(activeVideoIndex, videoEntries.length - 1)];
+                return (
+                  <div
+                    className={`video-theatre relative rounded-2xl p-6 shadow-xl ${videoRevealed ? 'video-theatre--revealed' : ''}`}
+                    style={{ background: 'linear-gradient(180deg, #1c1917 0%, #0c0a09 100%)', ...cardTheme('video').style }}
+                  >
+                    <style>{`
+                      .video-theatre .video-curtain-l, .video-theatre .video-curtain-r {
+                        position: absolute; top: 0; bottom: 0; width: 52%;
+                        background: repeating-linear-gradient(90deg, #7f1d1d 0px, #991b1b 10px, #7f1d1d 20px);
+                        transition: transform 0.6s cubic-bezier(.4,0,.2,1);
+                        z-index: 3;
+                      }
+                      .video-theatre .video-curtain-l { left: 0; border-radius: 0 0 0 14px; box-shadow: inset -12px 0 20px rgba(0,0,0,0.4); }
+                      .video-theatre .video-curtain-r { right: 0; border-radius: 0 0 14px 0; box-shadow: inset 12px 0 20px rgba(0,0,0,0.4); }
+                      .video-theatre--revealed .video-curtain-l { transform: translateX(-96%); }
+                      .video-theatre--revealed .video-curtain-r { transform: translateX(96%); }
+                      .video-theatre .video-bulb { width: 5px; height: 5px; border-radius: 999px; background: #78350f; transition: background 0.2s ease; }
+                      .video-theatre--revealed .video-bulb { animation: videoTwinkle 1s ease-in-out infinite; }
+                      .video-theatre .video-bulb:nth-child(odd) { animation-delay: 0.3s; }
+                      @keyframes videoTwinkle {
+                        0%, 100% { background: #78350f; }
+                        50% { background: #fde047; box-shadow: 0 0 6px 1px #fde047; }
+                      }
+                      .video-ticket { transition: transform 0.2s ease; }
+                      .video-ticket:hover { transform: translateY(-3px); }
+                    `}</style>
 
-                  <div className="flex items-center gap-4">
-                    {/* TV Outline Badge */}
-                    <div className="w-16 h-16 shrink-0 rounded-2xl bg-white/15 backdrop-blur-sm flex items-center justify-center shadow-inner overflow-hidden">
-                      {vid.img || isImageUrl(themeImage('video')) ? (
-                        <img src={vid.img || themeImage('video')} alt={vid.title} className="w-full h-full object-cover" />
-                      ) : themeImage('video') ? (
-                        <span className="text-3xl drop-shadow">{themeImage('video')}</span>
+                    <CardOverlay overlay={cardTheme('video').overlay} />
+                    <CardCornerDecoration decoration={cardTheme('video').cornerDecoration} />
+                    <div className="absolute -top-8 -right-8 w-32 h-32 bg-red-600/10 rounded-full blur-2xl pointer-events-none"></div>
+
+                    <div className="relative flex items-center gap-4 mb-4">
+                      <div className="w-16 h-16 shrink-0 rounded-2xl bg-white/15 backdrop-blur-sm flex items-center justify-center shadow-inner overflow-hidden">
+                        {isImageUrl(themeImage('video')) ? (
+                          <img src={themeImage('video')} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <span className="text-3xl drop-shadow">{themeImage('video') || '📺'}</span>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <span className="block text-xs font-black uppercase tracking-widest text-red-200 mb-1">Día {liveDia}</span>
+                        <h3 className="text-lg font-black text-white uppercase tracking-tighter" style={{ color: cardTheme('video').headingColor }}>Video</h3>
+                      </div>
+                    </div>
+
+                    {/* marquee */}
+                    <div className="relative rounded-t-[10px] px-3.5 pt-2.5 pb-2" style={{ background: '#1e1b1a', border: '1px solid #3f3f3f', borderBottom: 'none' }}>
+                      <div className="flex justify-between mb-1">
+                        <div className="flex gap-1.5">{[0, 1, 2, 3, 4].map((i) => <div key={i} className="video-bulb" />)}</div>
+                        <div className="flex gap-1.5">{[0, 1, 2, 3, 4].map((i) => <div key={i} className="video-bulb" />)}</div>
+                      </div>
+                      <div className="font-bold text-center truncate" style={{ fontFamily: "'Oswald', sans-serif", fontSize: 17, color: '#fde047' }}>
+                        {active.title?.toUpperCase()}
+                      </div>
+                      <div className="flex justify-between mt-1">
+                        <div className="flex gap-1.5">{[0, 1, 2, 3, 4].map((i) => <div key={i} className="video-bulb" />)}</div>
+                        <div className="flex gap-1.5">{[0, 1, 2, 3, 4].map((i) => <div key={i} className="video-bulb" />)}</div>
+                      </div>
+                    </div>
+
+                    {/* stage: curved screen + curtains */}
+                    <Link
+                      to={`/actividad/video/${active.id}`}
+                      aria-label={`Ver ${active.title}`}
+                      className="relative block rounded-b-2xl overflow-hidden"
+                      style={{ height: 180, boxShadow: '0 8px 20px rgba(0,0,0,0.5)' }}
+                      onMouseEnter={() => setVideoRevealed(true)}
+                      onFocus={() => setVideoRevealed(true)}
+                      onClick={(e) => {
+                        if (!videoRevealed) {
+                          e.preventDefault();
+                          setVideoRevealed(true);
+                        }
+                      }}
+                    >
+                      <div className="absolute inset-0" style={{ background: '#09090b' }} />
+                      {active.thumb ? (
+                        <img src={active.thumb} alt="" className="absolute inset-0 w-full h-full object-cover" />
                       ) : (
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="w-8 h-8 text-white drop-shadow">
-                          <rect x="3" y="7" width="18" height="13" rx="2" />
-                          <path d="M8 7l4-4 4 4" />
-                        </svg>
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="w-10 h-10 text-white/40">
+                            <rect x="3" y="7" width="18" height="13" rx="2" />
+                            <path d="M8 7l4-4 4 4" />
+                          </svg>
+                        </div>
                       )}
-                    </div>
+                      <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.55) 100%)', zIndex: 2 }} />
+                      <div className="video-curtain-l" />
+                      <div className="video-curtain-r" />
+                    </Link>
 
-                    <div className="min-w-0 flex-1">
-                      <span className="block text-xs font-black uppercase tracking-widest text-red-100 mb-1">Video · Día {liveDia}</span>
-                      <h3 className="text-2xl font-black text-white leading-tight tracking-tight truncate" style={{ color: cardTheme('video').headingColor }}>{vid.title}</h3>
-                      {vid.subtitle && (
-                        <p className="text-red-50/90 text-sm font-medium mt-1 line-clamp-2" style={{ color: cardTheme('video').textColor }}>{vid.subtitle}</p>
-                      )}
-                    </div>
+                    {/* ticket pile — only when more than one video merged today */}
+                    {videoEntries.length > 1 && (
+                      <div className="relative flex flex-col gap-1.5 mt-2.5">
+                        {videoEntries.map((v, idx) => (
+                          <Link
+                            key={v.id}
+                            to={`/actividad/video/${v.id}`}
+                            className="video-ticket relative flex items-center gap-2 rounded px-2.5 py-1.5"
+                            style={{
+                              background: 'linear-gradient(90deg, #fde68a, #fbbf24)',
+                              boxShadow: '0 3px 6px rgba(0,0,0,0.4)',
+                              transform: `rotate(${idx % 2 === 0 ? -0.8 : 0.6}deg)`,
+                            }}
+                            onMouseEnter={() => { setActiveVideoIndex(idx); setVideoRevealed(true); }}
+                            onFocus={() => { setActiveVideoIndex(idx); setVideoRevealed(true); }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (!(activeVideoIndex === idx && videoRevealed)) {
+                                e.preventDefault();
+                                setActiveVideoIndex(idx);
+                                setVideoRevealed(true);
+                              }
+                            }}
+                          >
+                            <span style={{ fontFamily: "'Oswald', sans-serif", fontSize: 8, fontWeight: 700, letterSpacing: '0.08em', color: '#78350f', flexShrink: 0, borderLeft: '2px dashed rgba(120,53,15,0.5)', paddingLeft: 6 }}>
+                              ADMITE<br />UNO
+                            </span>
+                            <span className="truncate" style={{ fontFamily: "'Oswald', sans-serif", fontSize: 13, fontWeight: 600, color: '#451a03' }}>
+                              {v.title}
+                            </span>
+                          </Link>
+                        ))}
+                      </div>
+                    )}
                   </div>
-  
-                  <div className="mt-5 flex justify-end">
-                    <span className="bg-white/15 group-hover:bg-white text-white group-hover:text-red-700 font-black text-sm px-6 py-2.5 rounded-lg text-center uppercase tracking-wider transition-colors shadow-sm inline-flex items-center gap-2">
-                      Ver Video <span>→</span>
-                    </span>
-                  </div>
-                </Link>
-              ))}
+                );
+              })()}
   
               {/* 📄 LECTURAS (DYNAMIC READING CARDS) */}
               {activeLecturas.map(lecturaId => (

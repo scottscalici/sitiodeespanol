@@ -80,6 +80,38 @@ stable across unrelated re-renders.
 
 ## Shared systems
 
+- **Dashboard daily-plan card redesigns — Tareas sticky note, Oraciones
+  whiteboard, Video movie theatre** (`src/student/Dashboard.jsx`): all
+  three replaced a plainer themed-gradient card with a novelty physical
+  object, built in that order as one project and all hooked into the
+  theme system the same way the cards they replaced were (`cardTheme('tareas'
+  |'oraciones'|'video')`/`themeImage(...)`, unchanged keys — only the
+  content inside each themed card frame changed). Two reusable patterns
+  worth knowing about before building a fourth card like this:
+  - **The "reveal, then a separate commit" state machine** (Oraciones,
+    Video): a card whose real content is hidden behind a hover-triggered
+    animation (chalk wipe, curtain-open) can't just be a single `<Link>`,
+    because touch devices have no hover — tapping a link just navigates
+    immediately, skipping the reveal entirely. Both cards instead track
+    revealed-state in React (not CSS `:hover`), with an `onMouseEnter`/
+    `onFocus` that sets it true and an `onClick` that checks it:
+    not-yet-revealed → `e.preventDefault()` + reveal only; already
+    revealed → let the click/`Link` navigate normally. A mouse's hover
+    fires before any click lands, so a mouse user's first click still
+    opens it immediately — touch has no hover, so its first tap only
+    reveals and a second tap commits. The Video card layers a second
+    dimension on top (which of several videos is "active"), but the same
+    revealed-then-commit shape still gates the final navigation.
+  - **Merging multiple same-day items onto one card** (Oraciones,
+    Video): previously undocumented territory in this codebase — every
+    other multi-item Dashboard case either rendered N full separate
+    cards (Video, before this redesign) or silently kept only the first
+    match (Oraciones's `sentenceSetTitle`, before this redesign — a real,
+    if minor, pre-existing bug this project fixed in passing). The
+    established shape now: gather every match into an array, render one
+    shared "default" view plus a per-item list of small secondary links
+    (ticket pile / merged titles) that each independently re-point the
+    shared view and link to their own item.
 - **Question-type engine** (`src/shared/questionTypes/`): a pluggable
   catalog — `matching`, `imageSelect`, `dropdownCloze`, `wordBankCloze`,
   `lineBankCloze`, `textCloze`, `multipleChoice`, `write`, `listen`,
@@ -657,6 +689,7 @@ Bulk-import format (Sentence Manager's paste box) is pipe-delimited, NOT this JS
   "updatedAt": "2026-09-14T13:35:00.000Z"
 }
 ```
+`SampleSentencesPage.jsx` (route `/practica/oraciones/:courseId/:targetDia`) pools every doc matching that course+día into one flat line list, using the first match's `title` — unless an optional `?set=<doc id>` query param is present, in which case it narrows to just that one doc (added for the Dashboard's Oraciones whiteboard card, below, so a specific merged set's own title can link to just itself; omitting the param keeps the original pool-everything behavior for any older link).
 
 ---
 
@@ -1079,6 +1112,7 @@ A lightweight "share a photo" card, distinct from Curiosidades (interactive ques
 ```json
 { "title": "Short: El subjuntivo en 60 segundos", "dia": "", "tags": ["subjuntivo"], "video_url": "https://youtube.com/shorts/...", "thumbnail_url": "", "page_url": "", "is_short": true, "description": "", "internal_notes": "" }
 ```
+Leaving `thumbnail_url` blank is fine — the Dashboard's Video movie-theatre card (below) auto-derives a YouTube thumbnail from `video_url` (`https://img.youtube.com/vi/<id>/hqdefault.jpg`) when there's no uploaded one, reading `video_url` specifically via `vid.raw.video_url` (never the normalized `vid.url`, which can be `page_url` instead and point anywhere). A non-YouTube `video_url` with no `thumbnail_url` just falls back to the old generic TV-icon placeholder.
 
 ### `audio_clips`
 **Keyed by:** admin-chosen id via `AudioManager.jsx`'s grid (`writeBatch`/`batch.set(ref, data, {merge:true})` per row — same pattern as `videos`, new collection added alongside it as a sibling day-sequencer, not a rewrite of any existing tool).
