@@ -78,7 +78,7 @@ const Curiosidad = ({ curiosidades = [], userData }) => {
                     className="inline-flex items-center gap-2 text-white font-black uppercase tracking-widest text-xs px-6 py-3 rounded-xl shadow-sm transition-transform hover:-translate-y-0.5"
                     style={{ backgroundColor: bannerColor }}
                   >
-                    🎮 Jugar
+                    🧠 Ponte a prueba
                   </Link>
                 </div>
               )}
