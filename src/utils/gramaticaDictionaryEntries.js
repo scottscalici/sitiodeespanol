@@ -82,8 +82,8 @@ export function buildDictionaryEntries(lesson, pagesById) {
   };
 
   const senses = [
-    ...splitLines(lesson.introText).map((line) => ({ type: 'introd.', ...parseLine(line, primaryCategory) })),
-    ...splitLines(lesson.repasoText).map((line) => ({ type: 'rep.', ...parseLine(line, primaryCategory) })),
+    ...splitLines(lesson.introText).map((line) => ({ type: 'Introducir', ...parseLine(line, primaryCategory) })),
+    ...splitLines(lesson.repasoText).map((line) => ({ type: 'Repasar', ...parseLine(line, primaryCategory) })),
   ].map((s) => ({ ...s, category: canonicalize(s.category) }));
 
   if (senses.length === 0) return null;
