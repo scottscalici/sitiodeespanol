@@ -5,6 +5,7 @@ import { fetchUnitProgressMeta, getUnitSummary, getAssignedDominioTasks, compute
 import { getPathCardTheme } from '../utils/pathThemes';
 import { useActiveTheme } from '../context/ThemeContext';
 import { resolveCardTheme } from '../utils/resolveCardTheme';
+import { resolveOverrideMain } from '../utils/resolveOverrideColor';
 import { CardCornerDecoration, CardOverlay } from './CardDecorations';
 
 // One assigned Dominio unit, oldest at the top — a student can have more than
@@ -35,7 +36,7 @@ const LearningPathTile = ({ liveDia, course, courseTasks = [], fechaByDia = {}, 
   // The per-unit color rotation (cardTheme below) exists to tell multiple
   // simultaneously-assigned units apart — a seasonal theme only takes over
   // when there's exactly one active unit, so it never fights that purpose.
-  const themeColor = assignedTasks.length === 1 ? theme?.styles?.cardOverrides?.learningPath : null;
+  const themeColor = assignedTasks.length === 1 ? resolveOverrideMain(theme?.styles?.cardOverrides?.learningPath) : null;
   // Decoration/overlay are a card-type-level flourish, not a unit-identity
   // color, so unlike themeColor above they aren't gated on exactly one
   // assigned unit — named `themedDecor` (not `cardTheme`) since that name is

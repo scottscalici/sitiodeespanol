@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useActiveTheme } from '../context/ThemeContext';
 import { resolveCardTheme } from '../utils/resolveCardTheme';
+import { resolveOverrideMain } from '../utils/resolveOverrideColor';
 import { CardCornerDecoration, CardOverlay } from './CardDecorations';
 
 // Always-visible entry point to the ungated practice pool — unlike
@@ -12,7 +13,7 @@ import { CardCornerDecoration, CardOverlay } from './CardDecorations';
 // their profile course on its own.
 const PracticeHubTile = ({ course }) => {
   const { theme } = useActiveTheme() || {};
-  const themeColor = theme?.styles?.cardOverrides?.practica;
+  const themeColor = resolveOverrideMain(theme?.styles?.cardOverrides?.practica);
   // This tile is always a dark surface with a gradient-text heading and a
   // solid CTA bar, not resolveCardTheme's gradient-fill background, so only
   // its decoration/overlay layers are used here — the existing themeColor-

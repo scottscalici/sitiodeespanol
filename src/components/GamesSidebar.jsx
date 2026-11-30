@@ -2,11 +2,12 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useActiveTheme } from '../context/ThemeContext';
 import { resolveCardTheme } from '../utils/resolveCardTheme';
+import { resolveOverrideMain } from '../utils/resolveOverrideColor';
 import { CardCornerDecoration, CardOverlay } from './CardDecorations';
 
 const GamesSidebar = () => {
   const { theme } = useActiveTheme() || {};
-  const themeColor = theme?.styles?.cardOverrides?.recreo;
+  const themeColor = resolveOverrideMain(theme?.styles?.cardOverrides?.recreo);
   // Dark surface with a gradient-text heading, not resolveCardTheme's
   // gradient-fill background — only its decoration/overlay layers are used
   // here, same as the other dark tile cards.

@@ -17,6 +17,7 @@ import { useActiveTheme } from '../context/ThemeContext';
 import { parseHeaderGradientStyle } from '../utils/parseHeaderGradient';
 import { getTextEffectStyle } from '../utils/textEffects';
 import { darkenHex } from '../utils/color';
+import { resolveOverrideMain } from '../utils/resolveOverrideColor';
 
 const Header = ({
   liveDia,
@@ -36,7 +37,7 @@ const Header = ({
   const headerGradientStyle = parseHeaderGradientStyle(headerGradientClass);
   const headingFont = theme?.styles?.fontHeading;
   const titleEffectStyle = getTextEffectStyle(theme, 'headerTitle');
-  const faqColor = theme?.styles?.cardOverrides?.faq;
+  const faqColor = resolveOverrideMain(theme?.styles?.cardOverrides?.faq);
   const faqBorderColor = faqColor ? darkenHex(faqColor, 0.35) : null;
   // Built by hand (not a --tw-ring-color/--tw-shadow-color override) so the
   // ring and the shadow-lg glow land in one single inline boxShadow — mixing

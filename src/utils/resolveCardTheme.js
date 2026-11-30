@@ -1,4 +1,5 @@
 import { getThemedCardStyle } from './getThemedCardStyle';
+import { resolveOverrideMain, resolveOverrideAccent } from './resolveOverrideColor';
 
 // Deterministic, so the same card key always lands on the same rotation
 // slot across reloads instead of jumping around — picking a "random" style
@@ -37,8 +38,18 @@ export const resolveCardTheme = (theme, cardKey) => {
   const rotatedName = !assignedName && rotation?.length ? rotation[simpleHash(cardKey) % rotation.length] : null;
   const cardStyle = styles.cardStyles?.[assignedName || rotatedName] || null;
 
-  const backgroundColor = cardStyle?.background || styles.cardOverrides?.[cardKey];
-  const backgroundStyle = getThemedCardStyle(backgroundColor, styles.accent, styles.textures?.[cardKey]);
+  // cardOverrides[cardKey] is either the original plain hex string (every
+  // existing theme still uses this) or, since the main+accent+intensity
+  // redesign, an object {main, accent, intensity?} — resolveOverrideMain/
+  // Accent read both without needing to migrate any existing theme doc. A
+  // per-card accent wins over the theme's single global styles.accent; a
+  // per-card intensity (settable only via JSON import today — FormTemas
+  // only exposes the theme-wide one) wins over styles.cardGradientIntensity.
+  const override = styles.cardOverrides?.[cardKey];
+  const backgroundColor = cardStyle?.background || resolveOverrideMain(override);
+  const accentColor = resolveOverrideAccent(override) || styles.accent;
+  const intensity = override?.intensity ?? styles.cardGradientIntensity;
+  const backgroundStyle = getThemedCardStyle(backgroundColor, accentColor, styles.textures?.[cardKey], intensity);
 
   const borderColor = cardStyle?.border || styles.cardBorderDefault?.color;
   const borderDefault = styles.cardBorderDefault;

@@ -5,6 +5,7 @@ import { db } from '../firebase';
 import { getCachedCollection } from '../utils/firestoreCache';
 import { useActiveTheme } from '../context/ThemeContext';
 import { resolveCardTheme } from '../utils/resolveCardTheme';
+import { resolveOverrideMain } from '../utils/resolveOverrideColor';
 import { CardCornerDecoration, CardOverlay } from '../components/CardDecorations';
 import { BLOCK_TYPES } from '../shared/noteBlocks';
 import RolodexStrip from './RolodexStrip';
@@ -98,7 +99,7 @@ export default function GrammarNoteViewer() {
   }, [noteData?.htmlContent]);
 
   const existingIds = useMemo(() => new Set(allPages.map((p) => p.id)), [allPages]);
-  const accentColor = theme?.styles?.cardOverrides?.notaGramatica;
+  const accentColor = resolveOverrideMain(theme?.styles?.cardOverrides?.notaGramatica);
   // The content card is a plain white surface with just a colored top-border
   // accent, not resolveCardTheme's solid gradient fill, so only its
   // decoration/overlay layers are used here — the border keeps using the

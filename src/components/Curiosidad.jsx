@@ -4,6 +4,7 @@ import { useActiveTheme } from '../context/ThemeContext';
 import { resolveCardTheme } from '../utils/resolveCardTheme';
 import { CardCornerDecoration, CardOverlay } from './CardDecorations';
 import { tornEdgeClipPath } from '../utils/tornPaperEdge';
+import { resolveOverrideMain, resolveOverrideAccent } from '../utils/resolveOverrideColor';
 
 // Easy to flip: 'bottom' (torn along the bottom edge only, the rest of the
 // card stays a clean rectangle) or 'all' (torn the whole way around, like
@@ -12,14 +13,19 @@ const TORN_EDGE_SIDES = 'bottom';
 
 const Curiosidad = ({ curiosidades = [], userData }) => {
   const { theme } = useActiveTheme() || {};
-  const themeColor = theme?.styles?.cardOverrides?.curiosidad;
+  // cardOverrides.curiosidad may be a plain hex string (legacy) or a
+  // {main, accent} object (since the main+accent+intensity redesign) — see
+  // resolveOverrideColor.js.
+  const curiosidadOverride = theme?.styles?.cardOverrides?.curiosidad;
+  const themeColor = resolveOverrideMain(curiosidadOverride);
+  const themeAccent = resolveOverrideAccent(curiosidadOverride);
   // This card has always been a light paper-colored surface rather than
   // the solid gradient fill resolveCardTheme's `style` builds for other
   // cards — only its decoration/overlay layers are used here, same as
   // before this redesign. The banner strip below is the new, more visible
   // place a theme's color actually shows.
   const cardTheme = resolveCardTheme(theme, 'curiosidad');
-  const bannerColor = theme?.styles?.accent || themeColor || '#0284c7';
+  const bannerColor = themeAccent || theme?.styles?.accent || themeColor || '#0284c7';
   const clipPath = tornEdgeClipPath(TORN_EDGE_SIDES);
 
   if (!curiosidades || curiosidades.length === 0) return null;

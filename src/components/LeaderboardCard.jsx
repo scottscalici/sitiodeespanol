@@ -6,6 +6,7 @@ import { getCachedQuery } from '../utils/firestoreCache';
 import { getWeekKey, getMonthKey } from '../utils/pointsHelper';
 import { useActiveTheme } from '../context/ThemeContext';
 import { resolveCardTheme } from '../utils/resolveCardTheme';
+import { resolveOverrideMain } from '../utils/resolveOverrideColor';
 import { CardCornerDecoration, CardOverlay } from './CardDecorations';
 import StudentAvatar from './StudentAvatar';
 
@@ -20,7 +21,7 @@ const MEDALS = ['🥇', '🥈', '🥉'];
 const LeaderboardCard = ({ course }) => {
   const { currentUser } = useAuth();
   const { theme } = useActiveTheme() || {};
-  const themeColor = theme?.styles?.cardOverrides?.leaderboard;
+  const themeColor = resolveOverrideMain(theme?.styles?.cardOverrides?.leaderboard);
   // Dark surface with a gradient-text heading, not resolveCardTheme's
   // gradient-fill background — only its decoration/overlay layers are used
   // here, same as the other dark tile cards.

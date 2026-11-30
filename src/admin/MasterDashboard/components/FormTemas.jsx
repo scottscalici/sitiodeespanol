@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import ImageUploadField from '../../shared/ImageUploadField';
 import { parseHeaderGradientStyle } from '../../../utils/parseHeaderGradient';
+import { resolveOverrideMain, resolveOverrideAccent } from '../../../utils/resolveOverrideColor';
 
 // Fields an imported styles JSON blob is allowed to touch — deliberately
 // excludes every image-URL field (imageOverrides, textures, hero.img, mascot
@@ -8,7 +9,7 @@ import { parseHeaderGradientStyle } from '../../../utils/parseHeaderGradient';
 // can't invent a real, hosted image, so letting it write those fields would
 // either silently no-op or (worse) save a broken URL.
 const IMPORTABLE_STYLE_KEYS = [
-  'header', 'accent', 'fontHeading', 'fontMono', 'archedCards', 'bgTexture', 'cardOverrides',
+  'header', 'accent', 'cardGradientIntensity', 'fontHeading', 'fontMono', 'archedCards', 'bgTexture', 'cardOverrides',
   'pageBackground', 'accentShades', 'fonts', 'fontList', 'textEffects', 'animatedLayer',
   'cardStyles', 'cardStyleAssignments', 'cardStyleRotation', 'cardBorderDefault',
   // cornerDecorations/cardOverlays carry real asset URLs (or a plain emoji,
@@ -107,9 +108,36 @@ export default function FormTemas({ actividad, setActividad }) {
     setActividad((prev) => ({ ...prev, styles: { ...(prev.styles || {}), ...patch } }));
   };
 
-  const handleColorChange = (key, value) => {
-    updateStyles({ cardOverrides: { ...(styles.cardOverrides || {}), [key]: value } });
+  // A card's override is either the original plain hex string (every
+  // existing theme still has these) or, since the main+accent+intensity
+  // redesign, an object {main, accent, intensity?} — both read/written here
+  // via the shared resolveOverrideColor helpers so no theme doc needs
+  // migrating. Editing main on a legacy string override upgrades it to an
+  // object (dropping nothing — a legacy value never had an accent anyway);
+  // editing it back down to no-accent isn't necessary, since an absent
+  // `accent` key already means "inherit the theme's global accent."
+  const handleMainColorChange = (key, value) => {
+    const current = styles.cardOverrides?.[key];
+    const accent = resolveOverrideAccent(current);
+    const next = accent ? { main: value, accent } : value;
+    updateStyles({ cardOverrides: { ...(styles.cardOverrides || {}), [key]: next } });
   };
+
+  const handleAccentColorChange = (key, value) => {
+    const current = styles.cardOverrides?.[key];
+    const main = resolveOverrideMain(current) || styles.accent || '#6366f1';
+    updateStyles({ cardOverrides: { ...(styles.cardOverrides || {}), [key]: { main, accent: value } } });
+  };
+
+  // Clears just the per-card accent, falling back to the theme's single
+  // global accent again — not the same as unchecking the card entirely.
+  const clearAccentOverride = (key) => {
+    const current = styles.cardOverrides?.[key];
+    const main = resolveOverrideMain(current);
+    updateStyles({ cardOverrides: { ...(styles.cardOverrides || {}), [key]: main } });
+  };
+
+  const handleGradientIntensityChange = (value) => updateStyles({ cardGradientIntensity: Number(value) });
 
   const handleTextureChange = (key, value) => {
     const next = { ...(styles.textures || {}) };
@@ -134,7 +162,7 @@ export default function FormTemas({ actividad, setActividad }) {
   // look instead of quietly saving a color nobody chose.
   const toggleCardOverride = (key, enabled) => {
     const next = { ...(styles.cardOverrides || {}) };
-    if (enabled) next[key] = next[key] || styles.accent || '#6366f1';
+    if (enabled) next[key] = next[key] || (styles.accent || '#6366f1');
     else delete next[key];
     updateStyles({ cardOverrides: next });
   };
@@ -459,6 +487,31 @@ export default function FormTemas({ actividad, setActividad }) {
             </div>
           </div>
 
+          {/* How far each card's accent "glow" creeps in from its corner —
+              one setting for the whole theme, not per card (every card's
+              own main/accent colors are set below). Main always dominates
+              the card regardless of this value; it only controls the
+              glow's own reach, from a tight corner highlight to a wider
+              wash — never a 50/50 split. */}
+          <div className="flex flex-col">
+            <label className="text-sm font-semibold mb-1">
+              Intensidad del Brillo de Acento ({(styles?.cardGradientIntensity ?? 0.4).toFixed(2)})
+            </label>
+            <div className="flex items-center gap-3">
+              <span className="text-xs text-gray-400">Sutil</span>
+              <input
+                type="range"
+                min="0"
+                max="1"
+                step="0.05"
+                value={styles?.cardGradientIntensity ?? 0.4}
+                onChange={(e) => handleGradientIntensityChange(e.target.value)}
+                className="flex-1"
+              />
+              <span className="text-xs text-gray-400">Audaz</span>
+            </div>
+          </div>
+
           {/* Fuente Mono + Tarjetas en Arco — a smaller, more surgical pair
               of theme knobs than the ones above: a second font slot for
               small all-caps labels (card badges, stat tags) instead of
@@ -669,22 +722,56 @@ export default function FormTemas({ actividad, setActividad }) {
 
           {/* Card Colors + Textures */}
           <h3 className="font-bold mt-2 border-b pb-1">Colores por Tarjeta</h3>
+          <p className="text-xs text-gray-500 -mt-2">
+            Principal es el color base de la tarjeta (~80%). Acento es opcional — sin él, la tarjeta usa el Color de
+            Acento general de arriba; con él, solo esta tarjeta tiene su propio brillo de acento.
+          </p>
           <div className="flex flex-col gap-2">
             {CARD_KEYS.map(({ key, label, texture }) => {
               const enabled = key in overrides;
+              const override = overrides[key];
+              const mainValue = resolveOverrideMain(override) || styles.accent || '#ffffff';
+              const accentValue = resolveOverrideAccent(override);
+              const hasOwnAccent = !!accentValue;
               return (
-                <div key={key} className="flex items-center gap-3 bg-gray-50 p-2 rounded border">
-                  <label className="flex items-center gap-2 text-sm flex-1">
+                <div key={key} className="flex items-center gap-3 bg-gray-50 p-2 rounded border flex-wrap">
+                  <label className="flex items-center gap-2 text-sm flex-1 min-w-[12rem]">
                     <input type="checkbox" checked={enabled} onChange={(e) => toggleCardOverride(key, e.target.checked)} />
                     {label}
                   </label>
-                  <input
-                    type="color"
-                    value={overrides[key] || styles.accent || '#ffffff'}
-                    disabled={!enabled}
-                    onChange={(e) => handleColorChange(key, e.target.value)}
-                    className="w-8 h-8 cursor-pointer rounded border-0 p-0 bg-transparent disabled:opacity-30"
-                  />
+                  <div className="flex flex-col items-center">
+                    <span className="text-[9px] uppercase tracking-wide text-gray-400">Principal</span>
+                    <input
+                      type="color"
+                      value={mainValue}
+                      disabled={!enabled}
+                      onChange={(e) => handleMainColorChange(key, e.target.value)}
+                      className="w-8 h-8 cursor-pointer rounded border-0 p-0 bg-transparent disabled:opacity-30"
+                    />
+                  </div>
+                  <div className="flex flex-col items-center">
+                    <span className="text-[9px] uppercase tracking-wide text-gray-400">Acento</span>
+                    <div className="flex items-center gap-1">
+                      <input
+                        type="color"
+                        value={accentValue || styles.accent || '#6366f1'}
+                        disabled={!enabled}
+                        onChange={(e) => handleAccentColorChange(key, e.target.value)}
+                        className="w-8 h-8 cursor-pointer rounded border-0 p-0 bg-transparent disabled:opacity-30"
+                        title={hasOwnAccent ? 'Acento propio de esta tarjeta' : 'Usando el Color de Acento general'}
+                      />
+                      {enabled && hasOwnAccent && (
+                        <button
+                          type="button"
+                          onClick={() => clearAccentOverride(key)}
+                          title="Quitar acento propio (usar el general)"
+                          className="text-gray-400 hover:text-gray-700 text-xs px-1"
+                        >
+                          ✕
+                        </button>
+                      )}
+                    </div>
+                  </div>
                   {texture && (
                     <div className={`w-48 ${!enabled ? 'opacity-30 pointer-events-none' : ''}`}>
                       <ImageUploadField

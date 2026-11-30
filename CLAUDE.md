@@ -1285,7 +1285,10 @@ Drives the chest reward system (`src/utils/chests.js`, `src/student/MisCofresPag
 **Required fields:** `name` (string), `styles.header` (string — a Tailwind gradient class string, or a raw CSS value parsed by `parseHeaderGradientStyle`)
 **Optional fields:**
 - `start` / `end` (`"MM-DD"` strings) — the theme's active date window within the school year
-- `styles.accent` (hex color), `styles.fontHeading` (string), `styles.cardOverrides` (object, per-activity-type hex color map), `styles.textures`, `styles.imageOverrides`, `styles.accentShades`, `styles.fonts`, `styles.textEffects.{presets,assignments}`, `styles.pageBackgroundImage`
+- `styles.accent` (hex color) — the theme's single global accent, used as the gradient-glow color for any themed card with no accent of its own
+- `styles.cardGradientIntensity` (number, 0-1, default 0.4 when absent) — one setting for the WHOLE theme (not per card): how far each themed card's corner accent-glow creeps in, from a tight highlight (near 0) to a wide wash (near 1). Main always dominates the card (~80%+) regardless of this value — it's a radial `circle at 100% 0%` gradient, never the old even 2-stop diagonal
+- `styles.cardOverrides` (object, per-card-key) — each entry is EITHER the original plain hex string (every theme built before this field existed still uses this shape — treated as `{main: thatColor}`, no accent of its own, falls back to the theme's global `styles.accent`), OR an object `{ main: hex, accent?: hex, intensity?: number }` since the main+accent+intensity redesign (`accent`/`intensity` are both optional — omitting `accent` inherits `styles.accent`; `intensity` here overrides `styles.cardGradientIntensity` for this one card only, settable via JSON import, no dedicated per-card UI). Read via `src/utils/resolveOverrideColor.js`'s `resolveOverrideMain`/`resolveOverrideAccent` everywhere a card needs just one flat color (the several "dark tile" cards — Learning Path, Practice Hub, Leaderboard, Hall of Fame, Recreo — and Destacado's own bespoke region-color system all only ever want `main`, never the gradient)
+- `styles.fontHeading` (string), `styles.textures`, `styles.imageOverrides`, `styles.accentShades`, `styles.fonts`, `styles.textEffects.{presets,assignments}`, `styles.pageBackgroundImage`
 - `styles.animatedLayer.particles` (array, JSON-paste-box only) — each `{ char?, url?, color?, direction: 'down'|'up'|'left'|'right', speed: number, fixedSpeed?: bool, count: number, sizeRange: [number, number] }` (`url` wins over `char` if both set)
 - `effectConfig` (object) — single-species fallback particle config, same per-species shape as above, editable via plain admin controls
 **Example:**
@@ -1297,7 +1300,8 @@ Drives the chest reward system (`src/utils/chests.js`, `src/student/MisCofresPag
     "header": "bg-gradient-to-r from-orange-800 to-amber-600",
     "fontHeading": "Inter",
     "accent": "#c2410c",
-    "cardOverrides": { "evaluacion": "#c2410c", "calentamiento": "#dc2626" }
+    "cardGradientIntensity": 0.5,
+    "cardOverrides": { "evaluacion": "#c2410c", "calentamiento": { "main": "#7f1d1d", "accent": "#dc2626" } }
   },
   "effectConfig": { "char": "🍂", "color": "#d97706", "direction": "down", "speed": 1, "count": 40, "sizeRange": [12, 27] }
 }

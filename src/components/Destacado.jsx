@@ -1,6 +1,7 @@
 import React from 'react';
 import { useActiveTheme } from '../context/ThemeContext';
 import { resolveCardTheme } from '../utils/resolveCardTheme';
+import { resolveOverrideMain } from '../utils/resolveOverrideColor';
 import { CardCornerDecoration, CardOverlay } from './CardDecorations';
 
 // Standard relative-luminance formula for sRGB — cheap enough to run per
@@ -17,7 +18,10 @@ const getContrastTextClass = (hex) => {
 
 const Destacado = ({ destacado = [] }) => {
   const { theme } = useActiveTheme() || {};
-  const themeOverride = theme?.styles?.cardOverrides?.destacado;
+  // cardOverrides.destacado may be a plain hex string (legacy) or a
+  // {main, accent} object (since the main+accent+intensity redesign) —
+  // this card only ever wants one flat pill color, so only `main` applies.
+  const themeOverride = resolveOverrideMain(theme?.styles?.cardOverrides?.destacado);
   // Only the decoration/overlay layers come from the generic resolver here —
   // Destacado's background/border/text colors are its own bespoke
   // region-or-theme-color system above, not the flat-color convention
