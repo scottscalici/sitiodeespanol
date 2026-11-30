@@ -38,5 +38,16 @@ export const ROOM_GRID_STYLE = {
 
 export const chartIdFor = (course, section) => `${course}_${section}`;
 
+// A second, independent doc per course+section for "the chart Scott is
+// currently building for next month" — kept entirely separate from the live
+// chart so granting a student a seat pick never collides with however full
+// the CURRENT chart already is. A student picking a seat is reserving a
+// spot in whatever comes next, not moving within the room as it exists
+// today. One draft at a time per section (matches how there's only ever one
+// live chart per section) — publishing it (see SeatingChartManager.jsx's
+// publishDraft) overwrites the live chart with the draft's assignments and
+// deletes the draft, so the next build starts empty again.
+export const draftChartIdFor = (course, section) => `${course}_${section}_draft`;
+
 // Builds a safe default chart shape when no doc exists yet in Firestore.
 export const emptyAssignments = () => Object.fromEntries(ROOM_PODS.map((p) => [p.id, []]));

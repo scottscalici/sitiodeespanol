@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { doc, setDoc, updateDoc, onSnapshot } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, deleteField, onSnapshot } from 'firebase/firestore';
 import { db } from '../../firebase';
 import { getCachedCollection, invalidateCollectionCache, invalidateDocCache } from '../../utils/firestoreCache';
 import RoomChrome from '../../components/RoomChrome';
-import { ROOM_PODS, FRONT_POD_IDS, ROOM_GRID_STYLE, chartIdFor, emptyAssignments, podById } from '../../utils/seatingLayout';
+import { ROOM_PODS, FRONT_POD_IDS, ROOM_GRID_STYLE, chartIdFor, draftChartIdFor, emptyAssignments, podById } from '../../utils/seatingLayout';
 import { getDisplayName as displayName } from '../../utils/studentDisplay';
 
 export default function SeatingChartManager() {
@@ -17,6 +17,15 @@ export default function SeatingChartManager() {
   const [editingNoteFor, setEditingNoteFor] = useState(null);
   const [addingToPod, setAddingToPod] = useState(null);
   const [editingNameFor, setEditingNameFor] = useState(null);
+  // 'live' = the chart as it exists in the room today. 'draft' = a second,
+  // independent doc for whatever Scott is building next (e.g. next month's
+  // chart) — kept entirely separate so a seat-pick grant never collides with
+  // however full the live chart already is. See seatingLayout.js's
+  // draftChartIdFor for why this needed its own doc rather than a field on
+  // the same one.
+  const [mode, setMode] = useState('live');
+  const [chartDocExists, setChartDocExists] = useState(false);
+  const [publishing, setPublishing] = useState(false);
 
   useEffect(() => {
     const load = async () => {
@@ -50,16 +59,24 @@ export default function SeatingChartManager() {
   // setState-in-effect sync — the user's own pick (once made) always wins.
   const selectedPair = selectedPairOverride || coursePairs[0] || null;
 
-  const chartId = selectedPair ? chartIdFor(selectedPair.course, selectedPair.section) : null;
+  const liveChartId = selectedPair ? chartIdFor(selectedPair.course, selectedPair.section) : null;
+  const draftChartId = selectedPair ? draftChartIdFor(selectedPair.course, selectedPair.section) : null;
+  const chartId = mode === 'draft' ? draftChartId : liveChartId;
 
   // A live listener (not a one-time cached fetch) — so when a student
   // submits their own seat pick (SeatPickPrompt.jsx), this view updates on
   // its own instead of showing stale assignments until the page is reloaded.
+  // Also tracks whether the doc exists at all (distinct from "empty"),
+  // since switching to Draft mode before Scott has ever built one shows an
+  // empty room with nothing persisted yet.
   useEffect(() => {
     if (!chartId) return;
     const unsub = onSnapshot(
       doc(db, 'seating_charts', chartId),
-      (snap) => setAssignments(snap.exists() ? snap.data().assignments || emptyAssignments() : emptyAssignments()),
+      (snap) => {
+        setChartDocExists(snap.exists());
+        setAssignments(snap.exists() ? snap.data().assignments || emptyAssignments() : emptyAssignments());
+      },
       (err) => console.error('Error watching seating chart:', err)
     );
     return unsub;
@@ -194,18 +211,103 @@ export default function SeatingChartManager() {
     [roster]
   );
 
+  // Creates the draft doc (empty) if it doesn't exist yet — a no-op if one's
+  // already there, so this is safe to call before every grant without ever
+  // clobbering seats other students already picked into an in-progress draft.
+  const ensureDraftExists = async () => {
+    if (!draftChartId) return;
+    const snap = await getDoc(doc(db, 'seating_charts', draftChartId));
+    if (snap.exists()) return;
+    await setDoc(doc(db, 'seating_charts', draftChartId), {
+      course: selectedPair.course,
+      section: selectedPair.section,
+      assignments: emptyAssignments(),
+      updatedAt: new Date().toISOString(),
+    });
+    invalidateDocCache('seating_charts', draftChartId);
+  };
+
+  const createDraft = async () => {
+    await ensureDraftExists();
+    setMode('draft');
+  };
+
+  // Copies the draft's assignments onto the live chart, then deletes the
+  // draft so the next build starts empty again — matches how a "Mezclar" on
+  // the live chart already replaces it in place, just staged through a
+  // draft first instead of editing the live room directly.
+  const publishDraft = async () => {
+    if (!selectedPair || !draftChartId || !liveChartId) return;
+    const pendingGrants = roster.filter((s) => s.seatPickGrant?.chartId === draftChartId);
+    const confirmMsg =
+      pendingGrants.length > 0
+        ? `${pendingGrants.length} estudiante(s) todavía no han elegido su mesa en este borrador — publicar cancelará esas invitaciones. ¿Continuar?`
+        : '¿Publicar este borrador como la mesa actual? Esto reemplaza la mesa actual.';
+    if (!window.confirm(confirmMsg)) return;
+    setPublishing(true);
+    try {
+      const draftSnap = await getDoc(doc(db, 'seating_charts', draftChartId));
+      const draftAssignments = draftSnap.exists() ? draftSnap.data().assignments || emptyAssignments() : emptyAssignments();
+      await setDoc(doc(db, 'seating_charts', liveChartId), {
+        course: selectedPair.course,
+        section: selectedPair.section,
+        assignments: draftAssignments,
+        updatedAt: new Date().toISOString(),
+      });
+      invalidateDocCache('seating_charts', liveChartId);
+      await deleteDoc(doc(db, 'seating_charts', draftChartId));
+      invalidateDocCache('seating_charts', draftChartId);
+      if (pendingGrants.length > 0) {
+        await Promise.all(pendingGrants.map((s) => updateDoc(doc(db, 'users', s.id), { seatPickGrant: deleteField() })));
+        invalidateCollectionCache('users');
+        setAllUsers((prev) =>
+          prev.map((u) => (pendingGrants.some((p) => p.id === u.id) ? { ...u, seatPickGrant: undefined } : u))
+        );
+      }
+      setMode('live');
+      setStatus('✅ Borrador publicado como la mesa actual.');
+    } catch (err) {
+      console.error('Error publishing draft:', err);
+      setStatus('❌ Error al publicar.');
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  // Always targets the DRAFT chart, regardless of which tab (live/draft) is
+  // currently being viewed — picking a seat is always about reserving a
+  // spot in whatever comes next, never about moving within the room as it
+  // exists today (that was the original bug: a grant against the live chart
+  // meant a fully-built room had zero open seats anywhere, so the student
+  // could never actually submit a pick).
   const grantSeatPick = async (studentId) => {
     const student = studentsById[studentId];
-    if (!window.confirm(`¿Darle a ${displayName(student)} la oportunidad de elegir su mesa (y traer hasta 2 amigos)?`)) return;
+    if (!window.confirm(`¿Darle a ${displayName(student)} la oportunidad de elegir su mesa en la próxima mesa (y traer hasta 2 amigos)?`))
+      return;
     try {
-      await updateDoc(doc(db, 'users', studentId), {
-        seatPickGrant: { chartId, allowedFriends: 2, grantedAt: new Date().toISOString() },
-      });
+      await ensureDraftExists();
+      const grant = { chartId: draftChartId, allowedFriends: 2, grantedAt: new Date().toISOString() };
+      await updateDoc(doc(db, 'users', studentId), { seatPickGrant: grant });
       invalidateCollectionCache('users');
-      setStatus(`✅ ${displayName(student)} verá la invitación la próxima vez que entre.`);
+      setAllUsers((prev) => prev.map((u) => (u.id === studentId ? { ...u, seatPickGrant: grant } : u)));
+      setStatus(`✅ ${displayName(student)} verá la invitación la próxima vez que entre (para la próxima mesa).`);
     } catch (err) {
       console.error('Error granting seat pick:', err);
       setStatus('❌ Error al enviar la invitación.');
+    }
+  };
+
+  const revokeSeatPick = async (studentId) => {
+    const student = studentsById[studentId];
+    if (!window.confirm(`¿Quitarle a ${displayName(student)} la invitación para elegir mesa?`)) return;
+    try {
+      await updateDoc(doc(db, 'users', studentId), { seatPickGrant: deleteField() });
+      invalidateCollectionCache('users');
+      setAllUsers((prev) => prev.map((u) => (u.id === studentId ? { ...u, seatPickGrant: undefined } : u)));
+      setStatus(`✅ Invitación de ${displayName(student)} cancelada.`);
+    } catch (err) {
+      console.error('Error revoking seat pick:', err);
+      setStatus('❌ Error al cancelar.');
     }
   };
 
@@ -235,6 +337,7 @@ export default function SeatingChartManager() {
             onChange={(e) => {
               const [course, section] = e.target.value.split('|');
               setSelectedPairOverride({ course, section });
+              setMode('live');
             }}
             className="bg-slate-800 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm font-bold"
           >
@@ -245,15 +348,53 @@ export default function SeatingChartManager() {
             ))}
           </select>
 
+          <div className="flex bg-slate-800 border border-slate-700 rounded-xl p-1 gap-1">
+            <button
+              onClick={() => setMode('live')}
+              className={`text-xs font-black uppercase tracking-widest px-3 py-2 rounded-lg transition-colors ${
+                mode === 'live' ? 'bg-cyan-600 text-white' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Mesa Actual
+            </button>
+            <button
+              onClick={() => setMode('draft')}
+              className={`text-xs font-black uppercase tracking-widest px-3 py-2 rounded-lg transition-colors ${
+                mode === 'draft' ? 'bg-amber-600 text-white' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              🚧 Próxima Mesa
+            </button>
+          </div>
+
+          {mode === 'draft' && !chartDocExists && (
+            <button
+              onClick={createDraft}
+              className="bg-amber-600 hover:bg-amber-500 text-white font-black uppercase tracking-widest text-xs px-4 py-2.5 rounded-xl"
+            >
+              + Crear Borrador
+            </button>
+          )}
+
+          {mode === 'draft' && chartDocExists && (
+            <button
+              onClick={publishDraft}
+              disabled={publishing}
+              className="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-black uppercase tracking-widest text-xs px-4 py-2.5 rounded-xl"
+            >
+              {publishing ? 'Publicando...' : '🚀 Publicar como Mesa Actual'}
+            </button>
+          )}
+
           <button
             onClick={randomize}
-            disabled={!chartId}
+            disabled={!chartId || (mode === 'draft' && !chartDocExists)}
             className="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-black uppercase tracking-widest text-xs px-4 py-2.5 rounded-xl"
           >
             🎲 Mezclar
           </button>
 
-          {chartId && (
+          {chartId && chartDocExists && (
             <Link
               to={`/print-seating-chart/${chartId}`}
               target="_blank"
@@ -275,18 +416,30 @@ export default function SeatingChartManager() {
                 <span className="text-xs font-bold text-white">
                   {i === 0 ? '🥇' : i === 1 ? '🥈' : '🥉'} {displayName(s)} — {s.monthly_points || 0} pts
                 </span>
-                {i === 0 && (
-                  <button
-                    onClick={() => grantSeatPick(s.id)}
-                    className="text-[10px] font-black uppercase bg-amber-600 hover:bg-amber-500 text-white px-2 py-1 rounded"
-                  >
-                    Dejar elegir mesa
-                  </button>
-                )}
+                {i === 0 &&
+                  (s.seatPickGrant ? (
+                    <span className="flex items-center gap-1">
+                      <span className="text-[10px] font-black uppercase text-amber-300">🪑 Invitación pendiente</span>
+                      <button
+                        onClick={() => revokeSeatPick(s.id)}
+                        className="text-[10px] font-black uppercase bg-rose-700 hover:bg-rose-600 text-white px-2 py-1 rounded"
+                      >
+                        Quitar
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      onClick={() => grantSeatPick(s.id)}
+                      className="text-[10px] font-black uppercase bg-amber-600 hover:bg-amber-500 text-white px-2 py-1 rounded"
+                    >
+                      Dejar elegir mesa
+                    </button>
+                  ))}
               </div>
             ))}
             <p className="text-[10px] text-slate-500 italic">
-              (calculado en vivo con los puntos del mes actuales — no es un registro oficial)
+              (calculado en vivo con los puntos del mes actuales — no es un registro oficial; la invitación siempre es
+              para la próxima mesa, no la actual)
             </p>
           </div>
         )}

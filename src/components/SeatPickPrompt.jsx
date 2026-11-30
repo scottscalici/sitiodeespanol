@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { doc, updateDoc, deleteField } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, deleteField } from 'firebase/firestore';
 import { db } from '../firebase';
 import { getCachedCollection, getCachedDoc, invalidateDocCache, invalidateCollectionCache } from '../utils/firestoreCache';
 import { ROOM_PODS, ROOM_GRID_STYLE, podById } from '../utils/seatingLayout';
@@ -19,6 +19,7 @@ export default function SeatPickPrompt({ grant, uid, course, section }) {
   const [selectedFriendIds, setSelectedFriendIds] = useState([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [declining, setDeclining] = useState(false);
 
   useEffect(() => {
     const load = async () => {
@@ -61,16 +62,30 @@ export default function SeatPickPrompt({ grant, uid, course, section }) {
 
   const handleSubmit = async () => {
     if (!selectedPodId) return;
-    if (podOpenCount(selectedPodId) < neededSeats) {
-      setError("That table doesn't have enough room anymore — pick another.");
-      return;
-    }
     setSaving(true);
     setError('');
     try {
+      // Re-read fresh right before committing rather than trusting the
+      // assignments captured when the prompt first loaded — another
+      // granted student could have picked a seat in the same chart in the
+      // meantime, and the stale copy would let this student overbook a
+      // table that's actually already full.
+      const freshSnap = await getDoc(doc(db, 'seating_charts', grant.chartId));
+      const freshAssignments = freshSnap.exists() ? freshSnap.data().assignments || {} : {};
+      const pod = podById(selectedPodId);
+      const freshOccupants = (freshAssignments[selectedPodId] || []).filter(
+        (id) => id !== uid && !selectedFriendIds.includes(id)
+      );
+      if (pod.capacity - freshOccupants.length < neededSeats) {
+        setChart({ assignments: freshAssignments });
+        setError("That table doesn't have enough room anymore — pick another.");
+        setSaving(false);
+        return;
+      }
+
       const movingIds = new Set([uid, ...selectedFriendIds]);
       const nextAssignments = Object.fromEntries(
-        ROOM_PODS.map((pod) => [pod.id, (assignments[pod.id] || []).filter((id) => !movingIds.has(id))])
+        ROOM_PODS.map((pod) => [pod.id, (freshAssignments[pod.id] || []).filter((id) => !movingIds.has(id))])
       );
       nextAssignments[selectedPodId] = [...nextAssignments[selectedPodId], ...movingIds];
 
@@ -82,6 +97,23 @@ export default function SeatPickPrompt({ grant, uid, course, section }) {
       console.error('Error saving seat pick:', err);
       setError('Something went wrong saving — try again.');
       setSaving(false);
+    }
+  };
+
+  // Lets a student dismiss the invitation without picking anything — e.g.
+  // they're happy where they'll end up, or just don't want to deal with it
+  // right now. Without this, the only way the grant ever clears is a
+  // successful submit, so anything that blocks one (no room, a bug, just
+  // not wanting to pick) makes this prompt reappear every single login.
+  const handleDecline = async () => {
+    setDeclining(true);
+    try {
+      await updateDoc(doc(db, 'users', uid), { seatPickGrant: deleteField() });
+      invalidateCollectionCache('users');
+    } catch (err) {
+      console.error('Error declining seat pick:', err);
+      setError('Something went wrong — try again.');
+      setDeclining(false);
     }
   };
 
@@ -151,10 +183,18 @@ export default function SeatPickPrompt({ grant, uid, course, section }) {
 
         <button
           onClick={handleSubmit}
-          disabled={!selectedPodId || saving}
+          disabled={!selectedPodId || saving || declining}
           className="mt-4 w-full bg-white text-orange-700 font-black uppercase tracking-widest text-xs py-3 rounded-xl shadow-lg hover:bg-white/90 active:scale-95 transition-all disabled:opacity-50"
         >
           {saving ? 'Saving...' : 'Confirm table 🎉'}
+        </button>
+
+        <button
+          onClick={handleDecline}
+          disabled={saving || declining}
+          className="mt-2 w-full text-white/60 hover:text-white font-bold text-[11px] py-2 transition-colors disabled:opacity-50"
+        >
+          {declining ? 'Closing...' : "No thanks, I'll keep my spot"}
         </button>
       </div>
     </div>
