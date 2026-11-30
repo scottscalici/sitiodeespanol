@@ -11,6 +11,7 @@ import { createAvatar } from '@dicebear/core';
 // have to be namespace imports, not `import adventurerStyle from '...'`.
 import * as adventurerStyle from '@dicebear/adventurer';
 import * as botttsStyle from '@dicebear/bottts';
+import * as bigEarsNeutralStyle from '@dicebear/big-ears-neutral';
 
 // The one style every student starts with and can always use for free —
 // never gated, regardless of what `unlockables` says (see
@@ -19,6 +20,19 @@ export const DEFAULT_STYLE_ID = 'adventurer';
 
 const adventurerSchema = adventurerStyle.schema.properties;
 const botttsSchema = botttsStyle.schema.properties;
+const bigEarsNeutralSchema = bigEarsNeutralStyle.schema.properties;
+
+// `backgroundColor` is a DiceBear CORE option (@dicebear/core's own schema,
+// not any one style's) — every style accepts it, but most styles' own
+// schemas don't declare a `.default` swatch list for it the way hairColor/
+// skinColor/baseColor do, so there's nothing to read a palette from. This
+// is DiceBear's own commonly-published example palette (a soft pastel
+// set), used as the swatch list for any style that doesn't define its own
+// (a style that DOES — like Big Ears Neutral's skin-tone set below — uses
+// its own `.default` instead, same as any other color feature).
+// 'transparent' (a value the regex itself allows) is prepended as the
+// "no background" option.
+const DEFAULT_BACKGROUND_PALETTE = ['transparent', 'b6e3f4', 'c0aede', 'd1d4f9', 'ffd5dc', 'ffdfbf'];
 
 // One entry per style a student can use. `module` is the DiceBear style
 // package itself, passed straight to `createAvatar`. `label` names it in
@@ -37,8 +51,17 @@ const botttsSchema = botttsStyle.schema.properties;
 //
 // To add another unlockable style later: install its `@dicebear/<id>`
 // package, add an entry here with a hand-picked features list (same
-// shape as the two below), then add an `unlockables` doc with
-// `type: 'avatar_style'` and `targetId` matching this entry's key.
+// shape as the ones below), then add an `unlockables` doc with
+// `type: 'avatar_style'` and `targetId` matching this entry's key (see
+// `AVAILABLE_STYLES`/`UNLOCKABLE_STYLE_OPTIONS` in UnlockablesManager.jsx,
+// which both pick this registry up automatically — no other file needs
+// touching for a new style to show up everywhere). Adding a new OPTION to
+// a style a student can already use (e.g. the `backgroundColor` row
+// below) is even simpler: there's no second place to register it — just
+// add one more entry to that style's own `features` array here, sourced
+// from a real property in its DiceBear schema (`npm ls` the package, then
+// `require('@dicebear/<id>').schema.properties` in a scratch script to see
+// its real shape before guessing at field names).
 const STYLES = {
   adventurer: {
     module: adventurerStyle,
@@ -53,6 +76,7 @@ const STYLES = {
       { key: 'glasses', label: 'Lentes', kind: 'toggle', options: ['none', ...adventurerSchema.glasses.items.enum] },
       { key: 'earrings', label: 'Aretes', kind: 'toggle', options: ['none', ...adventurerSchema.earrings.items.enum] },
       { key: 'features', label: 'Detalles', kind: 'toggle', options: ['none', ...adventurerSchema.features.items.enum] },
+      { key: 'backgroundColor', label: 'Fondo', kind: 'color', options: DEFAULT_BACKGROUND_PALETTE },
     ],
   },
   bottts: {
@@ -66,6 +90,31 @@ const STYLES = {
       { key: 'top', label: 'Antena', kind: 'toggle', options: ['none', ...botttsSchema.top.items.enum] },
       { key: 'sides', label: 'Laterales', kind: 'toggle', options: ['none', ...botttsSchema.sides.items.enum] },
       { key: 'texture', label: 'Textura', kind: 'toggle', options: ['none', ...botttsSchema.texture.items.enum] },
+      { key: 'backgroundColor', label: 'Fondo', kind: 'color', options: DEFAULT_BACKGROUND_PALETTE },
+    ],
+  },
+  'big-ears-neutral': {
+    module: bigEarsNeutralStyle,
+    label: 'Orejas Grandes',
+    features: [
+      { key: 'eyes', label: 'Ojos', kind: 'variant', options: bigEarsNeutralSchema.eyes.items.enum },
+      { key: 'nose', label: 'Nariz', kind: 'variant', options: bigEarsNeutralSchema.nose.items.enum },
+      { key: 'mouth', label: 'Boca', kind: 'variant', options: bigEarsNeutralSchema.mouth.items.enum },
+      { key: 'cheek', label: 'Mejillas', kind: 'toggle', options: ['none', ...bigEarsNeutralSchema.cheek.items.enum] },
+      // No 'transparent' option prepended here on purpose, unlike the
+      // other two styles — this style's own artwork has no separate
+      // filled head/face shape at all (just ears/eyes/nose/mouth details
+      // floating on whatever the background rect paints), so a
+      // transparent background doesn't read as "no background," it reads
+      // as a hollow, faceless head. Its own schema default (a set of
+      // skin-tone-like hex values, not generic pastels) is exactly the
+      // palette this style's own artist intended here.
+      {
+        key: 'backgroundColor',
+        label: 'Fondo',
+        kind: 'color',
+        options: bigEarsNeutralSchema.backgroundColor.default,
+      },
     ],
   },
 };
