@@ -27,8 +27,18 @@ const cardBoxShadow = '3px 4px 0 0 rgba(0,0,0,0.18), 0 10px 22px rgba(0,0,0,0.14
 // Only the current FRONT card in a stack is hoverable/flippable — a card
 // peeking out from behind just waits for a click to be brought forward.
 function FlipCard({ bundleId, bundle, isAdmin, course, cardTheme, transform, zIndex, isFront, onBringToFront }) {
-  const [hovering, setHovering] = useState(false);
-  const [clicked, setClicked] = useState(false);
+  // `flipped` is the single source of truth for which face shows — hover
+  // and click both just set it, rather than being two separate booleans
+  // ANDed/ORed together. That union was the bug: with hover and "clicked"
+  // as independent state, clicking a card back to its front while the
+  // cursor was still physically resting on it left `hovering` stuck true,
+  // so the card stayed visually flipped no matter how many times you
+  // clicked it — only moving the mouse away actually un-flipped it.
+  // `lockedByClick` means the CURRENT flipped state was set by a click
+  // (not a passing hover), so mousing away must not auto-revert it; only
+  // another click (on the card or anywhere else) can clear it.
+  const [flipped, setFlipped] = useState(false);
+  const [lockedByClick, setLockedByClick] = useState(false);
   const hoverTimerRef = useRef(null);
   const cardRef = useRef(null);
 
@@ -37,52 +47,54 @@ function FlipCard({ bundleId, bundle, isAdmin, course, cardTheme, transform, zIn
   // itself already toggles it back via handleActivate below, so this only
   // ever needs to listen while the sticky flip is actually on.
   useEffect(() => {
-    if (!clicked) return;
+    if (!lockedByClick) return;
     const handleOutsideClick = (e) => {
-      if (cardRef.current && !cardRef.current.contains(e.target)) setClicked(false);
+      if (cardRef.current && !cardRef.current.contains(e.target)) {
+        setFlipped(false);
+        setLockedByClick(false);
+      }
     };
     document.addEventListener('mousedown', handleOutsideClick);
     return () => document.removeEventListener('mousedown', handleOutsideClick);
-  }, [clicked]);
-  // Gating on isFront here (rather than resetting hovering/clicked when a
-  // card stops being front) is enough on its own — a card that's no longer
-  // front always shows its own front face regardless of whatever stale
-  // hover/click state it's still carrying internally.
-  const flipped = isFront && (hovering || clicked);
+  }, [lockedByClick]);
+  // Gating on isFront here (rather than resetting flipped/lockedByClick
+  // when a card stops being front) is enough on its own — a card that's
+  // no longer front always shows its own front face regardless of
+  // whatever stale state it's still carrying internally.
+  const displayFlipped = isFront && flipped;
 
   useEffect(() => () => clearTimeout(hoverTimerRef.current), []);
 
-  const armHoverTimer = () => {
-    clearTimeout(hoverTimerRef.current);
-    hoverTimerRef.current = setTimeout(() => setHovering(true), HOVER_INTENT_DELAY_MS);
-  };
   const handleMouseEnter = (e) => {
-    if (!isFront) return;
-    if (e.target.closest('a')) return; // entered the card already on a link (e.g. via keyboard focus scroll) — never arm
-    armHoverTimer();
+    if (!isFront || lockedByClick) return;
+    if (e.target.closest('a')) return; // entered the card already on a link (e.g. via keyboard focus) — never arm
+    clearTimeout(hoverTimerRef.current);
+    hoverTimerRef.current = setTimeout(() => setFlipped(true), HOVER_INTENT_DELAY_MS);
   };
   const handleMouseMove = (e) => {
-    if (!isFront) return;
+    if (!isFront || lockedByClick) return;
     if (e.target.closest('a')) {
       // Over a real link — never let it vanish out from under the cursor.
       clearTimeout(hoverTimerRef.current);
       hoverTimerRef.current = null;
-      setHovering(false);
-    } else if (!hoverTimerRef.current && !hovering) {
-      armHoverTimer();
+      setFlipped(false);
     }
   };
   const handleMouseLeave = () => {
     clearTimeout(hoverTimerRef.current);
     hoverTimerRef.current = null;
-    setHovering(false);
+    if (!lockedByClick) setFlipped(false);
   };
   const handleActivate = () => {
     if (!isFront) {
       onBringToFront();
       return;
     }
-    setClicked((c) => !c);
+    clearTimeout(hoverTimerRef.current);
+    hoverTimerRef.current = null;
+    const next = !flipped;
+    setFlipped(next);
+    setLockedByClick(next);
   };
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' || e.key === ' ') {
@@ -121,7 +133,7 @@ function FlipCard({ bundleId, bundle, isAdmin, course, cardTheme, transform, zIn
       <div className="relative w-full h-full" style={{ perspective: '1200px' }}>
         <div
           className="relative w-full h-full transition-transform duration-500 ease-in-out"
-          style={{ transformStyle: 'preserve-3d', transform: flipped ? 'rotateY(180deg)' : 'rotateY(0)' }}
+          style={{ transformStyle: 'preserve-3d', transform: displayFlipped ? 'rotateY(180deg)' : 'rotateY(0)' }}
         >
           {/* FRONT */}
           <div

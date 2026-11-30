@@ -75,12 +75,12 @@ const GramaticaLabel = () => (
         aria-hidden="true"
       >
         <path
-          d="M 11.8 1.4 C 8.8 4, 5.2 7.4, 2.2 10.6"
+          d="M 6.8 6.0 C 5.5 7.3, 3.7 8.9, 2.2 10.6"
           fill="none"
           stroke="#dc2626"
           strokeWidth="3.2"
           strokeLinecap="round"
-          className="transition-[stroke-dashoffset] duration-300 ease-out [stroke-dasharray:17] [stroke-dashoffset:17] group-hover:[stroke-dashoffset:0]"
+          className="transition-[stroke-dashoffset] duration-300 ease-out [stroke-dasharray:9] [stroke-dashoffset:9] group-hover:[stroke-dashoffset:0]"
         />
       </svg>
     </span>
