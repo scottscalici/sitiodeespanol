@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { getCachedCollection } from '../utils/firestoreCache';
 import { loadGoogleFont } from '../utils/loadGoogleFont';
 import { syncTextEffectPresets } from '../utils/textEffects';
+import { normalizeMD } from '../utils/monthDay';
 
 // Exported so a day/lesson page (see Dashboard.jsx) can nest its own
 // <ThemeContext.Provider> with a historical theme, and every descendant
@@ -38,7 +39,15 @@ const windowLengthDays = (start, end) => {
 // silently have no visible effect if a broader theme already covered the
 // same day).
 const resolveActiveTheme = (themes, targetMD) => {
-  const candidates = themes.filter((t) => t.start && t.end && targetMD >= t.start && targetMD <= t.end);
+  // start/end are free-typed admin text, not guaranteed zero-padded (e.g.
+  // "11-9" instead of "11-09") — normalizing before this string comparison
+  // is what keeps a single-digit day from silently breaking the window
+  // (an unpadded end date can make a theme match dates far outside its
+  // intended range, or never match at all — see monthDay.js).
+  const normalizedTarget = normalizeMD(targetMD);
+  const candidates = themes.filter(
+    (t) => t.start && t.end && normalizedTarget >= normalizeMD(t.start) && normalizedTarget <= normalizeMD(t.end)
+  );
   if (candidates.length > 0) {
     return candidates.reduce((shortest, t) =>
       windowLengthDays(t.start, t.end) < windowLengthDays(shortest.start, shortest.end) ? t : shortest

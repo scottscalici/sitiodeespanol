@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import ImageUploadField from '../../shared/ImageUploadField';
 import { parseHeaderGradientStyle } from '../../../utils/parseHeaderGradient';
 import { resolveOverrideMain, resolveOverrideAccent } from '../../../utils/resolveOverrideColor';
+import { normalizeMD } from '../../../utils/monthDay';
 
 // Fields an imported styles JSON blob is allowed to touch — deliberately
 // excludes every image-URL field (imageOverrides, textures, hero.img, mascot
@@ -371,11 +372,23 @@ export default function FormTemas({ actividad, setActividad }) {
           <div className="flex gap-4">
             <div className="flex flex-col w-1/2">
               <label className="text-sm font-semibold mb-1">Start Date (MM-DD)</label>
-              <input type="text" value={actividad?.start || ''} onChange={(e) => setActividad({ ...actividad, start: e.target.value })} className="p-2 border rounded" />
+              <input
+                type="text"
+                value={actividad?.start || ''}
+                onChange={(e) => setActividad({ ...actividad, start: e.target.value })}
+                onBlur={(e) => setActividad({ ...actividad, start: normalizeMD(e.target.value) })}
+                className="p-2 border rounded"
+              />
             </div>
             <div className="flex flex-col w-1/2">
               <label className="text-sm font-semibold mb-1">End Date (MM-DD)</label>
-              <input type="text" value={actividad?.end || ''} onChange={(e) => setActividad({ ...actividad, end: e.target.value })} className="p-2 border rounded" />
+              <input
+                type="text"
+                value={actividad?.end || ''}
+                onChange={(e) => setActividad({ ...actividad, end: e.target.value })}
+                onBlur={(e) => setActividad({ ...actividad, end: normalizeMD(e.target.value) })}
+                className="p-2 border rounded"
+              />
             </div>
           </div>
 

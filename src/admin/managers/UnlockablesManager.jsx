@@ -6,6 +6,7 @@ import { getCachedCollection, invalidateCollectionCache, invalidateDocCache } fr
 import ImageUploadField from '../shared/ImageUploadField';
 import { getChestConfig, DEFAULT_CHEST_CONFIG } from '../../utils/chests';
 import { isAccessoryActive } from '../../utils/unlockableSeason';
+import { normalizeMD } from '../../utils/monthDay';
 
 // Generic points-gated rewards (the Calma theme toggle in Header.jsx via
 // ThemeUnlockToggle.jsx, and avatar accessories in AvatarBuilderPage.jsx) —
@@ -136,8 +137,8 @@ export default function UnlockablesManager() {
     setSaving(true);
     setStatus('');
     try {
-      const seasonStart = draft.seasonStart.trim();
-      const seasonEnd = draft.seasonEnd.trim();
+      const seasonStart = normalizeMD(draft.seasonStart.trim());
+      const seasonEnd = normalizeMD(draft.seasonEnd.trim());
       const hasSeason = !!(seasonStart && seasonEnd);
       await addDoc(collection(db, 'unlockables'), {
         label: draft.label.trim(),
@@ -243,7 +244,7 @@ export default function UnlockablesManager() {
   // both fields need a value before the date range does anything, so a
   // half-filled pair is left stored as-is rather than guessed at.
   const handleUpdateSeason = async (item, field, value) => {
-    const trimmed = value.trim();
+    const trimmed = normalizeMD(value.trim());
     if (trimmed === (item[field] || '')) return;
     try {
       await updateDoc(doc(db, 'unlockables', item.id), { [field]: trimmed || deleteField() });
