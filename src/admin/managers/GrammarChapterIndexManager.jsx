@@ -13,10 +13,15 @@ const emptyDraft = () => ({ id: null, course: 's2', chapter: '', title: '', note
 // A curated subset of grammar_pages, picked and ordered by hand for one
 // course+chapter — referenced by note id (never copied), so editing a
 // note's own title/category/blocks later is automatically reflected
-// everywhere it's indexed. Landing notes are excluded from the picker:
-// they're a whole category's own overview page, not individual chapter
-// content, and already have their own place (the headword link) on the
-// student chapter page built from this index.
+// everywhere it's indexed. Landing notes ARE included in the picker —
+// a category's headword link on the student chapter page resolves to its
+// landing note automatically, but that category only ever gets its own
+// group/header there if at least one of its notes is actually picked. A
+// handful of real categories (e.g. "Adverbios") have ONLY a landing note
+// and zero subtopic notes, so excluding landing notes here (an earlier,
+// stricter version of this picker did) made those categories impossible
+// to ever add to a chapter index at all — confirmed against real data,
+// not just a hypothetical.
 const GrammarChapterIndexManager = () => {
   const [notes, setNotes] = useState([]);
   const [categoryColors, setCategoryColors] = useState({});
@@ -36,11 +41,7 @@ const GrammarChapterIndexManager = () => {
           getDocs(collection(db, 'grammar_chapter_indexes')),
           getDoc(doc(db, 'config', 'grammar_categories')),
         ]);
-        setNotes(
-          notesSnap.docs
-            .map((d) => ({ id: d.id, ...d.data() }))
-            .filter((n) => n.type !== 'landing')
-        );
+        setNotes(notesSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
         setIndexes(
           indexesSnap.docs
             .map((d) => ({ id: d.id, ...d.data() }))
