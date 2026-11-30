@@ -31,7 +31,7 @@ const GramaticaLabel = () => (
   >
     gram
     <span className="relative inline-block">
-      <span className="transition-colors duration-300 group-hover:text-red-600">a</span>
+      <span className="transition-colors duration-300 group-hover:text-red-700">a</span>
       {ACCENT_HOVER_VARIANT === 'caret' && (
         <svg
           viewBox="0 0 10 7"
@@ -49,18 +49,38 @@ const GramaticaLabel = () => (
           />
         </svg>
       )}
+      {/* Faint strike-through across the bare "a" — draws in alongside the
+          accent above it so the hover reads as a deliberate correction
+          (strike the wrong form, write the fix above) rather than a typo. */}
       <svg
-        viewBox="0 0 14 12"
-        className="absolute -top-2 left-1/2 -translate-x-1/2 w-3.5 h-3 overflow-visible pointer-events-none"
+        viewBox="0 0 12 6"
+        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-3.5 h-2 pointer-events-none"
         aria-hidden="true"
       >
         <path
-          d="M 11.5 1.8 C 8.5 4.2, 5.2 7.2, 2.5 10.2"
+          d="M 0.8 4.6 L 11.2 1.6"
           fill="none"
           stroke="#dc2626"
-          strokeWidth="2.2"
+          strokeOpacity="0.5"
+          strokeWidth="1.3"
           strokeLinecap="round"
-          className="transition-[stroke-dashoffset] duration-300 ease-out [stroke-dasharray:16] [stroke-dashoffset:16] group-hover:[stroke-dashoffset:0]"
+          className="transition-[stroke-dashoffset] duration-300 ease-out delay-75 [stroke-dasharray:12] [stroke-dashoffset:12] group-hover:[stroke-dashoffset:0]"
+        />
+      </svg>
+      {/* The handwritten red-ink accent itself — bold and stamped, with a
+          small offset drop-shadow so it reads as freshly pressed ink. */}
+      <svg
+        viewBox="0 0 14 12"
+        className="absolute -top-2.5 left-1/2 -translate-x-1/2 w-4 h-3.5 overflow-visible pointer-events-none [filter:drop-shadow(1px_1.5px_0px_rgba(127,29,29,0.45))]"
+        aria-hidden="true"
+      >
+        <path
+          d="M 11.8 1.4 C 8.8 4, 5.2 7.4, 2.2 10.6"
+          fill="none"
+          stroke="#dc2626"
+          strokeWidth="3.2"
+          strokeLinecap="round"
+          className="transition-[stroke-dashoffset] duration-300 ease-out [stroke-dasharray:17] [stroke-dashoffset:17] group-hover:[stroke-dashoffset:0]"
         />
       </svg>
     </span>
@@ -188,8 +208,6 @@ const Estructura = ({ estructura = [], liveDia, course }) => {
     >
       <CardOverlay overlay={cardTheme.overlay} />
       <CardCornerDecoration decoration={cardTheme.cornerDecoration} />
-      {/* Notebook margin rule */}
-      <div className="absolute top-0 bottom-0 left-10 w-px bg-red-300/70 pointer-events-none" />
 
       <div className="relative flex justify-between items-center gap-3">
         <div className="min-w-0 flex items-center gap-3">
@@ -211,6 +229,10 @@ const Estructura = ({ estructura = [], liveDia, course }) => {
       )}
 
       <div className="relative space-y-6">
+        {/* Notebook margin rule — scoped to just the entries below, so it
+            connects stacked entry cards without running up through the
+            header row above them. */}
+        <div className="absolute top-0 bottom-0 left-10 w-px bg-red-300/70 pointer-events-none" />
         {lessonsWithEntries.map(({ lesson, entries }, idx) => {
           if (entries) {
             return (
