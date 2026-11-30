@@ -165,6 +165,12 @@ function FlipCard({ bundleId, bundle, isAdmin, course, cardTheme, transform, zIn
               >
                 Índice
               </Link>
+              <span
+                className="flex-1 text-center text-[11px] font-black uppercase tracking-widest truncate"
+                style={{ color: cardTheme.textColor || 'rgba(255,255,255,0.6)' }}
+              >
+                Vocabulario
+              </span>
               {firstSection && (
                 <Link
                   to={`/vocabulario/${bundleId}?section=${encodeURIComponent(firstSection)}${adminQueryAmp}`}
