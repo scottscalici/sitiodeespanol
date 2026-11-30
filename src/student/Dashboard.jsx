@@ -11,6 +11,7 @@ import { resolveCardTheme } from '../utils/resolveCardTheme';
 import { getAssignedWarmups, getAssignedCuriosidades, buildWarmupBreakdown, weightedAverageFromBreakdown } from '../utils/warmupBreakdown';
 import { getAssignedDominioTasks, isArchivedAndVisible } from '../utils/learningPathProgress';
 import { isImageUrl } from '../utils/isImageUrl';
+import { formatDueDate, getDueBadgeClass } from '../utils/formatDueDate';
 
 // Components
 import Header from '../components/Header';
@@ -122,13 +123,9 @@ const Dashboard = () => {
   // students know — with the real date as a parenthetical to disambiguate
   // which day that is, especially on an A/B schedule where the same día
   // resolves to a different date for each cycle (fechaByDia above already
-  // picks the one matching this student's own cycle).
-  const formatDueDate = (diaNum) => {
-    const fecha = fechaByDia[Number(diaNum)];
-    if (!fecha) return `Día ${diaNum}`;
-    const formatted = new Date(`${fecha}T00:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
-    return `Día ${diaNum} (${formatted})`;
-  };
+  // picks the one matching this student's own cycle). Shared with
+  // LearningPathTile.jsx so a due date reads identically there too.
+  const formatDueDateForDia = (diaNum) => formatDueDate(diaNum, fechaByDia);
   const liveDiaFecha = liveDia ? fechaByDia[Number(liveDia)] : null;
   // On an A/B block schedule the same día number can carry two different
   // real dates, one per cycle (see fechaByDia above) — e.g. día 16 might be
@@ -903,7 +900,7 @@ const Dashboard = () => {
                         <h3 className="text-xl font-black text-white leading-tight tracking-tight truncate">
                           {t.titulo}{t.url && ' ↗'}
                         </h3>
-                        <p className="text-blue-50/80 text-sm font-medium mt-1">Vence: {formatDueDate(t.day_due)}</p>
+                        <p className="text-blue-50/80 text-sm font-medium mt-1">Vence: {formatDueDateForDia(t.day_due)}</p>
                       </div>
                     </div>
                   </CardTag>
@@ -947,16 +944,6 @@ const Dashboard = () => {
                     courseTasks.map((t, idx) => {
                       const TaskTag = t.url ? 'a' : 'div';
                       const taskProps = t.url ? { href: t.url, target: '_blank', rel: 'noopener noreferrer' } : {};
-                      // Color-codes how urgent this is relative to today's
-                      // día, so "due date" isn't just small muted text a
-                      // student has to go looking for.
-                      const diasRestantes = Number(t.day_due) - Number(liveDia);
-                      const dueBadgeClass =
-                        diasRestantes <= 0
-                          ? 'bg-rose-500 text-white'
-                          : diasRestantes === 1
-                          ? 'bg-amber-400 text-slate-900'
-                          : 'bg-white/20 text-white';
                       return (
                         <TaskTag
                           key={idx}
@@ -964,8 +951,8 @@ const Dashboard = () => {
                           className={`block bg-white/10 backdrop-blur-sm rounded-lg p-3 border border-white/10 ${t.url ? 'hover:bg-white/20 transition-colors cursor-pointer' : ''}`}
                         >
                           <h4 className="font-bold text-white text-xs leading-tight">{t.titulo}{t.url && ' ↗'}</h4>
-                          <span className={`inline-block mt-1.5 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wide ${dueBadgeClass}`}>
-                            Vence: {formatDueDate(t.day_due)}
+                          <span className={`inline-block mt-1.5 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wide ${getDueBadgeClass(t.day_due, liveDia)}`}>
+                            Vence: {formatDueDateForDia(t.day_due)}
                           </span>
                         </TaskTag>
                       );

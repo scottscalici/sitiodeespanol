@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { fetchUnitProgressMeta, getUnitSummary, getAssignedDominioTasks, computeGradedPercent, isPastEffectiveDueDate, isArchivedAndVisible } from '../utils/learningPathProgress';
 import { getPathCardTheme } from '../utils/pathThemes';
+import { formatDueDate, getDueBadgeClass } from '../utils/formatDueDate';
 import { useActiveTheme } from '../context/ThemeContext';
 import { resolveCardTheme } from '../utils/resolveCardTheme';
 import { resolveOverrideMain } from '../utils/resolveOverrideColor';
@@ -108,9 +109,16 @@ const LearningPathTile = ({ liveDia, course, courseTasks = [], fechaByDia = {}, 
               <p className="text-white text-base font-black uppercase tracking-wide mb-1">
                 {task.titulo || task.path_id}
               </p>
-              <p className="text-slate-500 text-[10px] font-bold uppercase tracking-widest mb-4">
-                {completedPods} / {totalPods} Pods Completados
-              </p>
+              <div className="flex items-center flex-wrap gap-2 mb-4">
+                <p className="text-slate-500 text-[10px] font-bold uppercase tracking-widest">
+                  {completedPods} / {totalPods} Pods Completados
+                </p>
+                {task.day_due != null && (
+                  <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wide ${getDueBadgeClass(task.day_due, liveDia)}`}>
+                    Vence: {formatDueDate(task.day_due, fechaByDia)}
+                  </span>
+                )}
+              </div>
 
               <div className="w-full bg-slate-800 rounded-full h-3 border border-slate-700 overflow-hidden mb-4">
                 <div
