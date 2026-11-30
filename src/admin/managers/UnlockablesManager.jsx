@@ -7,16 +7,27 @@ import ImageUploadField from '../shared/ImageUploadField';
 import { getChestConfig, DEFAULT_CHEST_CONFIG } from '../../utils/chests';
 import { isAccessoryActive } from '../../utils/unlockableSeason';
 import { normalizeMD } from '../../utils/monthDay';
+import { AVAILABLE_STYLES, DEFAULT_STYLE_ID, getDefaultOptionsForStyle } from '../../utils/avatarCatalog';
+import StudentAvatar from '../../components/StudentAvatar';
 
 // Generic points-gated rewards (the Calma theme toggle in Header.jsx via
-// ThemeUnlockToggle.jsx, and avatar accessories in AvatarBuilderPage.jsx) —
-// kept as one small collection so a future unlockable (another theme, a
-// badge, whatever) is just a new row here, with no new admin page or code
-// needed. `imageUrl` only applies to the `avatar_accessory` type.
+// ThemeUnlockToggle.jsx, avatar accessories, and avatar styles in
+// AvatarBuilderPage.jsx) — kept as one small collection so a future
+// unlockable (another theme, a badge, whatever) is just a new row here,
+// with no new admin page or code needed. `imageUrl` only applies to the
+// `avatar_accessory` type — an `avatar_style` behaves like `theme` (a
+// plain points threshold, no image/rarity/season).
 const TYPE_OPTIONS = [
   { value: 'theme', label: 'Tema (Clásico/Calma toggle)' },
   { value: 'avatar_accessory', label: 'Accesorio de Avatar (imagen personalizada)' },
+  { value: 'avatar_style', label: 'Estilo de Avatar' },
 ];
+
+// Every style other than the default one — the default is always free (see
+// AvatarBuilderPage.jsx), so it's never a valid target for an unlockable.
+// A dropdown here (rather than free text, like `targetId` otherwise is)
+// avoids a typo'd style id silently never matching anything at unlock time.
+const UNLOCKABLE_STYLE_OPTIONS = AVAILABLE_STYLES.filter((s) => s.id !== DEFAULT_STYLE_ID);
 
 const BLANK_DRAFT = {
   label: '',
@@ -317,6 +328,15 @@ export default function UnlockablesManager() {
               {item.imageUrl && (
                 <img src={item.imageUrl} alt="" className="w-10 h-10 object-contain rounded-md bg-slate-950 shrink-0" />
               )}
+              {item.type === 'avatar_style' && (
+                <div className="w-10 h-10 rounded-full overflow-hidden bg-slate-950 shrink-0">
+                  <StudentAvatar
+                    avatarConfig={{ style: item.targetId, options: getDefaultOptionsForStyle(item.targetId) }}
+                    uid={`unlockable-preview-${item.id}`}
+                    size={40}
+                  />
+                </div>
+              )}
               <div className="flex-1 min-w-[140px]">
                 <p className="text-white font-bold text-sm">{item.label}</p>
                 <p className="text-slate-500 text-[10px] font-mono uppercase">{item.type} · {item.targetId}</p>
@@ -419,7 +439,17 @@ export default function UnlockablesManager() {
             />
             <select
               value={draft.type}
-              onChange={(e) => setDraft((d) => ({ ...d, type: e.target.value }))}
+              onChange={(e) => {
+                const type = e.target.value;
+                setDraft((d) => ({
+                  ...d,
+                  type,
+                  // Switching into avatar_style needs a valid dropdown value
+                  // right away rather than whatever free text was typed for
+                  // a different type.
+                  targetId: type === 'avatar_style' ? UNLOCKABLE_STYLE_OPTIONS[0]?.id || '' : d.targetId,
+                }));
+              }}
               className="bg-slate-900 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"
             >
               {TYPE_OPTIONS.map((opt) => (
@@ -428,13 +458,27 @@ export default function UnlockablesManager() {
                 </option>
               ))}
             </select>
-            <input
-              type="text"
-              value={draft.targetId}
-              onChange={(e) => setDraft((d) => ({ ...d, targetId: e.target.value }))}
-              placeholder="ID del objetivo (ej. calma)"
-              className="bg-slate-900 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-indigo-500"
-            />
+            {draft.type === 'avatar_style' ? (
+              <select
+                value={draft.targetId}
+                onChange={(e) => setDraft((d) => ({ ...d, targetId: e.target.value }))}
+                className="bg-slate-900 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"
+              >
+                {UNLOCKABLE_STYLE_OPTIONS.map((style) => (
+                  <option key={style.id} value={style.id}>
+                    {style.label} ({style.id})
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                type="text"
+                value={draft.targetId}
+                onChange={(e) => setDraft((d) => ({ ...d, targetId: e.target.value }))}
+                placeholder="ID del objetivo (ej. calma)"
+                className="bg-slate-900 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-indigo-500"
+              />
+            )}
             <input
               type="number"
               value={draft.unlockPoints}
@@ -479,6 +523,18 @@ export default function UnlockablesManager() {
                   className="bg-slate-900 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-indigo-500"
                 />
               </>
+            )}
+            {draft.type === 'avatar_style' && draft.targetId && (
+              <div className="flex items-center gap-2 sm:col-span-2">
+                <div className="w-10 h-10 rounded-full overflow-hidden bg-slate-950 shrink-0">
+                  <StudentAvatar
+                    avatarConfig={{ style: draft.targetId, options: getDefaultOptionsForStyle(draft.targetId) }}
+                    uid="unlockable-draft-preview"
+                    size={40}
+                  />
+                </div>
+                <span className="text-slate-500 text-[10px] font-bold uppercase">Vista previa</span>
+              </div>
             )}
           </div>
 

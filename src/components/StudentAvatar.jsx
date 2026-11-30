@@ -3,16 +3,18 @@ import { generateAvatarSvgMarkup } from '../utils/avatarCatalog';
 
 // Shared everywhere a student's own avatar renders (Header, Leaderboard, the
 // Avatar Builder's own live preview, ...). `avatarConfig` is the
-// `users/{uid}.avatarConfig` field — `{ options, accessoryImageUrl }` — or
-// null/undefined for a student who hasn't customized anything yet, in which
-// case a deterministic default avatar is generated from `uid` as the seed
-// so nobody ever shows a broken/missing avatar.
+// `users/{uid}.avatarConfig` field — `{ style, options, accessoryImageUrl }`
+// — or null/undefined for a student who hasn't customized anything yet, in
+// which case a deterministic default avatar (in the default style) is
+// generated from `uid` as the seed so nobody ever shows a broken/missing
+// avatar. `style` is optional too — a config saved before alternate styles
+// existed has no `style` field at all, and falls back to the default style.
 export default function StudentAvatar({ avatarConfig, uid, size = 40, className = '' }) {
   const optionsKey = JSON.stringify(avatarConfig?.options || {});
   const svgMarkup = useMemo(
-    () => generateAvatarSvgMarkup(avatarConfig?.options, uid),
+    () => generateAvatarSvgMarkup(avatarConfig?.options, uid, avatarConfig?.style),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [optionsKey, uid]
+    [optionsKey, uid, avatarConfig?.style]
   );
 
   return (

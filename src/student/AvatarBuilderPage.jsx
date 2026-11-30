@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { useActiveTheme } from '../context/ThemeContext';
 import { parseHeaderGradientStyle } from '../utils/parseHeaderGradient';
 import { getCachedCollection } from '../utils/firestoreCache';
-import { AVATAR_STYLE_ID, AVATAR_FEATURES, DEFAULT_AVATAR_OPTIONS } from '../utils/avatarCatalog';
+import { DEFAULT_STYLE_ID, AVAILABLE_STYLES, getStyleFeatures, getDefaultOptionsForStyle } from '../utils/avatarCatalog';
 import { isAccessoryActive } from '../utils/unlockableSeason';
 import StudentAvatar from '../components/StudentAvatar';
 
@@ -25,14 +25,23 @@ export default function AvatarBuilderPage() {
   const pageBgClass = 'bg-slate-900';
   const pageBgStyle = parseHeaderGradientStyle(pageBgClass);
 
-  const [options, setOptions] = useState(DEFAULT_AVATAR_OPTIONS);
+  const [styleId, setStyleId] = useState(DEFAULT_STYLE_ID);
+  const [options, setOptions] = useState(() => getDefaultOptionsForStyle(DEFAULT_STYLE_ID));
   const [accessory, setAccessory] = useState(null); // the chosen unlockables doc, or null for "none"
-  const [accessories, setAccessories] = useState([]);
+  const [unlockableItems, setUnlockableItems] = useState([]);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState('');
 
   const totalPoints = userData?.total_points || userData?.current_path_points || 0;
   const ownedAccessoryIds = userData?.ownedAccessoryIds || [];
+
+  const accessories = useMemo(() => unlockableItems.filter((u) => u.type === 'avatar_accessory'), [unlockableItems]);
+  // A style's unlock entry (`unlockables`, `type: 'avatar_style'`,
+  // `targetId` matching a style id in AVAILABLE_STYLES) — the default
+  // style is always free regardless of whether one exists for it.
+  const styleUnlocks = useMemo(() => unlockableItems.filter((u) => u.type === 'avatar_style'), [unlockableItems]);
+  const unlockEntryForStyle = (id) => styleUnlocks.find((u) => u.targetId === id);
+  const isStyleUnlocked = (id) => id === DEFAULT_STYLE_ID || totalPoints >= (unlockEntryForStyle(id)?.unlockPoints ?? Infinity);
 
   // Seed the draft from whatever's already saved, once userData arrives —
   // never re-seed after that, so a student's in-progress edits aren't
@@ -41,16 +50,27 @@ export default function AvatarBuilderPage() {
   useEffect(() => {
     if (seeded || !userData) return;
     const saved = userData.avatarConfig;
+    const savedStyle = saved?.style || DEFAULT_STYLE_ID;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (saved?.options) setOptions({ ...DEFAULT_AVATAR_OPTIONS, ...saved.options });
+    setStyleId(savedStyle);
+    if (saved?.options) setOptions({ ...getDefaultOptionsForStyle(savedStyle), ...saved.options });
     setSeeded(true);
   }, [userData, seeded]);
 
   useEffect(() => {
     getCachedCollection('unlockables')
-      .then((items) => setAccessories(items.filter((u) => u.type === 'avatar_accessory')))
-      .catch((err) => console.error('Error loading avatar accessories:', err));
+      .then(setUnlockableItems)
+      .catch((err) => console.error('Error loading unlockables:', err));
   }, []);
+
+  // Switching style resets the draft to that style's own default look —
+  // the previous style's option keys (hair, baseColor, ...) don't map onto
+  // a different style's feature set at all.
+  const selectStyle = (id) => {
+    if (!isStyleUnlocked(id) || id === styleId) return;
+    setStyleId(id);
+    setOptions(getDefaultOptionsForStyle(id));
+  };
 
   // Resolve the saved accessoryId against the live catalog once both are
   // available, so a reload shows the previously-chosen accessory selected.
@@ -63,12 +83,14 @@ export default function AvatarBuilderPage() {
   }, [accessories, userData, accessory]);
 
   const draftConfig = useMemo(
-    () => ({ options, accessoryImageUrl: accessory?.imageUrl || null }),
-    [options, accessory]
+    () => ({ style: styleId, options, accessoryImageUrl: accessory?.imageUrl || null }),
+    [styleId, options, accessory]
   );
 
+  const styleFeatures = getStyleFeatures(styleId);
+
   const cycle = (featureKey, direction) => {
-    const feature = AVATAR_FEATURES.find((f) => f.key === featureKey);
+    const feature = styleFeatures.find((f) => f.key === featureKey);
     if (!feature) return;
     setOptions((prev) => {
       const list = feature.options;
@@ -87,7 +109,7 @@ export default function AvatarBuilderPage() {
         doc(db, 'users', currentUser.uid),
         {
           avatarConfig: {
-            style: AVATAR_STYLE_ID,
+            style: styleId,
             options,
             accessoryId: accessory?.id || null,
             accessoryImageUrl: accessory?.imageUrl || null,
@@ -127,6 +149,55 @@ export default function AvatarBuilderPage() {
 
         <h1 className="text-3xl sm:text-4xl font-black uppercase tracking-tighter mt-6 mb-8">Mi Avatar</h1>
 
+        {AVAILABLE_STYLES.length > 1 && (
+          <div className="mb-8">
+            <h2 className="text-xs font-black uppercase tracking-widest text-slate-300 mb-3">Estilo</h2>
+            <div className="flex flex-wrap gap-3">
+              {AVAILABLE_STYLES.map((style) => {
+                const unlocked = isStyleUnlocked(style.id);
+                const selected = styleId === style.id;
+                const unlockEntry = unlockEntryForStyle(style.id);
+                return (
+                  <button
+                    key={style.id}
+                    type="button"
+                    disabled={!unlocked}
+                    onClick={() => selectStyle(style.id)}
+                    title={
+                      unlocked
+                        ? style.label
+                        : unlockEntry
+                        ? `Se desbloquea a los ${unlockEntry.unlockPoints.toLocaleString('es-ES')} puntos`
+                        : 'Todavía no configurado'
+                    }
+                    className={`flex flex-col items-center gap-1.5 rounded-xl border-2 px-3 py-2.5 transition-colors ${
+                      selected
+                        ? 'border-amber-400 bg-amber-400/10'
+                        : unlocked
+                        ? 'border-white/20 bg-white/5 hover:border-white/40'
+                        : 'border-white/10 bg-white/5 cursor-not-allowed'
+                    }`}
+                  >
+                    <div className={`w-14 h-14 rounded-full overflow-hidden ${unlocked ? '' : 'opacity-30 grayscale'}`}>
+                      <StudentAvatar
+                        avatarConfig={{ style: style.id, options: getDefaultOptionsForStyle(style.id) }}
+                        uid={`style-preview-${style.id}`}
+                        size={56}
+                      />
+                    </div>
+                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-300">{style.label}</span>
+                    {!unlocked && (
+                      <span className="text-[9px] font-bold text-slate-400">
+                        {unlockEntry ? `🔒 ${unlockEntry.unlockPoints.toLocaleString('es-ES')}` : '🔒 ?'}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <div className="grid sm:grid-cols-[auto_1fr] gap-8 items-start">
           <div className="flex flex-col items-center gap-3">
             <StudentAvatar avatarConfig={draftConfig} uid={currentUser?.uid} size={180} />
@@ -134,7 +205,7 @@ export default function AvatarBuilderPage() {
           </div>
 
           <div className="space-y-3 w-full">
-            {AVATAR_FEATURES.map((feature) => (
+            {styleFeatures.map((feature) => (
               <div
                 key={feature.key}
                 className="flex items-center justify-between gap-3 bg-white/5 border border-white/10 rounded-xl px-4 py-2.5"
