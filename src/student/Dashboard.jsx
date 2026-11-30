@@ -36,6 +36,7 @@ import HallOfFameCard from '../components/HallOfFameCard';
 import PracticeCard from '../components/PracticeCard';
 import ReadingCard from '../components/ReadingCard';
 import VocabFlashcard from '../components/VocabFlashcard';
+import { ForgeFlameIcon, ForgeHeatGauge, ForgeStamp } from '../components/ForgeCardDecorations';
 
 const PLATFORM_TAREA_INFO = {
   VHL: {
@@ -173,6 +174,15 @@ const Dashboard = () => {
   const [readingCards, setReadingCards] = useState([]);
   const [platformLogos, setPlatformLogos] = useState({});
   const warmupAverage = weightedAverageFromBreakdown(warmupBreakdown);
+  // Whether the calentamiento for whichever day is currently being viewed
+  // (liveDia — today by default, or an earlier day via the header stepper)
+  // is already completed — drives the Forge card's hot/cold visuals below.
+  // Reuses the same warmupBreakdown the "Promedio" popup is built from
+  // rather than a separate fetch, so the two can never disagree.
+  const viewedWarmup = warmupBreakdown.find(
+    (b) => b.kind === 'calentamiento' && b.course === course && Number(b.dia) === Number(liveDia)
+  );
+  const warmupDone = !!viewedWarmup?.completed;
 
   // Calentamiento promedio: a calentamiento counts once its day's date has
   // arrived; a missed one counts as a 0 instead of being skipped, so this
@@ -556,25 +566,37 @@ const Dashboard = () => {
                     <div className="w-16 h-16 shrink-0 rounded-2xl bg-white/15 backdrop-blur-sm flex items-center justify-center shadow-inner overflow-hidden">
                       {isImageUrl(themeImage('calentamiento')) ? (
                         <img src={themeImage('calentamiento')} alt="" className="w-full h-full object-cover" />
+                      ) : themeImage('calentamiento') ? (
+                        <span className="text-3xl drop-shadow">{themeImage('calentamiento')}</span>
                       ) : (
-                        <span className="text-3xl drop-shadow">{themeImage('calentamiento') || '🔥'}</span>
+                        <ForgeFlameIcon lit={warmupDone} size={30} />
                       )}
                     </div>
 
-                    <div className="min-w-0 flex-1">
-                      <span className="block text-xs font-black uppercase tracking-widest text-orange-100 mb-1">Rutina del Día · Día {liveDia}</span>
-                      <h3 className="text-2xl font-black text-white uppercase tracking-tighter" style={{ color: cardTheme('calentamiento').headingColor }}>Calentamiento</h3>
+                    {/* Heat gauge — a forge thermometer, cold until today's/viewed day's warmup is done */}
+                    <ForgeHeatGauge hot={warmupDone} tall={64} />
+
+                    {/* pr-20 reserves room for the absolutely-positioned
+                        "Promedio" badge (a sibling outside this Link,
+                        top-4 right-4) when it's showing — without it, this
+                        column's own box (and the title's truncated text
+                        inside it) can still extend under that corner on
+                        narrow/phone widths, even though the text itself
+                        never overflows its own box. */}
+                    <div className={`min-w-0 flex-1 ${warmupAverage !== null ? 'pr-20 sm:pr-0' : ''}`}>
+                      <span className="block text-xs font-black uppercase tracking-widest text-orange-100 mb-1 truncate">Rutina del Día · Día {liveDia}</span>
+                      <h3 className="text-2xl font-black text-white uppercase tracking-tighter truncate" style={{ color: cardTheme('calentamiento').headingColor }}>Calentamiento</h3>
                       <p className="text-orange-50/90 text-sm font-medium mt-1 line-clamp-2" style={{ color: cardTheme('calentamiento').textColor }}>Verbos y vocabulario programado para hoy.</p>
                     </div>
                   </div>
-  
+
                   <div className="mt-5 flex justify-end">
                     <span className="bg-white/15 group-hover:bg-white text-white group-hover:text-red-600 font-black text-sm px-6 py-2.5 rounded-lg text-center uppercase tracking-wider transition-colors shadow-sm inline-flex items-center gap-2">
                       Iniciar Misión <span>→</span>
                     </span>
                   </div>
                 </Link>
-  
+
                 {warmupAverage !== null && (
                   <button
                     type="button"
@@ -586,6 +608,13 @@ const Dashboard = () => {
                     <span className="block text-lg font-black text-white leading-none">{warmupAverage}%</span>
                   </button>
                 )}
+
+                {/* Forge stamp — bottom-left, overlapping the card's edge like
+                    Curiosidad's own completion stamp, kept clear of the
+                    "Iniciar Misión" button (bottom-right) and the Promedio
+                    badge (top-right). Sits outside the Link's overflow-hidden
+                    box so it can actually overlap the rounded corner. */}
+                {warmupDone && <ForgeStamp className="absolute -bottom-4 left-6" />}
               </div>
 
               {/* ✏️ PRÁCTICA — SMALL GRADED ACTIVITIES (GUSTAR, ETC.) */}
