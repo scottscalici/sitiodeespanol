@@ -9,9 +9,10 @@ import { useActiveTheme, ThemeContext, ThemeStyleSync } from '../context/ThemeCo
 import { parseHeaderGradientStyle } from '../utils/parseHeaderGradient';
 import { resolveCardTheme } from '../utils/resolveCardTheme';
 import { getAssignedWarmups, getAssignedCuriosidades, buildWarmupBreakdown, weightedAverageFromBreakdown } from '../utils/warmupBreakdown';
-import { getAssignedDominioTasks, isArchivedAndVisible } from '../utils/learningPathProgress';
+import { getAssignedDominioTasks, isArchivedAndVisible, fetchUnitProgressMeta, getUnitSummary } from '../utils/learningPathProgress';
 import { isImageUrl } from '../utils/isImageUrl';
-import { formatDueDate, getDueBadgeClass } from '../utils/formatDueDate';
+import { formatDueDate } from '../utils/formatDueDate';
+import { loadGoogleFont } from '../utils/loadGoogleFont';
 
 // Components
 import Header from '../components/Header';
@@ -343,6 +344,32 @@ const Dashboard = () => {
     checkSentenceSets();
   }, [course, liveDia]);
 
+  // Tareas sticky note — one more Caveat consumer alongside Estructura.jsx's
+  // red-pen correction and VocabFlashcard.jsx's handwritten card.
+  useEffect(() => {
+    loadGoogleFont('Caveat', [600, 700]);
+  }, []);
+
+  // Per-Dominio-tarea progress, to decide which lines on the sticky note get
+  // crossed out — same per-path fetch LearningPathTile.jsx already does for
+  // its own "Ruta de Aprendizaje" tile, just scoped to today's active tareas.
+  // Non-Dominio tareas (VHL, KWL, Leer, Práctica, ...) have no completion
+  // signal at all — they're never included here, and the note never crosses
+  // them out regardless of this state.
+  const [tareaProgressMeta, setTareaProgressMeta] = useState({});
+  useEffect(() => {
+    const tasks = (data?.tareas?.[course] || []).filter(
+      (t) => t.tipo === 'Dominio' && t.path_id && t.day_assigned <= liveDia && t.day_due >= liveDia
+    );
+    let cancelled = false;
+    Promise.all(tasks.map((t) => fetchUnitProgressMeta(t.path_id).then((meta) => [t.path_id, meta])))
+      .then((entries) => {
+        if (!cancelled) setTareaProgressMeta(Object.fromEntries(entries));
+      })
+      .catch((error) => console.error('Error fetching tarea progress meta:', error));
+    return () => { cancelled = true; };
+  }, [course, liveDia, data?.tareas]);
+
   // --- CALCULATE MAX DAY SAFELY ---
   const maxAllowedDay = useMemo(() => {
     const todayStr = new Date().toLocaleDateString('en-CA');
@@ -381,6 +408,26 @@ const Dashboard = () => {
   const courseTasks = safeTareas.filter(
     (t) => t.day_assigned <= liveDia && t.day_due >= liveDia
   );
+
+  // --- TAREAS STICKY NOTE: per-line completion/link/ink-color ---
+  // "Completed" is the raw learning-path completion percent hitting 100 —
+  // whether the student actually finished the path — not the due-date/
+  // late-penalty-adjusted grade a path can also carry; a late-but-finished
+  // path still gets crossed out here.
+  const tareaNoteLines = courseTasks.map((t) => {
+    const isDominio = t.tipo === 'Dominio' && !!t.path_id;
+    let completed = false;
+    if (isDominio) {
+      const meta = tareaProgressMeta[t.path_id] || { isFlat: true, pods: [], totalPods: 0 };
+      completed = getUnitSummary(userData?.progress, t.path_id, meta).percent === 100;
+    }
+    const href = isDominio
+      ? `/student-learning-path/${liveDia}?${course ? `course=${course}&` : ''}path=${t.path_id}`
+      : t.url || null;
+    const diasRestantes = Number(t.day_due) - Number(liveDia);
+    const inkColor = diasRestantes <= 0 ? '#dc2626' : diasRestantes === 1 ? '#b45309' : '#1d4ed8';
+    return { ...t, isDominio, completed, href, isExternal: !isDominio && !!t.url, inkColor };
+  });
 
   // --- CONVERSACIÓN FILTERING ---
   const activeConversaciones = (data?.activities || []).filter((act) => {
@@ -937,27 +984,75 @@ const Dashboard = () => {
                   </div>
                 </div>
 
-                <div className="relative space-y-3">
-                  {courseTasks.length === 0 ? (
-                    <p className="text-xs text-white/60 italic text-center py-2">No hay tareas.</p>
-                  ) : (
-                    courseTasks.map((t, idx) => {
-                      const TaskTag = t.url ? 'a' : 'div';
-                      const taskProps = t.url ? { href: t.url, target: '_blank', rel: 'noopener noreferrer' } : {};
-                      return (
-                        <TaskTag
-                          key={idx}
-                          {...taskProps}
-                          className={`block bg-white/10 backdrop-blur-sm rounded-lg p-3 border border-white/10 ${t.url ? 'hover:bg-white/20 transition-colors cursor-pointer' : ''}`}
-                        >
-                          <h4 className="font-bold text-white text-xs leading-tight">{t.titulo}{t.url && ' ↗'}</h4>
-                          <span className={`inline-block mt-1.5 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wide ${getDueBadgeClass(t.day_due, liveDia)}`}>
-                            Vence: {formatDueDateForDia(t.day_due)}
-                          </span>
-                        </TaskTag>
-                      );
-                    })
-                  )}
+                {/* Sticky note — one per day, taped to the themed card
+                    behind it. Paper stays a fixed classic yellow regardless
+                    of the active theme (like the Video card's curtains
+                    staying red) — a themed sticky note read as "wrong
+                    color" in review. */}
+                <div className="relative flex items-start justify-center pt-1">
+                  <div
+                    className="relative w-[92%] rounded-sm px-5 pt-7 pb-5"
+                    style={{
+                      background: 'linear-gradient(160deg, #fef9c3 0%, #fde047 100%)',
+                      boxShadow: '0 12px 28px rgba(0,0,0,0.35), 0 2px 4px rgba(0,0,0,0.2)',
+                      transform: 'rotate(-1.8deg)',
+                    }}
+                  >
+                    <div
+                      aria-hidden="true"
+                      className="absolute -top-4 left-1/2 w-24 h-9 border border-white/40"
+                      style={{
+                        transform: 'translateX(-50%) rotate(-4deg)',
+                        background: 'repeating-linear-gradient(55deg, rgba(255,255,255,0.75) 0px, rgba(255,255,255,0.75) 3px, rgba(255,255,255,0.55) 3px, rgba(255,255,255,0.55) 6px)',
+                        boxShadow: '0 2px 4px rgba(0,0,0,0.15)',
+                      }}
+                    />
+
+                    <div className="flex flex-col gap-4" style={{ fontFamily: "'Caveat', cursive" }}>
+                      {tareaNoteLines.length === 0 ? (
+                        <p className="text-center text-xl text-slate-700">No hay tareas.</p>
+                      ) : (
+                        tareaNoteLines.map((t, idx) => {
+                          const Tag = t.href ? 'a' : 'div';
+                          const tagProps = t.href
+                            ? (t.isExternal ? { href: t.href, target: '_blank', rel: 'noopener noreferrer' } : { href: t.href })
+                            : {};
+                          return (
+                            <Tag
+                              key={idx}
+                              {...tagProps}
+                              className={`block relative ${t.href ? 'hover:opacity-80 transition-opacity' : ''}`}
+                            >
+                              <span className="flex items-baseline gap-2 flex-wrap">
+                                <span className="text-[1.4rem] font-bold leading-tight text-slate-800">{t.titulo}</span>
+                                {!t.isDominio && (
+                                  <span
+                                    className="font-sans text-[10px] font-black uppercase tracking-wide text-red-800 border border-red-800 rounded px-1.5 py-0.5 inline-block"
+                                    style={{ transform: `rotate(${idx % 2 === 0 ? -6 : 4}deg)` }}
+                                  >
+                                    {t.tipo}
+                                  </span>
+                                )}
+                                <span
+                                  className="text-[1.05rem] font-bold inline-block"
+                                  style={{ color: t.inkColor, transform: `rotate(${idx % 2 === 0 ? -2 : 1.5}deg)` }}
+                                >
+                                  vence {formatDueDateForDia(t.day_due)}
+                                </span>
+                              </span>
+                              {t.completed && (
+                                <span
+                                  aria-hidden="true"
+                                  className="absolute left-0 top-1/2 w-full h-[3px] bg-red-600"
+                                  style={{ transform: 'translateY(-50%) rotate(-2deg)' }}
+                                />
+                              )}
+                            </Tag>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
 
