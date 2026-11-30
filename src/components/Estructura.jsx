@@ -10,81 +10,14 @@ import { buildDictionaryEntries } from '../utils/gramaticaDictionaryEntries';
 
 const normalizeGrammarId = (raw) => raw.trim().toLowerCase().replace(/\s+/g, '_');
 
-// Not decided yet which at-rest look reads better in practice — flip this
-// one constant to switch the whole card:
-// 'caret'  — a faint red editorial caret always sits under the "a", and a
-//            handwritten red accent scribbles in above it on hover.
-// 'pencil' — the label sits in muted pencil grey at rest and darkens as
-//            the red accent lands on hover; no caret shown at rest.
-const ACCENT_HOVER_VARIANT = 'caret';
-
-// The card's own label — a self-correcting "gramatica" -> "gramática" —
-// doubles as the card's one bit of whimsy and a demo of what the red-ink
-// styling in the entries below is modeled on. Hovering ANYWHERE on the
-// card (via the shared `group` class on the card root) draws the accent
-// in; no React state needed, it's pure CSS.
+// The card's own label, "gramatica" (no accent) — flagged with a red wavy
+// underline on hover, the same generic mark a spell-checker or a
+// teacher's red pen uses for "something's off here," rather than
+// animating in the specific fix. Transparent at rest so it doesn't read
+// as an actual typo until the card is hovered; pure CSS, no React state.
 const GramaticaLabel = () => (
-  <span
-    className={`inline-flex items-baseline font-sans text-xs font-black uppercase tracking-widest transition-colors duration-300 ${
-      ACCENT_HOVER_VARIANT === 'pencil' ? 'text-stone-400 group-hover:text-stone-800' : 'text-stone-500'
-    }`}
-  >
-    gram
-    <span className="relative inline-block">
-      <span className="transition-colors duration-300 group-hover:text-red-700">a</span>
-      {ACCENT_HOVER_VARIANT === 'caret' && (
-        <svg
-          viewBox="0 0 10 7"
-          className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2 pointer-events-none"
-          aria-hidden="true"
-        >
-          <path
-            d="M 1.2 5.8 L 5 1.4 L 8.8 5.8"
-            fill="none"
-            stroke="#dc2626"
-            strokeOpacity="0.45"
-            strokeWidth="1.3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      )}
-      {/* Faint strike-through across the bare "a" — draws in alongside the
-          accent above it so the hover reads as a deliberate correction
-          (strike the wrong form, write the fix above) rather than a typo. */}
-      <svg
-        viewBox="0 0 12 6"
-        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-3.5 h-2 pointer-events-none"
-        aria-hidden="true"
-      >
-        <path
-          d="M 0.8 4.6 L 11.2 1.6"
-          fill="none"
-          stroke="#dc2626"
-          strokeOpacity="0.5"
-          strokeWidth="1.3"
-          strokeLinecap="round"
-          className="transition-[stroke-dashoffset] duration-300 ease-out delay-75 [stroke-dasharray:12] [stroke-dashoffset:12] group-hover:[stroke-dashoffset:0]"
-        />
-      </svg>
-      {/* The handwritten red-ink accent itself — bold and stamped, with a
-          small offset drop-shadow so it reads as freshly pressed ink. */}
-      <svg
-        viewBox="0 0 14 12"
-        className="absolute -top-2.5 left-1/2 -translate-x-[15%] w-4 h-3.5 overflow-visible pointer-events-none [filter:drop-shadow(1px_1.5px_0px_rgba(127,29,29,0.45))]"
-        aria-hidden="true"
-      >
-        <path
-          d="M 6.8 6.0 C 5.5 7.3, 3.7 8.9, 2.2 10.6"
-          fill="none"
-          stroke="#dc2626"
-          strokeWidth="3.2"
-          strokeLinecap="round"
-          className="transition-[stroke-dashoffset] duration-300 ease-out [stroke-dasharray:9] [stroke-dashoffset:9] group-hover:[stroke-dashoffset:0]"
-        />
-      </svg>
-    </span>
-    tica
+  <span className="font-sans text-xs font-black uppercase tracking-widest text-stone-500 underline decoration-wavy decoration-2 decoration-red-600/0 group-hover:decoration-red-600 transition-colors duration-300">
+    gramatica
   </span>
 );
 
