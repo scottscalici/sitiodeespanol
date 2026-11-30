@@ -599,7 +599,7 @@ const Dashboard = () => {
               ))}
 
               {/* 💡 CURIOSIDAD */}
-              <Curiosidad curiosidades={activeCuriosidades} />
+              <Curiosidad curiosidades={activeCuriosidades} userData={userData} />
 
               {/* 📸 TARJETAS DE IMAGEN — one-off photo shares */}
               <ImageCards cards={activeImageCards} />
