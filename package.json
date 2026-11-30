@@ -11,9 +11,13 @@
   },
   "dependencies": {
     "@dicebear/adventurer": "^9.4.3",
+    "@dicebear/avataaars": "^9.4.3",
     "@dicebear/big-ears-neutral": "^9.4.3",
+    "@dicebear/big-smile": "^9.4.3",
     "@dicebear/bottts": "^9.4.3",
     "@dicebear/core": "^9.4.3",
+    "@dicebear/notionists": "^9.4.3",
+    "@dicebear/pixel-art": "^9.4.3",
     "@google/generative-ai": "^0.21.0",
     "country-flag-emoji-polyfill": "^0.1.10",
     "firebase": "^10.8.1",

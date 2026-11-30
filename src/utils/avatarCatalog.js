@@ -12,6 +12,10 @@ import { createAvatar } from '@dicebear/core';
 import * as adventurerStyle from '@dicebear/adventurer';
 import * as botttsStyle from '@dicebear/bottts';
 import * as bigEarsNeutralStyle from '@dicebear/big-ears-neutral';
+import * as avataaarsStyle from '@dicebear/avataaars';
+import * as bigSmileStyle from '@dicebear/big-smile';
+import * as pixelArtStyle from '@dicebear/pixel-art';
+import * as notionistsStyle from '@dicebear/notionists';
 
 // The one style every student starts with and can always use for free —
 // never gated, regardless of what `unlockables` says (see
@@ -21,6 +25,10 @@ export const DEFAULT_STYLE_ID = 'adventurer';
 const adventurerSchema = adventurerStyle.schema.properties;
 const botttsSchema = botttsStyle.schema.properties;
 const bigEarsNeutralSchema = bigEarsNeutralStyle.schema.properties;
+const avataaarsSchema = avataaarsStyle.schema.properties;
+const bigSmileSchema = bigSmileStyle.schema.properties;
+const pixelArtSchema = pixelArtStyle.schema.properties;
+const notionistsSchema = notionistsStyle.schema.properties;
 
 // `backgroundColor` is a DiceBear CORE option (@dicebear/core's own schema,
 // not any one style's) — every style accepts it, but most styles' own
@@ -117,6 +125,74 @@ const STYLES = {
       },
     ],
   },
+  avataaars: {
+    module: avataaarsStyle,
+    label: 'Clásico',
+    features: [
+      { key: 'top', label: 'Pelo/Sombrero', kind: 'variant', options: avataaarsSchema.top.items.enum },
+      { key: 'hairColor', label: 'Color de Pelo', kind: 'color', options: avataaarsSchema.hairColor.default },
+      { key: 'eyebrows', label: 'Cejas', kind: 'variant', options: avataaarsSchema.eyebrows.items.enum },
+      { key: 'eyes', label: 'Ojos', kind: 'variant', options: avataaarsSchema.eyes.items.enum },
+      { key: 'mouth', label: 'Boca', kind: 'variant', options: avataaarsSchema.mouth.items.enum },
+      { key: 'facialHair', label: 'Vello Facial', kind: 'toggle', options: ['none', ...avataaarsSchema.facialHair.items.enum] },
+      { key: 'accessories', label: 'Accesorios', kind: 'toggle', options: ['none', ...avataaarsSchema.accessories.items.enum] },
+      { key: 'clothing', label: 'Ropa', kind: 'variant', options: avataaarsSchema.clothing.items.enum },
+      { key: 'clothesColor', label: 'Color de Ropa', kind: 'color', options: avataaarsSchema.clothesColor.default },
+      { key: 'skinColor', label: 'Tono de Piel', kind: 'color', options: avataaarsSchema.skinColor.default },
+      { key: 'backgroundColor', label: 'Fondo', kind: 'color', options: DEFAULT_BACKGROUND_PALETTE },
+    ],
+  },
+  'big-smile': {
+    module: bigSmileStyle,
+    label: 'Sonrisa',
+    features: [
+      { key: 'hair', label: 'Pelo', kind: 'variant', options: bigSmileSchema.hair.items.enum },
+      { key: 'hairColor', label: 'Color de Pelo', kind: 'color', options: bigSmileSchema.hairColor.default },
+      { key: 'eyes', label: 'Ojos', kind: 'variant', options: bigSmileSchema.eyes.items.enum },
+      { key: 'mouth', label: 'Boca', kind: 'variant', options: bigSmileSchema.mouth.items.enum },
+      { key: 'accessories', label: 'Accesorios', kind: 'toggle', options: ['none', ...bigSmileSchema.accessories.items.enum] },
+      { key: 'skinColor', label: 'Tono de Piel', kind: 'color', options: bigSmileSchema.skinColor.default },
+      { key: 'backgroundColor', label: 'Fondo', kind: 'color', options: DEFAULT_BACKGROUND_PALETTE },
+    ],
+  },
+  'pixel-art': {
+    module: pixelArtStyle,
+    label: 'Pixel',
+    features: [
+      { key: 'hair', label: 'Pelo', kind: 'variant', options: pixelArtSchema.hair.items.enum },
+      { key: 'hairColor', label: 'Color de Pelo', kind: 'color', options: pixelArtSchema.hairColor.default },
+      { key: 'eyes', label: 'Ojos', kind: 'variant', options: pixelArtSchema.eyes.items.enum },
+      { key: 'mouth', label: 'Boca', kind: 'variant', options: pixelArtSchema.mouth.items.enum },
+      { key: 'skinColor', label: 'Tono de Piel', kind: 'color', options: pixelArtSchema.skinColor.default },
+      { key: 'clothing', label: 'Ropa', kind: 'variant', options: pixelArtSchema.clothing.items.enum },
+      { key: 'clothingColor', label: 'Color de Ropa', kind: 'color', options: pixelArtSchema.clothingColor.default },
+      { key: 'glasses', label: 'Lentes', kind: 'toggle', options: ['none', ...pixelArtSchema.glasses.items.enum] },
+      { key: 'hat', label: 'Sombrero', kind: 'toggle', options: ['none', ...pixelArtSchema.hat.items.enum] },
+      { key: 'beard', label: 'Barba', kind: 'toggle', options: ['none', ...pixelArtSchema.beard.items.enum] },
+      { key: 'backgroundColor', label: 'Fondo', kind: 'color', options: DEFAULT_BACKGROUND_PALETTE },
+    ],
+  },
+  notionists: {
+    module: notionistsStyle,
+    label: 'Moderno',
+    features: [
+      { key: 'hair', label: 'Pelo', kind: 'variant', options: notionistsSchema.hair.items.enum },
+      { key: 'body', label: 'Cuerpo/Ropa', kind: 'variant', options: notionistsSchema.body.items.enum },
+      { key: 'brows', label: 'Cejas', kind: 'variant', options: notionistsSchema.brows.items.enum },
+      { key: 'eyes', label: 'Ojos', kind: 'variant', options: notionistsSchema.eyes.items.enum },
+      { key: 'nose', label: 'Nariz', kind: 'variant', options: notionistsSchema.nose.items.enum },
+      { key: 'lips', label: 'Labios', kind: 'variant', options: notionistsSchema.lips.items.enum },
+      { key: 'beard', label: 'Barba', kind: 'toggle', options: ['none', ...notionistsSchema.beard.items.enum] },
+      { key: 'glasses', label: 'Lentes', kind: 'toggle', options: ['none', ...notionistsSchema.glasses.items.enum] },
+      { key: 'gesture', label: 'Gesto', kind: 'toggle', options: ['none', ...notionistsSchema.gesture.items.enum] },
+      // Fixed black-and-white line art (confirmed by direct SVG inspection:
+      // only #fff/#000/none fills, no skin-tone or body-color field in its
+      // own schema) — unlike Big Ears Neutral, this style's body/face shape
+      // is drawn independently of backgroundColor, so 'transparent' is a
+      // safe, normal "no background" option here, same as Adventurer/Bottts.
+      { key: 'backgroundColor', label: 'Fondo', kind: 'color', options: DEFAULT_BACKGROUND_PALETTE },
+    ],
+  },
 };
 
 // For the style picker UI and the admin's `targetId` dropdown — id plus
@@ -167,6 +243,38 @@ function buildDicebearOptions(options, styleId) {
   return out;
 }
 
+// DiceBear emits internal element ids (at minimum `id="viewboxMask"`, used by
+// every style's own clipping mask; some styles/variants add more, e.g.
+// Bottts' `faceRound01-a`) that are only unique WITHIN one avatar's own SVG
+// string. Every call site inserts that raw string via dangerouslySetInnerHTML
+// with no id-scoping of its own, so the moment two avatars render on the same
+// page (the Leaderboard being the most common case), their `id="viewboxMask"`
+// elements collide in the page's single, global id namespace — the browser
+// resolves `url(#viewboxMask)` to whichever one comes FIRST in the DOM,
+// regardless of which avatar's own mask it was meant to reference. A later
+// avatar whose own canvas (viewBox) is BIGGER than that first one's mask rect
+// then gets silently clipped down to the wrong, smaller size — this is what
+// made a newly-added large-viewBox style (Notionists, 1744x1744) render as a
+// near-blank sliver next to any earlier, smaller-viewBox avatar, and the same
+// bug already existed (just visually subtler) between the original styles
+// any time a small-viewBox one preceded a larger one. Fixed generically here,
+// for every style and every call site, by suffixing every id (and its
+// matching url(#id)/href="#id" references) with a counter unique to this
+// one render call.
+let avatarIdCounter = 0;
+function uniquifyIds(svg) {
+  const suffix = `-av${avatarIdCounter++}`;
+  const ids = new Set([...svg.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+  let out = svg;
+  for (const id of ids) {
+    out = out
+      .replaceAll(`id="${id}"`, `id="${id}${suffix}"`)
+      .replaceAll(`url(#${id})`, `url(#${id}${suffix})`)
+      .replaceAll(`href="#${id}"`, `href="#${id}${suffix}"`);
+  }
+  return out;
+}
+
 // Returns a raw SVG markup string. `seed` keeps a stable look for a student
 // who hasn't customized anything yet (and keeps the shapes/positions of
 // shared parts consistent between re-renders of the same config). `styleId`
@@ -178,5 +286,5 @@ export function generateAvatarSvgMarkup(options, seed, styleId) {
     seed: seed || 'estudiante',
     ...buildDicebearOptions(options, styleId),
   });
-  return avatar.toString();
+  return uniquifyIds(avatar.toString());
 }
