@@ -71,7 +71,7 @@ const GramaticaLabel = () => (
           small offset drop-shadow so it reads as freshly pressed ink. */}
       <svg
         viewBox="0 0 14 12"
-        className="absolute -top-2.5 left-1/2 -translate-x-1/2 w-4 h-3.5 overflow-visible pointer-events-none [filter:drop-shadow(1px_1.5px_0px_rgba(127,29,29,0.45))]"
+        className="absolute -top-2.5 left-1/2 -translate-x-[15%] w-4 h-3.5 overflow-visible pointer-events-none [filter:drop-shadow(1px_1.5px_0px_rgba(127,29,29,0.45))]"
         aria-hidden="true"
       >
         <path

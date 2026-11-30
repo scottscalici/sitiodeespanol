@@ -30,6 +30,20 @@ function FlipCard({ bundleId, bundle, isAdmin, course, cardTheme, transform, zIn
   const [hovering, setHovering] = useState(false);
   const [clicked, setClicked] = useState(false);
   const hoverTimerRef = useRef(null);
+  const cardRef = useRef(null);
+
+  // A click elsewhere on the page (an "empty" area, another card, anything)
+  // un-sticks a card that was flipped by clicking it — clicking the card
+  // itself already toggles it back via handleActivate below, so this only
+  // ever needs to listen while the sticky flip is actually on.
+  useEffect(() => {
+    if (!clicked) return;
+    const handleOutsideClick = (e) => {
+      if (cardRef.current && !cardRef.current.contains(e.target)) setClicked(false);
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, [clicked]);
   // Gating on isFront here (rather than resetting hovering/clicked when a
   // card stops being front) is enough on its own — a card that's no longer
   // front always shows its own front face regardless of whatever stale
@@ -92,6 +106,7 @@ function FlipCard({ bundleId, bundle, isAdmin, course, cardTheme, transform, zIn
 
   return (
     <div
+      ref={cardRef}
       role="button"
       tabIndex={0}
       aria-label={`${chapterLabel} — tarjeta de vocabulario`}
