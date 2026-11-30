@@ -80,43 +80,53 @@ export function buildDictionaryEntries(lesson, pagesById) {
     return matchingPage?.category || raw;
   };
 
-  // A line's own prefix text ("Posesivos") often won't exactly match the
-  // day's longer category name ("posesivos tónicos") — prefer whichever
-  // of the day's own known categories contains/is-contained-by it.
-  const canonicalize = (raw) => {
-    const known = dayCategories.find((c) => categoryMatches(c, raw));
-    return displayNameFor(known || raw);
-  };
-
   const senses = [
     ...splitLines(lesson.introText).map((line) => ({ type: 'introducir', ...parseLine(line, primaryCategory) })),
     ...splitLines(lesson.repasoText).map((line) => ({ type: 'repasar', ...parseLine(line, primaryCategory) })),
-  ].map((s) => ({ ...s, category: canonicalize(s.category) }));
+  ];
 
-  if (senses.length === 0) return null;
-
-  // Group into entries, preserving first-appearance order (introducing
-  // senses already come before reviewing senses from the spread above).
-  const order = [];
-  const byKey = new Map();
+  // Bucket each sense under whichever of the day's own categories it
+  // matches (a "Categoría:" prefix, or the day's default/primary category
+  // when a line has none — see parseLine). A prefix matching none of them
+  // keeps its own raw text as a one-off orphan bucket, picked up below.
+  const senseBucketsByKey = new Map(); // categoryKey -> { raw, senses: [] }
   senses.forEach((sense) => {
-    const key = categoryKey(sense.category);
-    if (!byKey.has(key)) {
-      order.push(key);
-      byKey.set(key, { category: sense.category, senses: [] });
-    }
-    byKey.get(key).senses.push({ type: sense.type, text: sense.text });
+    const known = dayCategories.find((c) => categoryMatches(c, sense.category)) || sense.category;
+    const key = categoryKey(known);
+    if (!senseBucketsByKey.has(key)) senseBucketsByKey.set(key, { raw: known, senses: [] });
+    senseBucketsByKey.get(key).senses.push({ type: sense.type, text: sense.text });
   });
 
-  return order.map((key) => {
-    const entry = byKey.get(key);
-    const landing = enlaces.find((e) => e.type === 'landing' && categoryKey(e.category) === key);
-    const crossRefs = enlaces.filter((e) => e.type !== 'landing' && categoryKey(e.category) === key);
-    return {
-      category: entry.category,
-      landingPageId: landing?.id || null,
-      senses: entry.senses,
-      crossRefs,
-    };
-  });
+  // One entry per day-category the teacher actually listed (recursos, or
+  // every distinct enlace category when recursos is empty) — built from
+  // dayCategories directly (plus any orphan "Categoría:"-prefixed bucket),
+  // NOT only from wherever senses happened to default to. A day spanning
+  // two categories (e.g. "subjuntivo (presente)" + "subjuntivo (usos)")
+  // used to collapse every sense AND every enlace lookup onto
+  // dayCategories[0] alone — a category whose only content that day was
+  // its enlaces (no sense line ever defaults to anything but the primary
+  // category) never got an entry, so its linked notes never appeared
+  // anywhere on the card even though they were saved in the Sequencer.
+  const dayCategoryKeys = new Set(dayCategories.map((c) => categoryKey(c)));
+  const orphanRaws = [...senseBucketsByKey.keys()]
+    .filter((key) => !dayCategoryKeys.has(key))
+    .map((key) => senseBucketsByKey.get(key).raw);
+
+  const entries = [...dayCategories, ...orphanRaws]
+    .map((raw) => {
+      const key = categoryKey(raw);
+      const entrySenses = senseBucketsByKey.get(key)?.senses || [];
+      const landing = enlaces.find((e) => e.type === 'landing' && e.category && categoryMatches(e.category, raw));
+      const crossRefs = enlaces.filter((e) => e.type !== 'landing' && e.category && categoryMatches(e.category, raw));
+      return { category: displayNameFor(raw), landingPageId: landing?.id || null, senses: entrySenses, crossRefs };
+    })
+    .filter((entry) => entry.senses.length > 0 || entry.crossRefs.length > 0 || entry.landingPageId);
+
+  // Estructura.jsx treats a truthy return as "render these entries" and
+  // falls back to plain Introducir/Repasar text only on a falsy one — an
+  // empty array is truthy in JS, so every day-category ending up with
+  // nothing to show (no senses, no linked notes) must come back as null,
+  // not [], or that fallback (which might still have something to show,
+  // e.g. recursos chips with no resolved titles) would never run.
+  return entries.length > 0 ? entries : null;
 }
