@@ -5,7 +5,6 @@ import { useActiveTheme } from '../context/ThemeContext';
 import { resolveCardTheme } from '../utils/resolveCardTheme';
 import { CardCornerDecoration, CardOverlay } from './CardDecorations';
 import { renderFormattedText } from '../utils/formattedText';
-import { isImageUrl } from '../utils/isImageUrl';
 import { syllabify } from '../utils/syllabify';
 import { buildDictionaryEntries } from '../utils/gramaticaDictionaryEntries';
 
@@ -194,13 +193,6 @@ const Estructura = ({ estructura = [], liveDia, course }) => {
 
       <div className="relative flex justify-between items-center gap-3">
         <div className="min-w-0 flex items-center gap-3">
-          <span className="w-9 h-9 rounded-xl bg-stone-900/5 border border-stone-200 flex items-center justify-center text-lg shrink-0 overflow-hidden">
-            {isImageUrl(theme?.styles?.imageOverrides?.estructura) ? (
-              <img src={theme.styles.imageOverrides.estructura} alt="" className="w-full h-full object-cover" />
-            ) : (
-              theme?.styles?.imageOverrides?.estructura || '📚'
-            )}
-          </span>
           <GramaticaLabel />
         </div>
         <Link
