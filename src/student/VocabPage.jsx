@@ -12,10 +12,12 @@ import { sectionsInChapter } from '../utils/vocabChapterSections';
 
 // The vocab collection has words in two different shapes for
 // definiciones.nivelN, depending on which tool/import created them:
-// - VocabVault (the current admin editor) saves an ARRAY of lines, where a
-//   second line is an added context sentence — [1] is preferred there since
-//   it's the richer clue when present, falling back to [0] (the definition)
-//   for words that only have one line.
+// - VocabVault (the current admin editor) saves an ARRAY of lines: [0] is
+//   the definition (a paraphrase written to describe the word WITHOUT using
+//   it), [1], when present, is an added example sentence showing the word
+//   in context. For Tabú, [0] is the one that's actually safe to show — [1]
+//   is written specifically to use the target word, so preferring it (as
+//   this used to) reliably leaks the answer into its own clue.
 // - Older/AI-imported words instead store a MAP with named `definition` and
 //   `context` fields — for that shape, `definition` is the intended Tabú
 //   clue (a paraphrase a student can guess from), not the example sentence.
@@ -23,7 +25,7 @@ import { sectionsInChapter } from '../utils/vocabChapterSections';
 // silently returns undefined for every map-shaped word, falling through to
 // the plain translation instead of a real clue.
 const getTabuClue = (nivel2) => {
-  if (Array.isArray(nivel2)) return nivel2[1] || nivel2[0] || null;
+  if (Array.isArray(nivel2)) return nivel2[0] || nivel2[1] || null;
   if (nivel2 && typeof nivel2 === 'object') return nivel2.definition || nivel2.context || null;
   return null;
 };
