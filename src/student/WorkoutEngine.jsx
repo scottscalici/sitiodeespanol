@@ -1085,6 +1085,25 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
     }
   };
 
+  // Speaking questions behave like someone holding up a flashcard: get it
+  // right and the next one appears on its own; get it wrong (or just
+  // missed an accent) and it stays up so there's time to see/hear the
+  // correct answer before moving on with "Continuar". Scoped to 'speak'
+  // only — every other question type still waits for an explicit tap.
+  // Excludes the final question: handleNext's "else" branch there calls
+  // onComplete without resetting isChecked/isCorrect, so this effect's own
+  // dependencies would never change to clean up a pending timer — a
+  // manual "Continuar" tap right after a correct last answer (before this
+  // timer fires) would otherwise call onComplete a second time ~1s later.
+  useEffect(() => {
+    const q = questions[currentIndex];
+    if (q?.type === 'speak' && isChecked && isCorrect && currentIndex < questions.length - 1) {
+      const timer = setTimeout(() => handleNext(), 1000);
+      return () => clearTimeout(timer);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isChecked, isCorrect, currentIndex]);
+
   if (isGenerating) {
     return (
       <div className="fixed inset-0 z-[100] bg-slate-50 flex items-center justify-center">
