@@ -80,7 +80,7 @@ const GamesSidebar = () => {
           <div className="relative bg-zinc-900 p-4 shadow-[inset_0_2px_10px_rgba(0,0,0,0.6)]">
             <div
               className="relative h-[140px] rounded-md overflow-hidden bg-[#030014]"
-              style={{ boxShadow: 'inset 0 0 30px rgba(0,0,0,0.8), 0 0 0 3px #3f3f46' }}
+              style={{ boxShadow: 'inset 0 0 30px rgba(0,0,0,0.8)' }}
             >
               <div
                 className="absolute inset-0"

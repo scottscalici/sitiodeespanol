@@ -88,8 +88,10 @@ export default function VocabPage() {
     return isReferenceSection(sec) ? 'Referencias' : `Sec. ${sec || '-'}`;
   };
 
-  // View Modes: 'lista', 'tarjetas', 'tabu'
-  const [viewMode, setViewMode] = useState('lista');
+  // View Modes: 'lista', 'tarjetas', 'tabu' — `?view=tabu` deep-links straight
+  // into Tabú (e.g. the Dashboard's Conversación-styled card pointing at a
+  // specific section's Tabú practice), same spirit as `?section=` below.
+  const [viewMode, setViewMode] = useState(() => (searchParams.get('view') === 'tabu' ? 'tabu' : 'lista'));
   // Projector overlay: null when closed, otherwise the section key being shown.
   const [projectorSection, setProjectorSection] = useState(null);
 

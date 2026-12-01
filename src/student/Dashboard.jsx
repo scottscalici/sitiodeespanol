@@ -890,7 +890,7 @@ const Dashboard = () => {
                 return (
                 <div key={conv.id} className="group relative">
                   <Link
-                    to={`/actividad/conversacion/${conv.id}`}
+                    to={conv.externalLink || `/actividad/conversacion/${conv.id}`}
                     className="relative block h-full overflow-hidden rounded-2xl p-6 shadow-xl transition-all group-hover:shadow-2xl group-hover:-translate-y-1"
                     style={{ ...cardBorderStyle, backgroundColor: flatColor }}
                   >
