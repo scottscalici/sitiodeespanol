@@ -364,6 +364,25 @@ const TriviaRoomPage = () => {
                     );
                   })}
                 </div>
+                {/* Host-only: who nailed it fastest — not shown to students,
+                    this is purely for Scott's own screen while presenting. */}
+                {(() => {
+                  const fastestCorrect = currentAnswers
+                    .filter((a) => a.selectedIndex === currentQuestion.correctIndex && a.answeredAt)
+                    .sort((a, b) => a.answeredAt.toMillis() - b.answeredAt.toMillis())[0];
+                  if (!fastestCorrect) {
+                    return <p className="text-xs font-bold uppercase tracking-widest text-slate-500">Nadie respondió correctamente esta vez</p>;
+                  }
+                  const fastestPlayer = players.find((p) => p.id === fastestCorrect.uid);
+                  const elapsedS = room.questionStartedAt
+                    ? ((fastestCorrect.answeredAt.toMillis() - room.questionStartedAt.toMillis()) / 1000).toFixed(1)
+                    : null;
+                  return (
+                    <p className="text-sm font-black text-amber-400">
+                      ⚡ Más rápido: {fastestPlayer?.name || '???'}{elapsedS ? ` (${elapsedS}s)` : ''}
+                    </p>
+                  );
+                })()}
                 <button onClick={goToLeaderboard} className="w-full bg-orange-600 hover:bg-orange-500 text-white font-black uppercase tracking-widest py-3 rounded-lg">
                   Ver Tabla
                 </button>
