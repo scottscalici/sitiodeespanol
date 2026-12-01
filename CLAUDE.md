@@ -81,13 +81,16 @@ stable across unrelated re-renders.
 ## Shared systems
 
 - **Dashboard daily-plan card redesigns — Tareas sticky note, Oraciones
-  whiteboard, Video movie theatre** (`src/student/Dashboard.jsx`): all
-  three replaced a plainer themed-gradient card with a novelty physical
-  object, built in that order as one project and all hooked into the
-  theme system the same way the cards they replaced were (`cardTheme('tareas'
-  |'oraciones'|'video')`/`themeImage(...)`, unchanged keys — only the
-  content inside each themed card frame changed). Two reusable patterns
-  worth knowing about before building a fourth card like this:
+  whiteboard, Video movie theatre, El Recreo arcade cabinet**
+  (`src/student/Dashboard.jsx` for the first three; the fourth is the
+  standalone `src/components/GamesSidebar.jsx`, not part of the daily-plan
+  grid): all four replaced a plainer themed-gradient card with a novelty
+  physical object, built in that order across sessions and all hooked into
+  the theme system the same way the cards they replaced were
+  (`cardTheme('tareas'|'oraciones'|'video'|'recreo')`/`themeImage(...)`,
+  unchanged keys — only the content inside each themed card frame changed).
+  Reusable patterns worth knowing about before building a fifth card like
+  this:
   - **The "reveal, then a separate commit" state machine** (Oraciones,
     Video): a card whose real content is hidden behind a hover-triggered
     animation (chalk wipe, curtain-open) can't just be a single `<Link>`,
@@ -112,6 +115,19 @@ stable across unrelated re-renders.
     shared "default" view plus a per-item list of small secondary links
     (ticket pile / merged titles) that each independently re-point the
     shared view and link to their own item.
+  - **When the reveal-then-commit machine is overkill** (El Recreo): that
+    state machine exists specifically because Oraciones/Video hide content
+    that DIFFERS by what's behind the hover (which sentence set, which
+    video) — a touch tap skipping straight to navigation would skip
+    picking the right one. El Recreo's arcade-cabinet hover (bulbs
+    twinkle, screen powers on, tiles lift) is pure decorative polish on a
+    card that always links to the same `/recreo` route regardless — so it
+    stays a single plain `<Link>` with Tailwind `group`/`group-hover:`
+    classes (plus one scoped `<style>` block for the twinkle/blink
+    `@keyframes`, same inline-`<style>`-in-the-component convention as
+    Oraciones/Video), no revealed-state, no `onClick` gating. Reach for
+    the state machine only when the hover genuinely decides WHERE a tap
+    goes next, not just how it looks getting there.
 - **Question-type engine** (`src/shared/questionTypes/`): a pluggable
   catalog — `matching`, `imageSelect`, `dropdownCloze`, `wordBankCloze`,
   `lineBankCloze`, `textCloze`, `multipleChoice`, `write`, `listen`,
