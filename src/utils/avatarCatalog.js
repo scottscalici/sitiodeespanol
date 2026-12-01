@@ -9,7 +9,6 @@
 import { createAvatar } from '@dicebear/core';
 // Named exports only (meta/create/schema) — no default export, so these
 // have to be namespace imports, not `import adventurerStyle from '...'`.
-import * as adventurerStyle from '@dicebear/adventurer';
 import * as botttsStyle from '@dicebear/bottts';
 import * as bigEarsNeutralStyle from '@dicebear/big-ears-neutral';
 import * as avataaarsStyle from '@dicebear/avataaars';
@@ -37,13 +36,36 @@ import dogsDef from '@dicebear/styles/dogs.json';
 import marblesDef from '@dicebear/styles/marbles.json';
 import lineFaceDef from '@dicebear/styles/line-face.json';
 import funEmojiDef from '@dicebear/styles/fun-emoji.json';
+// Adventurer ALSO moved to v11 (unlike the 5 above, this one replaces a
+// style that was already live on v9, see the CLAUDE.md landmine for why
+// that's safe here specifically): v9 and v11's Adventurer share the exact
+// same art (same creator, same Figma source) and, confirmed by direct
+// enum comparison, the exact same variant names and hair/skin hex values
+// for every part v9 already exposed — a side-by-side render of the same
+// options under both engines is pixel-identical. That's what makes this
+// migration safe for every student's already-saved config, unlike
+// migrating a style with any real naming drift would be. The move is
+// worth it because v11's schema exposes several part colors (ink, lips,
+// eyes/iris, sclera, teeth, earrings, glasses, throat, tongue, uvula)
+// that v9's package never made configurable at all — each one has only a
+// single fixed value in Adventurer's own definition (unlike hair/skin,
+// which ship real multi-value palettes), so offering one as a feature
+// means hand-picking our own palette the same way DEFAULT_BACKGROUND_PALETTE
+// already does, not reading a palette the style provides. Only 3 of the
+// available 7 configurable-but-undiversified colors are exposed below
+// (eyesColor/inkColor/lipsColor) — sclera/teeth/throat/tongue/uvula are
+// each only visible on a couple of specific mouth/eye variants and judged
+// not worth their own picker row (same "editorial call, not mechanical"
+// principle as every other features list here); glasses/earrings colors
+// were left out too since they'd only matter while that part's own
+// toggle is on, and nobody's asked for that extra layer yet.
+import adventurerDef from '@dicebear/styles/adventurer.json';
 
 // The one style every student starts with and can always use for free —
 // never gated, regardless of what `unlockables` says (see
 // AvatarBuilderPage.jsx, which treats this id as always-unlocked).
 export const DEFAULT_STYLE_ID = 'adventurer';
 
-const adventurerSchema = adventurerStyle.schema.properties;
 const botttsSchema = botttsStyle.schema.properties;
 const bigEarsNeutralSchema = bigEarsNeutralStyle.schema.properties;
 const avataaarsSchema = avataaarsStyle.schema.properties;
@@ -107,18 +129,54 @@ function v11Colors(def, colorName) {
 // its real shape before guessing at field names).
 const STYLES = {
   adventurer: {
-    module: adventurerStyle,
+    v11: true,
+    styleDef: adventurerDef,
     label: 'Aventurero',
     features: [
-      { key: 'hair', label: 'Pelo', kind: 'variant', options: adventurerSchema.hair.items.enum },
-      { key: 'hairColor', label: 'Color de Pelo', kind: 'color', options: adventurerSchema.hairColor.default },
-      { key: 'eyebrows', label: 'Cejas', kind: 'variant', options: adventurerSchema.eyebrows.items.enum },
-      { key: 'eyes', label: 'Ojos', kind: 'variant', options: adventurerSchema.eyes.items.enum },
-      { key: 'mouth', label: 'Boca', kind: 'variant', options: adventurerSchema.mouth.items.enum },
-      { key: 'skinColor', label: 'Tono de Piel', kind: 'color', options: adventurerSchema.skinColor.default },
-      { key: 'glasses', label: 'Lentes', kind: 'toggle', options: ['none', ...adventurerSchema.glasses.items.enum] },
-      { key: 'earrings', label: 'Aretes', kind: 'toggle', options: ['none', ...adventurerSchema.earrings.items.enum] },
-      { key: 'features', label: 'Detalles', kind: 'toggle', options: ['none', ...adventurerSchema.features.items.enum] },
+      { key: 'hair', label: 'Pelo', kind: 'variant', options: v11Variants(adventurerDef, 'hair') },
+      { key: 'hairColor', label: 'Color de Pelo', kind: 'color', options: v11Colors(adventurerDef, 'hair') },
+      { key: 'eyebrows', label: 'Cejas', kind: 'variant', options: v11Variants(adventurerDef, 'eyebrows') },
+      { key: 'eyes', label: 'Ojos', kind: 'variant', options: v11Variants(adventurerDef, 'eyes') },
+      // New in v11 — fixed to a single black value in v9's own art, so this
+      // palette is hand-picked (same convention as DEFAULT_BACKGROUND_PALETTE),
+      // not read from the style's own definition. Black listed first so a
+      // config saved before this option existed still renders exactly as
+      // it always has.
+      {
+        key: 'eyesColor',
+        label: 'Color de Ojos',
+        kind: 'color',
+        options: ['000000', '3b2219', '1d3557', '2d5a3d', '6b4423', '495057'],
+      },
+      { key: 'mouth', label: 'Boca', kind: 'variant', options: v11Variants(adventurerDef, 'mouth') },
+      {
+        key: 'lipsColor',
+        label: 'Color de Labios',
+        kind: 'color',
+        // Default first again — matches Adventurer's own single fixed value.
+        options: [...v11Colors(adventurerDef, 'lips'), 'c2185b', 'e07a5f', '8d5524', '6a1b4d'],
+      },
+      { key: 'skinColor', label: 'Tono de Piel', kind: 'color', options: v11Colors(adventurerDef, 'skin') },
+      {
+        key: 'inkColor',
+        label: 'Color de Contorno',
+        kind: 'color',
+        options: [...v11Colors(adventurerDef, 'ink'), '2b2b2b', '3d2b1f', '1e293b', '4a1942'],
+      },
+      { key: 'glasses', label: 'Lentes', kind: 'toggle', options: ['none', ...v11Variants(adventurerDef, 'glasses')] },
+      { key: 'earrings', label: 'Aretes', kind: 'toggle', options: ['none', ...v11Variants(adventurerDef, 'earrings')] },
+      // Our own `avatarConfig.options.features` key predates v11's rename of
+      // this same component to `details` — kept as `features` here so every
+      // already-saved student config keeps working unchanged; `dicebearBase`
+      // is what tells `buildDicebearOptions` the real outgoing DiceBear
+      // field is `detailsVariant`/`detailsProbability`, not `featuresVariant`.
+      {
+        key: 'features',
+        dicebearBase: 'details',
+        label: 'Detalles',
+        kind: 'toggle',
+        options: ['none', ...v11Variants(adventurerDef, 'details')],
+      },
       { key: 'backgroundColor', label: 'Fondo', kind: 'color', options: DEFAULT_BACKGROUND_PALETTE },
     ],
   },
@@ -359,7 +417,7 @@ export function getDefaultOptionsForStyle(styleId) {
 // OUTGOING DiceBear option field name differs, computed here.
 function dicebearFieldName(feature, isV11) {
   if (feature.kind === 'color' || !isV11) return feature.key;
-  return `${feature.key}Variant`;
+  return `${feature.dicebearBase || feature.key}Variant`;
 }
 
 function buildDicebearOptions(options, styleId) {
@@ -370,13 +428,14 @@ function buildDicebearOptions(options, styleId) {
   for (const feature of features) {
     const value = merged[feature.key];
     const dicebearKey = dicebearFieldName(feature, style.v11);
+    const probabilityBase = feature.dicebearBase || feature.key;
     if (feature.kind === 'toggle') {
       if (value && value !== 'none') {
         out[dicebearKey] = [value];
-        out[`${feature.key}Probability`] = 100;
+        out[`${probabilityBase}Probability`] = 100;
       } else {
         out[dicebearKey] = [];
-        out[`${feature.key}Probability`] = 0;
+        out[`${probabilityBase}Probability`] = 0;
       }
     } else if (feature.kind === 'color' && style.v11 && value === 'transparent') {
       // v9's `backgroundColor` option specially accepts the literal string
