@@ -232,6 +232,19 @@ const TriviaRoomPage = () => {
           </div>
         </div>
 
+        {/* A student's own running score/progress, visible through every
+            in-play phase (question/reveal/leaderboard) — not just the
+            leaderboard screen's top 5, which left anyone outside it with no
+            way to see their own score until game over. */}
+        {!isHost && me && ['question', 'reveal', 'leaderboard'].includes(room.gameState) && (
+          <div className="flex justify-between items-center bg-slate-900 border border-slate-800 rounded-2xl px-4 py-2">
+            <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">
+              Pregunta {room.currentQuestionIndex + 1}/{room.questions.length}
+            </span>
+            <span className="text-sm font-black text-orange-400">{me.score || 0} pts</span>
+          </div>
+        )}
+
         {/* LOBBY */}
         {room.gameState === 'lobby' && (
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
@@ -354,6 +367,20 @@ const TriviaRoomPage = () => {
                   <span className="font-black text-orange-400">{p.score || 0}</span>
                 </div>
               ))}
+              {/* A student outside the top 5 never saw their own score anywhere
+                  until game over — surface their real rank here too. */}
+              {!isHost && (() => {
+                const myRank = topRanked.findIndex((p) => p.id === currentUser?.uid);
+                if (myRank < 5) return null;
+                return (
+                  <div className="flex items-center justify-between rounded-xl px-4 py-2.5 bg-orange-500/20 border border-orange-500/50">
+                    <span className="font-bold flex items-center gap-2">
+                      <span className="text-slate-500">#{myRank + 1}</span> Tú
+                    </span>
+                    <span className="font-black text-orange-400">{me?.score || 0}</span>
+                  </div>
+                );
+              })()}
             </div>
             {isHost ? (
               <button onClick={nextQuestion} className="w-full bg-orange-600 hover:bg-orange-500 text-white font-black uppercase tracking-widest py-3 rounded-lg">

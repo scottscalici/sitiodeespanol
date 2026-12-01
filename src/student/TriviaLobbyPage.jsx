@@ -138,19 +138,32 @@ const TriviaLobbyPage = () => {
         setBusy(false);
         return;
       }
-      if (roomSnap.data().gameState !== 'lobby') {
-        setError('❌ Esa sala ya empezó a jugar.');
-        setBusy(false);
-        return;
-      }
 
-      await setDoc(doc(db, 'trivia_rooms', code, 'players', currentUser.uid), {
-        name: playerName,
-        score: 0,
-        lastScoredQuestionIndex: -1,
-        pointsAwarded: false,
-        joinedAt: Date.now(),
-      }, { merge: true });
+      // A student who already has a player doc here (accidentally closed the
+      // tab, hit back, lost connection) is reconnecting, not joining fresh —
+      // let them straight back in at whatever phase the game is in now,
+      // regardless of gameState, and WITHOUT touching their existing player
+      // doc (re-writing it, even with merge:true, would reset score to 0
+      // since score is an explicit field in that payload). Only a genuinely
+      // new player is blocked from joining a room that already started.
+      const playerRef = doc(db, 'trivia_rooms', code, 'players', currentUser.uid);
+      const playerSnap = await getDoc(playerRef);
+
+      if (!playerSnap.exists()) {
+        if (roomSnap.data().gameState !== 'lobby') {
+          setError('❌ Esa sala ya empezó a jugar.');
+          setBusy(false);
+          return;
+        }
+
+        await setDoc(playerRef, {
+          name: playerName,
+          score: 0,
+          lastScoredQuestionIndex: -1,
+          pointsAwarded: false,
+          joinedAt: Date.now(),
+        });
+      }
 
       navigate(`/juegos/rafaga/${code}`);
     } catch (err) {
