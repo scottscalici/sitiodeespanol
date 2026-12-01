@@ -1225,11 +1225,11 @@ const Dashboard = () => {
                     color" in review. */}
                 <div className="relative flex items-start justify-center pt-1">
                   <div
-                    className="relative w-[92%] rounded-sm px-5 pt-7 pb-5"
+                    className="relative w-[98%] rounded-sm px-4 pt-7 pb-5"
                     style={{
                       background: 'linear-gradient(160deg, #fef9c3 0%, #fde047 100%)',
                       boxShadow: '0 12px 28px rgba(0,0,0,0.35), 0 2px 4px rgba(0,0,0,0.2)',
-                      transform: 'rotate(-1.8deg)',
+                      transform: 'rotate(-1deg)',
                     }}
                   >
                     <div
@@ -1242,7 +1242,7 @@ const Dashboard = () => {
                       }}
                     />
 
-                    <div className="flex flex-col gap-4" style={{ fontFamily: "'Caveat', cursive" }}>
+                    <div className="flex flex-col gap-3" style={{ fontFamily: "'Caveat', cursive" }}>
                       {tareaNoteLines.length === 0 ? (
                         <p className="text-center text-xl text-slate-700">No hay tareas.</p>
                       ) : (
@@ -1255,10 +1255,19 @@ const Dashboard = () => {
                             <Tag
                               key={idx}
                               {...tagProps}
-                              className={`block relative ${t.href ? 'hover:opacity-80 transition-opacity' : ''}`}
+                              className={`block ${t.href ? 'hover:opacity-80 transition-opacity' : ''}`}
                             >
-                              <span className="flex items-baseline gap-2 flex-wrap">
-                                <span className="text-[1.4rem] font-bold leading-tight text-slate-800">{t.titulo}</span>
+                              <span className="relative inline-block w-full">
+                                <span className="block text-[1.15rem] font-bold leading-snug text-slate-800">{t.titulo}</span>
+                                {t.completed && (
+                                  <span
+                                    aria-hidden="true"
+                                    className="absolute left-0 top-1/2 w-full h-[3px] bg-red-600"
+                                    style={{ transform: 'translateY(-50%) rotate(-2deg)' }}
+                                  />
+                                )}
+                              </span>
+                              <span className="flex items-baseline gap-2 flex-wrap mt-0.5">
                                 {!t.isDominio && (
                                   <span
                                     className="font-sans text-[10px] font-black uppercase tracking-wide text-red-800 border border-red-800 rounded px-1.5 py-0.5 inline-block"
@@ -1268,19 +1277,12 @@ const Dashboard = () => {
                                   </span>
                                 )}
                                 <span
-                                  className="text-[1.05rem] font-bold inline-block"
+                                  className="text-[0.9rem] font-bold inline-block"
                                   style={{ color: t.inkColor, transform: `rotate(${idx % 2 === 0 ? -2 : 1.5}deg)` }}
                                 >
                                   vence {formatDueDateForDia(t.day_due)}
                                 </span>
                               </span>
-                              {t.completed && (
-                                <span
-                                  aria-hidden="true"
-                                  className="absolute left-0 top-1/2 w-full h-[3px] bg-red-600"
-                                  style={{ transform: 'translateY(-50%) rotate(-2deg)' }}
-                                />
-                              )}
                             </Tag>
                           );
                         })
