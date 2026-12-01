@@ -776,9 +776,9 @@ const Dashboard = () => {
                       @keyframes oracionesTitlesIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
                       @keyframes oracionesEraserSweep {
                         0% { transform: translate(0,0) rotate(0deg); }
-                        12% { transform: translate(-2px,-11px) rotate(-12deg); }
-                        50% { transform: translate(148px,-9px) rotate(5deg); }
-                        88% { transform: translate(148px,0) rotate(0deg); }
+                        12% { transform: translate(-174px,-78px) rotate(-10deg); }
+                        50% { transform: translate(28px,-78px) rotate(6deg); }
+                        88% { transform: translate(28px,0) rotate(0deg); }
                         100% { transform: translate(0,0) rotate(0deg); }
                       }
                     `}</style>
