@@ -64,8 +64,17 @@ const TriviaRoomPage = () => {
     setMySelectedIndex(null);
   }, [room?.currentQuestionIndex]);
 
+  // "Iniciar Juego" moves everyone to a holding screen ('ready') instead of
+  // straight into question 1 — gives the host a manual buffer to get
+  // latecomers settled before the timer actually starts, rather than
+  // question 1's clock running the instant the host clicks.
   const startGame = async () => {
     if (!isHost || !room?.questions?.length) return;
+    await updateDoc(roomRef, { gameState: 'ready' });
+  };
+
+  const beginFirstQuestion = async () => {
+    if (!isHost) return;
     await updateDoc(roomRef, {
       gameState: 'question',
       currentQuestionIndex: 0,
@@ -267,6 +276,26 @@ const TriviaRoomPage = () => {
               </button>
             ) : (
               <p className="text-center text-slate-500 text-xs font-bold uppercase tracking-widest">Esperando a que el host inicie el juego...</p>
+            )}
+          </div>
+        )}
+
+        {/* READY — a manual buffer between "Iniciar Juego" and the timer
+            actually starting on question 1, so the host can get latecomers
+            settled first instead of the clock running the instant they
+            click start. */}
+        {room.gameState === 'ready' && (
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 space-y-4 text-center">
+            <h2 className="text-3xl font-black uppercase tracking-tight text-orange-400">¡Prepárense! 🔥</h2>
+            <p className="text-slate-400 text-sm">
+              {players.length} jugador{players.length === 1 ? '' : 'es'} en la sala
+            </p>
+            {isHost ? (
+              <button onClick={beginFirstQuestion} className="w-full bg-orange-600 hover:bg-orange-500 text-white font-black uppercase tracking-widest py-3 rounded-lg">
+                Comenzar Pregunta 1
+              </button>
+            ) : (
+              <p className="text-xs text-slate-500 font-bold uppercase tracking-widest">Esperando al host...</p>
             )}
           </div>
         )}
