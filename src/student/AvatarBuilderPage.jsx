@@ -6,7 +6,14 @@ import { useAuth } from '../context/AuthContext';
 import { useActiveTheme } from '../context/ThemeContext';
 import { parseHeaderGradientStyle } from '../utils/parseHeaderGradient';
 import { getCachedCollection } from '../utils/firestoreCache';
-import { DEFAULT_STYLE_ID, AVAILABLE_STYLES, getStyleFeatures, getDefaultOptionsForStyle } from '../utils/avatarCatalog';
+import {
+  DEFAULT_STYLE_ID,
+  AVAILABLE_STYLES,
+  QUICK_LOOK_PRESETS,
+  getStyleFeatures,
+  getDefaultOptionsForStyle,
+  applyQuickLook,
+} from '../utils/avatarCatalog';
 import { isAccessoryActive } from '../utils/unlockableSeason';
 import StudentAvatar from '../components/StudentAvatar';
 
@@ -88,6 +95,8 @@ export default function AvatarBuilderPage() {
   );
 
   const styleFeatures = getStyleFeatures(styleId);
+
+  const applyPreset = (presetId) => setOptions((prev) => applyQuickLook(presetId, prev, styleId));
 
   const cycle = (featureKey, direction) => {
     const feature = styleFeatures.find((f) => f.key === featureKey);
@@ -205,6 +214,21 @@ export default function AvatarBuilderPage() {
           </div>
 
           <div className="space-y-3 w-full">
+            <div>
+              <h2 className="text-xs font-black uppercase tracking-widest text-slate-300 mb-2">Miradas Rápidas</h2>
+              <div className="flex flex-wrap gap-2">
+                {QUICK_LOOK_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => applyPreset(preset.id)}
+                    className="text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-lg border border-white/20 bg-white/5 hover:border-white/40 hover:bg-white/10 transition-colors"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
             {styleFeatures.map((feature) => (
               <div
                 key={feature.key}

@@ -500,3 +500,65 @@ export function generateAvatarSvgMarkup(options, seed, styleId) {
     : createAvatar(style.module, dicebearOptions).toString();
   return uniquifyIds(svg);
 }
+
+// "Miradas rápidas" (quick-look presets) — inspired by DiceBear's own named
+// presets page (dicebear.com/styles/<id>/presets/), which isn't fetchable
+// from this environment's network and isn't part of any style's own JSON/JS
+// package either (confirmed: none of "sepia"/"duotone"/"bare" appear
+// anywhere in the installed `@dicebear/styles` files) — so these are OUR
+// OWN hand-picked recreations of that same spirit, built generically from
+// whatever `kind: 'color'`/`'toggle'` features a style's own list already
+// has, not per-style data. A preset only ever changes feature VALUES on
+// top of whatever the student has already picked — it never swaps hair/
+// eyes/mouth/etc. shape, matching how DiceBear's own "Sepia"/"Duotone"
+// pages describe themselves as a color treatment, not a different avatar.
+export const QUICK_LOOK_PRESETS = [
+  { id: 'bare', label: 'Sencillo' },
+  { id: 'sepia', label: 'Sepia' },
+  { id: 'greyscale', label: 'Blanco y Negro' },
+  { id: 'duotone', label: 'Dos Tonos' },
+  { id: 'sunrise', label: 'Amanecer' },
+];
+
+// Field-name-keyed fallbacks for the two presets that recolor more than
+// just `backgroundColor` — a style-specific hex where one reads noticeably
+// better (e.g. a lighter value for a normally-light field like `skinColor`)
+// falls back to one flat shared tone for anything not explicitly listed,
+// which is exactly how DiceBear's own "Sepia" ("one warm brown for skin,
+// hair and paper") and "Duotone" ("two colors, nothing else") describe
+// themselves — paper/background is the one field that gets its own
+// distinct second tone in both.
+const GREYSCALE_FIELD_COLORS = { backgroundColor: 'f2f2f2', skinColor: 'd9d9d9', inkColor: '000000', eyesColor: '1a1a1a' };
+const SEPIA_FIELD_COLORS = { backgroundColor: 'ead9c0' };
+const DUOTONE_FIELD_COLORS = { backgroundColor: 'cdeee6' };
+const SEPIA_DEFAULT = '6b4a2f';
+const GREYSCALE_DEFAULT = '808080';
+const DUOTONE_DEFAULT = '116b63';
+const SUNRISE_BACKGROUND = 'f4976c';
+
+// Applies one preset to a style's CURRENT options, returning a new merged
+// options object (never mutates `options`) — a feature the active style
+// doesn't have (e.g. Marbles has no `backgroundColor` at all) is simply
+// skipped rather than guessed at.
+export function applyQuickLook(presetId, options, styleId) {
+  const features = getStyleFeatures(styleId);
+  const merged = { ...getDefaultOptionsForStyle(styleId), ...options };
+  const out = { ...merged };
+  for (const feature of features) {
+    if (presetId === 'bare') {
+      if (feature.kind === 'toggle') out[feature.key] = 'none';
+      else if (feature.key === 'backgroundColor' && feature.options.includes('transparent')) {
+        out[feature.key] = 'transparent';
+      }
+    } else if (presetId === 'sepia' && feature.kind === 'color') {
+      out[feature.key] = SEPIA_FIELD_COLORS[feature.key] || SEPIA_DEFAULT;
+    } else if (presetId === 'greyscale' && feature.kind === 'color') {
+      out[feature.key] = GREYSCALE_FIELD_COLORS[feature.key] || GREYSCALE_DEFAULT;
+    } else if (presetId === 'duotone' && feature.kind === 'color') {
+      out[feature.key] = DUOTONE_FIELD_COLORS[feature.key] || DUOTONE_DEFAULT;
+    } else if (presetId === 'sunrise' && feature.key === 'backgroundColor') {
+      out[feature.key] = SUNRISE_BACKGROUND;
+    }
+  }
+  return out;
+}
