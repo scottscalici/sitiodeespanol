@@ -9,6 +9,7 @@ import { resolveCardTheme } from '../utils/resolveCardTheme';
 import { resolveOverrideMain } from '../utils/resolveOverrideColor';
 import { CardCornerDecoration, CardOverlay } from './CardDecorations';
 import StudentAvatar from './StudentAvatar';
+import AvatarPreviewModal from './AvatarPreviewModal';
 
 const TABS = [
   { key: 'total', label: 'Todo' },
@@ -29,6 +30,9 @@ const LeaderboardCard = ({ course }) => {
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('total');
+  // Clicking any avatar in either list below opens it larger in a modal —
+  // just the one student currently previewed, not a per-row open/close flag.
+  const [previewStudent, setPreviewStudent] = useState(null);
 
   useEffect(() => {
     if (!course) return;
@@ -149,7 +153,14 @@ const LeaderboardCard = ({ course }) => {
                   <span className="w-6 text-center text-sm font-black text-slate-400 shrink-0">
                     {MEDALS[idx] || `#${idx + 1}`}
                   </span>
-                  <StudentAvatar avatarConfig={student.avatarConfig} uid={student.uid} size={24} />
+                  <button
+                    type="button"
+                    onClick={() => setPreviewStudent(student)}
+                    className="shrink-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                    aria-label={`Ver el avatar de ${student.name} más grande`}
+                  >
+                    <StudentAvatar avatarConfig={student.avatarConfig} uid={student.uid} size={24} />
+                  </button>
                   <span className={`flex-1 min-w-0 truncate text-xs font-bold ${isMe ? 'text-amber-300' : 'text-slate-200'}`}>
                     {student.name}{isMe && ' (Tú)'}
                   </span>
@@ -191,7 +202,14 @@ const LeaderboardCard = ({ course }) => {
                   <span className="w-6 text-center text-sm font-black text-slate-400 shrink-0">
                     {MEDALS[idx] || `#${idx + 1}`}
                   </span>
-                  <StudentAvatar avatarConfig={student.avatarConfig} uid={student.uid} size={24} />
+                  <button
+                    type="button"
+                    onClick={() => setPreviewStudent(student)}
+                    className="shrink-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                    aria-label={`Ver el avatar de ${student.name} más grande`}
+                  >
+                    <StudentAvatar avatarConfig={student.avatarConfig} uid={student.uid} size={24} />
+                  </button>
                   <span className={`flex-1 min-w-0 truncate text-xs font-bold ${isMe ? 'text-amber-300' : 'text-slate-200'}`}>
                     {student.name}{isMe && ' (Tú)'}
                   </span>
@@ -203,6 +221,15 @@ const LeaderboardCard = ({ course }) => {
             })}
           </ol>
         </div>
+      )}
+
+      {previewStudent && (
+        <AvatarPreviewModal
+          avatarConfig={previewStudent.avatarConfig}
+          uid={previewStudent.uid}
+          name={previewStudent.name}
+          onClose={() => setPreviewStudent(null)}
+        />
       )}
     </div>
   );
