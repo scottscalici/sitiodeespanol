@@ -6,6 +6,16 @@ import { awardPoints } from '../utils/pointsHelper';
 import { fetchEvaluacionOptions, resolveCurrentEvalDia } from '../utils/evaluaciones';
 import WorkoutEngine from './WorkoutEngine';
 
+// WorkoutEngine's question-generation effect depends on this reference (see
+// its own [segment, history] dependency array) — a fresh `[]` literal here
+// would be a new array every render, re-triggering that effect (and
+// discarding the in-progress question set) on ANY unrelated re-render of
+// this page, e.g. AuthContext's periodic poll. Same landmine already fixed
+// once for StudentLearningPath.jsx's own history prop; Practice Hub never
+// actually has prior-segment history to pass, so a single stable empty
+// array (not useMemo — there's nothing to recompute) is all this needs.
+const EMPTY_HISTORY = [];
+
 // Practice Hub is deliberately outside the graded Dominio learning path: every
 // circle here is ungated (no prerequisites, no podIndex to advance) and
 // replayable — clicking a circle always draws a fresh random slice of
@@ -418,7 +428,7 @@ export default function PracticeHub() {
         <WorkoutEngine
           key={`${activeCircle.id}_${sessionNonce}`}
           segment={activeCircle.segment}
-          history={[]}
+          history={EMPTY_HISTORY}
           podIndex={0}
           onClose={() => setActiveCircle(null)}
           onComplete={handleComplete}

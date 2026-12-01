@@ -8,6 +8,15 @@ import { fetchEvaluacionOptions, resolveCurrentEvalDia } from '../utils/evaluaci
 import { fetchRecuperacionDoc, submitReflection, recordGateAttempt } from '../utils/recuperacionData';
 import WorkoutEngine from './WorkoutEngine';
 
+// Same reasoning as Practice Hub's EMPTY_HISTORY constant: WorkoutEngine's
+// question-generation effect re-fires whenever its `history` prop reference
+// changes (see that effect's own [segment, history] dependency array) — a
+// fresh `[]` literal here would be a new array on every render of this
+// page, tearing down the student's in-progress question set on any
+// unrelated re-render (e.g. AuthContext's periodic poll), not just when the
+// gate session actually restarts.
+const EMPTY_HISTORY = [];
+
 // Recuperación is deliberately separate from every other point-earning
 // system on the site: actual quizzes stay in Schoology, this only builds the
 // reflection + practice gate that make a student's makeup work concrete and
@@ -327,7 +336,7 @@ export default function Recuperacion() {
           <WorkoutEngine
             key={`${selectedCircle.id}_${sessionNonce}`}
             segment={gateSegment}
-            history={[]}
+            history={EMPTY_HISTORY}
             podIndex={0}
             onClose={() => setPhase('gate')}
             onComplete={handleGateComplete}
