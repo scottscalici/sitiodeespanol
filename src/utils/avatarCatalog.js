@@ -16,6 +16,27 @@ import * as avataaarsStyle from '@dicebear/avataaars';
 import * as bigSmileStyle from '@dicebear/big-smile';
 import * as pixelArtStyle from '@dicebear/pixel-art';
 import * as notionistsStyle from '@dicebear/notionists';
+// Cats/Dogs/Marbles/Line Face/Fun Emoji run on a SECOND, newer generation of
+// DiceBear entirely — v11 replaced per-style JS packages (what every style
+// above still uses) with one shared JSON-schema-definition format + a
+// class-based renderer (`Style`/`Avatar` instead of `createAvatar`). v11
+// never shipped these 5 as standalone `@dicebear/<name>` packages the way
+// v9 did — they only exist bundled inside `@dicebear/styles`. Upgrading the
+// 7 styles above to v11 instead would mean re-deriving their option schemas
+// against a different format and risking every student's already-saved
+// `avatarConfig.options` (built against v9's key names) — not worth it for
+// 5 new styles. Since `@dicebear/core` v9 and v11 are the same package name,
+// v11's core is installed under the alias `dicebear-core-v11` (see
+// package.json) so both majors coexist without conflict. `buildDicebearOptions`
+// below is the only place that branches on `style.v11`; everything else
+// (schema-derived `features`, the picker UI, saving/rendering) is identical
+// for a v11 style to any v9 one.
+import { Style as V11Style, Avatar as V11Avatar } from 'dicebear-core-v11';
+import catsDef from '@dicebear/styles/cats.json';
+import dogsDef from '@dicebear/styles/dogs.json';
+import marblesDef from '@dicebear/styles/marbles.json';
+import lineFaceDef from '@dicebear/styles/line-face.json';
+import funEmojiDef from '@dicebear/styles/fun-emoji.json';
 
 // The one style every student starts with and can always use for free —
 // never gated, regardless of what `unlockables` says (see
@@ -41,6 +62,20 @@ const notionistsSchema = notionistsStyle.schema.properties;
 // 'transparent' (a value the regex itself allows) is prepended as the
 // "no background" option.
 const DEFAULT_BACKGROUND_PALETTE = ['transparent', 'b6e3f4', 'c0aede', 'd1d4f9', 'ffd5dc', 'ffdfbf'];
+
+// v11 style JSONs don't expose a `schema.properties.<key>.items.enum`/
+// `.default` shape like the v9 packages above do — a component's valid
+// variant names and a color's default swatch list live under the raw
+// definition's own `components`/`colors` keys instead (see the v11 import
+// comment above). These two small readers pull the same two things out of
+// that different shape so the STYLES entries below can read just as
+// plainly as the v9 ones do.
+function v11Variants(def, component) {
+  return Object.keys(def.components[component].variants);
+}
+function v11Colors(def, colorName) {
+  return def.colors[colorName].values.map((hex) => hex.replace('#', ''));
+}
 
 // One entry per style a student can use. `module` is the DiceBear style
 // package itself, passed straight to `createAvatar`. `label` names it in
@@ -193,6 +228,95 @@ const STYLES = {
       { key: 'backgroundColor', label: 'Fondo', kind: 'color', options: DEFAULT_BACKGROUND_PALETTE },
     ],
   },
+  cats: {
+    v11: true,
+    styleDef: catsDef,
+    label: 'Gato',
+    features: [
+      { key: 'head', label: 'Forma de Cabeza', kind: 'variant', options: v11Variants(catsDef, 'head') },
+      { key: 'eyes', label: 'Ojos', kind: 'variant', options: v11Variants(catsDef, 'eyes') },
+      { key: 'mouth', label: 'Boca', kind: 'variant', options: v11Variants(catsDef, 'mouth') },
+      { key: 'body', label: 'Postura', kind: 'variant', options: v11Variants(catsDef, 'body') },
+      { key: 'tail', label: 'Cola', kind: 'variant', options: v11Variants(catsDef, 'tail') },
+      { key: 'furColor', label: 'Color de Pelaje', kind: 'color', options: v11Colors(catsDef, 'fur') },
+      { key: 'pattern', label: 'Patrón', kind: 'toggle', options: ['none', ...v11Variants(catsDef, 'pattern')] },
+      { key: 'collar', label: 'Collar', kind: 'toggle', options: ['none', ...v11Variants(catsDef, 'collar')] },
+      { key: 'collarColor', label: 'Color de Collar', kind: 'color', options: v11Colors(catsDef, 'collar') },
+      { key: 'toy', label: 'Juguete', kind: 'toggle', options: ['none', ...v11Variants(catsDef, 'toy')] },
+      { key: 'scene', label: 'Escena', kind: 'toggle', options: ['none', ...v11Variants(catsDef, 'scene')] },
+      // Cats' own definition has no `colors.background` entry (unlike
+      // Marbles/Line Face/Fun Emoji below) — same situation as most v9
+      // styles, so this falls back to the same shared pastel palette.
+      { key: 'backgroundColor', label: 'Fondo', kind: 'color', options: DEFAULT_BACKGROUND_PALETTE },
+    ],
+  },
+  dogs: {
+    v11: true,
+    styleDef: dogsDef,
+    label: 'Perro',
+    features: [
+      { key: 'body', label: 'Postura', kind: 'variant', options: v11Variants(dogsDef, 'body') },
+      { key: 'ears', label: 'Orejas', kind: 'variant', options: v11Variants(dogsDef, 'ears') },
+      { key: 'eyes', label: 'Ojos', kind: 'variant', options: v11Variants(dogsDef, 'eyes') },
+      { key: 'muzzle', label: 'Hocico', kind: 'variant', options: v11Variants(dogsDef, 'muzzle') },
+      { key: 'mouth', label: 'Boca', kind: 'variant', options: v11Variants(dogsDef, 'mouth') },
+      { key: 'tail', label: 'Cola', kind: 'variant', options: v11Variants(dogsDef, 'tail') },
+      { key: 'furColor', label: 'Color de Pelaje', kind: 'color', options: v11Colors(dogsDef, 'fur') },
+      { key: 'hair', label: 'Pelo', kind: 'toggle', options: ['none', ...v11Variants(dogsDef, 'hair')] },
+      { key: 'pattern', label: 'Patrón', kind: 'toggle', options: ['none', ...v11Variants(dogsDef, 'pattern')] },
+      { key: 'collar', label: 'Collar', kind: 'toggle', options: ['none', ...v11Variants(dogsDef, 'collar')] },
+      { key: 'collarColor', label: 'Color de Collar', kind: 'color', options: v11Colors(dogsDef, 'collar') },
+      { key: 'toy', label: 'Juguete', kind: 'toggle', options: ['none', ...v11Variants(dogsDef, 'toy')] },
+      // Same no-own-background-palette situation as Cats above.
+      { key: 'backgroundColor', label: 'Fondo', kind: 'color', options: DEFAULT_BACKGROUND_PALETTE },
+    ],
+  },
+  marbles: {
+    v11: true,
+    styleDef: marblesDef,
+    label: 'Mármol',
+    features: [
+      { key: 'eyes', label: 'Ojos', kind: 'variant', options: v11Variants(marblesDef, 'eyes') },
+      { key: 'mouth', label: 'Boca', kind: 'variant', options: v11Variants(marblesDef, 'mouth') },
+      { key: 'blend', label: 'Patrón Interior', kind: 'variant', options: v11Variants(marblesDef, 'blend') },
+      { key: 'sphereColor', label: 'Color de Esfera', kind: 'color', options: v11Colors(marblesDef, 'sphere') },
+      { key: 'blendColor', label: 'Color de Mezcla', kind: 'color', options: v11Colors(marblesDef, 'blend') },
+      { key: 'tintColor', label: 'Color de Tinte', kind: 'color', options: v11Colors(marblesDef, 'tint') },
+      { key: 'inkColor', label: 'Color de Contorno', kind: 'color', options: v11Colors(marblesDef, 'ink') },
+      { key: 'nose', label: 'Nariz', kind: 'toggle', options: ['none', ...v11Variants(marblesDef, 'nose')] },
+      { key: 'top', label: 'Adorno', kind: 'toggle', options: ['none', ...v11Variants(marblesDef, 'top')] },
+      // Marbles' own `colors.background` has exactly one fixed value (no
+      // real choice to offer) — left out of the feature list entirely so
+      // the style's own single default just applies, same as leaving any
+      // other single-value field unconfigurable.
+    ],
+  },
+  'line-face': {
+    v11: true,
+    styleDef: lineFaceDef,
+    label: 'Línea',
+    features: [
+      { key: 'eyes', label: 'Ojos', kind: 'variant', options: v11Variants(lineFaceDef, 'eyes') },
+      { key: 'mouth', label: 'Boca', kind: 'variant', options: v11Variants(lineFaceDef, 'mouth') },
+      { key: 'nose', label: 'Nariz', kind: 'toggle', options: ['none', ...v11Variants(lineFaceDef, 'nose')] },
+      { key: 'inkColor', label: 'Color de Línea', kind: 'color', options: v11Colors(lineFaceDef, 'ink') },
+      // This style DOES define its own `colors.background` (a soft paper
+      // palette, not the generic pastel set) — same convention as Big Ears
+      // Neutral's skin-tone background above: use the style's own default
+      // instead of DEFAULT_BACKGROUND_PALETTE.
+      { key: 'backgroundColor', label: 'Fondo', kind: 'color', options: v11Colors(lineFaceDef, 'background') },
+    ],
+  },
+  'fun-emoji': {
+    v11: true,
+    styleDef: funEmojiDef,
+    label: 'Emoji',
+    features: [
+      { key: 'eyes', label: 'Ojos', kind: 'variant', options: v11Variants(funEmojiDef, 'eyes') },
+      { key: 'mouth', label: 'Boca', kind: 'variant', options: v11Variants(funEmojiDef, 'mouth') },
+      { key: 'backgroundColor', label: 'Fondo', kind: 'color', options: v11Colors(funEmojiDef, 'background') },
+    ],
+  },
 };
 
 // For the style picker UI and the admin's `targetId` dropdown — id plus
@@ -222,22 +346,50 @@ export function getDefaultOptionsForStyle(styleId) {
 // one-item array is DiceBear's own way of forcing an exact deterministic
 // pick instead of letting it randomly sample from a pool — that's what
 // makes "the same saved config always renders the same avatar" true.
+//
+// v11 styles (Cats/Dogs/Marbles/Line Face/Fun Emoji) need one extra step
+// here: a v9 style's own option field IS the component's bare name (e.g.
+// Adventurer's `hair`), but v11 renamed every component option to
+// `<component>Variant` (e.g. `headVariant`) while keeping the matching
+// on/off field as plain `<component>Probability` (not `...VariantProbability`)
+// — colors went untouched (`furColor` either version). Our OWN saved
+// `avatarConfig.options` keys stay the bare component name regardless of
+// DiceBear version (so a style never has to migrate its own config shape
+// if it's ever moved from one DiceBear generation to another) — only the
+// OUTGOING DiceBear option field name differs, computed here.
+function dicebearFieldName(feature, isV11) {
+  if (feature.kind === 'color' || !isV11) return feature.key;
+  return `${feature.key}Variant`;
+}
+
 function buildDicebearOptions(options, styleId) {
-  const features = getStyleFeatures(styleId);
+  const style = styleOf(styleId);
+  const features = style.features;
   const merged = { ...getDefaultOptionsForStyle(styleId), ...options };
   const out = {};
   for (const feature of features) {
     const value = merged[feature.key];
+    const dicebearKey = dicebearFieldName(feature, style.v11);
     if (feature.kind === 'toggle') {
       if (value && value !== 'none') {
-        out[feature.key] = [value];
+        out[dicebearKey] = [value];
         out[`${feature.key}Probability`] = 100;
       } else {
-        out[feature.key] = [];
+        out[dicebearKey] = [];
         out[`${feature.key}Probability`] = 0;
       }
+    } else if (feature.kind === 'color' && style.v11 && value === 'transparent') {
+      // v9's `backgroundColor` option specially accepts the literal string
+      // 'transparent' (see DEFAULT_BACKGROUND_PALETTE's comment) — v11's
+      // schema validator does not, and rejects it so hard the whole
+      // options object fails validation (an `anyOf` schema reports every
+      // other field as invalid too once nothing matches, not just this
+      // one). An EMPTY array is v11's own equivalent of "no background" —
+      // confirmed by direct testing that it renders `fill="none"`, same
+      // visual result as v9's 'transparent'.
+      out[dicebearKey] = [];
     } else {
-      out[feature.key] = [value];
+      out[dicebearKey] = [value];
     }
   }
   return out;
@@ -282,9 +434,10 @@ function uniquifyIds(svg) {
 // predates styles existing at all (no `style` field saved yet) or names an
 // unrecognized id.
 export function generateAvatarSvgMarkup(options, seed, styleId) {
-  const avatar = createAvatar(styleOf(styleId).module, {
-    seed: seed || 'estudiante',
-    ...buildDicebearOptions(options, styleId),
-  });
-  return uniquifyIds(avatar.toString());
+  const style = styleOf(styleId);
+  const dicebearOptions = { seed: seed || 'estudiante', ...buildDicebearOptions(options, styleId) };
+  const svg = style.v11
+    ? new V11Avatar(new V11Style(style.styleDef), dicebearOptions).toString()
+    : createAvatar(style.module, dicebearOptions).toString();
+  return uniquifyIds(svg);
 }
