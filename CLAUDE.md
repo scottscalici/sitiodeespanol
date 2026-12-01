@@ -320,6 +320,32 @@ stable across unrelated re-renders.
   atomically) — unlike `VocabPodGeneratorModal.jsx`, which only returns
   pods for the surrounding form to save later. Auto-generates a Path ID
   (`${course}_${slugifyTextbook}_cap${chapter}`) when none is set yet.
+- **Landmine: a `practice_pods` doc's top-level `mode` field is a
+  completely separate switch from `segment.speakingOnly`, and only
+  `PracticeHub.jsx` reads it.** `segment.speakingOnly` (documented in the
+  practice_pods/learning_paths schema above) controls how
+  `WorkoutEngine.jsx` RENDERS a segment's questions once a circle is
+  already open. But which TAB a circle shows up in on the Practice Hub
+  page is decided entirely by `PracticeHub.jsx`'s own `d.mode === 'speaking'`
+  check on the practice_pods DOCUMENT itself (`mode: 'speaking'` → the
+  🗣️ Hablar tab only; anything else, including the field being absent →
+  every other tab, "Por Capítulo"/"Por Evaluación"). These two flags have
+  to be set together by hand when building a speaking-twin circle — there
+  is no generator or admin UI that sets `mode` automatically, and nothing
+  in the shared schema doc above even mentions it, so it's easy to build
+  a `_hablar` doc with `speakingOnly: true` on every segment (correct, the
+  circle plays as pure speaking once opened) and forget the sibling
+  top-level `mode: 'speaking'` (missing, so Practice Hub treats it as an
+  ordinary typing circle). The visible symptom is exactly this double
+  bug at once: the speaking twin shows up a SECOND time in the normal
+  tabs right alongside its typing twin ("doubled up" circles, same
+  title appearing twice), while the Hablar tab shows neither. This bit
+  three `_hablar` docs in a row across sessions before being caught —
+  `s4_reporteros4_cap5_hablar`, `s4_reporteros4_cap6_hablar`, and
+  `s2_descubre2_cap5_hablar` — all fixed with a one-field merge write.
+  When building any future speaking-twin practice_pods doc, set BOTH
+  `mode: 'speaking'` on the document AND `speakingOnly: true` on every
+  one of its segments — neither one implies the other.
 - **Evaluación día resolution** (`src/utils/evaluaciones.js`,
   `resolveCurrentEvalDia`): plain exact-label-string match against a live,
   *never cached* list from `fetchEvaluacionOptions(course)`. If a día
