@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { getCachedCollection } from '../utils/firestoreCache';
 import { formatWeekLabel, formatMonthLabel } from '../utils/pointsHelper';
+import StudentAvatar from '../components/StudentAvatar';
+import AvatarPreviewModal from '../components/AvatarPreviewModal';
 
 const MEDALS = ['🥇', '🥈', '🥉'];
 const PERIOD_LABEL = { weekly: 'Semana', monthly: 'Mes' };
@@ -10,7 +12,9 @@ const HallOfFamePage = () => {
   const { courseId } = useParams();
   const [history, setHistory] = useState([]);
   const [allTimeTop, setAllTimeTop] = useState([]);
+  const [avatarByUid, setAvatarByUid] = useState({});
   const [loading, setLoading] = useState(true);
+  const [previewStudent, setPreviewStudent] = useState(null);
 
   useEffect(() => {
     if (!courseId) return;
@@ -35,15 +39,23 @@ const HallOfFamePage = () => {
           .map((s) => {
             const lastInitial = s.lastName ? `${s.lastName.trim().charAt(0).toUpperCase()}.` : '';
             const name = [s.firstName, lastInitial].filter(Boolean).join(' ') || s.email || 'Estudiante';
-            return { uid: s.id, name, points: s.total_points || s.current_path_points || 0 };
+            return { uid: s.id, name, points: s.total_points || s.current_path_points || 0, avatarConfig: s.avatarConfig || null };
           })
           .filter((s) => s.points > 0)
           .sort((a, b) => b.points - a.points)
           .slice(0, 3);
 
+        // Campeones/Récords below only ever stored name+points per past
+        // winner, never an avatar — look up each uid's CURRENT avatar here
+        // instead, since it's an ongoing personalization, not something
+        // worth freezing into a historical snapshot.
+        const avatars = {};
+        allUsers.forEach((s) => { avatars[s.id] = s.avatarConfig || null; });
+
         if (!cancelled) {
           setHistory(rows);
           setAllTimeTop(leaders);
+          setAvatarByUid(avatars);
         }
       } catch (err) {
         console.error('Error loading hall of fame:', err);
@@ -97,6 +109,14 @@ const HallOfFamePage = () => {
                 <p className="text-[10px] font-black uppercase tracking-widest text-amber-400 mb-2">
                   👑 Líder Histórico
                 </p>
+                <button
+                  type="button"
+                  onClick={() => setPreviewStudent(allTimeTop[0])}
+                  className="mx-auto mb-2 block rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                  aria-label={`Ver el avatar de ${allTimeTop[0].name} más grande`}
+                >
+                  <StudentAvatar avatarConfig={allTimeTop[0].avatarConfig} uid={allTimeTop[0].uid} size={56} />
+                </button>
                 <p className="text-2xl font-black text-white">{allTimeTop[0].name}</p>
                 <p className="text-amber-400 font-black text-lg mt-1">{allTimeTop[0].points.toLocaleString()} pts</p>
               </div>
@@ -120,6 +140,14 @@ const HallOfFamePage = () => {
                         {h.top.map((s, i) => (
                           <li key={s.uid} className="flex items-center gap-3 text-sm">
                             <span className="w-6 text-center shrink-0">{MEDALS[i]}</span>
+                            <button
+                              type="button"
+                              onClick={() => setPreviewStudent({ ...s, avatarConfig: avatarByUid[s.uid] })}
+                              className="shrink-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                              aria-label={`Ver el avatar de ${s.name} más grande`}
+                            >
+                              <StudentAvatar avatarConfig={avatarByUid[s.uid]} uid={s.uid} size={24} />
+                            </button>
                             <span className="flex-1 min-w-0 truncate font-bold text-slate-200">{s.name}</span>
                             <span className="font-black text-amber-400 shrink-0">{s.points.toLocaleString()}</span>
                           </li>
@@ -145,6 +173,14 @@ const HallOfFamePage = () => {
                         {weeklyRecords.map((s, i) => (
                           <li key={`${s.uid}-${s.key}`} className="flex items-center gap-2 text-xs">
                             <span className="w-4 text-center font-black text-slate-500 shrink-0">{i + 1}.</span>
+                            <button
+                              type="button"
+                              onClick={() => setPreviewStudent({ ...s, avatarConfig: avatarByUid[s.uid] })}
+                              className="shrink-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                              aria-label={`Ver el avatar de ${s.name} más grande`}
+                            >
+                              <StudentAvatar avatarConfig={avatarByUid[s.uid]} uid={s.uid} size={20} />
+                            </button>
                             <span className="flex-1 min-w-0 truncate font-bold text-slate-200">{s.name}</span>
                             <span className="font-black text-emerald-400 shrink-0">{s.points}</span>
                           </li>
@@ -161,6 +197,14 @@ const HallOfFamePage = () => {
                         {monthlyRecords.map((s, i) => (
                           <li key={`${s.uid}-${s.key}`} className="flex items-center gap-2 text-xs">
                             <span className="w-4 text-center font-black text-slate-500 shrink-0">{i + 1}.</span>
+                            <button
+                              type="button"
+                              onClick={() => setPreviewStudent({ ...s, avatarConfig: avatarByUid[s.uid] })}
+                              className="shrink-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                              aria-label={`Ver el avatar de ${s.name} más grande`}
+                            >
+                              <StudentAvatar avatarConfig={avatarByUid[s.uid]} uid={s.uid} size={20} />
+                            </button>
                             <span className="flex-1 min-w-0 truncate font-bold text-slate-200">{s.name}</span>
                             <span className="font-black text-sky-400 shrink-0">{s.points}</span>
                           </li>
@@ -174,6 +218,15 @@ const HallOfFamePage = () => {
           </>
         )}
       </div>
+
+      {previewStudent && (
+        <AvatarPreviewModal
+          avatarConfig={previewStudent.avatarConfig}
+          uid={previewStudent.uid}
+          name={previewStudent.name}
+          onClose={() => setPreviewStudent(null)}
+        />
+      )}
     </div>
   );
 };

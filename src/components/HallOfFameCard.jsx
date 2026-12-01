@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '../firebase';
 import { getCachedCollection, getCachedQuery } from '../utils/firestoreCache';
@@ -8,10 +8,13 @@ import { useActiveTheme } from '../context/ThemeContext';
 import { resolveCardTheme } from '../utils/resolveCardTheme';
 import { resolveOverrideMain } from '../utils/resolveOverrideColor';
 import { CardCornerDecoration, CardOverlay } from './CardDecorations';
+import StudentAvatar from './StudentAvatar';
+import AvatarPreviewModal from './AvatarPreviewModal';
 
 const MEDALS = ['🥇', '🥈', '🥉'];
 
 const HallOfFameCard = ({ course }) => {
+  const navigate = useNavigate();
   const { theme } = useActiveTheme() || {};
   const themeColor = resolveOverrideMain(theme?.styles?.cardOverrides?.leaderboard);
   // Dark surface with a gradient-text heading, not resolveCardTheme's
@@ -22,7 +25,13 @@ const HallOfFameCard = ({ course }) => {
   const [lastWeek, setLastWeek] = useState(null);
   const [lastMonth, setLastMonth] = useState(null);
   const [allTimeLeader, setAllTimeLeader] = useState(null);
+  const [avatarByUid, setAvatarByUid] = useState({});
   const [loading, setLoading] = useState(true);
+  const [previewStudent, setPreviewStudent] = useState(null);
+  const openPreview = (e, student) => {
+    e.stopPropagation();
+    setPreviewStudent(student);
+  };
 
   useEffect(() => {
     if (!course) return;
@@ -53,15 +62,23 @@ const HallOfFameCard = ({ course }) => {
           .map((s) => {
             const lastInitial = s.lastName ? `${s.lastName.trim().charAt(0).toUpperCase()}.` : '';
             const name = [s.firstName, lastInitial].filter(Boolean).join(' ') || s.email || 'Estudiante';
-            return { name, points: s.total_points || s.current_path_points || 0 };
+            return { uid: s.id, name, points: s.total_points || s.current_path_points || 0, avatarConfig: s.avatarConfig || null };
           })
           .filter((s) => s.points > 0)
           .sort((a, b) => b.points - a.points)[0] || null;
+
+        // A past week/month's top 3 (leaderboard_history) only stores
+        // name+points, never avatarConfig — look up each uid's CURRENT
+        // avatar here instead of freezing one into that snapshot, since an
+        // avatar is an ongoing personalization, not a point-in-time record.
+        const avatars = {};
+        allUsers.forEach((s) => { avatars[s.id] = s.avatarConfig || null; });
 
         if (!cancelled) {
           setLastWeek(weeklyDocs[0] || null);
           setLastMonth(monthlyDocs[0] || null);
           setAllTimeLeader(leader);
+          setAvatarByUid(avatars);
         }
       } catch (err) {
         console.error('Error loading hall of fame:', err);
@@ -76,11 +93,21 @@ const HallOfFameCard = ({ course }) => {
 
   const hasContent = lastWeek || lastMonth || allTimeLeader;
 
+  const goToFullPage = () => navigate(`/salon-de-la-fama/${course}`);
+
   return (
-    <Link
-      to={`/salon-de-la-fama/${course}`}
-      className="relative overflow-hidden block bg-slate-900 border-2 border-slate-800 rounded-2xl p-5 shadow-lg hover:border-amber-500/50 transition-colors"
+    <div
+      role="link"
+      tabIndex={0}
+      aria-label="Salón de la Fama"
+      className="relative overflow-hidden block bg-slate-900 border-2 border-slate-800 rounded-2xl p-5 shadow-lg hover:border-amber-500/50 transition-colors cursor-pointer"
       style={themeColor ? { borderColor: themeColor } : undefined}
+      onClick={goToFullPage}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        goToFullPage();
+      }}
     >
       <CardOverlay overlay={cardTheme.overlay} />
       <CardCornerDecoration decoration={cardTheme.cornerDecoration} />
@@ -105,6 +132,14 @@ const HallOfFameCard = ({ course }) => {
           {allTimeLeader && (
             <div className="flex items-center gap-3 rounded-lg px-3 py-2 bg-amber-500/10 border border-amber-500/30">
               <span className="text-lg shrink-0">👑</span>
+              <button
+                type="button"
+                onClick={(e) => openPreview(e, allTimeLeader)}
+                className="shrink-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                aria-label={`Ver el avatar de ${allTimeLeader.name} más grande`}
+              >
+                <StudentAvatar avatarConfig={allTimeLeader.avatarConfig} uid={allTimeLeader.uid} size={24} />
+              </button>
               <span className="flex-1 min-w-0 truncate text-xs font-bold text-amber-300">{allTimeLeader.name}</span>
               <span className="text-xs font-black text-amber-400 shrink-0">{allTimeLeader.points.toLocaleString()}</span>
             </div>
@@ -119,6 +154,14 @@ const HallOfFameCard = ({ course }) => {
                 {lastWeek.top.map((s, i) => (
                   <li key={s.uid} className="flex items-center gap-2 text-xs">
                     <span className="w-4 text-center shrink-0">{MEDALS[i]}</span>
+                    <button
+                      type="button"
+                      onClick={(e) => openPreview(e, { ...s, avatarConfig: avatarByUid[s.uid] })}
+                      className="shrink-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                      aria-label={`Ver el avatar de ${s.name} más grande`}
+                    >
+                      <StudentAvatar avatarConfig={avatarByUid[s.uid]} uid={s.uid} size={20} />
+                    </button>
                     <span className="flex-1 min-w-0 truncate font-bold text-slate-200">{s.name}</span>
                     <span className="font-black text-slate-400 shrink-0">{s.points}</span>
                   </li>
@@ -136,6 +179,14 @@ const HallOfFameCard = ({ course }) => {
                 {lastMonth.top.map((s, i) => (
                   <li key={s.uid} className="flex items-center gap-2 text-xs">
                     <span className="w-4 text-center shrink-0">{MEDALS[i]}</span>
+                    <button
+                      type="button"
+                      onClick={(e) => openPreview(e, { ...s, avatarConfig: avatarByUid[s.uid] })}
+                      className="shrink-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                      aria-label={`Ver el avatar de ${s.name} más grande`}
+                    >
+                      <StudentAvatar avatarConfig={avatarByUid[s.uid]} uid={s.uid} size={20} />
+                    </button>
                     <span className="flex-1 min-w-0 truncate font-bold text-slate-200">{s.name}</span>
                     <span className="font-black text-slate-400 shrink-0">{s.points}</span>
                   </li>
@@ -145,7 +196,16 @@ const HallOfFameCard = ({ course }) => {
           )}
         </div>
       )}
-    </Link>
+
+      {previewStudent && (
+        <AvatarPreviewModal
+          avatarConfig={previewStudent.avatarConfig}
+          uid={previewStudent.uid}
+          name={previewStudent.name}
+          onClose={() => setPreviewStudent(null)}
+        />
+      )}
+    </div>
   );
 };
 
