@@ -12,7 +12,15 @@ import { isReferenceSection } from './vocabSectionLabel';
 // exact same filter.
 export const sectionsInChapter = (secciones, chapter) => {
   const ch = String(chapter ?? '').trim();
-  return (secciones || []).filter((s) => typeof s === 'string' && s.split('.')[0] === ch);
+  // `secciones` is supposed to always be an array (see CLAUDE.md's
+  // `vocabulary` schema), but a hand-entered or older doc can still have it
+  // as a bare string — normalize instead of letting `.filter` throw and
+  // take down every caller that aggregates across many words at once (this
+  // is exactly the blank-screen/empty-dropdown landmine CLAUDE.md warns
+  // about: it bit Ráfaga's whole room-creation screen for Descubre 1
+  // Capítulo 3, since one throw here rejected its entire Promise.all).
+  const list = Array.isArray(secciones) ? secciones : secciones ? [secciones] : [];
+  return list.filter((s) => typeof s === 'string' && s.split('.')[0] === ch);
 };
 
 // Every section a vocab_bundles doc actually has, sorted numbered-sections
