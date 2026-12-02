@@ -103,6 +103,23 @@ const TriviaLobbyPage = () => {
   const toggleVocabSection = (sec) =>
     setVocabSelectedSections((prev) => (prev.includes(sec) ? prev.filter((s) => s !== sec) : [...prev, sec]));
 
+  // Lets the host see exactly what will play BEFORE creating the room — no
+  // other way to sanity-check the pull without a student in the room. The
+  // room is created with THIS SAME generated list (handleCreateRoom reuses
+  // it below), never a fresh draw — what's previewed is what gets played.
+  // `vocabReshuffleNonce` only exists so the "🔀 Mezclar de Nuevo" button has
+  // something to bump to force a new random draw without touching any of
+  // the actual selection inputs.
+  const [vocabReshuffleNonce, setVocabReshuffleNonce] = useState(0);
+  const [vocabPreviewOpen, setVocabPreviewOpen] = useState(false);
+  const vocabPreviewQuestions = useMemo(() => {
+    if (vocabAvailableWords.length === 0) return [];
+    const count = Number(vocabQuestionCount) || 0;
+    if (count <= 0) return [];
+    return buildVocabQuestionSet(vocabAvailableWords, count);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vocabAvailableWords, vocabQuestionCount, vocabReshuffleNonce]);
+
   // Approximate running total shown while building the set — the exact
   // count can come in lower once random draws and hand-picks are deduped,
   // so this is "up to", not a guarantee.
@@ -137,7 +154,9 @@ const TriviaLobbyPage = () => {
           return;
         }
         const label = `${vocabTextbook} — Cap. ${vocabChapter}`;
-        questions = buildVocabQuestionSet(vocabAvailableWords, count).map((q) => ({ ...q, category: label }));
+        // Reuse the already-generated preview set rather than drawing fresh
+        // — whatever the host saw in "Vista Previa" is exactly what plays.
+        questions = vocabPreviewQuestions.map((q) => ({ ...q, category: label }));
       } else {
         questions = buildQuestionSet({
           allEntries: poolEntries,
@@ -430,6 +449,37 @@ const TriviaLobbyPage = () => {
                     className="w-16 bg-slate-800 border border-slate-700 rounded-lg p-2 text-xs font-black text-center text-white"
                   />
                 </div>
+
+                {vocabPreviewQuestions.length > 0 && (
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <button
+                        onClick={() => setVocabPreviewOpen((prev) => !prev)}
+                        className="text-[10px] font-black text-indigo-400 hover:text-indigo-300 uppercase tracking-widest"
+                      >
+                        {vocabPreviewOpen ? '▲ Ocultar' : '👁️ Ver'} Vista Previa ({vocabPreviewQuestions.length})
+                      </button>
+                      {vocabPreviewOpen && (
+                        <button
+                          onClick={() => setVocabReshuffleNonce((n) => n + 1)}
+                          className="text-[10px] font-black text-indigo-400 hover:text-indigo-300 uppercase tracking-widest"
+                        >
+                          🔀 Mezclar de Nuevo
+                        </button>
+                      )}
+                    </div>
+                    {vocabPreviewOpen && (
+                      <div className="max-h-64 overflow-y-auto space-y-1.5 bg-slate-800/50 border border-slate-700 rounded-lg p-2">
+                        {vocabPreviewQuestions.map((q, idx) => (
+                          <div key={q.id} className="bg-slate-800 rounded-lg px-3 py-2 text-xs">
+                            <p className="text-slate-400 font-bold">{idx + 1}. {q.clue}</p>
+                            <p className="text-emerald-400 font-black mt-0.5">→ {q.options[q.correctIndex]}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </>
             )}
 
