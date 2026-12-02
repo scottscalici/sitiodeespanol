@@ -18,7 +18,7 @@ const TURN_SECONDS = 5;
 const POINTS_PER_CORRECT = 2;
 const MIN_CLUES_PER_LETTER = 15;
 
-// phase: 'loading' | 'not-enough' | 'pick-letter' | 'clue' | 'options' | 'gameover'
+// phase: 'loading' | 'hidden' | 'not-enough' | 'pick-letter' | 'clue' | 'options' | 'gameover'
 const SillaAzulPage = () => {
   const { currentUser, userData } = useAuth();
   const [phase, setPhase] = useState('loading');
@@ -41,8 +41,18 @@ const SillaAzulPage = () => {
   const [pointsFlash, setPointsFlash] = useState(null);
 
   useEffect(() => {
-    getCachedCollection('pasapalabra_clues')
-      .then((clues) => {
+    const loadGame = async () => {
+      try {
+        // Lets Scott hide the whole game from students (while the clue bank
+        // is still thin) without touching code — see config/pasapalabra.
+        // Admins always bypass this so testing never needs it flipped on.
+        const visSnap = await getDoc(doc(db, 'config', 'pasapalabra'));
+        const visible = visSnap.exists() ? visSnap.data().sillaAzulVisible !== false : true;
+        if (!visible && userData?.role !== 'admin') {
+          setPhase('hidden');
+          return;
+        }
+        const clues = await getCachedCollection('pasapalabra_clues');
         const grouped = cluesByLetter(clues);
         setByLetter(grouped);
         const letters = pickTwoLetters(grouped, MIN_CLUES_PER_LETTER);
@@ -52,8 +62,12 @@ const SillaAzulPage = () => {
           setLetterChoices(letters);
           setPhase('pick-letter');
         }
-      })
-      .catch((err) => console.error('Error loading Pasapalabra clue bank:', err));
+      } catch (err) {
+        console.error('Error loading Pasapalabra clue bank:', err);
+      }
+    };
+    loadGame();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Declared before anything that calls it (startNextTurn, handleAnswer) —
@@ -169,6 +183,18 @@ const SillaAzulPage = () => {
 
   if (phase === 'loading') {
     return <div className="min-h-screen bg-slate-900 flex items-center justify-center text-sky-400 font-black italic tracking-widest">CARGANDO SILLA AZUL...</div>;
+  }
+
+  if (phase === 'hidden') {
+    return (
+      <div className="min-h-screen bg-slate-900 text-white flex flex-col items-center justify-center p-4 text-center gap-6">
+        <span className="text-7xl">🪑</span>
+        <p className="text-slate-400 font-bold uppercase tracking-widest max-w-sm">Este juego todavía no está disponible. ¡Vuelve pronto!</p>
+        <Link to="/recreo" className="bg-slate-800 border border-slate-700 px-4 py-2 rounded-full font-bold text-xs text-white hover:bg-slate-700 transition-colors">
+          ← Volver al Arcade
+        </Link>
+      </div>
+    );
   }
 
   return (

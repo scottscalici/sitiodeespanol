@@ -1,11 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '../firebase';
 import { getArcadeTileImages, ARCADE_TILE_FALLBACK_IMAGES } from '../utils/arcadeTiles';
 import { useActiveTheme } from '../context/ThemeContext';
+import { useAuth } from '../context/AuthContext';
 import { parseHeaderGradientStyle } from '../utils/parseHeaderGradient';
 
 const RecreoHub = () => {
   const [tileImages, setTileImages] = useState({});
+  // Defaults to hidden until the flag loads, so students never see a flash
+  // of the tile before config/pasapalabra comes back — see SillaAzulPage.jsx
+  // for the matching gate on the game's own route.
+  const [sillaAzulVisible, setSillaAzulVisible] = useState(false);
+  const { userData } = useAuth();
   const { theme } = useActiveTheme();
   const pageBgClass = theme?.styles?.pageBackground || 'bg-slate-900';
   const pageBgStyle = parseHeaderGradientStyle(pageBgClass);
@@ -14,7 +22,12 @@ const RecreoHub = () => {
     getArcadeTileImages()
       .then(setTileImages)
       .catch((err) => console.error('Error loading arcade tile images:', err));
+    getDoc(doc(db, 'config', 'pasapalabra'))
+      .then((snap) => setSillaAzulVisible(snap.exists() ? snap.data().sillaAzulVisible !== false : true))
+      .catch((err) => console.error('Error loading Pasapalabra visibility flag:', err));
   }, []);
+
+  const showSillaAzul = sillaAzulVisible || userData?.role === 'admin';
 
   const imageFor = (tileId) => tileImages[tileId] || ARCADE_TILE_FALLBACK_IMAGES[tileId];
 
@@ -226,28 +239,31 @@ const RecreoHub = () => {
             </div>
           </Link>
 
-          {/* 9. LA SILLA AZUL */}
-          <Link to="/juegos/silla-azul" className="group relative bg-slate-800 border-2 border-slate-700 rounded-2xl p-6 hover:border-sky-500 transition-all duration-300 hover:shadow-[0_0_30px_rgba(14,165,233,0.3)] hover:-translate-y-2 overflow-hidden">
-            <div className="absolute top-4 right-4 z-20 bg-sky-500/20 text-sky-400 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border border-sky-500/50" style={monoLabelStyle}>
-              Nuevo
-            </div>
-            <div className="w-full h-48 mb-6 flex items-center justify-center overflow-hidden rounded-xl" style={archedTileStyle}>
-              {imageFor('silla_azul') ? (
-                <img
-                  src={imageFor('silla_azul')}
-                  alt="La Silla Azul"
-                  className="w-full h-full object-contain group-hover:scale-110 transition-transform duration-500"
-                />
-              ) : (
-                <span className="text-7xl group-hover:scale-110 transition-transform duration-500">🪑</span>
-              )}
-            </div>
-            <h2 className="text-3xl font-black uppercase tracking-tight mb-2 group-hover:text-sky-400 transition-colors">La Silla Azul</h2>
-            <p className="text-slate-400 text-sm font-medium mb-8">Elige tu letra. Dos fallos y se acabó — ¿cuánto puedes aguantar?</p>
-            <div className="text-sky-500 font-black uppercase text-xs tracking-widest flex items-center gap-2" style={monoLabelStyle}>
-              JUGAR <span className="group-hover:translate-x-2 transition-transform">→</span>
-            </div>
-          </Link>
+          {/* 9. LA SILLA AZUL — hidden from students until config/pasapalabra
+              .sillaAzulVisible is true (admins always see it, for testing) */}
+          {showSillaAzul && (
+            <Link to="/juegos/silla-azul" className="group relative bg-slate-800 border-2 border-slate-700 rounded-2xl p-6 hover:border-sky-500 transition-all duration-300 hover:shadow-[0_0_30px_rgba(14,165,233,0.3)] hover:-translate-y-2 overflow-hidden">
+              <div className="absolute top-4 right-4 z-20 bg-sky-500/20 text-sky-400 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border border-sky-500/50" style={monoLabelStyle}>
+                {sillaAzulVisible ? 'Nuevo' : 'Solo admin'}
+              </div>
+              <div className="w-full h-48 mb-6 flex items-center justify-center overflow-hidden rounded-xl" style={archedTileStyle}>
+                {imageFor('silla_azul') ? (
+                  <img
+                    src={imageFor('silla_azul')}
+                    alt="La Silla Azul"
+                    className="w-full h-full object-contain group-hover:scale-110 transition-transform duration-500"
+                  />
+                ) : (
+                  <span className="text-7xl group-hover:scale-110 transition-transform duration-500">🪑</span>
+                )}
+              </div>
+              <h2 className="text-3xl font-black uppercase tracking-tight mb-2 group-hover:text-sky-400 transition-colors">La Silla Azul</h2>
+              <p className="text-slate-400 text-sm font-medium mb-8">Elige tu letra. Dos fallos y se acabó — ¿cuánto puedes aguantar?</p>
+              <div className="text-sky-500 font-black uppercase text-xs tracking-widest flex items-center gap-2" style={monoLabelStyle}>
+                JUGAR <span className="group-hover:translate-x-2 transition-transform">→</span>
+              </div>
+            </Link>
+          )}
 
         </div>
       </div>

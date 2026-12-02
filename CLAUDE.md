@@ -1360,6 +1360,9 @@ Drives the chest reward system (`src/utils/chests.js`, `src/student/MisCofresPag
 ### `config/impostor_themes`
 **Shape:** `{ s2: string[], s4: string[], lastUpdated: ISO string }` — plain line-separated theme prompts per course for the Impostor game.
 
+### `config/pasapalabra`
+**Shape:** `{ sillaAzulVisible: bool }` — a student-facing kill switch for La Silla Azul while its clue bank is still being built up. Checked in two places that must stay in sync: `RecreoHub.jsx` hides the tile entirely from non-admins when `false` (document missing is treated as `true` — no accidental hiding before this doc exists), and `SillaAzulPage.jsx` independently re-checks the same flag on load and shows a "todavía no está disponible" placeholder instead of the game for anyone who reaches `/juegos/silla-azul` directly (bookmarked link, typed URL) while hidden. Both checks bypass for `users.role === 'admin'`, so Scott can always preview/test the game regardless of this flag. As more Pasapalabra games get built, each would need the same two-place (hub tile + route) gate added by hand — there's no shared "is this game visible" hook yet.
+
 ### `config/conectores_practica`
 **Shape:** `{ items: [{ texto: string (must contain a literal `_` blank marker), respuesta: string, courses: string[] ('s2'/'s4') }] }`.
 **Example:** `{ "items": [{ "texto": "Estudié mucho, _ no aprobé el examen.", "respuesta": "sin embargo", "courses": ["s2", "s4"] }] }`
