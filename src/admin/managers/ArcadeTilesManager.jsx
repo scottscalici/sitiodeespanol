@@ -16,6 +16,7 @@ const TILES = [
   { id: 'silabas', name: 'Sílabas' },
   { id: 'rafaga', name: 'Ráfaga' },
   { id: 'zas', name: '¡Zas!' },
+  { id: 'silla_azul', name: 'La Silla Azul' },
 ];
 
 // Replaces El Recreo's old hardcoded GitHub raw-content image URLs (fragile

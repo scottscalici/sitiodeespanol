@@ -94,6 +94,8 @@ export const ADMIN_SECTIONS = [
       { to: '/admin-daily-plan-eslabones', label: 'Eslabones', emoji: '🔗' },
       { to: '/admin-secret-portal-impostor-themes', label: 'Impostor', emoji: '🎭' },
       { to: '/admin-secret-portal-silabas', label: 'Sílabas', emoji: '🔤' },
+      { to: '/admin-pasapalabra-bank', label: 'Pasapalabra (Banco)', emoji: '🪑' },
+      { to: '/admin-pasapalabra-upload', label: 'Importar Pasapalabra', emoji: '📥' },
       { to: '/admin-arcade-tiles', label: 'Imágenes de El Recreo', emoji: '🕹️' },
     ],
   },

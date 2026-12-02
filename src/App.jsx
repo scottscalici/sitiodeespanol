@@ -49,6 +49,7 @@ import ZasLobbyPage from './student/ZasLobbyPage';
 import ZasRoomPage from './student/ZasRoomPage';
 import SampleSentencesPage from './student/SampleSentencesPage';
 import SilabasPage from './student/SilabasPage';
+import SillaAzulPage from './student/SillaAzulPage';
 import HallOfFamePage from './student/HallOfFamePage';
 import AvatarBuilderPage from './student/AvatarBuilderPage';
 import MisCofresPage from './student/MisCofresPage';
@@ -95,6 +96,7 @@ import ChapterLearningPathImporter from './admin/uploaders/ChapterLearningPathIm
 import PracticeCardAdmin from './admin/managers/PracticeCardAdmin';
 import PracticeCardsSequencer from './admin/MasterDashboard/components/PracticeCardsSequencer';
 import PracticeCardsUploader from './admin/uploaders/PracticeCardsUploader';
+import PasapalabraClueUploader from './admin/uploaders/PasapalabraClueUploader';
 import ReadingCardsUploader from './admin/uploaders/ReadingCardsUploader';
 import VerbEditor from './admin/managers/VerbEditor';
 import VerbAudit from './admin/managers/VerbAudit';
@@ -104,6 +106,7 @@ import CuriosidadesManager from './admin/managers/CuriosidadesManager';
 import ImageCardsManager from './admin/managers/ImageCardsManager';
 import QuestionPoolManager from './admin/managers/QuestionPoolManager';
 import ArcadeTilesManager from './admin/managers/ArcadeTilesManager';
+import PasapalabraBankManager from './admin/managers/PasapalabraBankManager';
 import MediaMigrationManager from './admin/managers/MediaMigrationManager';
 import DestacadoManager from './admin/managers/DestacadoManager';
 import MusicaEditor from './admin/managers/MusicaEditor';
@@ -234,6 +237,7 @@ function App() {
             <Route path="/juegos/zas" element={<ZasLobbyPage />} />
             <Route path="/juegos/zas/:roomCode" element={<ZasRoomPage />} />
             <Route path="/juegos/silabas" element={<SilabasPage />} />
+            <Route path="/juegos/silla-azul" element={<SillaAzulPage />} />
             <Route path="/practica/oraciones/:courseId/:targetDia" element={<SampleSentencesPage />} />
             <Route path="/musica/:id" element={<MusicaEngine />} />
             <Route path="/student-learning-path/:targetDia?" element={<StudentLearningPath />} />
@@ -794,6 +798,22 @@ function App() {
               element={
                 <AdminRoute user={user} role={role}>
                   <PracticeCardsUploader />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/admin-pasapalabra-upload"
+              element={
+                <AdminRoute user={user} role={role}>
+                  <PasapalabraClueUploader />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/admin-pasapalabra-bank"
+              element={
+                <AdminRoute user={user} role={role}>
+                  <PasapalabraBankManager />
                 </AdminRoute>
               }
             />

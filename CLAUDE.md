@@ -1294,6 +1294,30 @@ See the `anthropic-skills:atando-cabos` skill for the actual plain-text authorin
 ### `trivia_rooms`, `impostor_rooms`, `zas_rooms` *(runtime only — not admin-authored content)*
 No admin writer exists for any of these anywhere in the codebase — they are pure **live multiplayer session state**, created by a student/teacher starting a game, keyed by a random room code, each with `players`/`messages`/`answers` subcollections written directly by `TriviaRoomPage.jsx`/`ImpostorRoomPage.jsx` during play (scores, turn state, chat messages, per-question answers). Out of scope for a content-generation validator; not documented further here.
 
+### `pasapalabra_clues`
+**Keyed by:** auto-id (`addDoc`). One shared bank feeding a planned family of four *Pasapalabra*-inspired games (La Silla Azul, Una de Cuatro, Palabras Cruzadas, El Rosco) — only La Silla Azul (solo mode) is actually built so far; the other three and every non-solo mode (small rooms, whole-class, show mode tying all four into one run with El Rosco as a final) are intentionally NOT built yet. The architecture is deliberately laid so they can be added later without reworking this collection or `src/utils/pasapalabraGame.js` (the pure, mode-agnostic game-logic module every future mode is meant to call into — it takes a clue set + players in and gives scores out, with zero Firestore/UI coupling).
+**Required fields:**
+- `answer` (string, uppercase canonical form, e.g. `"PICASSO"`)
+- `clue` (string)
+- `letter` (string, single uppercase letter) — auto-derived from `answer[0]` at import time if not given explicitly; stored, not recomputed later, so a `"contiene"`-type clue (e.g. Frida Kahlo → letter `"F"`, not `"K"`) stays correct
+- `type` (string) — `"empieza"` (default) or `"contiene"`; only `"empieza"` clues are usable by the letter-duel games (La Silla Azul, El Rosco)
+**Optional fields:**
+- `themes` (string[]) — for Una de Cuatro / Palabras Cruzadas theme packs (e.g. `["artistas"]`)
+- `split` (string|null) — e.g. `"PI-CASSO"`, for Palabras Cruzadas; short words can omit it
+- `alternates` (string[]) — other accepted answers, for a future typed-answer mode
+- `createdAt` (ISO string)
+**Example:**
+```json
+{ "answer": "PICASSO", "clue": "Pintor español que pintó el Guernica.", "letter": "P", "type": "empieza", "themes": ["artistas"], "split": "PI-CASSO", "alternates": [], "createdAt": "2026-12-02T10:00:00.000Z" }
+```
+**Landmine to watch for**: K and W are permanently skipped by the letter-duel games (`LETTER_GAME_SKIP_LETTERS` in `pasapalabraGame.js`) — there's no reasonable "empieza por K/W" Spanish vocabulary to sustain a full game. An answer starting with K/W (e.g. KIWI) is still valid and importable, it just only ever surfaces through a theme pack, never La Silla Azul/El Rosco. A letter needs at least ~15-20 `"empieza"` clues before `pasapalabraGame.js`'s `playableLetters` will ever offer it to a student — thin letters are exactly what `PasapalabraBankManager.jsx` (`/admin-pasapalabra-bank`) flags in red.
+
+### `pasapalabra_scores`
+**Keyed by:** `${game}_${uid}` (e.g. `silla_azul_${uid}`) — one doc per student per game, so a future second game (Una de Cuatro, etc.) just reuses this same collection with its own `game` value rather than needing a new collection each time.
+**Required fields:** `game` (string, e.g. `"silla_azul"`), `uid`, `name`, `personalBest` (number), `lastPlayedAt` (ISO string)
+**Example:** `{ "game": "silla_azul", "uid": "abc123uid", "name": "María G.", "personalBest": 14, "lastPlayedAt": "2026-12-02T10:05:00.000Z" }`
+A run's score (correct answers before two misses) awards `2` points per correct answer via the normal points system, on top of updating this doc. The all-time leaderboard shown at game-over is this whole collection filtered to one `game` and sorted client-side by `personalBest` — deliberately not a Firestore `orderBy` query, since the collection is small enough (one doc per student who's ever played) that a composite index isn't worth adding yet.
+
 ---
 
 ### Site configuration & curriculum tracks (singleton docs)
