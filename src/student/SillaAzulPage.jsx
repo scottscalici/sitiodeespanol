@@ -11,8 +11,13 @@ import {
   pickTwoLetters,
   drawTurn,
   applyTurnResult,
+  CONTAINS_MODE_LETTERS,
   MISS_LIMIT,
 } from '../utils/pasapalabraGame';
+
+// Matches the real show's own phrasing for each mode, so a student who's
+// seen Pasapalabra recognizes the prompt instantly.
+const modeLabel = (letter) => (CONTAINS_MODE_LETTERS.has(letter) ? 'Contiene la' : 'Empieza por');
 
 const TURN_SECONDS = 5;
 const POINTS_PER_CORRECT = 2;
@@ -226,9 +231,12 @@ const SillaAzulPage = () => {
               <button
                 key={letter}
                 onClick={() => chooseLetter(letter)}
-                className="w-28 h-28 rounded-2xl bg-blue-600 hover:bg-blue-500 border-4 border-blue-400 text-5xl font-black shadow-xl transition-all active:scale-95"
+                className="w-28 flex flex-col items-center gap-1.5"
               >
-                {letter}
+                <span className="w-28 h-28 rounded-2xl bg-blue-600 hover:bg-blue-500 border-4 border-blue-400 text-5xl font-black shadow-xl transition-all active:scale-95 flex items-center justify-center">
+                  {letter}
+                </span>
+                <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">{modeLabel(letter)}</span>
               </button>
             ))}
           </div>
@@ -238,7 +246,7 @@ const SillaAzulPage = () => {
       {(phase === 'clue' || phase === 'options') && turn && (
         <div className="w-full max-w-xl space-y-6">
           <div className="flex justify-between items-center text-xs font-black uppercase tracking-widest">
-            <span className="text-blue-400">Letra {activeLetter}</span>
+            <span className="text-blue-400">{modeLabel(activeLetter)} {activeLetter}</span>
             <span className="text-emerald-400">✓ {score}</span>
             <span className="text-rose-400">✗ {misses}/{MISS_LIMIT}</span>
           </div>

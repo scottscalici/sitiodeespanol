@@ -13,18 +13,27 @@
 // care about the first letter at all.
 export const LETTER_GAME_SKIP_LETTERS = new Set(['K', 'W']);
 
+// Same "Contiene la ___" treatment the real show gives these — too few
+// genuine Spanish words start with them to sustain a fair "empieza por"
+// slot, so the letter games draw from each clue's 'contiene' pool instead
+// of 'empieza' for exactly these four. Every other letter is empieza-only.
+export const CONTAINS_MODE_LETTERS = new Set(['Ñ', 'Q', 'X', 'Y']);
+
 export const ALL_LETTERS = 'ABCDEFGHIJLMNÑOPQRSTUVXYZ'.split('');
 
-// A clue counts toward a letter's "empieza por" pool only if its own
-// `type` is 'empieza' (default) and its `letter` matches — 'contiene'
-// clues (hard letters like Ñ/Q/X/Y) are a different pool entirely, not
-// usable by Silla Azul/Rosco's "answer starts with this letter" structure.
+// A clue counts toward a letter's pool only if its own `type` matches what
+// that letter is played as — 'empieza' (default) for a normal letter, or
+// 'contiene' for one of CONTAINS_MODE_LETTERS — and its `letter` field
+// matches. Mixing the two within one letter's pool would mean sometimes
+// asking "empieza por" and sometimes "contiene" for the same letter in the
+// same game, which isn't how the real show (or this one) plays it.
 export const cluesByLetter = (allClues) => {
   const byLetter = {};
   allClues.forEach((c) => {
-    if (c.type && c.type !== 'empieza') return;
     const letter = (c.letter || c.answer?.[0] || '').toUpperCase();
     if (!letter || LETTER_GAME_SKIP_LETTERS.has(letter)) return;
+    const wantsType = CONTAINS_MODE_LETTERS.has(letter) ? 'contiene' : 'empieza';
+    if ((c.type || 'empieza') !== wantsType) return;
     if (!byLetter[letter]) byLetter[letter] = [];
     byLetter[letter].push(c);
   });
