@@ -21,19 +21,24 @@ export const CONTAINS_MODE_LETTERS = new Set(['Ñ', 'Q', 'X', 'Y']);
 
 export const ALL_LETTERS = 'ABCDEFGHIJLMNÑOPQRSTUVXYZ'.split('');
 
-// A clue counts toward a letter's pool only if its own `type` matches what
-// that letter is played as — 'empieza' (default) for a normal letter, or
-// 'contiene' for one of CONTAINS_MODE_LETTERS — and its `letter` field
-// matches. Mixing the two within one letter's pool would mean sometimes
-// asking "empieza por" and sometimes "contiene" for the same letter in the
-// same game, which isn't how the real show (or this one) plays it.
+// A clue counts toward a letter's pool if its own `letter` matches AND its
+// `type` fits how that letter is played. For a normal letter that's
+// 'empieza' only. For a CONTAINS_MODE_LETTERS letter it's EITHER an
+// explicit 'contiene' clue OR a plain 'empieza' one for that same letter —
+// a word that starts with Q trivially also contains a Q, and since no clue
+// text here ever references position ("starts with"/"contains" is purely
+// the on-screen prompt, not baked into the wording), an empieza-tagged
+// clue reads just as naturally as a "Contiene la Q" question. Excluding
+// those would just be throwing away perfectly good questions for no real
+// reason.
 export const cluesByLetter = (allClues) => {
   const byLetter = {};
   allClues.forEach((c) => {
     const letter = (c.letter || c.answer?.[0] || '').toUpperCase();
     if (!letter || LETTER_GAME_SKIP_LETTERS.has(letter)) return;
-    const wantsType = CONTAINS_MODE_LETTERS.has(letter) ? 'contiene' : 'empieza';
-    if ((c.type || 'empieza') !== wantsType) return;
+    const type = c.type || 'empieza';
+    const allowedTypes = CONTAINS_MODE_LETTERS.has(letter) ? ['empieza', 'contiene'] : ['empieza'];
+    if (!allowedTypes.includes(type)) return;
     if (!byLetter[letter]) byLetter[letter] = [];
     byLetter[letter].push(c);
   });
