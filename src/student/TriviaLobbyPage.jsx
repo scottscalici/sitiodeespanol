@@ -5,6 +5,7 @@ import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { listPoolQuestions, getCategoryImages, resolvePoolQuestionImage } from '../utils/questionPool';
 import { generateRoomCode, buildQuestionSet } from '../utils/triviaGame';
+import { discoverVocabChapters, getWordsForSections, buildVocabQuestionSet } from '../utils/vocabTriviaGenerator';
 import QuestionPoolPickerModal from '../admin/shared/QuestionPoolPickerModal';
 
 const DEFAULT_TIME_LIMIT = 20;
@@ -30,12 +31,29 @@ const TriviaLobbyPage = () => {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [timeLimitSeconds, setTimeLimitSeconds] = useState(DEFAULT_TIME_LIMIT);
 
+  // 'cultura' = the original question_pool-backed trivia flow above.
+  // 'vocabulario' = a completely separate path that never touches
+  // question_pool at all — it reads vocab_bundles live and builds the
+  // question set at room-creation time, so editing a word's definition in
+  // Vocab Vault is reflected the next time a room is made for that
+  // section, with no copy to keep in sync.
+  const [sourceMode, setSourceMode] = useState('cultura');
+  const [vocabChapters, setVocabChapters] = useState({}); // { [textbook]: [{chapter, bundleId, sections}] }
+  const [vocabTextbook, setVocabTextbook] = useState('');
+  const [vocabChapter, setVocabChapter] = useState('');
+  const [vocabSelectedSections, setVocabSelectedSections] = useState([]);
+  const [vocabAvailableWords, setVocabAvailableWords] = useState([]);
+  const [vocabQuestionCount, setVocabQuestionCount] = useState(10);
+
   useEffect(() => {
     if (mode !== 'create' || !isAdmin) return;
-    Promise.all([listPoolQuestions(), getCategoryImages()])
-      .then(([entries, images]) => {
+    Promise.all([listPoolQuestions(), getCategoryImages(), discoverVocabChapters()])
+      .then(([entries, images, chaptersByTextbook]) => {
         setPoolEntries(entries);
         setCategoryImages(images);
+        setVocabChapters(chaptersByTextbook);
+        const firstTextbook = Object.keys(chaptersByTextbook).sort((a, b) => a.localeCompare(b, 'es'))[0] || '';
+        setVocabTextbook((prev) => prev || firstTextbook);
       })
       .catch((err) => console.error('Error loading question pool for trivia setup:', err));
   }, [mode, isAdmin]);
@@ -44,6 +62,46 @@ const TriviaLobbyPage = () => {
     () => [...new Set(poolEntries.map((e) => e.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')),
     [poolEntries]
   );
+
+  const vocabChaptersForTextbook = vocabChapters[vocabTextbook] || [];
+  const currentVocabChapter = vocabChaptersForTextbook.find((c) => String(c.chapter) === String(vocabChapter));
+
+  // Adjusted DURING render rather than in a useEffect (React's own
+  // recommended pattern for "reset this state when a prop changes") — a
+  // textbook change invalidates whatever chapter was picked for the
+  // PREVIOUS textbook, so default straight into its first chapter instead
+  // of leaving the picker on a chapter that no longer applies.
+  const [prevVocabTextbook, setPrevVocabTextbook] = useState(vocabTextbook);
+  if (vocabTextbook !== prevVocabTextbook) {
+    setPrevVocabTextbook(vocabTextbook);
+    const firstChapter = vocabChaptersForTextbook[0];
+    setVocabChapter(firstChapter ? String(firstChapter.chapter) : '');
+  }
+
+  // Same during-render adjustment for the chapter -> sections reset: a
+  // chapter change starts fresh with every one of ITS sections selected
+  // (the common case — reviewing a whole chapter before a quiz) rather than
+  // carrying over section picks that may not even exist in the new chapter.
+  const [prevVocabChapterBundleId, setPrevVocabChapterBundleId] = useState(currentVocabChapter?.bundleId);
+  if (currentVocabChapter?.bundleId !== prevVocabChapterBundleId) {
+    setPrevVocabChapterBundleId(currentVocabChapter?.bundleId);
+    setVocabSelectedSections(currentVocabChapter?.sections || []);
+  }
+
+  useEffect(() => {
+    if (!currentVocabChapter || vocabSelectedSections.length === 0) {
+      setVocabAvailableWords([]);
+      return;
+    }
+    let cancelled = false;
+    getWordsForSections(currentVocabChapter.bundleId, vocabSelectedSections)
+      .then((words) => { if (!cancelled) setVocabAvailableWords(words); })
+      .catch((err) => console.error('Error loading vocab words for Ráfaga:', err));
+    return () => { cancelled = true; };
+  }, [currentVocabChapter, vocabSelectedSections]);
+
+  const toggleVocabSection = (sec) =>
+    setVocabSelectedSections((prev) => (prev.includes(sec) ? prev.filter((s) => s !== sec) : [...prev, sec]));
 
   // Approximate running total shown while building the set — the exact
   // count can come in lower once random draws and hand-picks are deduped,
@@ -65,18 +123,35 @@ const TriviaLobbyPage = () => {
     setBusy(true);
     setError('');
     try {
-      const questions = buildQuestionSet({
-        allEntries: poolEntries,
-        categoryRows: categoryRows.filter((r) => r.category),
-        handPicked,
-        categoryImages,
-        resolveImage: resolvePoolQuestionImage,
-      });
+      let questions;
+      if (sourceMode === 'vocabulario') {
+        if (vocabAvailableWords.length === 0) {
+          setError('❌ Selecciona al menos una sección con palabras disponibles.');
+          setBusy(false);
+          return;
+        }
+        const count = Number(vocabQuestionCount) || 0;
+        if (count <= 0) {
+          setError('❌ Elige cuántas preguntas quieres incluir.');
+          setBusy(false);
+          return;
+        }
+        const label = `${vocabTextbook} — Cap. ${vocabChapter}`;
+        questions = buildVocabQuestionSet(vocabAvailableWords, count).map((q) => ({ ...q, category: label }));
+      } else {
+        questions = buildQuestionSet({
+          allEntries: poolEntries,
+          categoryRows: categoryRows.filter((r) => r.category),
+          handPicked,
+          categoryImages,
+          resolveImage: resolvePoolQuestionImage,
+        });
 
-      if (questions.length === 0) {
-        setError('❌ Agrega al menos una categoría con preguntas, o elige preguntas específicas.');
-        setBusy(false);
-        return;
+        if (questions.length === 0) {
+          setError('❌ Agrega al menos una categoría con preguntas, o elige preguntas específicas.');
+          setBusy(false);
+          return;
+        }
       }
 
       let code = generateRoomCode();
@@ -218,56 +293,145 @@ const TriviaLobbyPage = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Preguntas por Categoría</label>
-              <div className="space-y-2">
-                {categoryRows.map((row, idx) => (
-                  <div key={idx} className="flex items-center gap-2">
-                    <select
-                      value={row.category}
-                      onChange={(e) => updateCategoryRow(idx, { category: e.target.value })}
-                      className="flex-1 bg-slate-800 border border-slate-700 rounded-lg p-2 text-xs font-bold text-white"
-                    >
-                      <option value="">Elige categoría...</option>
-                      {categories.map((cat) => (
-                        <option key={cat} value={cat}>{cat}</option>
-                      ))}
-                    </select>
-                    <input
-                      type="number"
-                      min="1"
-                      value={row.count}
-                      onChange={(e) => updateCategoryRow(idx, { count: e.target.value })}
-                      className="w-16 bg-slate-800 border border-slate-700 rounded-lg p-2 text-xs font-black text-center text-white"
-                    />
-                    <button onClick={() => removeCategoryRow(idx)} className="text-slate-500 hover:text-rose-400 text-sm px-1">✕</button>
-                  </div>
-                ))}
+              <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Fuente de Preguntas</label>
+              <div className="flex gap-3">
+                <button onClick={() => setSourceMode('cultura')} className={`flex-1 py-2 rounded-lg font-black text-xs uppercase tracking-widest ${sourceMode === 'cultura' ? 'bg-orange-600 text-white' : 'bg-slate-800 text-slate-400'}`}>🌎 Cultura</button>
+                <button onClick={() => setSourceMode('vocabulario')} className={`flex-1 py-2 rounded-lg font-black text-xs uppercase tracking-widest ${sourceMode === 'vocabulario' ? 'bg-orange-600 text-white' : 'bg-slate-800 text-slate-400'}`}>📖 Vocabulario</button>
               </div>
-              <button onClick={addCategoryRow} className="mt-2 text-[10px] font-black text-indigo-400 hover:text-indigo-300 uppercase tracking-widest">
-                + Agregar Categoría
-              </button>
             </div>
 
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest">Preguntas Específicas</label>
-                <button onClick={() => setPickerOpen(true)} className="text-[10px] font-black text-indigo-400 hover:text-indigo-300 uppercase tracking-widest">
-                  🔍 Elegir
-                </button>
-              </div>
-              {handPicked.length === 0 ? (
-                <p className="text-xs text-slate-500 italic">Ninguna elegida a mano todavía.</p>
-              ) : (
-                <div className="space-y-1">
-                  {handPicked.map((q) => (
-                    <div key={q.id} className="flex items-center justify-between bg-slate-800 rounded-lg px-3 py-1.5">
-                      <span className="text-xs font-bold truncate">{q.clue}</span>
-                      <button onClick={() => setHandPicked((prev) => prev.filter((p) => p.id !== q.id))} className="text-slate-500 hover:text-rose-400 text-xs px-1 shrink-0">✕</button>
-                    </div>
-                  ))}
+            {sourceMode === 'cultura' && (
+              <>
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Preguntas por Categoría</label>
+                  <div className="space-y-2">
+                    {categoryRows.map((row, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <select
+                          value={row.category}
+                          onChange={(e) => updateCategoryRow(idx, { category: e.target.value })}
+                          className="flex-1 bg-slate-800 border border-slate-700 rounded-lg p-2 text-xs font-bold text-white"
+                        >
+                          <option value="">Elige categoría...</option>
+                          {categories.map((cat) => (
+                            <option key={cat} value={cat}>{cat}</option>
+                          ))}
+                        </select>
+                        <input
+                          type="number"
+                          min="1"
+                          value={row.count}
+                          onChange={(e) => updateCategoryRow(idx, { count: e.target.value })}
+                          className="w-16 bg-slate-800 border border-slate-700 rounded-lg p-2 text-xs font-black text-center text-white"
+                        />
+                        <button onClick={() => removeCategoryRow(idx)} className="text-slate-500 hover:text-rose-400 text-sm px-1">✕</button>
+                      </div>
+                    ))}
+                  </div>
+                  <button onClick={addCategoryRow} className="mt-2 text-[10px] font-black text-indigo-400 hover:text-indigo-300 uppercase tracking-widest">
+                    + Agregar Categoría
+                  </button>
                 </div>
-              )}
-            </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest">Preguntas Específicas</label>
+                    <button onClick={() => setPickerOpen(true)} className="text-[10px] font-black text-indigo-400 hover:text-indigo-300 uppercase tracking-widest">
+                      🔍 Elegir
+                    </button>
+                  </div>
+                  {handPicked.length === 0 ? (
+                    <p className="text-xs text-slate-500 italic">Ninguna elegida a mano todavía.</p>
+                  ) : (
+                    <div className="space-y-1">
+                      {handPicked.map((q) => (
+                        <div key={q.id} className="flex items-center justify-between bg-slate-800 rounded-lg px-3 py-1.5">
+                          <span className="text-xs font-bold truncate">{q.clue}</span>
+                          <button onClick={() => setHandPicked((prev) => prev.filter((p) => p.id !== q.id))} className="text-slate-500 hover:text-rose-400 text-xs px-1 shrink-0">✕</button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <p className="text-center text-xs font-bold text-slate-400">~{approxTotal} pregunta{approxTotal === 1 ? '' : 's'} en total</p>
+              </>
+            )}
+
+            {sourceMode === 'vocabulario' && (
+              <>
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Libro</label>
+                  <select
+                    value={vocabTextbook}
+                    onChange={(e) => setVocabTextbook(e.target.value)}
+                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-xs font-bold text-white"
+                  >
+                    {Object.keys(vocabChapters).sort((a, b) => a.localeCompare(b, 'es')).map((tb) => (
+                      <option key={tb} value={tb}>{tb}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Capítulo</label>
+                  <select
+                    value={vocabChapter}
+                    onChange={(e) => setVocabChapter(e.target.value)}
+                    className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-xs font-bold text-white"
+                  >
+                    {vocabChaptersForTextbook.map((c) => (
+                      <option key={c.chapter} value={c.chapter}>Capítulo {c.chapter}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {currentVocabChapter && (
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest">Secciones</label>
+                      <button
+                        onClick={() => setVocabSelectedSections(
+                          vocabSelectedSections.length === currentVocabChapter.sections.length ? [] : currentVocabChapter.sections
+                        )}
+                        className="text-[10px] font-black text-indigo-400 hover:text-indigo-300 uppercase tracking-widest"
+                      >
+                        {vocabSelectedSections.length === currentVocabChapter.sections.length ? 'Ninguna' : 'Todo el capítulo'}
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {currentVocabChapter.sections.map((sec) => (
+                        <button
+                          key={sec}
+                          onClick={() => toggleVocabSection(sec)}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-black ${vocabSelectedSections.includes(sec) ? 'bg-orange-600 text-white' : 'bg-slate-800 text-slate-400 border border-slate-700'}`}
+                        >
+                          {sec}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between bg-slate-800/50 border border-slate-700 rounded-lg px-4 py-2">
+                  <span className="text-xs font-bold text-slate-400">
+                    {vocabAvailableWords.length} palabra{vocabAvailableWords.length === 1 ? '' : 's'} disponible{vocabAvailableWords.length === 1 ? '' : 's'}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-slate-400 uppercase tracking-widest">Cuántas Preguntas</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max={vocabAvailableWords.length || undefined}
+                    value={vocabQuestionCount}
+                    onChange={(e) => setVocabQuestionCount(e.target.value)}
+                    className="w-16 bg-slate-800 border border-slate-700 rounded-lg p-2 text-xs font-black text-center text-white"
+                  />
+                </div>
+              </>
+            )}
 
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-slate-400 uppercase tracking-widest">Tiempo por Pregunta (seg)</label>
@@ -279,8 +443,6 @@ const TriviaLobbyPage = () => {
                 className="w-16 bg-slate-800 border border-slate-700 rounded-lg p-2 text-xs font-black text-center text-white"
               />
             </div>
-
-            <p className="text-center text-xs font-bold text-slate-400">~{approxTotal} pregunta{approxTotal === 1 ? '' : 's'} en total</p>
 
             {error && <p className="text-rose-400 text-xs font-bold text-center">{error}</p>}
 
