@@ -502,27 +502,25 @@ const ConversacionLayout = ({ activity }) => {
 
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden animate-fade-in">
-      <div className="md:flex border-b border-slate-100 bg-slate-50/50 relative">
-        {isAdmin && projectorHasContent && (
-          <button
-            onClick={() => setProjectorMode(true)}
-            className="absolute top-3 right-3 z-10 text-[10px] font-black uppercase tracking-widest text-white bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-full shadow-sm transition-colors"
-          >
-            📽️ Proyector
-          </button>
-        )}
-        {activity.img && (
-          <div className="md:w-1/3 shrink-0">
-            <img src={activity.img} alt={activity.title} className="w-full h-48 md:h-full object-cover" />
-          </div>
-        )}
-        <div className="p-6 md:p-8 flex flex-col justify-center">
+      {isOpenFormat ? (
+        // Simple style (no timer configured) — a clean, OneNote-plain
+        // header: title first, then one large hero image, rather than the
+        // compact side-thumbnail layout the timed IA-prep pages use below.
+        <div className="p-6 md:p-8 pb-0 relative">
+          {isAdmin && projectorHasContent && (
+            <button
+              onClick={() => setProjectorMode(true)}
+              className="absolute top-6 right-6 z-10 text-[10px] font-black uppercase tracking-widest text-white bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-full shadow-sm transition-colors"
+            >
+              📽️ Proyector
+            </button>
+          )}
           {activity.subtitle && (
             <h4 className="text-[10px] font-black uppercase tracking-widest text-indigo-500 mb-2">{activity.subtitle}</h4>
           )}
-          <h1 className="text-3xl md:text-4xl font-black text-slate-800 leading-tight">{activity.title}</h1>
+          <h1 className="text-2xl md:text-3xl font-black text-slate-800 leading-tight">{activity.title}</h1>
           {(raw.etiquetas || []).length > 0 && (
-            <div className="flex flex-wrap gap-2 mt-4">
+            <div className="flex flex-wrap gap-2 mt-3">
               {raw.etiquetas.map((tag, i) => (
                 <span key={i} className="text-[10px] font-bold uppercase tracking-widest text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-100">
                   {tag}
@@ -530,8 +528,46 @@ const ConversacionLayout = ({ activity }) => {
               ))}
             </div>
           )}
+          {activity.img && (
+            <img
+              src={activity.img}
+              alt={activity.title}
+              className="w-full max-h-[420px] object-cover rounded-2xl mt-6"
+            />
+          )}
         </div>
-      </div>
+      ) : (
+        <div className="md:flex border-b border-slate-100 bg-slate-50/50 relative">
+          {isAdmin && projectorHasContent && (
+            <button
+              onClick={() => setProjectorMode(true)}
+              className="absolute top-3 right-3 z-10 text-[10px] font-black uppercase tracking-widest text-white bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-full shadow-sm transition-colors"
+            >
+              📽️ Proyector
+            </button>
+          )}
+          {activity.img && (
+            <div className="md:w-1/3 shrink-0">
+              <img src={activity.img} alt={activity.title} className="w-full h-48 md:h-full object-cover" />
+            </div>
+          )}
+          <div className="p-6 md:p-8 flex flex-col justify-center">
+            {activity.subtitle && (
+              <h4 className="text-[10px] font-black uppercase tracking-widest text-indigo-500 mb-2">{activity.subtitle}</h4>
+            )}
+            <h1 className="text-3xl md:text-4xl font-black text-slate-800 leading-tight">{activity.title}</h1>
+            {(raw.etiquetas || []).length > 0 && (
+              <div className="flex flex-wrap gap-2 mt-4">
+                {raw.etiquetas.map((tag, i) => (
+                  <span key={i} className="text-[10px] font-bold uppercase tracking-widest text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-100">
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="p-6 md:p-8 flex flex-col gap-6">
         {/* Literary excerpt, when present */}
@@ -914,47 +950,69 @@ const ConversacionLayout = ({ activity }) => {
           </div>
         </div>
 
-        {/* Question zone */}
+        {/* Question zone — the simple style lists every question plainly
+            (OneNote-style: read straight down, nothing to click), while the
+            timed IA-prep style keeps the level-button random-draw below. */}
         {phase === 'end' && raw.preguntas && (
-          <div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
-              {['1', '2', '3'].map(
-                (lvl) =>
-                  (raw.preguntas[lvl] || []).length > 0 && (
-                    <button
-                      key={lvl}
-                      onClick={() => askQuestion(lvl)}
-                      className={`rounded-xl p-4 border text-center font-black uppercase text-xs tracking-widest transition-colors ${
-                        activeLevel === lvl
-                          ? lvl === '1'
-                            ? 'bg-emerald-500 border-emerald-500 text-white'
+          isOpenFormat ? (
+            (() => {
+              const allQuestions = ['1', '2', '3'].flatMap((lvl) => raw.preguntas[lvl] || []);
+              if (allQuestions.length === 0) return null;
+              const [lead, ...rest] = allQuestions;
+              return (
+                <div className="flex flex-col gap-4">
+                  <p className="text-xl md:text-2xl font-bold text-slate-800 leading-relaxed">{lead}</p>
+                  {rest.length > 0 && (
+                    <ul className="flex flex-col gap-3 border-t border-slate-100 pt-4">
+                      {rest.map((q, i) => (
+                        <li key={i} className="text-slate-700 leading-relaxed">{q}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              );
+            })()
+          ) : (
+            <div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+                {['1', '2', '3'].map(
+                  (lvl) =>
+                    (raw.preguntas[lvl] || []).length > 0 && (
+                      <button
+                        key={lvl}
+                        onClick={() => askQuestion(lvl)}
+                        className={`rounded-xl p-4 border text-center font-black uppercase text-xs tracking-widest transition-colors ${
+                          activeLevel === lvl
+                            ? lvl === '1'
+                              ? 'bg-emerald-500 border-emerald-500 text-white'
+                              : lvl === '2'
+                              ? 'bg-amber-500 border-amber-500 text-white'
+                              : 'bg-rose-500 border-rose-500 text-white'
+                            : lvl === '1'
+                            ? 'bg-emerald-50 border-emerald-100 text-emerald-700 hover:bg-emerald-100'
                             : lvl === '2'
-                            ? 'bg-amber-500 border-amber-500 text-white'
-                            : 'bg-rose-500 border-rose-500 text-white'
-                          : lvl === '1'
-                          ? 'bg-emerald-50 border-emerald-100 text-emerald-700 hover:bg-emerald-100'
-                          : lvl === '2'
-                          ? 'bg-amber-50 border-amber-100 text-amber-700 hover:bg-amber-100'
-                          : 'bg-rose-50 border-rose-100 text-rose-700 hover:bg-rose-100'
-                      }`}
-                    >
-                      Nivel {lvl}
-                    </button>
-                  )
+                            ? 'bg-amber-50 border-amber-100 text-amber-700 hover:bg-amber-100'
+                            : 'bg-rose-50 border-rose-100 text-rose-700 hover:bg-rose-100'
+                        }`}
+                      >
+                        Nivel {lvl}
+                      </button>
+                    )
+                )}
+              </div>
+              {currentQuestion && (
+                <div className="bg-slate-800 rounded-xl p-6 text-center">
+                  <p className="text-white text-lg font-bold leading-relaxed">{currentQuestion}</p>
+                  <button
+                    onClick={() => askQuestion(activeLevel)}
+                    className="mt-4 text-slate-400 hover:text-white text-[10px] font-black uppercase tracking-widest transition-colors"
+                  >
+                    🔄 Otra Pregunta
+                  </button>
+                </div>
               )}
             </div>
-            {currentQuestion && (
-              <div className="bg-slate-800 rounded-xl p-6 text-center">
-                <p className="text-white text-lg font-bold leading-relaxed">{currentQuestion}</p>
-                <button
-                  onClick={() => askQuestion(activeLevel)}
-                  className="mt-4 text-slate-400 hover:text-white text-[10px] font-black uppercase tracking-widest transition-colors"
-                >
-                  🔄 Otra Pregunta
-                </button>
-              </div>
-            )}
-          </div>
+          )
         )}
 
         {/* Preguntas de Apoyo — a FIXED full list (unlike the random-draw
