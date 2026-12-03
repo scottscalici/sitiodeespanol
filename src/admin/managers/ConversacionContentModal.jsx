@@ -4,9 +4,10 @@ import FormConversaciones from '../MasterDashboard/components/FormConversaciones
 // Wraps the existing FormConversaciones (escenario, instrucciones, preguntas,
 // contenido extendido, andamio del estudiante...) in a modal, with its
 // Clasificación block hidden since ConversacionesManager's grid row already
-// covers título/imagen/subtítulo/courses/días. The Tag field (the Dashboard
-// card's category label) stays visible even so — it's the one field in that
-// block the grid row never actually covered. Saves straight to Firestore
+// covers título/imagen/subtítulo/courses/días. Tag and Etiquetas (the
+// Dashboard card's category label, and the page's own pill chips) stay
+// visible even so — the grid row never actually covered either of those.
+// Saves straight to Firestore
 // (via the parent-provided onSave) and only closes once that write
 // succeeds, same pattern as CuriosidadQuestionsModal — an error leaves the
 // modal open with the edits still intact instead of silently losing them.

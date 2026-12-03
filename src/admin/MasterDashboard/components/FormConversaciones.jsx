@@ -185,15 +185,25 @@ export default function FormConversaciones({ actividad, setActividad, handleChan
         )}
       </div>
 
-      {/* --- TAG --- */}
-      {/* Shown on the Dashboard's activity card (ActivityGrid.jsx) as the
-          little category label. Kept OUTSIDE hideClassification — unlike
-          título/imagen/subtítulo/courses/días, this one isn't actually
-          covered by ConversacionesManager's grid row or by the paste box,
-          so hiding it there left it with no UI at all. */}
+      {/* --- TAG & ETIQUETAS --- */}
+      {/* Shown on the Dashboard's activity card (ActivityGrid.jsx: "Tag") and
+          as the pill chips on the activity page itself (ActivityPage.jsx:
+          "Etiquetas"). Kept OUTSIDE hideClassification — unlike
+          título/imagen/subtítulo/courses/días, these two aren't actually
+          covered by ConversacionesManager's grid row, and leaving Etiquetas
+          hidden here meant the only way to touch it was the paste box,
+          which replaces the whole field and risks clearing it if the
+          ETIQUETAS: header is pasted with nothing under it. This direct box
+          is the better way to just add/remove a tag. */}
       <div style={{ padding: '15px', border: '1px solid #ccc', borderRadius: '6px', backgroundColor: '#f8f9fa' }}>
-        <label>Tag (ej: Presentar, IA Prep — aparece en la tarjeta del Dashboard)</label>
-        <input name="tag" value={actividad.tag || ""} onChange={handleChange} style={{ padding: '8px', width: '100%', boxSizing: 'border-box' }} />
+        <div style={{ display: 'flex', flexDirection: 'column', marginBottom: '10px' }}>
+          <label>Tag (ej: Presentar, IA Prep — aparece en la tarjeta del Dashboard)</label>
+          <input name="tag" value={actividad.tag || ""} onChange={handleChange} style={{ padding: '8px' }} />
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <label>Etiquetas / Temas (separados por coma — aparecen como pastillas en la página)</label>
+          <input value={(actividad.etiquetas || []).join(", ")} onChange={(e) => handleStringArrayChange('etiquetas', e)} placeholder="ej: Identidades, Tecnología" style={{ padding: '8px' }} />
+        </div>
       </div>
 
       {/* --- CLASIFICACIÓN --- */}
@@ -216,11 +226,6 @@ export default function FormConversaciones({ actividad, setActividad, handleChan
         <div style={{ display: 'flex', flexDirection: 'column', marginBottom: '10px' }}>
           <label>Activity Type (ej: oral_ia, flipgrid)</label>
           <input name="activity_type" value={actividad.activity_type || ""} onChange={handleChange} style={{ padding: '8px' }} />
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', marginTop: '10px' }}>
-          <label>Etiquetas / Temas (separados por coma)</label>
-          <input value={(actividad.etiquetas || []).join(", ")} onChange={(e) => handleStringArrayChange('etiquetas', e)} placeholder="ej: Identidades, Tecnología" style={{ padding: '8px' }} />
         </div>
 
         <div style={{ display: 'flex', gap: '15px', marginTop: '10px' }}>
