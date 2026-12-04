@@ -60,7 +60,9 @@ export default function ReadingCard({ card }) {
 
       <div className="relative flex items-center gap-4 pr-6">
         <div className="w-14 h-14 shrink-0 rounded-xl bg-black/5 flex items-center justify-center overflow-hidden">
-          {isImageUrl(theme?.styles?.imageOverrides?.readingCard) ? (
+          {card.passage?.images?.[0] ? (
+            <img src={card.passage.images[0]} alt="" className="w-full h-full object-cover" />
+          ) : isImageUrl(theme?.styles?.imageOverrides?.readingCard) ? (
             <img src={theme.styles.imageOverrides.readingCard} alt="" className="w-full h-full object-cover" />
           ) : (
             <span className="text-3xl">{theme?.styles?.imageOverrides?.readingCard || '📖'}</span>
