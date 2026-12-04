@@ -236,10 +236,16 @@ export default function TeacherRecuperacionTab() {
               {g.students.map((s, idx) => {
                 const key = `${s.uid}__${s.circleId}`;
                 return (
-                  <div key={idx} className="flex justify-between items-center text-xs bg-slate-800 rounded-lg px-3 py-1.5 gap-2">
-                    <span className="font-bold text-slate-200 truncate">✓ {s.studentName}</span>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-emerald-400 font-black" title="Mejor puntaje de la práctica (gate)">{s.bestScore}%</span>
+                  <div key={idx} className="text-xs bg-slate-800 rounded-lg px-3 py-2 flex flex-col gap-1.5">
+                    <span className="font-bold text-slate-200">✓ {s.studentName}</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className="inline-flex items-center gap-1 bg-slate-900 rounded px-1.5 py-0.5"
+                        title="Mejor puntaje de la práctica (gate)"
+                      >
+                        <span className="text-[8px] font-black uppercase tracking-widest text-slate-500">Práctica</span>
+                        <span className="text-emerald-400 font-black">{s.bestScore}%</span>
+                      </span>
                       {s.reassessment?.status === 'in_progress' && (
                         <>
                           <span className="text-amber-400 font-black uppercase tracking-widest text-[10px]">⏳ En progreso</span>
@@ -282,7 +288,13 @@ export default function TeacherRecuperacionTab() {
                       )}
                       {s.reassessment?.status === 'finished' && (
                         <>
-                          <span className="text-violet-400 font-black" title="Puntaje de la reevaluación">🎯 {s.reassessment.score}%</span>
+                          <span
+                            className="inline-flex items-center gap-1 bg-slate-900 rounded px-1.5 py-0.5"
+                            title="Puntaje de la reevaluación"
+                          >
+                            <span className="text-[8px] font-black uppercase tracking-widest text-slate-500">Reevaluación</span>
+                            <span className="text-violet-400 font-black">🎯 {s.reassessment.score}%</span>
+                          </span>
                           {s.reassessment.tabSwitchCount > 0 && (
                             <span
                               className="text-rose-400 font-black text-[10px]"
