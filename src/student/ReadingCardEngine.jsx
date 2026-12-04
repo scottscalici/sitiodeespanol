@@ -229,23 +229,26 @@ export default function ReadingCardEngine() {
         </header>
 
         <div className={stackedLayout ? 'space-y-6' : 'grid grid-cols-1 lg:grid-cols-12 gap-8'}>
+          {/* A plain white "paper" panel rather than a dark dashboard card —
+              meant to read as a printed handout, not another UI widget, so
+              every paragraph is explicitly left-aligned text, never centered. */}
           <div
             className={
               stackedLayout
-                ? 'bg-slate-800 border border-slate-700 p-6 sm:p-8 rounded-2xl shadow-xl space-y-4'
-                : 'lg:col-span-5 bg-slate-800 border border-slate-700 p-6 sm:p-8 rounded-2xl shadow-xl h-fit lg:sticky lg:top-6 space-y-4 max-h-[80vh] overflow-y-auto'
+                ? 'bg-white border border-slate-300 p-6 sm:p-8 rounded-2xl shadow-xl space-y-4'
+                : 'lg:col-span-5 bg-white border border-slate-300 p-6 sm:p-8 rounded-2xl shadow-xl h-fit lg:sticky lg:top-6 space-y-4 max-h-[80vh] overflow-y-auto'
             }
           >
-            <h3 className="text-xs font-black uppercase tracking-widest text-cyan-400 border-b border-slate-700 pb-3">
+            <h3 className="text-xs font-black uppercase tracking-widest text-slate-400 border-b border-slate-200 pb-3 text-left">
               Texto de Lectura
             </h3>
             {passage.audio && <audio src={passage.audio} controls className="w-full" />}
             {(passage.images || []).map((src, i) => (
-              <img key={i} src={src} alt="" className="w-full rounded-xl" />
+              <img key={i} src={src} alt="" className="w-full rounded-xl border border-slate-200" />
             ))}
-            <div className="space-y-4 text-slate-200 text-sm leading-relaxed">
+            <div className="space-y-4 text-slate-800 text-sm leading-relaxed text-left">
               {paragraphs.map((p, i) => (
-                <p key={i}>{p}</p>
+                <p key={i} className="text-left">{p}</p>
               ))}
             </div>
           </div>
