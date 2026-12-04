@@ -353,6 +353,20 @@ export default function Recuperacion() {
               <p className="text-sm text-slate-500 font-bold mb-6">
                 Obtuviste un {feedbackModal.score}% (necesitas {feedbackModal.threshold}%)
               </p>
+              {/* A strong pass (90%+) can jump straight into the reevaluación
+                  from here — the circle still needs an actual
+                  reassessment_configs doc (reassessableIds), same check the
+                  list view's own 🎯 button uses. A pass below 90% (or one
+                  with no reassessment set up yet) only gets "Continuar" —
+                  they can still reach it the normal way from the list. */}
+              {feedbackModal.passed && feedbackModal.score >= 90 && selectedCircle && reassessableIds.has(selectedCircle.id) && (
+                <Link
+                  to={`/reevaluacion/${selectedCircle.id}`}
+                  className="w-full block bg-violet-600 hover:bg-violet-500 text-white font-black py-3 rounded-xl uppercase tracking-wide text-sm transition-colors mb-3"
+                >
+                  🎯 Comenzar Reevaluación Ahora
+                </Link>
+              )}
               <button
                 onClick={() => setFeedbackModal(null)}
                 className="w-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold py-3 rounded-xl uppercase tracking-wide text-sm transition-colors"
