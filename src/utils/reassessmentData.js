@@ -99,6 +99,29 @@ export const logReassessmentTabSwitch = async (uid, circleId, type) => {
   );
 };
 
+// `tabSwitchLog` can carry two entries (tab_hidden + window_blur) for the
+// SAME physical moment of leaving — visibilitychange and blur both fire for
+// one alt-tab — so a raw log length isn't "how many times they left," it's
+// "how many events fired." This collapses entries within `dedupeMs` of each
+// other into one "episode" (one real leave-and-return), which is what
+// ReassessmentEngine's two-strike lockout actually counts against. Also
+// used to re-derive the strike count on resume (page refresh mid-attempt),
+// so a reload can't reset it — the persisted log is the only source of
+// truth, never a counter that lives only in component state.
+export const countViolationEpisodes = (tabSwitchLog, dedupeMs = 2000) => {
+  const sorted = [...(tabSwitchLog || [])].sort(
+    (a, b) => new Date(a.timestamp) - new Date(b.timestamp)
+  );
+  let episodes = 0;
+  let lastAt = null;
+  for (const entry of sorted) {
+    const t = new Date(entry.timestamp).getTime();
+    if (lastAt === null || t - lastAt > dedupeMs) episodes++;
+    lastAt = t;
+  }
+  return episodes;
+};
+
 // Teacher-only: "🔓 Abrir Ahora" — bypasses the A/B class-window check for
 // ONE student for a limited time (default 20 min), e.g. they're meeting
 // the teacher outside class. ReassessmentEngine checks this alongside the

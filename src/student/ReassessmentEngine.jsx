@@ -13,6 +13,7 @@ import {
   reassertActiveReassessmentLock,
   logReassessmentTabSwitch,
   gradeAnswers,
+  countViolationEpisodes,
 } from '../utils/reassessmentData';
 import { fetchClassSchedule, fetchScheduleOverrideForDate, mergeScheduleBlocks, isReassessmentWindowOpen } from '../utils/classSchedule';
 import { generateVerbQuestions } from '../utils/verbQuestionGenerator';
@@ -76,7 +77,23 @@ export default function ReassessmentEngine() {
   const [answers, setAnswers] = useState({});
   const [remainingSeconds, setRemainingSeconds] = useState(0);
   const [result, setResult] = useState(null); // { score, finishedAnswers }
+  const [showStrikeWarning, setShowStrikeWarning] = useState(false);
+  const [autoEndedForIntegrity, setAutoEndedForIntegrity] = useState(false);
   const saveTimeoutRef = useRef(null);
+  // Two-strike lockout: a first tab-switch/blur shows a warning, a second
+  // auto-submits with whatever's answered so far. `strikeCountRef` is
+  // seeded from the PERSISTED tabSwitchLog on resume (see load() below),
+  // never left at a fresh 0, so a page refresh mid-attempt can't be used to
+  // reset the count. `lastEpisodeAtRef` is the dedupe clock that collapses
+  // visibilitychange+blur firing for the same moment into one strike (see
+  // countViolationEpisodes). `integrityAutoSubmitRef` exists so the
+  // integrity-log effect — which only re-subscribes on [phase, uid,
+  // circleId], not on every keystroke — always calls the CURRENT submit
+  // handler (closing over the latest `answers`), not a stale one captured
+  // when the effect first attached its listeners.
+  const strikeCountRef = useRef(0);
+  const lastEpisodeAtRef = useRef(null);
+  const integrityAutoSubmitRef = useRef(null);
 
   useEffect(() => {
     const load = async () => {
@@ -122,6 +139,7 @@ export default function ReassessmentEngine() {
             return;
           }
           const expiresAt = new Date(existingAttempt.expiresAt);
+          const violationEpisodes = countViolationEpisodes(existingAttempt.tabSwitchLog);
           if (new Date() >= expiresAt) {
             // Time ran out while the student was away — finalize with
             // whatever was last autosaved rather than leave it stuck open.
@@ -129,6 +147,21 @@ export default function ReassessmentEngine() {
             await finishReassessmentAttempt(uid, circleId, { answers: existingAttempt.answers || {}, score: graded.score });
             setAttempt(existingAttempt);
             setResult({ score: graded.score, finishedAnswers: existingAttempt.answers || {} });
+            setPhase('finished');
+            return;
+          }
+          if (violationEpisodes >= 2) {
+            // Already over the two-strike line per the persisted log (e.g.
+            // the student left again, closed the tab before the auto-submit
+            // write could even register, then reopened it) — finalize now
+            // rather than letting them back into the questions for even a
+            // moment. Same finalize-with-last-autosave pattern as the
+            // expired-time branch above.
+            const graded = gradeAnswers(existingAttempt.questions, existingAttempt.answers || {});
+            await finishReassessmentAttempt(uid, circleId, { answers: existingAttempt.answers || {}, score: graded.score });
+            setAttempt(existingAttempt);
+            setResult({ score: graded.score, finishedAnswers: existingAttempt.answers || {} });
+            setAutoEndedForIntegrity(true);
             setPhase('finished');
             return;
           }
@@ -140,6 +173,10 @@ export default function ReassessmentEngine() {
           reassertActiveReassessmentLock(uid, circleId, existingAttempt.expiresAt).catch((err) =>
             console.error('Error reasserting reassessment lock:', err)
           );
+          strikeCountRef.current = violationEpisodes;
+          const lastLogEntry = (existingAttempt.tabSwitchLog || [])[existingAttempt.tabSwitchLog?.length - 1];
+          lastEpisodeAtRef.current = lastLogEntry ? new Date(lastLogEntry.timestamp).getTime() : null;
+          if (violationEpisodes === 1) setShowStrikeWarning(true);
           setAttempt(existingAttempt);
           setAnswers(existingAttempt.answers || {});
           setRemainingSeconds(Math.max(0, Math.round((expiresAt - new Date()) / 1000)));
@@ -256,6 +293,19 @@ export default function ReassessmentEngine() {
     setPhase('finished');
   };
 
+  // The strike-2 path — distinct from a plain handleSubmit() call (used by
+  // the student's own "Enviar" button and by the countdown hitting zero)
+  // only in that it also flags WHY this one ended, so the result screen can
+  // explain it rather than just showing a bare score with no context.
+  const handleAutoSubmitForIntegrity = async () => {
+    setAutoEndedForIntegrity(true);
+    await handleSubmit();
+  };
+
+  useEffect(() => {
+    integrityAutoSubmitRef.current = handleAutoSubmitForIntegrity;
+  });
+
   // Countdown — ticks locally but the real deadline is the stored
   // expiresAt, so a refresh mid-attempt recomputes from that timestamp
   // rather than resetting a fresh 100%-of-the-limit clock.
@@ -272,19 +322,37 @@ export default function ReassessmentEngine() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, remainingSeconds]);
 
-  // Integrity log — only active while an attempt is in_progress. Two
-  // distinct event types since visibilitychange and blur can catch
-  // different things depending on browser/OS (switching tabs, minimizing,
-  // clicking into another app's window) and can occasionally both fire for
-  // the same action; a little overlap in the log is fine — it's a trust
-  // signal for the teacher to review, not an exact forensic count.
+  // Integrity log + two-strike lockout — only active while an attempt is
+  // in_progress. visibilitychange and blur are two distinct event types
+  // because they catch different things depending on browser/OS (switching
+  // tabs, minimizing, clicking into another app's window) and can both fire
+  // for the same action — every event still gets logged to Firestore for
+  // the teacher's own review (unchanged), but only a NEW episode (more than
+  // `dedupeMs` since the last counted one) advances the strike count, so
+  // one alt-tab can't double-count as two strikes. First episode: a
+  // dismissible warning (see `showStrikeWarning`). Second: auto-submit via
+  // `integrityAutoSubmitRef` (see its own comment for why a ref, not a
+  // direct call).
   useEffect(() => {
     if (phase !== 'in_progress') return;
-    const logType = (type) => logReassessmentTabSwitch(uid, circleId, type).catch((err) => console.error('Error logging tab switch:', err));
-    const onVisibility = () => {
-      if (document.hidden) logType('tab_hidden');
+    const DEDUPE_MS = 2000;
+    const registerViolation = (type) => {
+      logReassessmentTabSwitch(uid, circleId, type).catch((err) => console.error('Error logging tab switch:', err));
+      const now = Date.now();
+      const isSameEpisode = lastEpisodeAtRef.current !== null && now - lastEpisodeAtRef.current <= DEDUPE_MS;
+      lastEpisodeAtRef.current = now;
+      if (isSameEpisode) return;
+      strikeCountRef.current += 1;
+      if (strikeCountRef.current === 1) {
+        setShowStrikeWarning(true);
+      } else if (strikeCountRef.current >= 2) {
+        integrityAutoSubmitRef.current?.();
+      }
     };
-    const onBlur = () => logType('window_blur');
+    const onVisibility = () => {
+      if (document.hidden) registerViolation('tab_hidden');
+    };
+    const onBlur = () => registerViolation('window_blur');
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('blur', onBlur);
     return () => {
@@ -393,7 +461,8 @@ export default function ReassessmentEngine() {
               ⚠️ Do not leave this tab during the reassessment.
             </p>
             <p className="text-rose-400/90 text-xs mt-1">
-              Switching tabs, minimizing, or clicking into another window is logged and may be reflected in your grade.
+              The first time you switch tabs, minimize, or click into another window, you'll get a warning. The
+              second time, your reassessment ends and submits automatically with whatever you've answered so far.
             </p>
           </div>
           {errorMessage && <p className="text-xs text-rose-400 font-bold">{errorMessage}</p>}
@@ -420,9 +489,27 @@ export default function ReassessmentEngine() {
             </span>
           </div>
           <p className="text-rose-400 font-bold text-[11px] mt-2 text-center">
-            ⚠️ Stay on this tab — leaving is logged.
+            ⚠️ Stay on this tab — a second time ends your reassessment automatically.
           </p>
         </div>
+        {showStrikeWarning && (
+          <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center z-[200] p-4">
+            <div className="bg-white rounded-2xl shadow-2xl p-8 max-w-sm w-full text-center border-4 border-rose-500">
+              <div className="text-5xl mb-3">⚠️</div>
+              <h3 className="text-xl font-black text-rose-600 mb-2">You left the tab</h3>
+              <p className="text-sm text-slate-600 font-bold mb-6">
+                This is your one warning. If it happens again, your reassessment will end and submit automatically
+                with whatever you've answered so far.
+              </p>
+              <button
+                onClick={() => setShowStrikeWarning(false)}
+                className="w-full bg-rose-600 hover:bg-rose-700 text-white font-black py-3 rounded-xl uppercase tracking-wide text-sm transition-colors"
+              >
+                Entiendo, continuar
+              </button>
+            </div>
+          </div>
+        )}
         <div className="space-y-3">
           {questions.map((q, idx) => (
             <div key={idx} className="bg-white text-slate-900 p-4 rounded-xl">
@@ -472,6 +559,15 @@ export default function ReassessmentEngine() {
   const finishedAnswers = result?.finishedAnswers || {};
   return (
     <Shell>
+      {autoEndedForIntegrity && (
+        <div className="bg-rose-950/40 border border-rose-800 rounded-xl p-4 mb-4 text-left">
+          <p className="text-rose-300 font-bold text-sm">⚠️ Tu reevaluación terminó automáticamente</p>
+          <p className="text-rose-400/90 text-xs mt-1">
+            Saliste de esta pestaña más de una vez durante el intento, así que se envió con lo que tenías
+            respondido hasta ese momento.
+          </p>
+        </div>
+      )}
       <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 text-center mb-4">
         <p className="text-sm font-bold text-slate-400 uppercase tracking-widest mb-1">Resultado</p>
         <p className="text-4xl font-black text-emerald-400">{result?.score}%</p>
