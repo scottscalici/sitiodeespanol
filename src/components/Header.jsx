@@ -320,6 +320,17 @@ const Header = ({
           </Link>
         )}
 
+        {/* TRADE MARKET — always visible (unlike chests/perks above, which
+            hide when empty) since a student with zero spares of their own
+            should still be able to browse and buy from classmates */}
+        <Link
+          to="/mercado"
+          className="flex items-center gap-1.5 bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 rounded-xl px-3 py-2 transition-colors"
+          title="Mercado de Intercambios"
+        >
+          <span className="text-xl leading-none">🔄</span>
+        </Link>
+
         {/* PERK TOKENS — only shown with at least one unredeemed token, same
             "don't crowd the header for nothing" convention as chests above */}
         {(userData?.perkTokens || []).length > 0 && (

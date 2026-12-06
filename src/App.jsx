@@ -54,6 +54,7 @@ import HallOfFamePage from './student/HallOfFamePage';
 import AvatarBuilderPage from './student/AvatarBuilderPage';
 import MisCofresPage from './student/MisCofresPage';
 import MisRecompensasPage from './student/MisRecompensasPage';
+import TradeMarketPage from './student/TradeMarketPage';
 
 
 // ⚙️ GLOBAL UI COMPONENTS
@@ -229,6 +230,7 @@ function App() {
             <Route path="/mi-avatar" element={<AvatarBuilderPage />} />
             <Route path="/mis-cofres" element={<MisCofresPage />} />
             <Route path="/mis-recompensas" element={<MisRecompensasPage />} />
+            <Route path="/mercado" element={<TradeMarketPage />} />
             <Route path="/preguntas-frecuentes" element={<FaqPage />} />
             <Route path="/recreo/ticotalk" element={<TicoTalk />} />
             <Route path="/juegos/atandocabos" element={<AtandoCabosPage />} />

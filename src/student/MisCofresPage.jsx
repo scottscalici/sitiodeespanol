@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { doc, updateDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
+import { doc, updateDoc, arrayUnion, arrayRemove, increment } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { useActiveTheme } from '../context/ThemeContext';
@@ -111,9 +111,20 @@ export default function MisCofresPage() {
       const pointsAwarded = isDupe ? basePoints * (chestConfig.dupeMultiplier || 2) : basePoints;
 
       await awardPoints(currentUser.uid, pointsAwarded, { countsTowardChest: false });
-      if (!isDupe) {
+      // accessoryCounts tracks how many copies of each item a student has
+      // ever won — separate from ownedAccessoryIds (a plain membership
+      // list, left untouched for every existing unlock check) and only
+      // consulted by the Trade Market (src/utils/tradeMarket.js): a "spare"
+      // is anything beyond the first copy, tradeable because losing it
+      // still leaves the student able to wear the item.
+      if (isDupe) {
+        await updateDoc(userRef, { [`accessoryCounts.${picked.id}`]: increment(1) });
+      } else {
         const nextOwnedIds = [...ownedAccessoryIds, picked.id];
-        await updateDoc(userRef, { ownedAccessoryIds: arrayUnion(picked.id) });
+        await updateDoc(userRef, {
+          ownedAccessoryIds: arrayUnion(picked.id),
+          [`accessoryCounts.${picked.id}`]: increment(1),
+        });
         const collectionReward = await checkCollectionCompletion(picked, nextOwnedIds);
         if (collectionReward) {
           await updateDoc(userRef, { ownedCollectionRewards: arrayUnion(collectionReward.id) });
