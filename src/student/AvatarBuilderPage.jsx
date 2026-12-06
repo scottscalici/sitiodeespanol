@@ -14,7 +14,6 @@ import {
   getDefaultOptionsForStyle,
   applyQuickLook,
 } from '../utils/avatarCatalog';
-import { isAccessoryActive } from '../utils/unlockableSeason';
 import StudentAvatar from '../components/StudentAvatar';
 
 export default function AvatarBuilderPage() {
@@ -304,13 +303,13 @@ export default function AvatarBuilderPage() {
               Ninguno
             </button>
             {accessories.map((item) => {
-              // A seasonal item that's currently off (explicitly, or because its
-              // seasonStart/seasonEnd window has passed) stops being newly reachable
-              // by points, but a student who already owns it (via ownedAccessoryIds —
-              // e.g. from a past chest pull) keeps it regardless.
-              const unlocked =
-                (isAccessoryActive(item) && totalPoints >= (item.unlockPoints || 0)) ||
-                ownedAccessoryIds.includes(item.id);
+              // Chest-only, no points-threshold path at all — a student
+              // unlocks an accessory exclusively by winning it from a chest
+              // (ownedAccessoryIds). This used to also accept totalPoints
+              // >= unlockPoints, but that's deliberately gone now: every
+              // item is meant to feel earned through a chest drop, not
+              // grindable past with enough points (see CLAUDE.md).
+              const unlocked = ownedAccessoryIds.includes(item.id);
               const selected = accessory?.id === item.id;
               return (
                 <button
@@ -318,7 +317,7 @@ export default function AvatarBuilderPage() {
                   type="button"
                   disabled={!unlocked}
                   onClick={() => setAccessory(item)}
-                  title={unlocked ? item.label : `Se desbloquea a los ${item.unlockPoints.toLocaleString('es-ES')} puntos`}
+                  title={unlocked ? item.label : 'Consíguelo abriendo un cofre'}
                   className={`relative w-16 h-16 rounded-xl border-2 flex items-center justify-center overflow-hidden transition-colors ${
                     selected
                       ? 'border-amber-400 bg-amber-400/10'
@@ -334,7 +333,7 @@ export default function AvatarBuilderPage() {
                   />
                   {!unlocked && (
                     <span className="absolute inset-x-0 bottom-0 bg-black/70 text-[8px] font-bold py-0.5">
-                      🔒 {item.unlockPoints.toLocaleString('es-ES')}
+                      🔒 Cofre
                     </span>
                   )}
                 </button>

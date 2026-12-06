@@ -158,10 +158,12 @@ export default function UnlockablesManager() {
   // 2nd/3rd piece to a pack doesn't risk a typo'd re-spelling of its name.
   const existingCollections = [...new Set(items.filter((i) => i.collection).map((i) => i.collection))];
 
-  // Neither perk nor collection_reward is unlocked via a points threshold
-  // (perks are chest-only; a collection reward is auto-granted on
-  // completion) — unlockPoints just isn't a meaningful field for either.
-  const needsUnlockPoints = draft.type !== 'perk' && draft.type !== 'collection_reward';
+  // Only `theme` and `avatar_style` still unlock via a points threshold —
+  // every droppable item (avatar_accessory, perk) is chest-only now, by
+  // deliberate policy change: items are meant to feel earned through a
+  // chest drop, never grindable past with enough points. collection_reward
+  // was never points-unlockable either way (auto-granted on completion).
+  const needsUnlockPoints = draft.type === 'theme' || draft.type === 'avatar_style';
 
   const handleAdd = async () => {
     if (!draft.label.trim() || !draft.targetId.trim() || (needsUnlockPoints && !draft.unlockPoints)) {
@@ -355,8 +357,10 @@ export default function UnlockablesManager() {
         </div>
 
         <p className="text-slate-400 text-xs">
-          Recompensas que un estudiante desbloquea con puntos totales (ej. el tema "Calma"). Agrega una fila nueva para
-          cada recompensa futura — no requiere código nuevo. Un accesorio de avatar puede llevar un rango de fechas
+          Dos caminos de desbloqueo, según el tipo: "Tema" y "Estilo de Avatar" se desbloquean con puntos totales (ej.
+          el tema "Calma"); "Accesorio de Avatar" y "Poder / Power-Up" son solo de cofres — ningún estudiante puede
+          conseguirlos acumulando puntos, solo abriendo el cofre correcto. Agrega una fila nueva para cada recompensa
+          futura — no requiere código nuevo. Un accesorio de avatar puede llevar un rango de fechas
           (MM-DD) para que se active y desactive solo cada año — deja "Automático" para que las fechas decidan, o
           elige Activo/Inactivo para anular el calendario solo esta vez.
         </p>
@@ -409,7 +413,7 @@ export default function UnlockablesManager() {
                   peso {item.weight ?? 1}{item.collection ? ` · ${item.collection}` : ''}
                 </span>
               )}
-              {item.type !== 'perk' && item.type !== 'collection_reward' && (
+              {(item.type === 'theme' || item.type === 'avatar_style') && (
                 <div className="flex items-center gap-2">
                   <input
                     type="number"
