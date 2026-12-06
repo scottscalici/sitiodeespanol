@@ -34,6 +34,13 @@ export const ALL_LETTERS = 'ABCDEFGHIJLMNÑOPQRSTUVXYZ'.split('');
 export const cluesByLetter = (allClues) => {
   const byLetter = {};
   allClues.forEach((c) => {
+    // Opt a specific clue out of every letter game (Silla Azul, Rosco) while
+    // leaving it fully usable by a theme-pack game (Una de Cuatro, Palabras
+    // Cruzadas), which never calls this function at all. For a proper noun
+    // like a country/place name that reads oddly as a guess-the-word answer
+    // but is still good content for a themed pack later — set this instead
+    // of deleting the clue.
+    if (c.excludeFromLetterGame) return;
     const letter = (c.letter || c.answer?.[0] || '').toUpperCase();
     if (!letter || LETTER_GAME_SKIP_LETTERS.has(letter)) return;
     const type = c.type || 'empieza';
