@@ -1,12 +1,15 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, arrayRemove } from 'firebase/firestore';
 import { db } from '../firebase.js';
 import WorkoutEngine from './WorkoutEngine';
 import { useAuth } from '../context/AuthContext';
 import { getWeekKey, getMonthKey, getTodayDateKey, bumpStreak } from '../utils/pointsHelper';
 import { computeChestAward } from '../utils/chests';
 import { getAssignedDominioTasks, buildGradedProgressNode } from '../utils/learningPathProgress';
+import { applyActiveMultiplier, multiplierFieldUpdate } from '../utils/perkMultiplier';
+import { applyStreakFreeze } from '../utils/perkStreakFreeze';
+import { nextSegmentPointer } from '../utils/perkRedemption';
 
 // A path is one content type from creation now — no more vocab/verbs/practical
 // branches bundled into a single document, so there's nothing to tab between.
@@ -255,6 +258,36 @@ export default function StudentLearningPath() {
   const selectedTask = assignedTasks.find((t) => t.path_id === selectedPathId);
   const isPastDue = selectedTask && Number(selectedTask.day_due) < liveDia;
 
+  const skipSegmentToken = (userData?.perkTokens || []).find((t) => t.kind === 'skip_segment');
+
+  // Skip-a-segment: advances the pointer exactly like a real 100% completion
+  // (see nextSegmentPointer's own comment) but awards 0 points — the
+  // legendary chest that earned the token already paid out. No
+  // WorkoutEngine session needed, just the same merge-write shape onComplete
+  // already produces.
+  const handleSkipSegment = async () => {
+    if (!skipSegmentToken || !userData?.uid) return;
+    const { newPodIdx, newSegIdx } = nextSegmentPointer(pods, activePodIndex, activeSegmentIndex);
+    const gradedFields = (!legacyBranchKey && selectedTask)
+      ? buildGradedProgressNode({
+          existingProgressNode: progressNode,
+          newPodIndex: newPodIdx,
+          newSegmentIndex: newSegIdx,
+          meta: { isFlat: true, pods: pods.map((p) => ({ segmentCount: p.segments?.length || 0, isBonus: !!p.isBonus })), totalPods: pods.length },
+          task: selectedTask,
+          fechaByDia,
+        })
+      : { podIndex: newPodIdx, segmentIndex: newSegIdx };
+    const newProgressNode = { path_points: pathPoints, ...gradedFields };
+
+    await setDoc(doc(db, 'users', userData.uid), {
+      perkTokens: arrayRemove(skipSegmentToken),
+      progress: {
+        [selectedPathId]: legacyBranchKey ? { [legacyBranchKey]: newProgressNode } : newProgressNode,
+      },
+    }, { merge: true });
+  };
+
   // --- ZIGZAG PATH LAYOUT: flatten pods into one climbable list of segment
   // nodes + a checkpoint node per pod, then give each a computed x/y position.
   // This works for any pod/segment count — nothing here is hardcoded to a
@@ -443,6 +476,15 @@ export default function StudentLearningPath() {
                         ¡Empieza aquí!
                       </span>
                       <div className={`w-0 h-0 mx-auto ${theme.text}`} style={{ borderLeft: '7px solid transparent', borderRight: '7px solid transparent', borderTop: '7px solid currentColor' }}></div>
+                      {skipSegmentToken && (
+                        <button
+                          type="button"
+                          onClick={handleSkipSegment}
+                          className="mt-1 inline-block bg-slate-800 text-white text-[10px] font-black px-3 py-1 rounded-full shadow-sm whitespace-nowrap hover:bg-slate-700"
+                        >
+                          ⏭️ Saltar segmento
+                        </button>
+                      )}
                     </div>
                   )}
                   <Tag
@@ -530,26 +572,32 @@ export default function StudentLearningPath() {
                 const monthKey = getMonthKey();
                 const dayKey = getTodayDateKey();
 
-                let newTotal = totalPointsEarned;
-                let newMonthly = totalPointsEarned;
-                let newWeekly = totalPointsEarned;
-                let newDaily = totalPointsEarned;
-                let newPathPoints = totalPointsEarned;
                 let existingData = {};
                 let existingPathProgress;
 
                 if (snap.exists()) {
-                   const data = snap.data();
-                   existingData = data;
-                   newTotal += (data.total_points || data.current_path_points || 0);
-                   if (data.monthKey === monthKey) newMonthly += (data.monthly_points || 0);
-                   if (data.weekKey === weekKey) newWeekly += (data.weekly_points || 0);
-                   if (data.dayKey === dayKey) newDaily += (data.daily_points || 0);
-                   existingPathProgress = data.progress?.[selectedPathId];
-                   newPathPoints += (legacyBranchKey
-                     ? existingPathProgress?.[legacyBranchKey]?.path_points
-                     : existingPathProgress?.path_points) || 0;
+                   existingData = snap.data();
+                   existingPathProgress = existingData.progress?.[selectedPathId];
                 }
+
+                // Double-points multiplies the award before any running total
+                // sees it, same as every other point-award site — see
+                // perkMultiplier.js.
+                const { points: effectivePointsEarned, clearMultiplier } = applyActiveMultiplier(existingData, totalPointsEarned);
+
+                let newTotal = effectivePointsEarned;
+                let newMonthly = effectivePointsEarned;
+                let newWeekly = effectivePointsEarned;
+                let newDaily = effectivePointsEarned;
+                let newPathPoints = effectivePointsEarned;
+                const data = existingData;
+                newTotal += (data.total_points || data.current_path_points || 0);
+                if (data.monthKey === monthKey) newMonthly += (data.monthly_points || 0);
+                if (data.weekKey === weekKey) newWeekly += (data.weekly_points || 0);
+                if (data.dayKey === dayKey) newDaily += (data.daily_points || 0);
+                newPathPoints += (legacyBranchKey
+                  ? existingPathProgress?.[legacyBranchKey]?.path_points
+                  : existingPathProgress?.path_points) || 0;
 
                 // Due-date/penalty grading only applies to a current flat-shape
                 // path with its Dominio tarea opted in (enforceDueDate) — a
@@ -568,8 +616,8 @@ export default function StudentLearningPath() {
                   : { podIndex: newPodIdx, segmentIndex: newSegIdx };
 
                 const newProgressNode = { path_points: newPathPoints, ...gradedFields };
-                const streakFields = bumpStreak(existingData);
-                const chestFields = await computeChestAward(existingData, totalPointsEarned, streakFields.streak_count);
+                const { streakFields, tokenToRemove } = applyStreakFreeze(existingData, bumpStreak(existingData));
+                const chestFields = await computeChestAward(existingData, effectivePointsEarned, streakFields.streak_count);
 
                 await setDoc(userRef, {
                   total_points: newTotal,
@@ -582,6 +630,8 @@ export default function StudentLearningPath() {
                   dayKey,
                   ...streakFields,
                   ...chestFields,
+                  ...multiplierFieldUpdate(clearMultiplier),
+                  ...(tokenToRemove ? { perkTokens: arrayRemove(tokenToRemove) } : {}),
                   progress: {
                     [selectedPathId]: legacyBranchKey ? { [legacyBranchKey]: newProgressNode } : newProgressNode,
                   }

@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, arrayRemove } from 'firebase/firestore';
 import { db } from '../firebase.js';
 import { useAuth } from '../context/AuthContext';
 import { getWeekKey, getMonthKey, getTodayDateKey, bumpStreak } from '../utils/pointsHelper';
 import { computeChestAward } from '../utils/chests';
+import { applyActiveMultiplier, multiplierFieldUpdate } from '../utils/perkMultiplier';
+import { applyStreakFreeze } from '../utils/perkStreakFreeze';
 import { QUESTION_TYPES, getItemCount } from '../shared/questionTypes';
 
 export default function CuriosidadQuizEngine() {
@@ -201,10 +203,13 @@ export default function CuriosidadQuizEngine() {
         const weekKey = getWeekKey();
         const monthKey = getMonthKey();
         const dayKey = getTodayDateKey();
-        let newTotal = pointsEarned + (data.total_points || data.current_path_points || 0);
-        let newMonthly = pointsEarned + (data.monthKey === monthKey ? data.monthly_points || 0 : 0);
-        let newWeekly = pointsEarned + (data.weekKey === weekKey ? data.weekly_points || 0 : 0);
-        let newDaily = pointsEarned + (data.dayKey === dayKey ? data.daily_points || 0 : 0);
+        // Double-points multiplies the award before any running total sees
+        // it, same as every other point-award site — see perkMultiplier.js.
+        const { points: effectivePoints, clearMultiplier } = applyActiveMultiplier(data, pointsEarned);
+        let newTotal = effectivePoints + (data.total_points || data.current_path_points || 0);
+        let newMonthly = effectivePoints + (data.monthKey === monthKey ? data.monthly_points || 0 : 0);
+        let newWeekly = effectivePoints + (data.weekKey === weekKey ? data.weekly_points || 0 : 0);
+        let newDaily = effectivePoints + (data.dayKey === dayKey ? data.daily_points || 0 : 0);
 
         updatePayload.total_points = newTotal;
         updatePayload.current_path_points = newTotal;
@@ -214,9 +219,11 @@ export default function CuriosidadQuizEngine() {
         updatePayload.weekKey = weekKey;
         updatePayload.monthKey = monthKey;
         updatePayload.dayKey = dayKey;
-        const streakFields = bumpStreak(data);
+        const { streakFields, tokenToRemove } = applyStreakFreeze(data, bumpStreak(data));
         Object.assign(updatePayload, streakFields);
-        Object.assign(updatePayload, await computeChestAward(data, pointsEarned, streakFields.streak_count));
+        Object.assign(updatePayload, await computeChestAward(data, effectivePoints, streakFields.streak_count));
+        Object.assign(updatePayload, multiplierFieldUpdate(clearMultiplier));
+        if (tokenToRemove) updatePayload.perkTokens = arrayRemove(tokenToRemove);
       }
 
       await setDoc(userRef, updatePayload, { merge: true });

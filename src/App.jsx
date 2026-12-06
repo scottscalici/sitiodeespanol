@@ -53,6 +53,7 @@ import SillaAzulPage from './student/SillaAzulPage';
 import HallOfFamePage from './student/HallOfFamePage';
 import AvatarBuilderPage from './student/AvatarBuilderPage';
 import MisCofresPage from './student/MisCofresPage';
+import MisRecompensasPage from './student/MisRecompensasPage';
 
 
 // ⚙️ GLOBAL UI COMPONENTS
@@ -78,6 +79,7 @@ import LecturaEditorPage from './admin/MasterDashboard/components/LecturaEditorP
 import LecturasSequencer from './admin/MasterDashboard/components/LecturasSequencer';     // 👈 NEW ADMIN SEQUENCER
 import ReadingCardsSequencer from './admin/MasterDashboard/components/ReadingCardsSequencer';
 import ReadingGradingQueue from './admin/MasterDashboard/components/ReadingGradingQueue';
+import SongTicketQueue from './admin/managers/SongTicketQueue';
 import ReassessmentConfigManager from './admin/MasterDashboard/components/ReassessmentConfigManager';
 import ClassScheduleManager from './admin/MasterDashboard/components/ClassScheduleManager';
 import ReassessmentEngine from './student/ReassessmentEngine';
@@ -226,6 +228,7 @@ function App() {
             <Route path="/recreo" element={<RecreoHub />} />
             <Route path="/mi-avatar" element={<AvatarBuilderPage />} />
             <Route path="/mis-cofres" element={<MisCofresPage />} />
+            <Route path="/mis-recompensas" element={<MisRecompensasPage />} />
             <Route path="/preguntas-frecuentes" element={<FaqPage />} />
             <Route path="/recreo/ticotalk" element={<TicoTalk />} />
             <Route path="/juegos/atandocabos" element={<AtandoCabosPage />} />
@@ -838,6 +841,14 @@ function App() {
               element={
                 <AdminRoute user={user} role={role}>
                   <ReadingGradingQueue />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/admin-song-tickets"
+              element={
+                <AdminRoute user={user} role={role}>
+                  <SongTicketQueue />
                 </AdminRoute>
               }
             />

@@ -35,14 +35,23 @@ export default function AvatarBuilderPage() {
   const [styleId, setStyleId] = useState(DEFAULT_STYLE_ID);
   const [options, setOptions] = useState(() => getDefaultOptionsForStyle(DEFAULT_STYLE_ID));
   const [accessory, setAccessory] = useState(null); // the chosen unlockables doc, or null for "none"
+  const [background, setBackground] = useState(null); // the chosen collection_reward doc, or null for "none"
   const [unlockableItems, setUnlockableItems] = useState([]);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState('');
 
   const totalPoints = userData?.total_points || userData?.current_path_points || 0;
   const ownedAccessoryIds = userData?.ownedAccessoryIds || [];
+  const ownedCollectionRewards = useMemo(() => userData?.ownedCollectionRewards || [], [userData]);
 
   const accessories = useMemo(() => unlockableItems.filter((u) => u.type === 'avatar_accessory'), [unlockableItems]);
+  // Only ever an already-owned reward (completing a collection), never
+  // points-gated — a locked preview wouldn't mean anything here since there's
+  // no threshold to work toward, just "finish the set".
+  const ownedBackgrounds = useMemo(
+    () => unlockableItems.filter((u) => u.type === 'collection_reward' && ownedCollectionRewards.includes(u.id)),
+    [unlockableItems, ownedCollectionRewards]
+  );
   // A style's unlock entry (`unlockables`, `type: 'avatar_style'`,
   // `targetId` matching a style id in AVAILABLE_STYLES) — the default
   // style is always free regardless of whether one exists for it.
@@ -89,9 +98,23 @@ export default function AvatarBuilderPage() {
     if (match) setAccessory(match);
   }, [accessories, userData, accessory]);
 
+  // Same resolve-on-load as accessoryId, just for the background.
+  useEffect(() => {
+    const savedId = userData?.avatarConfig?.backgroundId;
+    if (!savedId || background) return;
+    const match = ownedBackgrounds.find((b) => b.id === savedId);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (match) setBackground(match);
+  }, [ownedBackgrounds, userData, background]);
+
   const draftConfig = useMemo(
-    () => ({ style: styleId, options, accessoryImageUrl: accessory?.imageUrl || null }),
-    [styleId, options, accessory]
+    () => ({
+      style: styleId,
+      options,
+      accessoryImageUrl: accessory?.imageUrl || null,
+      backgroundImageUrl: background?.imageUrl || null,
+    }),
+    [styleId, options, accessory, background]
   );
 
   const styleFeatures = getStyleFeatures(styleId);
@@ -122,6 +145,8 @@ export default function AvatarBuilderPage() {
             options,
             accessoryId: accessory?.id || null,
             accessoryImageUrl: accessory?.imageUrl || null,
+            backgroundId: background?.id || null,
+            backgroundImageUrl: background?.imageUrl || null,
           },
         },
         { merge: true }
@@ -320,6 +345,38 @@ export default function AvatarBuilderPage() {
             )}
           </div>
         </div>
+
+        {ownedBackgrounds.length > 0 && (
+          <div className="mt-8">
+            <h2 className="text-xs font-black uppercase tracking-widest text-slate-300 mb-3">Fondo</h2>
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => setBackground(null)}
+                className={`w-16 h-16 rounded-xl border-2 flex items-center justify-center text-[10px] font-black uppercase text-center transition-colors ${
+                  !background ? 'border-amber-400 bg-amber-400/10 text-amber-300' : 'border-white/20 bg-white/5 text-slate-400'
+                }`}
+              >
+                Ninguno
+              </button>
+              {ownedBackgrounds.map((item) => {
+                const selected = background?.id === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setBackground(item)}
+                    title={item.label}
+                    className={`relative w-16 h-16 rounded-xl border-2 overflow-hidden transition-colors ${
+                      selected ? 'border-amber-400' : 'border-white/20 hover:border-white/40'
+                    }`}
+                    style={{ backgroundImage: `url(${item.imageUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         <div className="mt-8 flex items-center gap-4">
           <button

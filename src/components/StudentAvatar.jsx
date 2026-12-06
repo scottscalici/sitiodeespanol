@@ -17,10 +17,19 @@ export default function StudentAvatar({ avatarConfig, uid, size = 40, className 
     [optionsKey, uid, avatarConfig?.style]
   );
 
+  // A completed collection's flag background renders behind the DiceBear
+  // SVG instead of the plain slate fill. `backgroundImageUrl` is a
+  // denormalized snapshot taken at save time (AvatarBuilderPage.jsx's
+  // "Fondo" picker), same convention as `accessoryImageUrl` just below —
+  // not live-linked, so no extra fetch is needed here at all.
+  const backgroundStyle = avatarConfig?.backgroundImageUrl
+    ? { backgroundImage: `url(${avatarConfig.backgroundImageUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }
+    : undefined;
+
   return (
     <div
-      className={`relative shrink-0 rounded-full overflow-hidden bg-slate-700 ${className}`}
-      style={{ width: size, height: size }}
+      className={`relative shrink-0 rounded-full overflow-hidden ${backgroundStyle ? '' : 'bg-slate-700'} ${className}`}
+      style={{ width: size, height: size, ...backgroundStyle }}
     >
       <div className="w-full h-full" dangerouslySetInnerHTML={{ __html: svgMarkup }} />
       {avatarConfig?.accessoryImageUrl && (

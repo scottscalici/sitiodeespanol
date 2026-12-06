@@ -9,11 +9,14 @@ import {
   query,
   where,
   setDoc,
+  arrayRemove,
 } from 'firebase/firestore';
 import { db } from '../firebase.js';
 import { useAuth } from '../context/AuthContext';
 import { getWeekKey, getMonthKey, getTodayDateKey, bumpStreak } from '../utils/pointsHelper';
 import { computeChestAward } from '../utils/chests';
+import { applyActiveMultiplier, multiplierFieldUpdate } from '../utils/perkMultiplier';
+import { applyStreakFreeze } from '../utils/perkStreakFreeze';
 import { getCachedBucketedCollection } from '../utils/firestoreCache';
 import { generateVerbQuestions } from '../utils/verbQuestionGenerator';
 
@@ -527,26 +530,31 @@ export default function CalentamientoEngine({ onClose }) {
         const monthKey = getMonthKey();
         const dayKey = getTodayDateKey();
 
-        let newTotal = pointsEarnedThisSession;
-        let newMonthly = pointsEarnedThisSession;
-        let newWeekly = pointsEarnedThisSession;
-        let newDaily = pointsEarnedThisSession;
         let existingGrade = -1;
         let existingData = {};
 
         if (snap.exists()) {
-          const data = snap.data();
-          existingData = data;
-          newTotal += data.total_points || data.current_path_points || 0;
-          if (data.monthKey === monthKey) newMonthly += data.monthly_points || 0;
-          if (data.weekKey === weekKey) newWeekly += data.weekly_points || 0;
-          if (data.dayKey === dayKey) newDaily += data.daily_points || 0;
+          existingData = snap.data();
 
           // Safely grab the previous best grade, if it exists
-          if (data.progress?.warmups?.[warmupData.docId]) {
-             existingGrade = data.progress.warmups[warmupData.docId].grade ?? -1;
+          if (existingData.progress?.warmups?.[warmupData.docId]) {
+             existingGrade = existingData.progress.warmups[warmupData.docId].grade ?? -1;
           }
         }
+
+        // Double-points multiplies the award before any running total sees
+        // it, same as every other point-award site — see perkMultiplier.js.
+        const { points: effectivePoints, clearMultiplier } = applyActiveMultiplier(existingData, pointsEarnedThisSession);
+
+        let newTotal = effectivePoints;
+        let newMonthly = effectivePoints;
+        let newWeekly = effectivePoints;
+        let newDaily = effectivePoints;
+        const data = existingData;
+        newTotal += data.total_points || data.current_path_points || 0;
+        if (data.monthKey === monthKey) newMonthly += data.monthly_points || 0;
+        if (data.weekKey === weekKey) newWeekly += data.weekly_points || 0;
+        if (data.dayKey === dayKey) newDaily += data.daily_points || 0;
 
         const isNewHighScore = percentageGrade > existingGrade;
 
@@ -557,8 +565,8 @@ export default function CalentamientoEngine({ onClose }) {
         console.log("Is New High Score?:", isNewHighScore);
 
         // 1. ALWAYS award the XP Points for playing
-        const streakFields = bumpStreak(existingData);
-        const chestFields = await computeChestAward(existingData, pointsEarnedThisSession, streakFields.streak_count);
+        const { streakFields, tokenToRemove } = applyStreakFreeze(existingData, bumpStreak(existingData));
+        const chestFields = await computeChestAward(existingData, effectivePoints, streakFields.streak_count);
         const updatePayload = {
           total_points: newTotal,
           current_path_points: newTotal,
@@ -570,6 +578,8 @@ export default function CalentamientoEngine({ onClose }) {
           dayKey,
           ...streakFields,
           ...chestFields,
+          ...multiplierFieldUpdate(clearMultiplier),
+          ...(tokenToRemove ? { perkTokens: arrayRemove(tokenToRemove) } : {}),
         };
 
         // 2. Keep a snapshot of the submitted answers (marked `submitted`)

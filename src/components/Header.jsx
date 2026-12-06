@@ -19,6 +19,11 @@ import { getTextEffectStyle } from '../utils/textEffects';
 import { darkenHex } from '../utils/color';
 import { resolveOverrideMain } from '../utils/resolveOverrideColor';
 
+// Pulled out to a plain top-level function (same reasoning as chests.js's
+// pickRandomItem) — the purity rule flags a bare Date.now() call lexically
+// inside a component body, even as a useState lazy initializer.
+const getNow = () => Date.now();
+
 const Header = ({
   liveDia,
   setLiveDia,
@@ -51,6 +56,24 @@ const Header = ({
   const weeklyPoints = userData?.weekly_points || 0;
   const monthlyPoints = userData?.monthly_points || 0;
   const streakCount = userData?.streak_count || 0;
+
+  // Double-points countdown — purely a display tick; the real expiry is
+  // enforced server-side by applyActiveMultiplier wherever points are
+  // actually awarded (perkMultiplier.js). This just hides the badge once
+  // its own window has passed, without waiting for the next point award to
+  // clear the field. The interval only runs while a multiplier is actually
+  // active, not for every student all the time.
+  const multiplierExpiresAt = userData?.activeMultiplier?.expiresAt;
+  const [nowTick, setNowTick] = useState(getNow);
+  useEffect(() => {
+    if (!multiplierExpiresAt) return;
+    const id = setInterval(() => setNowTick(getNow()), 1000);
+    return () => clearInterval(id);
+  }, [multiplierExpiresAt]);
+  const multiplierSecondsLeft = multiplierExpiresAt
+    ? Math.max(0, Math.round((new Date(multiplierExpiresAt).getTime() - nowTick) / 1000))
+    : 0;
+  const multiplierActive = multiplierSecondsLeft > 0;
   const badgeText = course === 's2' ? 'ESPAÑOL II' : 'IB ESPAÑOL';
 
   // --- GAMIFICATION: title ladder + badges, computed from data we already have ---
@@ -295,6 +318,32 @@ const Header = ({
             <span className="text-xl leading-none">📦</span>
             <span className="text-xs font-black">{userData.pendingChests.length}</span>
           </Link>
+        )}
+
+        {/* PERK TOKENS — only shown with at least one unredeemed token, same
+            "don't crowd the header for nothing" convention as chests above */}
+        {(userData?.perkTokens || []).length > 0 && (
+          <Link
+            to="/mis-recompensas"
+            className="flex items-center gap-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 rounded-xl px-3 py-2 transition-colors"
+            title="Ver mis recompensas"
+          >
+            <span className="text-xl leading-none">🎟️</span>
+            <span className="text-xs font-black">{userData.perkTokens.length}</span>
+          </Link>
+        )}
+
+        {/* DOUBLE-POINTS COUNTDOWN — only while a multiplier token is active */}
+        {multiplierActive && (
+          <div
+            className="flex items-center gap-1.5 bg-sky-500/20 border border-sky-400/40 rounded-xl px-3 py-2"
+            title="Bono de puntos x2 activo"
+          >
+            <span className="text-xl leading-none">⚡</span>
+            <span className="text-xs font-black tabular-nums">
+              {Math.floor(multiplierSecondsLeft / 60)}:{String(multiplierSecondsLeft % 60).padStart(2, '0')}
+            </span>
+          </div>
         )}
 
         {/* TITLE PILL + FEATURED BADGE — click opens the full trophy case */}

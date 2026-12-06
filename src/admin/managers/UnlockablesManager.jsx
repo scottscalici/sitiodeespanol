@@ -21,6 +21,8 @@ const TYPE_OPTIONS = [
   { value: 'theme', label: 'Tema (Clásico/Calma toggle)' },
   { value: 'avatar_accessory', label: 'Accesorio de Avatar (imagen personalizada)' },
   { value: 'avatar_style', label: 'Estilo de Avatar' },
+  { value: 'perk', label: 'Poder / Power-Up (de cofres)' },
+  { value: 'collection_reward', label: 'Recompensa de Colección (fondo de bandera)' },
 ];
 
 // Every style other than the default one — the default is always free (see
@@ -28,6 +30,17 @@ const TYPE_OPTIONS = [
 // A dropdown here (rather than free text, like `targetId` otherwise is)
 // avoids a typo'd style id silently never matching anything at unlock time.
 const UNLOCKABLE_STYLE_OPTIONS = AVAILABLE_STYLES.filter((s) => s.id !== DEFAULT_STYLE_ID);
+
+// A perk's `targetId` is one of these 5 fixed mechanic kinds — same
+// dropdown-not-free-text reasoning as avatar styles, since a typo'd kind
+// would silently never match the redemption code that checks for it.
+const PERK_KIND_OPTIONS = [
+  { value: 'near_miss_pass', label: 'Pase de Casi-Aprobado' },
+  { value: 'skip_segment', label: 'Saltar un Segmento' },
+  { value: 'double_points', label: 'Bono de Puntos x2' },
+  { value: 'streak_freeze', label: 'Congelar Racha' },
+  { value: 'song_ticket', label: 'Boleto de Canción' },
+];
 
 const BLANK_DRAFT = {
   label: '',
@@ -38,6 +51,11 @@ const BLANK_DRAFT = {
   rarity: '',
   seasonStart: '',
   seasonEnd: '',
+  weight: 1,
+  collection: '',
+  tolerancePercent: 10,
+  durationMinutes: 15,
+  multiplier: 2,
 };
 
 export default function UnlockablesManager() {
@@ -136,13 +154,26 @@ export default function UnlockablesManager() {
     }
   };
 
+  // Existing collection tags, for a lightweight suggestion list so adding a
+  // 2nd/3rd piece to a pack doesn't risk a typo'd re-spelling of its name.
+  const existingCollections = [...new Set(items.filter((i) => i.collection).map((i) => i.collection))];
+
+  // Neither perk nor collection_reward is unlocked via a points threshold
+  // (perks are chest-only; a collection reward is auto-granted on
+  // completion) — unlockPoints just isn't a meaningful field for either.
+  const needsUnlockPoints = draft.type !== 'perk' && draft.type !== 'collection_reward';
+
   const handleAdd = async () => {
-    if (!draft.label.trim() || !draft.targetId.trim() || !draft.unlockPoints) {
+    if (!draft.label.trim() || !draft.targetId.trim() || (needsUnlockPoints && !draft.unlockPoints)) {
       setStatus('❌ Completa etiqueta, id y puntos.');
       return;
     }
     if (draft.type === 'avatar_accessory' && !draft.imageUrl.trim()) {
       setStatus('❌ Un accesorio de avatar necesita una imagen.');
+      return;
+    }
+    if (draft.type === 'collection_reward' && !draft.imageUrl.trim()) {
+      setStatus('❌ Una recompensa de colección necesita una imagen (la bandera).');
       return;
     }
     setSaving(true);
@@ -155,16 +186,28 @@ export default function UnlockablesManager() {
         label: draft.label.trim(),
         type: draft.type,
         targetId: draft.targetId.trim(),
-        unlockPoints: Number(draft.unlockPoints),
         imageUrl: draft.imageUrl.trim(),
+        ...(needsUnlockPoints ? { unlockPoints: Number(draft.unlockPoints) } : {}),
         ...(draft.type === 'avatar_accessory'
           ? {
               rarity: draft.rarity || chestConfig.tiers[chestConfig.tiers.length - 1]?.id,
+              weight: Number(draft.weight) || 1,
+              ...(draft.collection.trim() ? { collection: draft.collection.trim() } : {}),
               // A season window starts in "Automático" (no `active` field at
               // all) so it's governed by the date range from day one —
               // otherwise it would need a manual flip before the schedule
               // ever took effect. No window = the old always-on behavior.
               ...(hasSeason ? { seasonStart, seasonEnd } : { active: true }),
+            }
+          : {}),
+        ...(draft.type === 'perk'
+          ? {
+              rarity: draft.rarity || chestConfig.tiers[chestConfig.tiers.length - 1]?.id,
+              weight: Number(draft.weight) || 1,
+              ...(draft.targetId === 'near_miss_pass' ? { tolerancePercent: Number(draft.tolerancePercent) || 10 } : {}),
+              ...(draft.targetId === 'double_points'
+                ? { durationMinutes: Number(draft.durationMinutes) || 15, multiplier: Number(draft.multiplier) || 2 }
+                : {}),
             }
           : {}),
       });
@@ -341,7 +384,7 @@ export default function UnlockablesManager() {
                 <p className="text-white font-bold text-sm">{item.label}</p>
                 <p className="text-slate-500 text-[10px] font-mono uppercase">{item.type} · {item.targetId}</p>
               </div>
-              {item.type === 'avatar_accessory' && (
+              {(item.type === 'avatar_accessory' || item.type === 'perk') && (
                 <select
                   value={item.rarity || chestConfig.tiers[chestConfig.tiers.length - 1]?.id || ''}
                   onChange={(e) => handleUpdateRarity(item, e.target.value)}
@@ -354,15 +397,29 @@ export default function UnlockablesManager() {
                   ))}
                 </select>
               )}
-              <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  defaultValue={item.unlockPoints}
-                  onBlur={(e) => handleUpdatePoints(item, e.target.value)}
-                  className="w-28 bg-slate-800 border border-slate-700 text-white rounded-md px-2 py-1.5 text-sm text-right font-bold focus:outline-none focus:border-indigo-500"
-                />
-                <span className="text-slate-500 text-[10px] font-bold uppercase">pts</span>
-              </div>
+              {item.type === 'perk' && (
+                <span className="text-slate-500 text-[10px] font-mono">
+                  peso {item.weight ?? 1}
+                  {item.targetId === 'near_miss_pass' && ` · tolerancia ${item.tolerancePercent ?? 10}`}
+                  {item.targetId === 'double_points' && ` · x${item.multiplier ?? 2} / ${item.durationMinutes ?? 15}min`}
+                </span>
+              )}
+              {item.type === 'avatar_accessory' && (
+                <span className="text-slate-500 text-[10px] font-mono">
+                  peso {item.weight ?? 1}{item.collection ? ` · ${item.collection}` : ''}
+                </span>
+              )}
+              {item.type !== 'perk' && item.type !== 'collection_reward' && (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    defaultValue={item.unlockPoints}
+                    onBlur={(e) => handleUpdatePoints(item, e.target.value)}
+                    className="w-28 bg-slate-800 border border-slate-700 text-white rounded-md px-2 py-1.5 text-sm text-right font-bold focus:outline-none focus:border-indigo-500"
+                  />
+                  <span className="text-slate-500 text-[10px] font-bold uppercase">pts</span>
+                </div>
+              )}
               {item.type === 'avatar_accessory' && (
                 <div className="flex items-center gap-1 text-[10px] text-slate-400">
                   <input
@@ -444,10 +501,14 @@ export default function UnlockablesManager() {
                 setDraft((d) => ({
                   ...d,
                   type,
-                  // Switching into avatar_style needs a valid dropdown value
-                  // right away rather than whatever free text was typed for
-                  // a different type.
-                  targetId: type === 'avatar_style' ? UNLOCKABLE_STYLE_OPTIONS[0]?.id || '' : d.targetId,
+                  // Switching into avatar_style or perk needs a valid
+                  // dropdown value right away rather than whatever free text
+                  // was typed for a different type.
+                  targetId: type === 'avatar_style'
+                    ? UNLOCKABLE_STYLE_OPTIONS[0]?.id || ''
+                    : type === 'perk'
+                      ? PERK_KIND_OPTIONS[0]?.value || ''
+                      : d.targetId,
                 }));
               }}
               className="bg-slate-900 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"
@@ -470,22 +531,36 @@ export default function UnlockablesManager() {
                   </option>
                 ))}
               </select>
+            ) : draft.type === 'perk' ? (
+              <select
+                value={draft.targetId}
+                onChange={(e) => setDraft((d) => ({ ...d, targetId: e.target.value }))}
+                className="bg-slate-900 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"
+              >
+                {PERK_KIND_OPTIONS.map((kind) => (
+                  <option key={kind.value} value={kind.value}>
+                    {kind.label}
+                  </option>
+                ))}
+              </select>
             ) : (
               <input
                 type="text"
                 value={draft.targetId}
                 onChange={(e) => setDraft((d) => ({ ...d, targetId: e.target.value }))}
-                placeholder="ID del objetivo (ej. calma)"
+                placeholder={draft.type === 'collection_reward' ? 'Slug de la colección (ej. paraguay)' : 'ID del objetivo (ej. calma)'}
                 className="bg-slate-900 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-indigo-500"
               />
             )}
-            <input
-              type="number"
-              value={draft.unlockPoints}
-              onChange={(e) => setDraft((d) => ({ ...d, unlockPoints: e.target.value }))}
-              placeholder="Puntos para desbloquear"
-              className="bg-slate-900 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"
-            />
+            {needsUnlockPoints && (
+              <input
+                type="number"
+                value={draft.unlockPoints}
+                onChange={(e) => setDraft((d) => ({ ...d, unlockPoints: e.target.value }))}
+                placeholder="Puntos para desbloquear"
+                className="bg-slate-900 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"
+              />
+            )}
             {draft.type === 'avatar_accessory' && (
               <>
                 <div className="sm:col-span-2">
@@ -522,7 +597,85 @@ export default function UnlockablesManager() {
                   placeholder="Fin temporada MM-DD (opcional)"
                   className="bg-slate-900 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-indigo-500"
                 />
+                <input
+                  type="number"
+                  value={draft.weight}
+                  onChange={(e) => setDraft((d) => ({ ...d, weight: e.target.value }))}
+                  placeholder="Peso (odds dentro del nivel, por defecto 1)"
+                  className="bg-slate-900 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"
+                />
+                <input
+                  type="text"
+                  list="existing-collections"
+                  value={draft.collection}
+                  onChange={(e) => setDraft((d) => ({ ...d, collection: e.target.value }))}
+                  placeholder="Colección (opcional, ej. paraguay)"
+                  className="bg-slate-900 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-indigo-500"
+                />
+                <datalist id="existing-collections">
+                  {existingCollections.map((c) => <option key={c} value={c} />)}
+                </datalist>
               </>
+            )}
+            {draft.type === 'perk' && (
+              <>
+                <select
+                  value={draft.rarity || chestConfig.tiers[chestConfig.tiers.length - 1]?.id || ''}
+                  onChange={(e) => setDraft((d) => ({ ...d, rarity: e.target.value }))}
+                  className="bg-slate-900 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"
+                >
+                  {chestConfig.tiers.map((tier) => (
+                    <option key={tier.id} value={tier.id}>
+                      Rareza (cofres): {tier.label}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="number"
+                  value={draft.weight}
+                  onChange={(e) => setDraft((d) => ({ ...d, weight: e.target.value }))}
+                  placeholder="Peso (odds dentro del nivel, por defecto 1)"
+                  className="bg-slate-900 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"
+                />
+                {draft.targetId === 'near_miss_pass' && (
+                  <input
+                    type="number"
+                    value={draft.tolerancePercent}
+                    onChange={(e) => setDraft((d) => ({ ...d, tolerancePercent: e.target.value }))}
+                    placeholder="Tolerancia (puntos bajo el umbral)"
+                    className="bg-slate-900 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"
+                  />
+                )}
+                {draft.targetId === 'double_points' && (
+                  <>
+                    <input
+                      type="number"
+                      value={draft.durationMinutes}
+                      onChange={(e) => setDraft((d) => ({ ...d, durationMinutes: e.target.value }))}
+                      placeholder="Duración (minutos)"
+                      className="bg-slate-900 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"
+                    />
+                    <input
+                      type="number"
+                      value={draft.multiplier}
+                      onChange={(e) => setDraft((d) => ({ ...d, multiplier: e.target.value }))}
+                      placeholder="Multiplicador (ej. 2)"
+                      className="bg-slate-900 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"
+                    />
+                  </>
+                )}
+              </>
+            )}
+            {draft.type === 'collection_reward' && (
+              <div className="sm:col-span-2">
+                <ImageUploadField
+                  value={draft.imageUrl}
+                  onChange={(url) => setDraft((d) => ({ ...d, imageUrl: url }))}
+                  folder="collection_rewards"
+                  placeholder="https://... (imagen de la bandera)"
+                  inputClassName="flex-1 bg-slate-900 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"
+                />
+              </div>
             )}
             {draft.type === 'avatar_style' && draft.targetId && (
               <div className="flex items-center gap-2 sm:col-span-2">

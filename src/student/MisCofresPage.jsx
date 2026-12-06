@@ -7,7 +7,7 @@ import { useActiveTheme } from '../context/ThemeContext';
 import { parseHeaderGradientStyle } from '../utils/parseHeaderGradient';
 import { getCachedCollection } from '../utils/firestoreCache';
 import { awardPoints } from '../utils/pointsHelper';
-import { getChestConfig, DEFAULT_CHEST_CONFIG, pickRandomItem } from '../utils/chests';
+import { getChestConfig, DEFAULT_CHEST_CONFIG, pickRandomItem, checkCollectionCompletion, makeTokenId } from '../utils/chests';
 import { isAccessoryActive } from '../utils/unlockableSeason';
 
 // Visual flourish by rarity RANK (array index), not a hardcoded id, since
@@ -28,15 +28,20 @@ export default function MisCofresPage() {
   const pageBgClass = theme?.styles?.pageBackground || 'bg-slate-900';
   const pageBgStyle = parseHeaderGradientStyle(pageBgClass);
 
-  const [accessories, setAccessories] = useState([]);
+  // Both the cosmetic (avatar_accessory) and perk-token catalog items drop
+  // from chests the same way (rarity-pool + weight), so they share one load
+  // and one pool-filter step — only the dupe-check/grant branch in
+  // handleOpen differs by type. `collection_reward` items never enter a
+  // pool at all (granted automatically on completion, never rolled).
+  const [catalogItems, setCatalogItems] = useState([]);
   const [chestConfig, setChestConfig] = useState(DEFAULT_CHEST_CONFIG);
   const [opening, setOpening] = useState(null); // chest id currently being opened
-  const [result, setResult] = useState(null); // { rarity, item?, isDupe?, points }
+  const [result, setResult] = useState(null); // { rarity, item?, isDupe?, points, kind? }
 
   useEffect(() => {
     getCachedCollection('unlockables')
-      .then((items) => setAccessories(items.filter((u) => u.type === 'avatar_accessory')))
-      .catch((err) => console.error('Error loading avatar accessories:', err));
+      .then((items) => setCatalogItems(items.filter((u) => u.type === 'avatar_accessory' || u.type === 'perk')))
+      .catch((err) => console.error('Error loading chest catalog:', err));
     getChestConfig()
       .then(setChestConfig)
       .catch((err) => console.error('Error loading chest config:', err));
@@ -63,28 +68,56 @@ export default function MisCofresPage() {
       // seasonStart/seasonEnd window has passed) — from the drop pool. It
       // can still be WORN by anyone who already owns it, it just can't be
       // newly rolled while inactive.
-      const pool = accessories.filter((a) => a.rarity === chest.rarity && isAccessoryActive(a));
+      const pool = catalogItems.filter((a) => a.rarity === chest.rarity && isAccessoryActive(a));
       const userRef = doc(db, 'users', currentUser.uid);
 
       await updateDoc(userRef, { pendingChests: arrayRemove(chest) });
 
       if (pool.length === 0) {
-        // No accessories configured for this rarity yet — don't strand the
-        // chest, just pay out its points with no item. countsTowardChest:
-        // false so this payout can't re-trigger the chest threshold itself
-        // (see pointsHelper.js's awardPoints for why).
+        // Nothing configured for this rarity yet — don't strand the chest,
+        // just pay out its points with no item. countsTowardChest: false so
+        // this payout can't re-trigger the chest threshold itself (see
+        // pointsHelper.js's awardPoints for why).
         await awardPoints(currentUser.uid, basePoints, { countsTowardChest: false });
         setResult({ rarity: chest.rarity, points: basePoints });
         return;
       }
 
       const picked = pickRandomItem(pool);
+
+      if (picked.type === 'perk') {
+        // Perks stack — there's no "dupe" concept for a consumable token, a
+        // second one is just another token to use later. Always a fresh
+        // instance, snapshotting the catalog item's mechanic params at win
+        // time so a later catalog edit never retroactively changes a token
+        // a student already holds.
+        const newToken = {
+          id: makeTokenId(),
+          kind: picked.targetId,
+          wonAt: new Date().toISOString(),
+          params: {
+            tolerancePercent: picked.tolerancePercent,
+            durationMinutes: picked.durationMinutes,
+            multiplier: picked.multiplier,
+          },
+        };
+        await awardPoints(currentUser.uid, basePoints, { countsTowardChest: false });
+        await updateDoc(userRef, { perkTokens: arrayUnion(newToken) });
+        setResult({ rarity: chest.rarity, item: picked, kind: 'perk', points: basePoints });
+        return;
+      }
+
       const isDupe = ownedAccessoryIds.includes(picked.id);
       const pointsAwarded = isDupe ? basePoints * (chestConfig.dupeMultiplier || 2) : basePoints;
 
       await awardPoints(currentUser.uid, pointsAwarded, { countsTowardChest: false });
       if (!isDupe) {
+        const nextOwnedIds = [...ownedAccessoryIds, picked.id];
         await updateDoc(userRef, { ownedAccessoryIds: arrayUnion(picked.id) });
+        const collectionReward = await checkCollectionCompletion(picked, nextOwnedIds);
+        if (collectionReward) {
+          await updateDoc(userRef, { ownedCollectionRewards: arrayUnion(collectionReward.id) });
+        }
       }
       setResult({ rarity: chest.rarity, item: picked, isDupe, points: pointsAwarded });
     } catch (error) {
@@ -148,17 +181,27 @@ export default function MisCofresPage() {
             <p className="text-xs font-black uppercase tracking-widest text-slate-400">
               Cofre {tierLabel(result.rarity)}
             </p>
-            {result.item && (
-              <img src={result.item.imageUrl} alt={result.item.label} className="w-24 h-24 object-contain mx-auto" />
+            {result.kind === 'perk' ? (
+              <>
+                <span className="text-5xl block">🎟️</span>
+                <p className="text-xl font-black">¡Nuevo poder! {result.item.label}</p>
+                <p className="text-sm text-slate-400">Revísalo en "Mis Recompensas" para usarlo cuando quieras.</p>
+              </>
+            ) : (
+              <>
+                {result.item && (
+                  <img src={result.item.imageUrl} alt={result.item.label} className="w-24 h-24 object-contain mx-auto" />
+                )}
+                {result.item && !result.isDupe && <p className="text-xl font-black">¡Nuevo! {result.item.label}</p>}
+                {result.item && result.isDupe && (
+                  <p className="text-sm text-slate-400">
+                    Ya tenías "{result.item.label}", así que te dimos el doble de puntos en su lugar.
+                  </p>
+                )}
+                {!result.item && <p className="text-sm text-slate-400">Bono de cofre.</p>}
+              </>
             )}
-            {result.item && !result.isDupe && <p className="text-xl font-black">¡Nuevo! {result.item.label}</p>}
             <p className="text-2xl font-black text-amber-400">+{result.points} puntos</p>
-            {result.item && result.isDupe && (
-              <p className="text-sm text-slate-400">
-                Ya tenías "{result.item.label}", así que te dimos el doble de puntos en su lugar.
-              </p>
-            )}
-            {!result.item && <p className="text-sm text-slate-400">Bono de cofre.</p>}
             <button
               type="button"
               onClick={() => setResult(null)}

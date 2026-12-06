@@ -1,6 +1,8 @@
-import { doc, runTransaction, increment, getDoc, setDoc, collection, query, where, getDocs } from 'firebase/firestore';
+import { doc, runTransaction, increment, getDoc, setDoc, collection, query, where, getDocs, arrayRemove } from 'firebase/firestore';
 import { db } from '../firebase';
 import { computeChestAward } from './chests';
+import { applyActiveMultiplier, multiplierFieldUpdate } from './perkMultiplier';
+import { applyStreakFreeze } from './perkStreakFreeze';
 
 // Monday of the current week, as YYYY-MM-DD — changes once per week. Uses the
 // LOCAL calendar date (like getTodayDateKey below), not toISOString(), which
@@ -166,15 +168,20 @@ export const awardPoints = async (uid, points, options = {}) => {
       };
     }
 
-    const weeklyPoints = data.weekKey === weekKey ? (data.weekly_points || 0) + points : points;
-    const monthlyPoints = data.monthKey === monthKey ? (data.monthly_points || 0) + points : points;
-    const dailyPoints = data.dayKey === dayKey ? (data.daily_points || 0) + points : points;
-    const streakFields = bumpStreak(data);
-    const chestFields = await computeChestAward(data, countsTowardChest ? points : 0, streakFields.streak_count);
+    // Double-points: multiplies the award BEFORE any of the period totals or
+    // the chest counter see it, so it's a genuine multiplier on everything
+    // downstream, not a display trick on one number. See perkMultiplier.js.
+    const { points: effectivePoints, clearMultiplier } = applyActiveMultiplier(data, points);
+
+    const weeklyPoints = data.weekKey === weekKey ? (data.weekly_points || 0) + effectivePoints : effectivePoints;
+    const monthlyPoints = data.monthKey === monthKey ? (data.monthly_points || 0) + effectivePoints : effectivePoints;
+    const dailyPoints = data.dayKey === dayKey ? (data.daily_points || 0) + effectivePoints : effectivePoints;
+    const { streakFields, tokenToRemove } = applyStreakFreeze(data, bumpStreak(data));
+    const chestFields = await computeChestAward(data, countsTowardChest ? effectivePoints : 0, streakFields.streak_count);
 
     tx.set(userRef, {
-      total_points: increment(points),
-      current_path_points: increment(points),
+      total_points: increment(effectivePoints),
+      current_path_points: increment(effectivePoints),
       daily_points: dailyPoints,
       weekly_points: weeklyPoints,
       monthly_points: monthlyPoints,
@@ -183,6 +190,8 @@ export const awardPoints = async (uid, points, options = {}) => {
       dayKey,
       ...streakFields,
       ...chestFields,
+      ...multiplierFieldUpdate(clearMultiplier),
+      ...(tokenToRemove ? { perkTokens: arrayRemove(tokenToRemove) } : {}),
     }, { merge: true });
   });
 

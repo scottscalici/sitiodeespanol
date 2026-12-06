@@ -12,7 +12,7 @@
 // purely display — if daily_points' reset logic or purpose ever changes
 // again, chests aren't along for the ride.
 import { arrayUnion } from 'firebase/firestore';
-import { getCachedDoc } from './firestoreCache';
+import { getCachedDoc, getCachedCollection } from './firestoreCache';
 
 // Duplicated from pointsHelper.js's own getTodayDateKey (not imported, to
 // avoid a circular import — pointsHelper.js itself calls into this file).
@@ -108,6 +108,43 @@ export async function computeChestAward(existingData = {}, pointsEarned, streakC
 // "purity" rule flags a bare Math.random() call lexically inside a
 // component function body, even one that's actually only ever reached from
 // an onClick handler, not render itself.
+//
+// Weighted, not uniform — an item's chance is its own `weight` (default 1,
+// so every item authored before this field existed keeps exactly the same
+// odds it always had) divided by the pool's total weight. A seasonal item
+// getting a temporary boost (e.g. the Santa hat during its window) is just
+// an admin raising its `weight` number, no code change.
 export function pickRandomItem(array) {
-  return array[Math.floor(Math.random() * array.length)];
+  const totalWeight = array.reduce((sum, item) => sum + (item.weight ?? 1), 0);
+  let r = Math.random() * totalWeight;
+  for (const item of array) {
+    r -= item.weight ?? 1;
+    if (r <= 0) return item;
+  }
+  return array[array.length - 1]; // floating-point fallback, should be unreachable
+}
+
+// Given a just-granted avatar_accessory with a `collection` tag, checks
+// whether the student now owns every piece tagged with that same
+// `collection` value and, if so, returns the matching `collection_reward`
+// item (never written here — the caller decides what to do with it). Pure
+// lookup, no Firestore writes, so it's safe to call speculatively on every
+// cosmetic grant regardless of whether that item is part of a collection.
+// Same "plain top-level function, not inline in a component" reasoning as
+// pickRandomItem's own comment above — the impure-function purity rule flags
+// Date.now()/Math.random() lexically inside a component body even when only
+// ever reached from an event handler.
+export function makeTokenId() {
+  return `tok_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export async function checkCollectionCompletion(picked, ownedAccessoryIdsAfterGrant) {
+  if (!picked?.collection) return null;
+  const allUnlockables = await getCachedCollection('unlockables');
+  const pieces = allUnlockables.filter(
+    (u) => u.type === 'avatar_accessory' && u.collection === picked.collection
+  );
+  const allOwned = pieces.length > 0 && pieces.every((p) => ownedAccessoryIdsAfterGrant.includes(p.id));
+  if (!allOwned) return null;
+  return allUnlockables.find((u) => u.type === 'collection_reward' && u.targetId === picked.collection) || null;
 }
