@@ -265,6 +265,28 @@ const RecreoHub = () => {
             </Link>
           )}
 
+          {/* 10. UNA DE CUATRO — coming soon teaser only, no route/game built
+              yet (see CLAUDE.md's Pasapalabra section). A plain div, not a
+              Link, so there's nothing to click through to a dead page. */}
+          <div className="relative bg-slate-800 border-2 border-slate-700 rounded-2xl p-6 overflow-hidden opacity-70">
+            <div className="absolute top-4 right-4 z-20 bg-slate-700 text-slate-300 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border border-slate-600" style={monoLabelStyle}>
+              Próximamente
+            </div>
+            <div className="w-full h-48 mb-6 flex items-center justify-center overflow-hidden rounded-xl" style={archedTileStyle}>
+              {imageFor('una_de_cuatro') ? (
+                <img
+                  src={imageFor('una_de_cuatro')}
+                  alt="Una de Cuatro"
+                  className="w-full h-full object-contain grayscale-[30%]"
+                />
+              ) : (
+                <span className="text-7xl">🃏</span>
+              )}
+            </div>
+            <h2 className="text-3xl font-black uppercase tracking-tight mb-2 text-slate-300">Una de Cuatro</h2>
+            <p className="text-slate-500 text-sm font-medium mb-8">Elige la respuesta correcta entre cuatro opciones. ¡Muy pronto!</p>
+          </div>
+
         </div>
       </div>
     </div>
