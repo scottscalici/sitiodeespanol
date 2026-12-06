@@ -19,6 +19,54 @@ import {
 // seen Pasapalabra recognizes the prompt instantly.
 const modeLabel = (letter) => (CONTAINS_MODE_LETTERS.has(letter) ? 'Contiene la' : 'Empieza por');
 
+// Pulled from the game's own logo art (concentric blue rings radiating from
+// the title) so the page itself feels like it belongs to that same cabinet,
+// without needing to embed the logo image as a literal picture here — that
+// lives on El Recreo's tile instead (see arcadeTiles.js's 'silla_azul' key).
+const RING_BACKGROUND = {
+  backgroundImage: `
+    radial-gradient(circle at 50% 22%, rgba(255,255,255,0.10), transparent 45%),
+    repeating-radial-gradient(circle at 50% 22%, #2f6df6 0px, #2f6df6 60px, #1c4ed9 60px, #1c4ed9 120px)
+  `,
+  backgroundColor: '#1c4ed9',
+};
+
+// A small yellow "shine" accent (two angled shards), the same flourish the
+// logo uses flanking its title — purely decorative, aria-hidden.
+const Shine = ({ flip = false }) => (
+  <svg
+    aria-hidden="true"
+    viewBox="0 0 60 60"
+    className={`w-10 h-10 md:w-14 md:h-14 ${flip ? '-scale-x-100' : ''}`}
+  >
+    <polygon points="0,30 38,18 26,30 50,24 20,34 44,44 16,38 24,60 10,38 0,44 8,28" fill="#facc15" />
+  </svg>
+);
+
+// Shared "SILLA AZUL" wordmark: white "LA SILLA" over a cyan-to-blue
+// gradient "AZUL", both with a navy stroke, the same two-tone comic-logo
+// treatment as the real artwork.
+const SillaAzulWordmark = () => (
+  <div className="flex items-center justify-center gap-2 md:gap-4">
+    <Shine />
+    <div className="text-center leading-[0.85]">
+      <div
+        className="text-2xl md:text-3xl font-black uppercase tracking-tight text-white"
+        style={{ WebkitTextStroke: '2px #0a1a3d', textShadow: '0 3px 0 #0a1a3d' }}
+      >
+        La Silla
+      </div>
+      <div
+        className="text-5xl md:text-7xl font-black uppercase tracking-tighter text-transparent bg-clip-text bg-gradient-to-b from-sky-300 to-blue-500"
+        style={{ WebkitTextStroke: '3px #0a1a3d', filter: 'drop-shadow(0 4px 0 #0a1a3d)' }}
+      >
+        Azul
+      </div>
+    </div>
+    <Shine flip />
+  </div>
+);
+
 const TURN_SECONDS = 5;
 const POINTS_PER_CORRECT = 2;
 const MIN_CLUES_PER_LETTER = 15;
@@ -187,15 +235,19 @@ const SillaAzulPage = () => {
   };
 
   if (phase === 'loading') {
-    return <div className="min-h-screen bg-slate-900 flex items-center justify-center text-sky-400 font-black italic tracking-widest">CARGANDO SILLA AZUL...</div>;
+    return (
+      <div style={RING_BACKGROUND} className="min-h-screen flex items-center justify-center text-white font-black italic tracking-widest" >
+        CARGANDO SILLA AZUL...
+      </div>
+    );
   }
 
   if (phase === 'hidden') {
     return (
-      <div className="min-h-screen bg-slate-900 text-white flex flex-col items-center justify-center p-4 text-center gap-6">
+      <div style={RING_BACKGROUND} className="min-h-screen text-white flex flex-col items-center justify-center p-4 text-center gap-6">
         <span className="text-7xl">🪑</span>
-        <p className="text-slate-400 font-bold uppercase tracking-widest max-w-sm">Este juego todavía no está disponible. ¡Vuelve pronto!</p>
-        <Link to="/recreo" className="bg-slate-800 border border-slate-700 px-4 py-2 rounded-full font-bold text-xs text-white hover:bg-slate-700 transition-colors">
+        <p className="text-white/80 font-bold uppercase tracking-widest max-w-sm">Este juego todavía no está disponible. ¡Vuelve pronto!</p>
+        <Link to="/recreo" className="bg-blue-950/60 border border-white/20 px-4 py-2 rounded-full font-bold text-xs text-white hover:bg-blue-950/80 transition-colors">
           ← Volver al Arcade
         </Link>
       </div>
@@ -203,29 +255,29 @@ const SillaAzulPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-slate-900 text-white p-4 flex flex-col items-center">
+    <div style={RING_BACKGROUND} className="min-h-screen text-white p-4 flex flex-col items-center">
       <PointsIndicator flash={pointsFlash} />
 
       <div className="w-full max-w-xl flex justify-between items-center mb-8">
-        <Link to="/recreo" className="bg-slate-800 border border-slate-700 px-4 py-2 rounded-full font-bold text-xs text-white hover:bg-slate-700 transition-colors">
+        <Link to="/recreo" className="bg-blue-950/60 border border-white/20 px-4 py-2 rounded-full font-bold text-xs text-white hover:bg-blue-950/80 transition-colors">
           ← Volver al Arcade
         </Link>
       </div>
 
       <div className="text-center mb-8">
-        <h1 className="text-4xl md:text-5xl font-black tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-blue-600">LA SILLA AZUL</h1>
-        <p className="text-slate-500 text-[10px] font-black tracking-widest uppercase mt-2">Dos fallos y se acabó</p>
+        <SillaAzulWordmark />
+        <p className="text-white/70 text-[10px] font-black tracking-widest uppercase mt-3">Dos fallos y se acabó</p>
       </div>
 
       {phase === 'not-enough' && (
-        <div className="text-slate-400 font-bold mt-12 uppercase tracking-widest text-center max-w-sm">
+        <div className="text-white/80 font-bold mt-12 uppercase tracking-widest text-center max-w-sm">
           Todavía no hay suficientes letras con pistas para jugar. Vuelve pronto.
         </div>
       )}
 
       {phase === 'pick-letter' && (
         <div className="w-full max-w-xl text-center space-y-6">
-          <p className="text-slate-300 font-bold uppercase tracking-widest text-sm">Elige tu letra</p>
+          <p className="text-white/90 font-bold uppercase tracking-widest text-sm">Elige tu letra</p>
           <div className="flex justify-center gap-6">
             {letterChoices.map((letter) => (
               <button
@@ -233,10 +285,13 @@ const SillaAzulPage = () => {
                 onClick={() => chooseLetter(letter)}
                 className="w-28 flex flex-col items-center gap-1.5"
               >
-                <span className="w-28 h-28 rounded-2xl bg-blue-600 hover:bg-blue-500 border-4 border-blue-400 text-5xl font-black shadow-xl transition-all active:scale-95 flex items-center justify-center">
+                <span
+                  className="w-28 h-28 rounded-2xl bg-amber-400 hover:bg-amber-300 border-4 text-5xl font-black shadow-xl transition-all active:scale-95 flex items-center justify-center text-blue-950"
+                  style={{ borderColor: '#0a1a3d' }}
+                >
                   {letter}
                 </span>
-                <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">{modeLabel(letter)}</span>
+                <span className="text-[9px] font-black uppercase tracking-widest text-white/70">{modeLabel(letter)}</span>
               </button>
             ))}
           </div>
@@ -246,19 +301,19 @@ const SillaAzulPage = () => {
       {(phase === 'clue' || phase === 'options') && turn && (
         <div className="w-full max-w-xl space-y-6">
           <div className="flex justify-between items-center text-xs font-black uppercase tracking-widest">
-            <span className="text-blue-400">{modeLabel(activeLetter)} {activeLetter}</span>
+            <span className="text-amber-300">{modeLabel(activeLetter)} {activeLetter}</span>
             <span className="text-emerald-400">✓ {score}</span>
             <span className="text-rose-400">✗ {misses}/{MISS_LIMIT}</span>
           </div>
 
-          <div className="bg-slate-800 border-2 border-slate-700 rounded-2xl p-8 text-center min-h-[140px] flex items-center justify-center">
-            <p className="text-lg font-bold text-slate-100">{turn.clue.clue}</p>
+          <div className="bg-blue-950/60 backdrop-blur border-2 border-white/15 rounded-2xl p-8 text-center min-h-[140px] flex items-center justify-center">
+            <p className="text-lg font-bold text-white">{turn.clue.clue}</p>
           </div>
 
           {phase === 'clue' && (
             <button
               onClick={revealOptions}
-              className="w-full bg-blue-600 hover:bg-blue-500 text-white font-black uppercase tracking-widest py-4 rounded-2xl shadow-lg active:scale-95 transition-all"
+              className="w-full bg-amber-400 hover:bg-amber-300 text-blue-950 font-black uppercase tracking-widest py-4 rounded-2xl shadow-lg active:scale-95 transition-all"
             >
               ¡Listo! Mostrar Opciones
             </button>
@@ -267,14 +322,14 @@ const SillaAzulPage = () => {
           {phase === 'options' && (
             <>
               <div className="text-center">
-                <span className={`text-3xl font-black tabular-nums ${timeLeft <= 2 ? 'text-rose-400 animate-pulse' : 'text-blue-400'}`}>{timeLeft}</span>
+                <span className={`text-3xl font-black tabular-nums ${timeLeft <= 2 ? 'text-rose-400 animate-pulse' : 'text-amber-300'}`}>{timeLeft}</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {turn.options.map((opt, idx) => {
                   const isPicked = selectedIndex === idx;
                   const isCorrectOption = idx === turn.correctIndex;
                   const showResult = selectedIndex !== null;
-                  let style = 'bg-slate-800 border-2 border-slate-700 hover:border-blue-500';
+                  let style = 'bg-blue-950/60 backdrop-blur border-2 border-white/15 hover:border-amber-300';
                   if (showResult && isCorrectOption) style = 'bg-emerald-700 border-2 border-emerald-400';
                   else if (showResult && isPicked) style = 'bg-rose-700 border-2 border-rose-400';
                   return (
@@ -301,21 +356,21 @@ const SillaAzulPage = () => {
 
       {phase === 'gameover' && (
         <div className="w-full max-w-xl space-y-6 text-center">
-          <div className="bg-blue-500/10 border-2 border-blue-500 p-8 rounded-3xl">
+          <div className="bg-blue-950/60 backdrop-blur border-2 border-amber-300/60 p-8 rounded-3xl">
             <div className="text-3xl mb-2">🪑</div>
-            <p className="text-slate-300 font-bold uppercase tracking-widest mb-1">Respuestas correctas</p>
-            <p className="text-5xl font-black text-blue-400 mb-4">{score}</p>
-            <p className="text-xs text-slate-400 font-bold uppercase tracking-widest">Tu mejor marca: {personalBest}</p>
+            <p className="text-white/80 font-bold uppercase tracking-widest mb-1">Respuestas correctas</p>
+            <p className="text-5xl font-black text-amber-300 mb-4">{score}</p>
+            <p className="text-xs text-white/60 font-bold uppercase tracking-widest">Tu mejor marca: {personalBest}</p>
           </div>
 
           {leaderboard.length > 0 && (
-            <div className="bg-slate-800 border border-slate-700 rounded-2xl p-5 text-left">
-              <p className="text-xs font-black text-slate-400 uppercase tracking-widest mb-3 text-center">🏆 Mejores de Siempre</p>
+            <div className="bg-blue-950/60 backdrop-blur border border-white/15 rounded-2xl p-5 text-left">
+              <p className="text-xs font-black text-white/70 uppercase tracking-widest mb-3 text-center">🏆 Mejores de Siempre</p>
               <div className="space-y-1.5">
                 {leaderboard.map((s, idx) => (
-                  <div key={s.uid} className={`flex justify-between items-center rounded-lg px-3 py-1.5 ${s.uid === currentUser?.uid ? 'bg-blue-500/20 border border-blue-500/40' : ''}`}>
+                  <div key={s.uid} className={`flex justify-between items-center rounded-lg px-3 py-1.5 ${s.uid === currentUser?.uid ? 'bg-amber-400/20 border border-amber-300/40' : ''}`}>
                     <span className="text-sm font-bold">#{idx + 1} {s.name}</span>
-                    <span className="text-sm font-black text-blue-400">{s.personalBest}</span>
+                    <span className="text-sm font-black text-amber-300">{s.personalBest}</span>
                   </div>
                 ))}
               </div>
@@ -324,7 +379,7 @@ const SillaAzulPage = () => {
 
           <button
             onClick={playAgain}
-            className="w-full bg-blue-600 hover:bg-blue-500 text-white font-black uppercase tracking-widest py-4 rounded-2xl shadow-lg active:scale-95 transition-all"
+            className="w-full bg-amber-400 hover:bg-amber-300 text-blue-950 font-black uppercase tracking-widest py-4 rounded-2xl shadow-lg active:scale-95 transition-all"
           >
             🔄 Jugar de Nuevo
           </button>
