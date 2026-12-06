@@ -454,6 +454,24 @@ stable across unrelated re-renders.
   with `"no "` (e.g. `"no lo toques"`) since the full typed string is what
   gets compared.
 
+## Planned ideas — noted, not started (don't build without confirming first)
+
+- **Class-wide one-day homework extension, auto-applying to Dominio tareas**:
+  Scott wants a way to grant a one-class-day extension on homework (e.g. a
+  cancelled class, an assembly) that, for Dominio tareas specifically
+  (`curriculum_tracks/tareas_master`'s `day_due`/`enforceDueDate` — see the
+  Learning Path archiving note above), just works automatically rather than
+  needing each task hand-edited. Not designed yet — open questions for
+  whenever this gets picked up: per-section or whole-course; does it shift
+  `day_due` itself, or layer an override similar to `schedule_overrides/
+  {date}`'s pattern for `config/class_schedule`; does it only cover
+  Dominio/`enforceDueDate` tareas or every tarea type.
+- **Design a color scheme for an upcoming `temas` theme**: Scott wants a
+  proposed palette/color-scheme option (or a few to choose from) for a
+  class theme page — which occasion/season wasn't specified yet, confirm
+  before designing. Would ultimately become a `temas` doc (see that
+  collection's shape above) with a `start`/`end` MM-DD window.
+
 ## Scope decisions made on purpose (don't "fix" these without asking)
 
 - **Preferred name** (`src/utils/studentDisplay.js`, `getDisplayName`) is
