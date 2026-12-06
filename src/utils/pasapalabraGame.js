@@ -16,8 +16,8 @@ export const LETTER_GAME_SKIP_LETTERS = new Set(['K', 'W']);
 // Same "Contiene la ___" treatment the real show gives these — too few
 // genuine Spanish words start with them to sustain a fair "empieza por"
 // slot, so the letter games draw from each clue's 'contiene' pool instead
-// of 'empieza' for exactly these four. Every other letter is empieza-only.
-export const CONTAINS_MODE_LETTERS = new Set(['Ñ', 'Q', 'X', 'Y']);
+// of 'empieza' for exactly these five. Every other letter is empieza-only.
+export const CONTAINS_MODE_LETTERS = new Set(['Ñ', 'Q', 'X', 'Y', 'Z']);
 
 export const ALL_LETTERS = 'ABCDEFGHIJLMNÑOPQRSTUVXYZ'.split('');
 
