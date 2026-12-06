@@ -115,8 +115,7 @@ export default function UnlockablesManager() {
       tiers.splice(tiers.length - 1, 0, {
         id: `tier_${Date.now()}`,
         label: 'Nuevo Nivel',
-        ratePerStreakDay: 0,
-        cap: 0,
+        chance: 0,
         points: 50,
       });
       return { ...prev, tiers };
@@ -136,9 +135,7 @@ export default function UnlockablesManager() {
           id: t.id,
           label: t.label,
           points: Number(t.points) || 0,
-          ...(i < chestConfig.tiers.length - 1
-            ? { ratePerStreakDay: Number(t.ratePerStreakDay) || 0, cap: Number(t.cap) || 0 }
-            : {}),
+          ...(i < chestConfig.tiers.length - 1 ? { chance: Number(t.chance) || 0 } : {}),
         })),
       };
       await setDoc(doc(db, 'config', 'chests'), cleaned);
@@ -714,9 +711,8 @@ export default function UnlockablesManager() {
         </h2>
         <p className="text-slate-400 text-xs">
           Cada 100 puntos que un estudiante gana en un día le dan un cofre. El nivel se sorteia al momento de ganarlo:
-          cada nivel (menos el último, el nivel por defecto) tiene su propia probabilidad —{' '}
-          <span className="font-mono">mín(tope, racha × tasa)</span> — así que una racha más larga mejora las
-          probabilidades de niveles más raros. El orden de la lista importa: de más raro (arriba) a más común
+          cada nivel (menos el último, el nivel por defecto) tiene su propia probabilidad fija — la misma para
+          cualquier estudiante, sin importar su racha. El orden de la lista importa: de más raro (arriba) a más común
           (abajo) — el último nivel es el que cae cuando ningún otro nivel se sorteó.
         </p>
 
@@ -767,30 +763,17 @@ export default function UnlockablesManager() {
                       Nivel por defecto — sin probabilidad propia
                     </span>
                   ) : (
-                    <>
-                      <label className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-slate-400">
-                        Tasa/racha
-                        <input
-                          type="number"
-                          step="0.01"
-                          defaultValue={(tier.ratePerStreakDay || 0) * 100}
-                          onBlur={(e) => updateTierField(idx, 'ratePerStreakDay', Number(e.target.value) / 100)}
-                          className="w-20 bg-slate-800 border border-slate-700 text-white rounded-md px-2 py-1 text-sm text-right focus:outline-none focus:border-indigo-500"
-                        />
-                        <span>% / día</span>
-                      </label>
-                      <label className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-slate-400">
-                        Tope
-                        <input
-                          type="number"
-                          step="1"
-                          defaultValue={(tier.cap || 0) * 100}
-                          onBlur={(e) => updateTierField(idx, 'cap', Number(e.target.value) / 100)}
-                          className="w-16 bg-slate-800 border border-slate-700 text-white rounded-md px-2 py-1 text-sm text-right focus:outline-none focus:border-indigo-500"
-                        />
-                        <span>%</span>
-                      </label>
-                    </>
+                    <label className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-slate-400">
+                      Probabilidad
+                      <input
+                        type="number"
+                        step="1"
+                        defaultValue={(tier.chance || 0) * 100}
+                        onBlur={(e) => updateTierField(idx, 'chance', Number(e.target.value) / 100)}
+                        className="w-16 bg-slate-800 border border-slate-700 text-white rounded-md px-2 py-1 text-sm text-right focus:outline-none focus:border-indigo-500"
+                      />
+                      <span>%</span>
+                    </label>
                   )}
                   <label className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-slate-400 ml-auto">
                     Puntos al abrir

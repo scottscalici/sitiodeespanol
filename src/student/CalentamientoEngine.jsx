@@ -566,7 +566,7 @@ export default function CalentamientoEngine({ onClose }) {
 
         // 1. ALWAYS award the XP Points for playing
         const { streakFields, tokenToRemove } = applyStreakFreeze(existingData, bumpStreak(existingData));
-        const chestFields = await computeChestAward(existingData, effectivePoints, streakFields.streak_count);
+        const chestFields = await computeChestAward(existingData, effectivePoints);
         const updatePayload = {
           total_points: newTotal,
           current_path_points: newTotal,

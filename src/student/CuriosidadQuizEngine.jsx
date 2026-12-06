@@ -221,7 +221,7 @@ export default function CuriosidadQuizEngine() {
         updatePayload.dayKey = dayKey;
         const { streakFields, tokenToRemove } = applyStreakFreeze(data, bumpStreak(data));
         Object.assign(updatePayload, streakFields);
-        Object.assign(updatePayload, await computeChestAward(data, effectivePoints, streakFields.streak_count));
+        Object.assign(updatePayload, await computeChestAward(data, effectivePoints));
         Object.assign(updatePayload, multiplierFieldUpdate(clearMultiplier));
         if (tokenToRemove) updatePayload.perkTokens = arrayRemove(tokenToRemove);
       }

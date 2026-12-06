@@ -177,7 +177,7 @@ export const awardPoints = async (uid, points, options = {}) => {
     const monthlyPoints = data.monthKey === monthKey ? (data.monthly_points || 0) + effectivePoints : effectivePoints;
     const dailyPoints = data.dayKey === dayKey ? (data.daily_points || 0) + effectivePoints : effectivePoints;
     const { streakFields, tokenToRemove } = applyStreakFreeze(data, bumpStreak(data));
-    const chestFields = await computeChestAward(data, countsTowardChest ? effectivePoints : 0, streakFields.streak_count);
+    const chestFields = await computeChestAward(data, countsTowardChest ? effectivePoints : 0);
 
     tx.set(userRef, {
       total_points: increment(effectivePoints),

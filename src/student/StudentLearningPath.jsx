@@ -617,7 +617,7 @@ export default function StudentLearningPath() {
 
                 const newProgressNode = { path_points: newPathPoints, ...gradedFields };
                 const { streakFields, tokenToRemove } = applyStreakFreeze(existingData, bumpStreak(existingData));
-                const chestFields = await computeChestAward(existingData, effectivePointsEarned, streakFields.streak_count);
+                const chestFields = await computeChestAward(existingData, effectivePointsEarned);
 
                 await setDoc(userRef, {
                   total_points: newTotal,
