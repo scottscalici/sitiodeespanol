@@ -456,6 +456,7 @@ stable across unrelated re-renders.
 
 ## Planned ideas — noted, not started (don't build without confirming first)
 
+- **"Bandera de la Hispanidad" (`unlockable_avatar_bandera_hispanidad`, currently an epic-tier `avatar_accessory`) should eventually become an avatar BACKGROUND instead**, not a corner-badge accessory. Today the only way an `imageUrl` renders as a background rather than a corner badge is the `collection_reward` type (`StudentAvatar.jsx`'s `avatarConfig.backgroundImageUrl`, see that type's own entry under `unlockables` below) — and that type is never chest-droppable on its own, only auto-granted on completing a themed `avatar_accessory` collection. Converting this specific item means either (a) retagging it to `type: 'collection_reward'` and giving it a real completable collection to be the payoff for, or (b) a new mechanism this app doesn't have yet — backgrounds droppable directly from a chest, independent of any collection. Which approach wasn't decided; confirm with Scott before touching the live doc.
 - **Class-wide one-day homework extension, auto-applying to Dominio tareas**:
   Scott wants a way to grant a one-class-day extension on homework (e.g. a
   cancelled class, an assembly) that, for Dominio tareas specifically
