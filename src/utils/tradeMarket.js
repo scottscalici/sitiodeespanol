@@ -11,13 +11,21 @@
 // pointsHelper.js's awardPoints) so a race between two students can never
 // double-spend the same spare:
 //   1. convertSparesToChest — self-serve, no partner: 5 spares of one tier
-//      become 1 new chest of the next tier up (common→rare→mega→epic→
-//      legendary, per config/chests' own tier order).
+//      become 1 new chest of the tier one step rarer, per config/chests'
+//      OWN array order (rarest-first — as of writing that's legendary,
+//      mega, epic, rare, common, so e.g. 5 spare rares become a mega chest,
+//      NOT an epic one; this is read live off that array, never hardcoded,
+//      so reordering tiers in config/chests changes the ladder for free).
+//      The rarest tier has nothing above it to step into — 4 spares of IT
+//      reroll a brand-new chest of that same top tier instead (see
+//      TOP_TIER_SAME_QTY).
 //   2. listItemForTrade / cancelListing / buyListing — peer-to-peer: a
 //      student lists one of their own spares (escrowed immediately), and
 //      any other student can buy it instantly by paying 5 of their own
-//      spares at the tier just below — no seller-approval step, since
-//      listing it IS the consent.
+//      spares at the tier one step more common — no seller-approval step,
+//      since listing it IS the consent. The commonest tier has nothing
+//      below it to price in — it lists for 2 of its OWN spares instead
+//      (see BOTTOM_TIER_SAME_QTY).
 import {
   doc,
   collection,
@@ -30,22 +38,45 @@ import { db } from '../firebase';
 import { checkCollectionCompletion } from './chests';
 
 export const TRADE_QTY = 5;
+// The rarest tier (array index 0) has no tier above it to self-serve
+// trade up into — instead, spending this many of ITS OWN spares rerolls a
+// brand-new chest of that same top tier (e.g. 4 legendary duplicates for a
+// fresh legendary chest).
+export const TOP_TIER_SAME_QTY = 4;
+// The commonest tier (last array index) has no tier below it to price a
+// listing in — instead, it lists for this many of ITS OWN spares (e.g. 2
+// common duplicates buys a classmate's specific spare common item).
+export const BOTTOM_TIER_SAME_QTY = 2;
 
 // Given config/chests' own tiers array (rarest-first — see chests.js'
-// DEFAULT_CHEST_CONFIG comment), the tier one step MORE rare (what 5 spares
+// DEFAULT_CHEST_CONFIG comment), the tier one step MORE rare (what spares
 // of `tierId` convert into) and one step LESS rare (what a listing at
-// `tierId` is priced in). Both ends of the array have no such neighbor:
-// the rarest tier (index 0) has nothing above it to trade up into, and the
-// commonest tier (last index) has nothing below it to price a listing in —
-// so a common-tier item can never be listed for trade, only spent as
-// currency.
+// `tierId` is priced in). Both return `tierId` itself at the two ends of
+// the array (there's nothing actually rarer than the rarest tier, or
+// commoner than the commonest) — `isTopTier`/`isBottomTier` tell a caller
+// when that same-tier case applies, since it changes the required quantity
+// too (see TOP_TIER_SAME_QTY/BOTTOM_TIER_SAME_QTY above).
 export function nextTierUp(tiers, tierId) {
   const idx = tiers.findIndex((t) => t.id === tierId);
-  return idx > 0 ? tiers[idx - 1].id : null;
+  return idx > 0 ? tiers[idx - 1].id : tierId;
 }
 export function nextTierDown(tiers, tierId) {
   const idx = tiers.findIndex((t) => t.id === tierId);
-  return idx !== -1 && idx < tiers.length - 1 ? tiers[idx + 1].id : null;
+  return idx !== -1 && idx < tiers.length - 1 ? tiers[idx + 1].id : tierId;
+}
+export function isTopTier(tiers, tierId) {
+  return tiers[0]?.id === tierId;
+}
+export function isBottomTier(tiers, tierId) {
+  return tiers[tiers.length - 1]?.id === tierId;
+}
+// How many spares `tier` requires for the mechanic that reads this —
+// TRADE_QTY everywhere except the one same-tier edge case each mechanic has.
+export function convertQtyFor(tiers, tier) {
+  return isTopTier(tiers, tier) ? TOP_TIER_SAME_QTY : TRADE_QTY;
+}
+export function listingQtyFor(tiers, tier) {
+  return isBottomTier(tiers, tier) ? BOTTOM_TIER_SAME_QTY : TRADE_QTY;
 }
 
 // Returns { [tierId]: [{ itemId, label, imageUrl, spareCount }] }, one entry
@@ -73,16 +104,19 @@ export function getSpareBreakdown(accessoryCounts = {}, catalogItems = []) {
 
 const sumQty = (chosenItems) => chosenItems.reduce((sum, c) => sum + c.qty, 0);
 
-// chosenItems: [{ itemId, qty }], must sum to exactly TRADE_QTY and every
-// itemId must be tagged `rarity === tier` in the catalog. Returns the new
-// chest's rarity on success, throws with a student-facing message on
-// failure (the caller is expected to catch and show it, same convention as
-// perkRedemption.js's redeemNearMissPass returning { ok, ... } — here we
-// throw instead since there's no "almost but not quite" case worth a soft
-// failure, just a flat yes/no on whether the spend is valid right now).
+// chosenItems: [{ itemId, qty }], must sum to exactly convertQtyFor(tiers,
+// tier) (TRADE_QTY normally, TOP_TIER_SAME_QTY for the rarest tier's
+// same-tier reroll) and every itemId must be tagged `rarity === tier` in
+// the catalog. Returns the new chest's rarity on success, throws with a
+// student-facing message on failure (the caller is expected to catch and
+// show it, same convention as perkRedemption.js's redeemNearMissPass
+// returning { ok, ... } — here we throw instead since there's no "almost
+// but not quite" case worth a soft failure, just a flat yes/no on whether
+// the spend is valid right now).
 export async function convertSparesToChest(uid, tier, chosenItems, tiers, catalogItems) {
-  if (sumQty(chosenItems) !== TRADE_QTY) {
-    throw new Error(`Debes elegir exactamente ${TRADE_QTY} duplicados.`);
+  const requiredQty = convertQtyFor(tiers, tier);
+  if (sumQty(chosenItems) !== requiredQty) {
+    throw new Error(`Debes elegir exactamente ${requiredQty} duplicados.`);
   }
   const byId = new Map(catalogItems.map((c) => [c.id, c]));
   for (const { itemId } of chosenItems) {
@@ -91,7 +125,6 @@ export async function convertSparesToChest(uid, tier, chosenItems, tiers, catalo
     }
   }
   const nextTier = nextTierUp(tiers, tier);
-  if (!nextTier) throw new Error('Este nivel no tiene un nivel superior al que subir.');
 
   const userRef = doc(db, 'users', uid);
   await runTransaction(db, async (tx) => {
@@ -125,7 +158,7 @@ export async function listItemForTrade(uid, sellerName, itemId, tiers, catalogIt
   const item = catalogItems.find((c) => c.id === itemId);
   if (!item) throw new Error('Artículo no encontrado.');
   const priceTier = nextTierDown(tiers, item.rarity);
-  if (!priceTier) throw new Error('Los artículos del nivel más común no se pueden poner en venta.');
+  const priceQty = listingQtyFor(tiers, item.rarity);
 
   const userRef = doc(db, 'users', uid);
   const listingRef = doc(collection(db, 'trade_listings'));
@@ -142,7 +175,7 @@ export async function listItemForTrade(uid, sellerName, itemId, tiers, catalogIt
       itemImageUrl: item.imageUrl || '',
       tier: item.rarity,
       priceTier,
-      priceQty: TRADE_QTY,
+      priceQty,
       status: 'open',
       createdAt: new Date().toISOString(),
       fulfilledAt: null,

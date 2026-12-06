@@ -36,7 +36,6 @@ export const DEFAULT_CHEST_CONFIG = {
     { id: 'rare', label: 'Rara', ratePerStreakDay: 0.05, cap: 0.6, points: 60 },
     { id: 'common', label: 'Común', points: 20 },
   ],
-  dupeMultiplier: 2,
 };
 
 // Admin-editable via UnlockablesManager.jsx's "Configuración de Cofres"
@@ -47,7 +46,7 @@ export const DEFAULT_CHEST_CONFIG = {
 export async function getChestConfig() {
   const stored = await getCachedDoc('config', 'chests');
   if (!stored?.tiers?.length) return DEFAULT_CHEST_CONFIG;
-  return { tiers: stored.tiers, dupeMultiplier: stored.dupeMultiplier ?? DEFAULT_CHEST_CONFIG.dupeMultiplier };
+  return { tiers: stored.tiers };
 }
 
 // Cascades through `tiers` rarest-first: each tier's chance is

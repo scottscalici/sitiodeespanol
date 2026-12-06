@@ -108,9 +108,14 @@ export default function MisCofresPage() {
       }
 
       const isDupe = ownedAccessoryIds.includes(picked.id);
-      const pointsAwarded = isDupe ? basePoints * (chestConfig.dupeMultiplier || 2) : basePoints;
 
-      await awardPoints(currentUser.uid, pointsAwarded, { countsTowardChest: false });
+      // No more bonus points for a dupe pull — that compensated for a
+      // duplicate being otherwise wasted, which stopped being true the
+      // moment accessoryCounts/Trade Market shipped (a dupe is now real,
+      // tradeable value on its own). Every accessory pull pays the tier's
+      // own basePoints, dupe or not; see chests.js, dupeMultiplier removed
+      // entirely rather than left as a dead config knob at 0.
+      await awardPoints(currentUser.uid, basePoints, { countsTowardChest: false });
       // accessoryCounts tracks how many copies of each item a student has
       // ever won — separate from ownedAccessoryIds (a plain membership
       // list, left untouched for every existing unlock check) and only
@@ -130,7 +135,7 @@ export default function MisCofresPage() {
           await updateDoc(userRef, { ownedCollectionRewards: arrayUnion(collectionReward.id) });
         }
       }
-      setResult({ rarity: chest.rarity, item: picked, isDupe, points: pointsAwarded });
+      setResult({ rarity: chest.rarity, item: picked, isDupe, points: basePoints });
     } catch (error) {
       console.error('Error opening chest:', error);
     } finally {
@@ -206,7 +211,8 @@ export default function MisCofresPage() {
                 {result.item && !result.isDupe && <p className="text-xl font-black">¡Nuevo! {result.item.label}</p>}
                 {result.item && result.isDupe && (
                   <p className="text-sm text-slate-400">
-                    Ya tenías "{result.item.label}", así que te dimos el doble de puntos en su lugar.
+                    Ya tenías "{result.item.label}" — este es un duplicado que puedes usar en el{' '}
+                    <Link to="/mercado" className="underline text-sky-400">Mercado de Intercambios</Link>.
                   </p>
                 )}
                 {!result.item && <p className="text-sm text-slate-400">Bono de cofre.</p>}

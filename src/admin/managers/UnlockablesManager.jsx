@@ -140,7 +140,6 @@ export default function UnlockablesManager() {
             ? { ratePerStreakDay: Number(t.ratePerStreakDay) || 0, cap: Number(t.cap) || 0 }
             : {}),
         })),
-        dupeMultiplier: Number(chestConfig.dupeMultiplier) || 2,
       };
       await setDoc(doc(db, 'config', 'chests'), cleaned);
       invalidateDocCache('config', 'chests');
@@ -817,17 +816,6 @@ export default function UnlockablesManager() {
         </button>
 
         <div className="border-t border-slate-700 pt-4 flex flex-wrap items-center gap-4">
-          <label className="flex items-center gap-2 text-xs font-bold uppercase text-slate-400">
-            Multiplicador si ya lo tiene
-            <input
-              type="number"
-              step="0.1"
-              defaultValue={chestConfig.dupeMultiplier}
-              onBlur={(e) => setChestConfig((prev) => ({ ...prev, dupeMultiplier: Number(e.target.value) }))}
-              className="w-20 bg-slate-900 border border-slate-700 text-white rounded-md px-2 py-1.5 text-sm text-right font-bold focus:outline-none focus:border-indigo-500"
-            />
-            <span>×</span>
-          </label>
           {chestStatus && (
             <p className={`text-xs font-bold ${chestStatus.includes('❌') ? 'text-rose-400' : 'text-emerald-400'}`}>
               {chestStatus}

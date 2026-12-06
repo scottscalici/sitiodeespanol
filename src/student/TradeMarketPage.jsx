@@ -6,10 +6,11 @@ import { parseHeaderGradientStyle } from '../utils/parseHeaderGradient';
 import { getCachedCollection } from '../utils/firestoreCache';
 import { getChestConfig, DEFAULT_CHEST_CONFIG } from '../utils/chests';
 import {
-  TRADE_QTY,
   getSpareBreakdown,
   nextTierUp,
   nextTierDown,
+  convertQtyFor,
+  listingQtyFor,
   convertSparesToChest,
   listItemForTrade,
   cancelListing,
@@ -182,8 +183,14 @@ export default function TradeMarketPage() {
                 const items = spareBreakdown[t.id];
                 if (!items?.length) return null;
                 const total = items.reduce((s, it) => s + it.spareCount, 0);
+                // Both always return a real tier id now — the top tier's
+                // "up" and the bottom tier's "down" are itself (same-tier
+                // edge case), each at its own required quantity instead of
+                // the standard 5 (see convertQtyFor/listingQtyFor).
                 const upTier = nextTierUp(tiers, t.id);
                 const downTier = nextTierDown(tiers, t.id);
+                const convertQty = convertQtyFor(tiers, t.id);
+                const listQty = listingQtyFor(tiers, t.id);
                 const panelKey = `convert:${t.id}`;
                 return (
                   <div key={t.id} className="border-t border-white/5 pt-3 first:border-0 first:pt-0">
@@ -192,23 +199,21 @@ export default function TradeMarketPage() {
                         {tierLabel(t.id)} <span className="text-slate-500 font-normal">({total} duplicados)</span>
                       </p>
                       <div className="flex items-center gap-2 flex-wrap">
-                        {upTier && (
-                          <button
-                            type="button"
-                            disabled={total < TRADE_QTY}
-                            onClick={() => setOpenPanel(openPanel === panelKey ? null : panelKey)}
-                            className="bg-amber-500 hover:bg-amber-400 disabled:opacity-30 disabled:cursor-not-allowed text-slate-900 font-black uppercase text-xs tracking-widest px-3 py-2 rounded-xl transition-colors"
-                          >
-                            Convertir 5 → cofre {tierLabel(upTier)}
-                          </button>
-                        )}
-                        {downTier && items.map((it) => (
+                        <button
+                          type="button"
+                          disabled={total < convertQty}
+                          onClick={() => setOpenPanel(openPanel === panelKey ? null : panelKey)}
+                          className="bg-amber-500 hover:bg-amber-400 disabled:opacity-30 disabled:cursor-not-allowed text-slate-900 font-black uppercase text-xs tracking-widest px-3 py-2 rounded-xl transition-colors"
+                        >
+                          Convertir {convertQty} → cofre {tierLabel(upTier)}
+                        </button>
+                        {items.map((it) => (
                           <button
                             key={it.itemId}
                             type="button"
                             disabled={busy}
                             onClick={() => handleList(it.itemId)}
-                            title={`Poner "${it.label}" en venta por ${TRADE_QTY} de ${tierLabel(downTier)}`}
+                            title={`Poner "${it.label}" en venta por ${listQty} de ${tierLabel(downTier)}`}
                             className="bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white font-bold text-xs px-3 py-2 rounded-xl transition-colors"
                           >
                             Vender {it.label}
@@ -220,7 +225,7 @@ export default function TradeMarketPage() {
                       <div className="mt-3 bg-slate-900/60 rounded-xl p-3">
                         <SpareQtyPicker
                           items={items}
-                          target={TRADE_QTY}
+                          target={convertQty}
                           busy={busy}
                           confirmLabel={`Convertir en cofre ${tierLabel(upTier)}`}
                           onConfirm={(chosen) => handleConvert(t.id, chosen)}
