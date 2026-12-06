@@ -159,8 +159,8 @@ export default function MisCofresPage() {
 
         <h1 className="text-3xl sm:text-4xl font-black uppercase tracking-tighter mt-6 mb-2">Mis Cofres</h1>
         <p className="text-sm text-slate-400 mb-8">
-          Gana un cofre por cada 100 puntos que consigas en un día. Todos tienen la misma probabilidad de ser un
-          cofre de nivel raro, sin importar tu racha.
+          Gana un cofre por cada 100 puntos que consigas en un día. Entre más larga tu racha 🔥, mayor la probabilidad
+          de que sea un cofre de nivel más raro.
         </p>
 
         {pendingChests.length === 0 ? (

@@ -28,23 +28,14 @@ export const CHEST_POINTS_THRESHOLD = 100;
 // array is sorted legendary → epic → mega → rare → common (matching the
 // common game-rarity convention Common/Rare/Epic/Legendary, with Mega
 // — not a standard rarity word — slotted in just below Epic). The LAST
-// tier is the guaranteed fallback and doesn't need its own `chance` — it's
-// just whatever's left once nothing rarer hit.
-//
-// `chance` is a FLAT probability, the same for every student on every
-// pull — a brand-new student's very first chest has exactly the same odds
-// at a legendary as a 60-day-streak veteran's. This used to scale with
-// streak length (`ratePerStreakDay` × days, capped at what `chance` is
-// now), on the idea that a longer streak should buy better odds — removed
-// per Scott's explicit call once points stopped coming from chests at all
-// (items are the only reward now, so there's no reason newer/shorter-streak
-// students should pull worse odds than anyone else).
+// tier is the guaranteed fallback and doesn't need `ratePerStreakDay`/
+// `cap` — it's just whatever's left once nothing rarer hit.
 export const DEFAULT_CHEST_CONFIG = {
   tiers: [
-    { id: 'legendary', label: 'Legendaria', chance: 0.05, points: 500 },
-    { id: 'epic', label: 'Épico', chance: 0.15, points: 300 },
-    { id: 'mega', label: 'Mega', chance: 0.3, points: 150 },
-    { id: 'rare', label: 'Rara', chance: 0.6, points: 60 },
+    { id: 'legendary', label: 'Legendaria', ratePerStreakDay: 0.0005, cap: 0.05, points: 500 },
+    { id: 'epic', label: 'Épico', ratePerStreakDay: 0.002, cap: 0.15, points: 300 },
+    { id: 'mega', label: 'Mega', ratePerStreakDay: 0.01, cap: 0.3, points: 150 },
+    { id: 'rare', label: 'Rara', ratePerStreakDay: 0.05, cap: 0.6, points: 60 },
     { id: 'common', label: 'Común', points: 20 },
   ],
 };
@@ -60,16 +51,18 @@ export async function getChestConfig() {
   return { tiers: stored.tiers };
 }
 
-// Cascades through `tiers` rarest-first: each tier's chance is its own flat
-// `chance` (same for everyone, no streak factored in — see
-// DEFAULT_CHEST_CONFIG's comment above), independently rolled (not a single
+// Cascades through `tiers` rarest-first: each tier's chance is
+// `min(cap, streak × ratePerStreakDay)`, independently rolled (not a single
 // cumulative draw) — the first one that hits wins. The LAST tier in the
 // array is the guaranteed fallback if nothing rarer hit, so it's returned
-// even with no `chance` of its own (a tier list of length 1 always just
-// returns that one tier).
-export function rollChestTier(tiers) {
+// even with no chance fields of its own (a tier list of length 1 always
+// just returns that one tier).
+export function rollChestTier(tiers, streakCount) {
+  const streak = Math.max(0, streakCount || 0);
   for (let i = 0; i < tiers.length - 1; i++) {
-    if (Math.random() < (tiers[i].chance ?? 0)) return tiers[i].id;
+    const tier = tiers[i];
+    const chance = Math.min(tier.cap ?? 1, streak * (tier.ratePerStreakDay || 0));
+    if (Math.random() < chance) return tier.id;
   }
   return tiers[tiers.length - 1].id;
 }
@@ -77,18 +70,18 @@ export function rollChestTier(tiers) {
 // `existingData` is the user doc as read just before this save (same `data`
 // every one of this helper's 4 call sites already has in scope for
 // weekKey/monthKey/bumpStreak). `pointsEarned` is the points this single
-// save is awarding. Returns an object meant to be spread/merged into the
-// same payload every caller already builds for weekly/monthly/daily points
-// — `pendingChests` is only present at all when at least one new chest was
+// save is awarding. `streakCount` should be the ALREADY-BUMPED streak (i.e.
+// `bumpStreak(existingData).streak_count`), so a chest earned on the save
+// that extends a streak rolls its odds against the new streak length, not
+// the stale one. Returns an object meant to be spread/merged into the same
+// payload every caller already builds for weekly/monthly/daily points —
+// `pendingChests` is only present at all when at least one new chest was
 // actually earned, since `arrayUnion()` with zero items isn't valid.
-//
-// No longer takes a streak argument — chest rarity odds are flat now (see
-// rollChestTier), so a caller's own bumped streak count plays no role here.
 //
 // Async (reads `config/chests`, cached) — every one of the 4 call sites is
 // already inside an async function, so this just needs an `await` added at
 // each one.
-export async function computeChestAward(existingData = {}, pointsEarned) {
+export async function computeChestAward(existingData = {}, pointsEarned, streakCount) {
   const today = getTodayDateKey();
   const priorToday = existingData.chestDayKey === today ? (existingData.chestPoints || 0) : 0;
   const newToday = priorToday + Math.max(0, pointsEarned || 0);
@@ -102,7 +95,7 @@ export async function computeChestAward(existingData = {}, pointsEarned) {
     const { tiers } = await getChestConfig();
     const newChests = Array.from({ length: chestsToGrant }, (_, i) => ({
       id: `chest_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 8)}`,
-      rarity: rollChestTier(tiers),
+      rarity: rollChestTier(tiers, streakCount),
       earnedAt: new Date().toISOString(),
     }));
     fields.pendingChests = arrayUnion(...newChests);
