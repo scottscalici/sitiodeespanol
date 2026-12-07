@@ -36,7 +36,7 @@ export default function MisCofresPage() {
   const [catalogItems, setCatalogItems] = useState([]);
   const [chestConfig, setChestConfig] = useState(DEFAULT_CHEST_CONFIG);
   const [opening, setOpening] = useState(null); // chest id currently being opened
-  const [result, setResult] = useState(null); // { rarity, item?, isDupe?, points, kind? }
+  const [result, setResult] = useState(null); // { rarity, item?, isDupe?, points, kind?, collectionReward? }
 
   useEffect(() => {
     getCachedCollection('unlockables')
@@ -140,6 +140,10 @@ export default function MisCofresPage() {
       // consulted by the Trade Market (src/utils/tradeMarket.js): a "spare"
       // is anything beyond the first copy, tradeable because losing it
       // still leaves the student able to wear the item.
+      // Surfaced in the reveal modal below when set — a student otherwise
+      // had no way to know a pull just completed a set, since the grant
+      // itself happens silently in the background.
+      let collectionReward = null;
       if (isDupe) {
         await updateDoc(userRef, { [`accessoryCounts.${picked.id}`]: increment(1) });
       } else {
@@ -148,7 +152,7 @@ export default function MisCofresPage() {
           ownedAccessoryIds: arrayUnion(picked.id),
           [`accessoryCounts.${picked.id}`]: increment(1),
         });
-        const collectionReward = await checkCollectionCompletion(picked, nextOwnedIds);
+        collectionReward = await checkCollectionCompletion(picked, nextOwnedIds);
         if (collectionReward?.__rewardKind === 'accessory') {
           // Granted exactly like any other accessory pull — wearable as a
           // normal corner-badge item, not locked to the background slot.
@@ -162,7 +166,7 @@ export default function MisCofresPage() {
           await updateDoc(userRef, { ownedCollectionRewards: arrayUnion(collectionReward.id) });
         }
       }
-      setResult({ rarity: chest.rarity, item: picked, isDupe, points: basePoints });
+      setResult({ rarity: chest.rarity, item: picked, isDupe, points: basePoints, collectionReward });
     } catch (error) {
       console.error('Error opening chest:', error);
     } finally {
@@ -256,6 +260,24 @@ export default function MisCofresPage() {
                 )}
                 {!result.item && <p className="text-sm text-slate-400">Bono de cofre.</p>}
               </>
+            )}
+            {result.collectionReward && (
+              <div className="bg-amber-400/10 border border-amber-400/40 rounded-xl p-4 space-y-2">
+                <p className="text-sm font-black uppercase tracking-widest text-amber-300">🎉 ¡Colección completa!</p>
+                {result.collectionReward.imageUrl && (
+                  <img
+                    src={result.collectionReward.imageUrl}
+                    alt={result.collectionReward.label}
+                    className="w-16 h-16 object-contain mx-auto"
+                  />
+                )}
+                <p className="text-sm text-white">
+                  También ganaste: <span className="font-black">{result.collectionReward.label}</span>
+                </p>
+                <Link to="/mi-pasaporte" className="text-xs underline text-amber-300">
+                  Ver en Mi Pasaporte
+                </Link>
+              </div>
             )}
             <p className="text-2xl font-black text-amber-400">+{result.points} puntos</p>
             <button

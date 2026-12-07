@@ -632,10 +632,13 @@ stable across unrelated re-renders.
     own two-reward-shape logic in `chests.js`, read directly from
     `userData` here rather than re-deriving through that function, since
     this page needs it for every collection at once, not one grant event at
-    a time). **Still open**: the chest-open reveal in `MisCofresPage.jsx`
-    still never announces "you just completed a collection!" at the moment
-    it happens — Mi Pasaporte gives a student a place to go check, but
-    nothing proactively tells them to. Flagged, not fixed this round.
+    a time). **Resolved**: `MisCofresPage.jsx`'s chest-open reveal modal now
+    announces a collection completion in the moment it happens — `handleOpen`
+    carries the `collectionReward` result through into `setResult` (it used
+    to be discarded immediately after the grant write), and the modal shows
+    an amber "🎉 ¡Colección completa!" panel with the reward's own
+    image/label plus a link straight to `/mi-pasaporte`, right alongside the
+    normal "¡Nuevo! {item}" reveal for the piece that was actually pulled.
   - **Teacher Alert Log** — new admin page/feed logging when a student opens
     an Epic or Legendary chest, for spotting unusual account activity
     (doesn't exist yet in any form — not the same as `SongTicketQueue.jsx`).
