@@ -24,6 +24,22 @@ const PERK_KIND_OPTIONS = [
   { value: 'song_ticket', label: 'Boleto de Canción' },
 ];
 
+// Forward-looking classification only — every slot still renders in the
+// exact same spot today (the one bottom-right corner badge StudentAvatar.jsx
+// draws from accessoryImageUrl). Tagging an item now as 'hat'/'earrings'/
+// etc. costs nothing and means it won't need re-tagging later once a real
+// per-slot placement UI exists (Scott's own plan: a tool to position a hat
+// on each avatar style's head, with a default spot per style and a small
+// nudge a student can apply themselves) — that tool reads this field
+// rather than needing every accessory re-classified from scratch.
+const ACCESSORY_SLOT_OPTIONS = [
+  { value: 'corner', label: 'Esquina (como hoy)' },
+  { value: 'hat', label: 'Sombrero (futuro)' },
+  { value: 'earrings', label: 'Aretes (futuro)' },
+  { value: 'glasses', label: 'Lentes (futuro)' },
+  { value: 'facial_hair', label: 'Vello facial (futuro)' },
+];
+
 const BLANK_DRAFT = {
   label: '',
   type: 'avatar_accessory', // 'avatar_accessory' | 'perk'
@@ -36,6 +52,8 @@ const BLANK_DRAFT = {
   collection: '',
   isCollectionReward: false,
   collectionCategory: 'country', // 'country' | 'holiday' — only meaningful when isCollectionReward
+  accessorySlot: 'corner',
+  canUseAsBackground: false,
   tolerancePercent: 10,
   durationMinutes: 15,
   multiplier: 2,
@@ -173,6 +191,32 @@ export default function ChestRewardsManager() {
     }
   };
 
+  const handleUpdateAccessorySlot = async (item, newSlot) => {
+    if (!newSlot || newSlot === (item.accessorySlot || 'corner')) return;
+    try {
+      await updateDoc(doc(db, 'unlockables', item.id), { accessorySlot: newSlot });
+      invalidateCollectionCache('unlockables');
+      setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, accessorySlot: newSlot } : i)));
+    } catch (error) {
+      console.error('Error updating accessory slot:', error);
+    }
+  };
+
+  // Independent of accessorySlot — a flag is "corner" slot AND background-
+  // eligible at once; a hat might be neither. Either checkbox can be true
+  // on its own, both, or neither, since Fondo and the worn-accessory spot
+  // are separate avatarConfig fields a student picks independently (see
+  // AvatarBuilderPage.jsx).
+  const handleUpdateBackgroundEligible = async (item, checked) => {
+    try {
+      await updateDoc(doc(db, 'unlockables', item.id), { canUseAsBackground: checked });
+      invalidateCollectionCache('unlockables');
+      setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, canUseAsBackground: checked } : i)));
+    } catch (error) {
+      console.error('Error updating background eligibility:', error);
+    }
+  };
+
   const handleUpdateActive = async (item, newActive) => {
     try {
       await updateDoc(doc(db, 'unlockables', item.id), { active: newActive });
@@ -267,6 +311,12 @@ export default function ChestRewardsManager() {
         type: draft.type,
         targetId: draft.targetId.trim(),
         imageUrl: draft.imageUrl.trim(),
+        // Slot/background-eligibility apply to every avatar_accessory
+        // regardless of whether it's also a collection reward — a flag
+        // reward is just as background-eligible as a plain droppable one.
+        ...(draft.type === 'avatar_accessory'
+          ? { accessorySlot: draft.accessorySlot, canUseAsBackground: draft.canUseAsBackground }
+          : {}),
         ...(draft.type === 'avatar_accessory' && draft.isCollectionReward
           ? { rewardForCollection: draft.collection.trim(), collectionCategory: draft.collectionCategory }
           : {
@@ -373,6 +423,31 @@ export default function ChestRewardsManager() {
           {item.targetId === 'near_miss_pass' && ` · tolerancia ${item.tolerancePercent ?? 10}`}
           {item.targetId === 'double_points' && ` · x${item.multiplier ?? 2} / ${item.durationMinutes ?? 15}min`}
         </span>
+      )}
+      {item.type === 'avatar_accessory' && (
+        <>
+          <select
+            value={item.accessorySlot || 'corner'}
+            onChange={(e) => handleUpdateAccessorySlot(item, e.target.value)}
+            title="Dónde se usará esto eventualmente — por ahora todo se dibuja en la esquina sin importar lo que elijas aquí"
+            className="bg-slate-800 border border-slate-700 text-white rounded-md px-2 py-1.5 text-xs focus:outline-none focus:border-indigo-500"
+          >
+            {ACCESSORY_SLOT_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+          <label className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-sky-400 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={!!item.canUseAsBackground}
+              onChange={(e) => handleUpdateBackgroundEligible(item, e.target.checked)}
+              className="accent-sky-500"
+            />
+            Puede ser fondo
+          </label>
+        </>
       )}
       {(item.type === 'avatar_accessory' || item.type === 'pet') && (
         <>
@@ -579,6 +654,31 @@ export default function ChestRewardsManager() {
                 <option value="country">País (sección Pasaporte)</option>
                 <option value="holiday">Festividad (sección Festividades)</option>
               </select>
+            )}
+            {draft.type === 'avatar_accessory' && (
+              <>
+                <select
+                  value={draft.accessorySlot}
+                  onChange={(e) => setDraft((d) => ({ ...d, accessorySlot: e.target.value }))}
+                  className={inputClass}
+                  title="Dónde se usará esto eventualmente — por ahora todo se dibuja en la esquina sin importar lo que elijas aquí"
+                >
+                  {ACCESSORY_SLOT_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <label className="flex items-center gap-2 sm:col-span-2 text-xs font-bold uppercase text-sky-400 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={draft.canUseAsBackground}
+                    onChange={(e) => setDraft((d) => ({ ...d, canUseAsBackground: e.target.checked }))}
+                    className="accent-sky-500"
+                  />
+                  Puede usarse como fondo de avatar
+                </label>
+              </>
             )}
             <input
               type="text"

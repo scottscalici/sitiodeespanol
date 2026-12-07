@@ -41,17 +41,28 @@ export default function AvatarBuilderPage() {
   const [status, setStatus] = useState('');
 
   const totalPoints = userData?.total_points || userData?.current_path_points || 0;
-  const ownedAccessoryIds = userData?.ownedAccessoryIds || [];
+  const ownedAccessoryIds = useMemo(() => userData?.ownedAccessoryIds || [], [userData]);
   const ownedCollectionRewards = useMemo(() => userData?.ownedCollectionRewards || [], [userData]);
   const ownedPetIds = useMemo(() => userData?.ownedPetIds || [], [userData]);
 
   const accessories = useMemo(() => unlockableItems.filter((u) => u.type === 'avatar_accessory'), [unlockableItems]);
-  // Only ever an already-owned reward (completing a collection), never
-  // points-gated — a locked preview wouldn't mean anything here since there's
-  // no threshold to work toward, just "finish the set".
+  // Only ever an already-owned reward/item, never points-gated — a locked
+  // preview wouldn't mean anything here. Two independent sources: the
+  // original `collection_reward` type (background-only, Puerto Rico's
+  // flag) and, as of Dec 2026, any plain `avatar_accessory` explicitly
+  // tagged `canUseAsBackground` (e.g. Spain's flag, which is otherwise a
+  // normal worn accessory) — a student can pick the SAME owned item as a
+  // background, a worn accessory, or both at once, since those are two
+  // independent avatarConfig fields. See ChestRewardsManager.jsx's
+  // "Puede usarse como fondo" checkbox for how an item opts into this.
   const ownedBackgrounds = useMemo(
-    () => unlockableItems.filter((u) => u.type === 'collection_reward' && ownedCollectionRewards.includes(u.id)),
-    [unlockableItems, ownedCollectionRewards]
+    () =>
+      unlockableItems.filter(
+        (u) =>
+          (u.type === 'collection_reward' && ownedCollectionRewards.includes(u.id)) ||
+          (u.type === 'avatar_accessory' && u.canUseAsBackground && ownedAccessoryIds.includes(u.id))
+      ),
+    [unlockableItems, ownedCollectionRewards, ownedAccessoryIds]
   );
   // Pets are chest-only, same ownership shape as accessories (a plain
   // membership list, `ownedPetIds`) — see MisCofresPage.jsx's handleOpen.
