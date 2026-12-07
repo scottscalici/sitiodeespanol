@@ -496,17 +496,43 @@ stable across unrelated re-renders.
   own wording (read back with Scott before designing any of these — several
   conflict with or extend already-shipped mechanics and need their own
   scoping pass, not a guess from this summary):
-  - **Holiday Collections** (Navidad, Día de los Reyes Magos) — same 3
-    Common + 1 Rare + 1 Mega structure as the existing Cultural Collections
-    (`unlockables.collection`/`checkCollectionCompletion`), but themed
-    seasonal instead of per-country. Navidad's payoff is a Santa Hat
-    wearable (an `avatar_accessory`-shaped reward, not the usual
-    `collection_reward` flag-background); Reyes Magos' payoff is a "Royal
-    Star" background.
+  - **Holiday Collections — Navidad's 3-1-1 droppable pool is built.**
+    `collection: 'navidad'`: commons `unlockable_avatar_christmas_tree`,
+    `unlockable_avatar_gift`, `unlockable_avatar_snowman` (retagged from
+    already-live standalone items, no other fields touched); new rare
+    `unlockable_avatar_reno` (Reindeer); new mega `unlockable_avatar_papa_noel`
+    (Santa Claus) — both OpenMoji, both seasonal (`seasonStart: '11-15'`,
+    `seasonEnd: '01-06'`), matching the existing commons. **Deliberately left
+    untouched**: `unlockable_avatar_santa_hat` (Gorro de Papá Noel) stays a
+    standalone seasonal common, NOT part of this collection — the plan's
+    "Navidad Pack unlocks Santa Hat wearable" line reads as the completion
+    reward being a wearable rather than a background, which
+    `collection_reward` can't do yet (it only renders as
+    `avatarConfig.backgroundImageUrl`, never a corner-badge/worn accessory).
+    No `unlockable_collection_navidad` doc exists yet — don't build one
+    until that wearable-vs-background mechanism question is resolved,
+    otherwise Santa Hat would need yet another one-off special case.
+    Día de los Reyes Magos pack (Royal Star background) is still fully
+    unbuilt — same 3-1-1 structure, no items authored yet.
   - **Cultural Collections roster**: Spain, Mexico, Costa Rica, Argentina,
-    Puerto Rico, Guatemala, Honduras — confirm which of these already exist
-    as real `unlockables.collection` sets (Puerto Rico's already built, per
-    earlier session work) vs. still need authoring.
+    Puerto Rico, Guatemala, Honduras. **Puerto Rico and Spain now have their
+    full 3-1-1 droppable pools built** (`collection: 'puerto_rico'`/
+    `'espana'`); Mexico, Costa Rica, Argentina, Guatemala, Honduras still
+    need authoring from scratch. Spain's set: commons `unlockable_avatar_paella`,
+    `unlockable_avatar_guitarra_espanola`, `unlockable_avatar_toro` (ox emoji
+    standing in for a bull — no bull emoji exists); rare
+    `unlockable_avatar_flamenco` (Bailaora de Flamenco); mega
+    `unlockable_avatar_jamon_iberico`. **No `unlockable_collection_espana`
+    reward doc exists yet.** `unlockable_avatar_bandera_espana` already
+    exists as a plain, un-collection-tagged, chest-droppable common (same
+    situation as Puerto Rico's set before its own flag got repurposed) —
+    deliberately left untouched rather than retagged, since retagging it
+    into the `collection_reward` role would remove it from the common drop
+    pool retroactively, a real behavior change nobody's confirmed yet. Next
+    step whenever this gets picked back up: decide whether to retag that
+    flag into `unlockable_collection_espana` (mirroring Puerto Rico's
+    `unlockable_collection_puerto_rico` exactly) or author a new image for
+    it instead.
   - **Companion Pets** — a separate avatar-adjacent mascot feature, sourced
     mainly from Epic/Legendary chests. Scott's own note says "(developed in
     Claude)" — unclear if that means built in this session specifically or
