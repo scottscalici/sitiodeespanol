@@ -198,9 +198,19 @@ export default function FormTemas({ actividad, setActividad }) {
       setImportStatus({ ok: false, msg: 'Se esperaba un objeto JSON con campos de estilo.' });
       return;
     }
+    // Accept both shapes: a flat styles blob (an AI screenshot-to-theme
+    // tool's output, fields at the top level) AND this same box's own
+    // "Exportar Tema" output (`{ id, name, start, end, styles: {...} }`,
+    // fields nested under `styles`) — pasting a theme's exact exported JSON
+    // back in is a reasonable thing to do and used to silently match
+    // nothing, since every IMPORTABLE_STYLE_KEYS check looked only at the
+    // top level.
+    const source = parsed.styles && typeof parsed.styles === 'object' && !Array.isArray(parsed.styles)
+      ? parsed.styles
+      : parsed;
     const patch = {};
     IMPORTABLE_STYLE_KEYS.forEach((key) => {
-      if (parsed[key] !== undefined) patch[key] = parsed[key];
+      if (source[key] !== undefined) patch[key] = source[key];
     });
     if (Object.keys(patch).length === 0) {
       setImportStatus({ ok: false, msg: 'No se encontró ningún campo reconocido en el JSON.' });
