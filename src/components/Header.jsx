@@ -307,6 +307,17 @@ const Header = ({
           <StudentAvatar avatarConfig={userData?.avatarConfig} uid={currentUser?.uid} size={40} />
         </Link>
 
+        {/* PASSPORT — always visible, like Mercado below; not tied to any
+            pending/unredeemed count, just a destination to check collection
+            progress whenever */}
+        <Link
+          to="/mi-pasaporte"
+          className="flex items-center gap-1.5 bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 rounded-xl px-3 py-2 transition-colors"
+          title="Mi Pasaporte"
+        >
+          <span className="text-xl leading-none">🛂</span>
+        </Link>
+
         {/* CHESTS — only shown once there's at least one unopened chest, so
             it never crowds the header for a student with none pending */}
         {(userData?.pendingChests || []).length > 0 && (

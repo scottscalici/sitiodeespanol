@@ -35,6 +35,7 @@ const BLANK_DRAFT = {
   weight: 1,
   collection: '',
   isCollectionReward: false,
+  collectionCategory: 'country', // 'country' | 'holiday' — only meaningful when isCollectionReward
   tolerancePercent: 10,
   durationMinutes: 15,
   multiplier: 2,
@@ -267,7 +268,7 @@ export default function ChestRewardsManager() {
         targetId: draft.targetId.trim(),
         imageUrl: draft.imageUrl.trim(),
         ...(draft.type === 'avatar_accessory' && draft.isCollectionReward
-          ? { rewardForCollection: draft.collection.trim() }
+          ? { rewardForCollection: draft.collection.trim(), collectionCategory: draft.collectionCategory }
           : {
               rarity: draft.rarity || chestConfig.tiers[chestConfig.tiers.length - 1]?.id,
               weight: Number(draft.weight) || 1,
@@ -474,6 +475,7 @@ export default function ChestRewardsManager() {
                           <p className="text-emerald-300 font-bold text-sm">🏆 {reward.label}</p>
                           <p className="text-emerald-600 text-[10px] font-mono uppercase">
                             recompensa al completar · {reward.__kind === 'background' ? 'fondo de avatar' : 'accesorio normal'}
+                            {reward.collectionCategory && ` · ${reward.collectionCategory === 'holiday' ? 'Festividades' : 'Pasaporte'}`}
                           </p>
                         </div>
                         <button onClick={() => handleDelete(reward)} className="text-rose-400 hover:text-rose-300 text-xs font-bold px-2">
@@ -566,6 +568,17 @@ export default function ChestRewardsManager() {
                 />
                 Es la recompensa de esta colección (no cae de cofres por su cuenta)
               </label>
+            )}
+            {draft.type === 'avatar_accessory' && draft.isCollectionReward && (
+              <select
+                value={draft.collectionCategory}
+                onChange={(e) => setDraft((d) => ({ ...d, collectionCategory: e.target.value }))}
+                className={inputClass}
+                title="Decide en qué sección de Mi Pasaporte aparece esta colección"
+              >
+                <option value="country">País (sección Pasaporte)</option>
+                <option value="holiday">Festividad (sección Festividades)</option>
+              </select>
             )}
             <input
               type="text"

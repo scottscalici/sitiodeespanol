@@ -53,6 +53,7 @@ import SillaAzulPage from './student/SillaAzulPage';
 import HallOfFamePage from './student/HallOfFamePage';
 import AvatarBuilderPage from './student/AvatarBuilderPage';
 import MisCofresPage from './student/MisCofresPage';
+import ColeccionesPage from './student/ColeccionesPage';
 import MisRecompensasPage from './student/MisRecompensasPage';
 import TradeMarketPage from './student/TradeMarketPage';
 
@@ -230,6 +231,7 @@ function App() {
             <Route path="/recreo" element={<RecreoHub />} />
             <Route path="/mi-avatar" element={<AvatarBuilderPage />} />
             <Route path="/mis-cofres" element={<MisCofresPage />} />
+            <Route path="/mi-pasaporte" element={<ColeccionesPage />} />
             <Route path="/mis-recompensas" element={<MisRecompensasPage />} />
             <Route path="/mercado" element={<TradeMarketPage />} />
             <Route path="/preguntas-frecuentes" element={<FaqPage />} />

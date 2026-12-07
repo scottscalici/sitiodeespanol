@@ -601,6 +601,41 @@ stable across unrelated re-renders.
     explicitly open (see the resolved-for-now reward note above) — this
     round only builds the pet AS A CHEST-DROPPABLE, EQUIPPABLE THING on its
     own, not any deeper tie-in to collections or reward-granting.
+  - **"Mi Pasaporte" built — a new student-facing page showing collection
+    progress across ALL cultural/holiday sets in one place.** New
+    `src/student/ColeccionesPage.jsx`, route `/mi-pasaporte`, linked from a
+    new always-visible 🛂 icon in `Header.jsx` (same "always shown, not
+    notification-gated" convention as the 🔄 Mercado icon next to it, since
+    checking progress isn't tied to any pending count). Two sections on one
+    page, not two separate pages or a hardcoded list — which section a
+    collection lands in is **data-driven**, not hardcoded: a new field,
+    `collectionCategory` (`'country'` default | `'holiday'`), lives on the
+    collection's REWARD doc (`rewardForCollection`/`collection_reward`
+    type, never on the 5 droppable pieces themselves) and is set via a
+    dropdown in `ChestRewardsManager.jsx`'s "Es la recompensa de esta
+    colección" checkbox section — a future collection just needs that one
+    field, no code change, to land in the right section. Backfilled onto
+    the 4 existing reward docs: `puerto_rico`/`espana` → `'country'`,
+    `navidad`/`reyes_magos` → `'holiday'`. A collection's display label AND
+    stamp image are **derived from its own reward doc's `label`/`imageUrl`**
+    (e.g. Spain's stamp is literally "Bandera de España" repurposed) rather
+    than a separately-authored "collection display name" field — this
+    avoids a second place to maintain a name/image per collection, at the
+    cost of a collection with no reward yet falling back to a humanized
+    slug (`"reyes_magos"` → `"Reyes Magos"`) and a blank/placeholder stamp
+    image. Per-collection card shows the stamp (full-color once ≥1 piece
+    owned, grayscale/dim at zero), a small dot row (one per piece, green if
+    owned) for an at-a-glance sense of what's missing, and an amber "🛂✅
+    Completo"/"✨ Completo" ribbon once the reward itself is owned
+    (`ownedAccessoryIds` for an accessory-shaped reward, `ownedCollectionRewards`
+    for the older background-shaped one — mirrors `checkCollectionCompletion`'s
+    own two-reward-shape logic in `chests.js`, read directly from
+    `userData` here rather than re-deriving through that function, since
+    this page needs it for every collection at once, not one grant event at
+    a time). **Still open**: the chest-open reveal in `MisCofresPage.jsx`
+    still never announces "you just completed a collection!" at the moment
+    it happens — Mi Pasaporte gives a student a place to go check, but
+    nothing proactively tells them to. Flagged, not fixed this round.
   - **Teacher Alert Log** — new admin page/feed logging when a student opens
     an Epic or Legendary chest, for spotting unusual account activity
     (doesn't exist yet in any form — not the same as `SongTicketQueue.jsx`).
