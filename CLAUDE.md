@@ -472,6 +472,86 @@ stable across unrelated re-renders.
   class theme page — which occasion/season wasn't specified yet, confirm
   before designing. Would ultimately become a `temas` doc (see that
   collection's shape above) with a `start`/`end` MM-DD window.
+- **"Señor+ Reward System Master Plan"** — a large roadmap Scott dropped in
+  one shot (~10 pieces), explicitly logged only, nothing built yet. Pick one
+  piece at a time and confirm scope before touching code. Two clarifications
+  already resolved (don't re-ask these specifically):
+  - **Still exactly 5 tiers** (common, rare, mega, epic, legendary) — an
+    earlier draft of the plan also said "Uncommon," which Scott confirmed
+    was a misspeak, not a real 6th tier. `config/chests` stays as-is.
+  - **Trade Market direction (not yet built)**: the plan's "1-for-1 swaps of
+    unowned items" should become **a straight 1-for-1 swap of two
+    duplicates at the SAME tier** — e.g. Scott's spare rare-tier Santa Hat
+    for a classmate's spare rare-tier Dragón, no tier math, no quantity. This
+    would **replace**, not extend, the already-shipped Trade Market
+    mechanic in `src/utils/tradeMarket.js`/`TradeMarketPage.jsx` (currently:
+    pay `TRADE_QTY` (5) spares at one tier for 1 specific item at the tier
+    above, or the top/bottom-tier same-tier edge cases — see that file's own
+    comments and the `trade_listings` schema below). Mechanic 1
+    (`convertSparesToChest`, self-serve 5-spares → 1 chest of the next tier
+    up, no partner needed) wasn't mentioned in this plan either way — don't
+    assume it's being removed, that's a separate question for whenever this
+    gets picked up.
+  Pieces still fully unbuilt, unscoped, and NOT confirmed beyond the plan's
+  own wording (read back with Scott before designing any of these — several
+  conflict with or extend already-shipped mechanics and need their own
+  scoping pass, not a guess from this summary):
+  - **Holiday Collections** (Navidad, Día de los Reyes Magos) — same 3
+    Common + 1 Rare + 1 Mega structure as the existing Cultural Collections
+    (`unlockables.collection`/`checkCollectionCompletion`), but themed
+    seasonal instead of per-country. Navidad's payoff is a Santa Hat
+    wearable (an `avatar_accessory`-shaped reward, not the usual
+    `collection_reward` flag-background); Reyes Magos' payoff is a "Royal
+    Star" background.
+  - **Cultural Collections roster**: Spain, Mexico, Costa Rica, Argentina,
+    Puerto Rico, Guatemala, Honduras — confirm which of these already exist
+    as real `unlockables.collection` sets (Puerto Rico's already built, per
+    earlier session work) vs. still need authoring.
+  - **Companion Pets** — a separate avatar-adjacent mascot feature, sourced
+    mainly from Epic/Legendary chests. Scott's own note says "(developed in
+    Claude)" — unclear if that means built in this session specifically or
+    just "an AI-assisted asset," confirm before scoping.
+  - **Teacher Alert Log** — new admin page/feed logging when a student opens
+    an Epic or Legendary chest, for spotting unusual account activity
+    (doesn't exist yet in any form — not the same as `SongTicketQueue.jsx`).
+  - **Tiered Grade Bumps** (5% Rare / 10% Mega / 15% Epic / 25% Legendary) —
+    the one piece that touches real grades, not just cosmetics/consumables.
+    Needs a real design pass before any code: which grade/assignment it
+    applies to, whether it's one-time-use like `skip_segment` or a session
+    window like `double_points`, and how (if at all) it interacts with
+    Schoology export. Treat this as higher-stakes than everything else on
+    this list — don't build it off a guess.
+  - **Pass Cards** (the existing `skip_segment` perk, currently Legendary-only
+    per the Chest Rewards Redesign Phase 1 note under `users` above) would
+    gain new drop sources and per-tier quantities: 1 in Rare, 3 in Mega, 10
+    in Epic, 25 in Legendary. This is an expansion of where `skip_segment`
+    tokens come from, not a new perk kind.
+  - **Time Boosts** (+30s each) — a new perk kind, not yet built at all: 1 in
+    Rare, 3 in Mega, 10 in Epic, 20 in Legendary.
+  - **Point Multipliers by chest tier** — the existing `double_points` perk
+    (`users.activeMultiplier`, `perkMultiplier.js`) currently has no
+    tier-specific values; the plan wants Common 1.5x/5min, Rare 1.5x/10min,
+    Mega 1.5x/15min, Epic 2x/10min, Legendary 2x/15min (today it's whatever
+    a given `unlockables` `perk` doc's own `durationMinutes`/`multiplier`
+    says, authored by hand per item — this would mean authoring one
+    `double_points` item per tier with these exact values, not a code
+    change to the mechanic itself).
+  - **Reassessment power-up lockout**: no pass cards, time boosts, or any
+    power-up may be used DURING a reassessment itself — only during the
+    practice that unlocks the reassessment gate. `perkRedemption.js`'s
+    `near_miss_pass` already only ever touches `recuperaciones` (the gate
+    quiz), never a live reassessment attempt, so that one's already
+    consistent with this rule; Pass Cards/Time Boosts don't exist yet so
+    there's nothing to lock out yet, but build the restriction in from the
+    start whenever they're built, not bolted on after.
+  - **Reassessment Gate Reductions** — a new way to shrink/bypass the
+    `recuperaciones` gate's required practice-question count: Rare -5
+    questions, Mega -10, Epic cut in half, Legendary full one-time bypass.
+    Distinct from `near_miss_pass` (which fakes a passing score on the gate
+    outcome) — this instead changes the gate's own `questionCount`
+    requirement up front. Needs to interact sensibly with
+    `reassessment_configs`' existing `questionCount` field without a messy
+    two-systems-disagreeing state.
 
 ## Scope decisions made on purpose (don't "fix" these without asking)
 
