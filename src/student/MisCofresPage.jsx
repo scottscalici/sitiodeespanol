@@ -28,9 +28,9 @@ export default function MisCofresPage() {
   const pageBgClass = theme?.styles?.pageBackground || 'bg-slate-900';
   const pageBgStyle = parseHeaderGradientStyle(pageBgClass);
 
-  // Both the cosmetic (avatar_accessory) and perk-token catalog items drop
-  // from chests the same way (rarity-pool + weight), so they share one load
-  // and one pool-filter step — only the dupe-check/grant branch in
+  // The cosmetic (avatar_accessory), perk-token, and pet catalog items all
+  // drop from chests the same way (rarity-pool + weight), so they share one
+  // load and one pool-filter step — only the dupe-check/grant branch in
   // handleOpen differs by type. `collection_reward` items never enter a
   // pool at all (granted automatically on completion, never rolled).
   const [catalogItems, setCatalogItems] = useState([]);
@@ -40,7 +40,9 @@ export default function MisCofresPage() {
 
   useEffect(() => {
     getCachedCollection('unlockables')
-      .then((items) => setCatalogItems(items.filter((u) => u.type === 'avatar_accessory' || u.type === 'perk')))
+      .then((items) =>
+        setCatalogItems(items.filter((u) => u.type === 'avatar_accessory' || u.type === 'perk' || u.type === 'pet'))
+      )
       .catch((err) => console.error('Error loading chest catalog:', err));
     getChestConfig()
       .then(setChestConfig)
@@ -49,6 +51,7 @@ export default function MisCofresPage() {
 
   const pendingChests = userData?.pendingChests || [];
   const ownedAccessoryIds = userData?.ownedAccessoryIds || [];
+  const ownedPetIds = userData?.ownedPetIds || [];
 
   const tierLabel = (rarityId) => chestConfig.tiers.find((t) => t.id === rarityId)?.label || rarityId;
   const styleForTier = (rarityId) => {
@@ -84,6 +87,21 @@ export default function MisCofresPage() {
       }
 
       const picked = pickRandomItem(pool);
+
+      if (picked.type === 'pet') {
+        // A pet is a separate "show off" slot from the avatar itself — it
+        // never layers onto the avatar circle the way an accessory does
+        // (see StudentAvatar.jsx's petImageUrl handling). Ownership is a
+        // plain membership list like ownedAccessoryIds, but deliberately
+        // simpler: no accessoryCounts/Trade Market integration yet, since
+        // nobody's asked for pet trading — arrayUnion is a no-op on a dupe
+        // pull, so there's nothing special to branch on here.
+        const isDupePet = ownedPetIds.includes(picked.id);
+        await awardPoints(currentUser.uid, basePoints, { countsTowardChest: false });
+        await updateDoc(userRef, { ownedPetIds: arrayUnion(picked.id) });
+        setResult({ rarity: chest.rarity, item: picked, kind: 'pet', isDupe: isDupePet, points: basePoints });
+        return;
+      }
 
       if (picked.type === 'perk') {
         // Perks stack — there's no "dupe" concept for a consumable token, a
@@ -211,6 +229,18 @@ export default function MisCofresPage() {
                 <span className="text-5xl block">🎟️</span>
                 <p className="text-xl font-black">¡Nuevo poder! {result.item.label}</p>
                 <p className="text-sm text-slate-400">Revísalo en "Mis Recompensas" para usarlo cuando quieras.</p>
+              </>
+            ) : result.kind === 'pet' ? (
+              <>
+                <img src={result.item.imageUrl} alt={result.item.label} className="w-24 h-24 object-contain mx-auto" />
+                {!result.isDupe ? (
+                  <p className="text-xl font-black">¡Nueva mascota! {result.item.label}</p>
+                ) : (
+                  <p className="text-sm text-slate-400">Ya tenías a "{result.item.label}" como mascota.</p>
+                )}
+                <p className="text-xs text-slate-500">
+                  Elige tu mascota activa en "Mi Avatar" — te acompaña a tu lado, no sobre el avatar.
+                </p>
               </>
             ) : (
               <>

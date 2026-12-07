@@ -35,6 +35,7 @@ export default function AvatarBuilderPage() {
   const [options, setOptions] = useState(() => getDefaultOptionsForStyle(DEFAULT_STYLE_ID));
   const [accessory, setAccessory] = useState(null); // the chosen unlockables doc, or null for "none"
   const [background, setBackground] = useState(null); // the chosen collection_reward doc, or null for "none"
+  const [pet, setPet] = useState(null); // the chosen `type: 'pet'` doc, or null for "none"
   const [unlockableItems, setUnlockableItems] = useState([]);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState('');
@@ -42,6 +43,7 @@ export default function AvatarBuilderPage() {
   const totalPoints = userData?.total_points || userData?.current_path_points || 0;
   const ownedAccessoryIds = userData?.ownedAccessoryIds || [];
   const ownedCollectionRewards = useMemo(() => userData?.ownedCollectionRewards || [], [userData]);
+  const ownedPetIds = useMemo(() => userData?.ownedPetIds || [], [userData]);
 
   const accessories = useMemo(() => unlockableItems.filter((u) => u.type === 'avatar_accessory'), [unlockableItems]);
   // Only ever an already-owned reward (completing a collection), never
@@ -50,6 +52,12 @@ export default function AvatarBuilderPage() {
   const ownedBackgrounds = useMemo(
     () => unlockableItems.filter((u) => u.type === 'collection_reward' && ownedCollectionRewards.includes(u.id)),
     [unlockableItems, ownedCollectionRewards]
+  );
+  // Pets are chest-only, same ownership shape as accessories (a plain
+  // membership list, `ownedPetIds`) — see MisCofresPage.jsx's handleOpen.
+  const ownedPets = useMemo(
+    () => unlockableItems.filter((u) => u.type === 'pet' && ownedPetIds.includes(u.id)),
+    [unlockableItems, ownedPetIds]
   );
   // A style's unlock entry (`unlockables`, `type: 'avatar_style'`,
   // `targetId` matching a style id in AVAILABLE_STYLES) — the default
@@ -106,14 +114,24 @@ export default function AvatarBuilderPage() {
     if (match) setBackground(match);
   }, [ownedBackgrounds, userData, background]);
 
+  // Same resolve-on-load as accessoryId/backgroundId, just for the pet.
+  useEffect(() => {
+    const savedId = userData?.avatarConfig?.petId;
+    if (!savedId || pet) return;
+    const match = ownedPets.find((p) => p.id === savedId);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (match) setPet(match);
+  }, [ownedPets, userData, pet]);
+
   const draftConfig = useMemo(
     () => ({
       style: styleId,
       options,
       accessoryImageUrl: accessory?.imageUrl || null,
       backgroundImageUrl: background?.imageUrl || null,
+      petImageUrl: pet?.imageUrl || null,
     }),
-    [styleId, options, accessory, background]
+    [styleId, options, accessory, background, pet]
   );
 
   const styleFeatures = getStyleFeatures(styleId);
@@ -146,6 +164,8 @@ export default function AvatarBuilderPage() {
             accessoryImageUrl: accessory?.imageUrl || null,
             backgroundId: background?.id || null,
             backgroundImageUrl: background?.imageUrl || null,
+            petId: pet?.id || null,
+            petImageUrl: pet?.imageUrl || null,
           },
         },
         { merge: true }
@@ -371,6 +391,42 @@ export default function AvatarBuilderPage() {
                     }`}
                     style={{ backgroundImage: `url(${item.imageUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }}
                   />
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {ownedPets.length > 0 && (
+          <div className="mt-8">
+            <h2 className="text-xs font-black uppercase tracking-widest text-slate-300 mb-3">Mascota</h2>
+            <p className="text-[11px] text-slate-500 mb-3">
+              Tu mascota te acompaña como un personaje aparte, no se dibuja encima del avatar.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => setPet(null)}
+                className={`w-16 h-16 rounded-xl border-2 flex items-center justify-center text-[10px] font-black uppercase text-center transition-colors ${
+                  !pet ? 'border-amber-400 bg-amber-400/10 text-amber-300' : 'border-white/20 bg-white/5 text-slate-400'
+                }`}
+              >
+                Ninguna
+              </button>
+              {ownedPets.map((item) => {
+                const selected = pet?.id === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setPet(item)}
+                    title={item.label}
+                    className={`w-16 h-16 rounded-xl border-2 bg-slate-800 flex items-center justify-center transition-colors ${
+                      selected ? 'border-amber-400' : 'border-white/20 hover:border-white/40'
+                    }`}
+                  >
+                    <img src={item.imageUrl} alt={item.label} className="w-10 h-10 object-contain" />
+                  </button>
                 );
               })}
             </div>

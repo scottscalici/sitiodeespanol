@@ -8,7 +8,7 @@ import { getChestConfig, DEFAULT_CHEST_CONFIG } from '../../utils/chests';
 import { isAccessoryActive } from '../../utils/unlockableSeason';
 import { normalizeMD } from '../../utils/monthDay';
 
-// Dedicated home for everything chest-droppable — avatar_accessory, perk,
+// Dedicated home for everything chest-droppable — avatar_accessory, pet, perk,
 // the chest tier/odds config, and cultural/holiday collections (pieces +
 // completion reward). Split out of UnlockablesManager.jsx on purpose: that
 // page still owns `theme`/`avatar_style` (points-gated unlocks, nothing to
@@ -57,7 +57,7 @@ export default function ChestRewardsManager() {
   const load = async () => {
     try {
       const data = await getCachedCollection('unlockables');
-      setItems(data.filter((i) => ['avatar_accessory', 'perk', 'collection_reward'].includes(i.type)));
+      setItems(data.filter((i) => ['avatar_accessory', 'perk', 'pet', 'collection_reward'].includes(i.type)));
     } catch (error) {
       console.error('Error loading chest items:', error);
     } finally {
@@ -246,8 +246,8 @@ export default function ChestRewardsManager() {
       setStatus('❌ Completa etiqueta e id.');
       return;
     }
-    if (draft.type === 'avatar_accessory' && !draft.imageUrl.trim()) {
-      setStatus('❌ Un accesorio necesita una imagen.');
+    if ((draft.type === 'avatar_accessory' || draft.type === 'pet') && !draft.imageUrl.trim()) {
+      setStatus('❌ Necesita una imagen.');
       return;
     }
     setSaving(true);
@@ -271,8 +271,14 @@ export default function ChestRewardsManager() {
           : {
               rarity: draft.rarity || chestConfig.tiers[chestConfig.tiers.length - 1]?.id,
               weight: Number(draft.weight) || 1,
-              ...(draft.type === 'avatar_accessory' && draft.collection.trim() ? { collection: draft.collection.trim() } : {}),
-              ...(draft.type === 'avatar_accessory' ? (hasSeason ? { seasonStart, seasonEnd } : { active: true }) : {}),
+              ...((draft.type === 'avatar_accessory' || draft.type === 'pet') && draft.collection.trim()
+                ? { collection: draft.collection.trim() }
+                : {}),
+              ...(draft.type === 'avatar_accessory' || draft.type === 'pet'
+                ? hasSeason
+                  ? { seasonStart, seasonEnd }
+                  : { active: true }
+                : {}),
               ...(draft.type === 'perk' && draft.targetId === 'near_miss_pass'
                 ? { tolerancePercent: Number(draft.tolerancePercent) || 10 }
                 : {}),
@@ -306,7 +312,7 @@ export default function ChestRewardsManager() {
   // type), and standalone items (no collection either way).
   const collectionsMap = {};
   items.forEach((item) => {
-    if ((item.type === 'avatar_accessory' || item.type === 'perk') && item.collection) {
+    if ((item.type === 'avatar_accessory' || item.type === 'perk' || item.type === 'pet') && item.collection) {
       collectionsMap[item.collection] = collectionsMap[item.collection] || { pieces: [], reward: null };
       collectionsMap[item.collection].pieces.push(item);
     }
@@ -324,7 +330,7 @@ export default function ChestRewardsManager() {
   });
   const collectionSlugs = Object.keys(collectionsMap).sort();
   const standaloneItems = items.filter(
-    (i) => (i.type === 'avatar_accessory' || i.type === 'perk') && !i.collection && !i.rewardForCollection
+    (i) => (i.type === 'avatar_accessory' || i.type === 'perk' || i.type === 'pet') && !i.collection && !i.rewardForCollection
   );
 
   const renderRarityDropdown = (item) => (
@@ -367,7 +373,7 @@ export default function ChestRewardsManager() {
           {item.targetId === 'double_points' && ` · x${item.multiplier ?? 2} / ${item.durationMinutes ?? 15}min`}
         </span>
       )}
-      {item.type === 'avatar_accessory' && (
+      {(item.type === 'avatar_accessory' || item.type === 'pet') && (
         <>
           <div className="flex items-center gap-1 text-[10px] text-slate-400">
             <input
@@ -439,7 +445,7 @@ export default function ChestRewardsManager() {
             </div>
           </div>
           <p className="text-slate-400 text-xs">
-            Todo lo que puede caer de un cofre — accesorios de avatar, poderes, y las colecciones culturales/de
+            Todo lo que puede caer de un cofre — accesorios de avatar, mascotas, poderes, y las colecciones culturales/de
             temporada — vive aquí, separado de Temas/Estilos (esos se desbloquean con puntos, no con cofres).
             Cada ítem con una "Colección" se agrupa con sus compañeros de set más abajo; su recompensa de
             completar el set se muestra junto a ellos.
@@ -515,6 +521,7 @@ export default function ChestRewardsManager() {
               className={inputClass}
             >
               <option value="avatar_accessory">Accesorio de Avatar</option>
+              <option value="pet">Mascota</option>
               <option value="perk">Poder / Power-Up</option>
             </select>
             {draft.type === 'perk' ? (
@@ -538,13 +545,13 @@ export default function ChestRewardsManager() {
                 className={`${inputClass} font-mono`}
               />
             )}
-            {draft.type === 'avatar_accessory' && (
+            {(draft.type === 'avatar_accessory' || draft.type === 'pet') && (
               <div className="sm:col-span-2">
                 <ImageUploadField
                   value={draft.imageUrl}
                   onChange={(url) => setDraft((d) => ({ ...d, imageUrl: url }))}
-                  folder="avatar_accessories"
-                  placeholder="https://... (imagen del accesorio)"
+                  folder={draft.type === 'pet' ? 'pets' : 'avatar_accessories'}
+                  placeholder={draft.type === 'pet' ? 'https://... (imagen de la mascota)' : 'https://... (imagen del accesorio)'}
                   inputClassName={`flex-1 ${inputClass}`}
                 />
               </div>
@@ -593,7 +600,7 @@ export default function ChestRewardsManager() {
                   placeholder="Peso (odds dentro del nivel)"
                   className={inputClass}
                 />
-                {draft.type === 'avatar_accessory' && (
+                {(draft.type === 'avatar_accessory' || draft.type === 'pet') && (
                   <>
                     <input
                       type="text"
