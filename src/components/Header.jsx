@@ -315,7 +315,11 @@ const Header = ({
           className="flex items-center gap-1.5 bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 rounded-xl px-3 py-2 transition-colors"
           title="Mi Pasaporte"
         >
-          <span className="text-xl leading-none">🛂</span>
+          <img
+            src="https://firebasestorage.googleapis.com/v0/b/senorplus-1926c.firebasestorage.app/o/site_assets%2Fpasaporte_icon.webp?alt=media&token=3afa1d40-349c-495d-93d5-5bcd7a62f5a3"
+            alt="Mi Pasaporte"
+            className="w-6 h-6 rounded-sm object-cover"
+          />
         </Link>
 
         {/* CHESTS — only shown once there's at least one unopened chest, so

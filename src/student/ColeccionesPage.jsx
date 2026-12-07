@@ -178,7 +178,11 @@ export default function ColeccionesPage() {
         </p>
 
         <h2 className="text-lg font-black uppercase tracking-widest text-slate-200 mb-3 flex items-center gap-2">
-          <span>🛂</span> Pasaporte
+          <img
+            src="https://firebasestorage.googleapis.com/v0/b/senorplus-1926c.firebasestorage.app/o/site_assets%2Fpasaporte_icon.webp?alt=media&token=3afa1d40-349c-495d-93d5-5bcd7a62f5a3"
+            alt=""
+            className="w-6 h-6 rounded-sm object-cover"
+          /> Pasaporte
         </h2>
         {countries.length === 0 ? (
           <p className="text-slate-500 italic text-sm mb-8">Todavía no hay colecciones de países.</p>
