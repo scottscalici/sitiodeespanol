@@ -87,6 +87,7 @@ import ReassessmentEngine from './student/ReassessmentEngine';
 import ConectoresManager from './admin/managers/ConectoresManager';
 import ImpostorThemesManager from './admin/managers/ImpostorThemesManager';
 import UnlockablesManager from './admin/managers/UnlockablesManager';
+import ChestRewardsManager from './admin/managers/ChestRewardsManager';
 import PathManager from './admin/managers/PathManager';
 import SeatingChartManager from './admin/managers/SeatingChartManager';
 import RosterManager from './admin/managers/RosterManager';
@@ -483,6 +484,14 @@ function App() {
               element={
                 <AdminRoute user={user} role={role}>
                   <UnlockablesManager />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/admin-secret-portal-chest-rewards"
+              element={
+                <AdminRoute user={user} role={role}>
+                  <ChestRewardsManager />
                 </AdminRoute>
               }
             />

@@ -496,43 +496,78 @@ stable across unrelated re-renders.
   own wording (read back with Scott before designing any of these — several
   conflict with or extend already-shipped mechanics and need their own
   scoping pass, not a guess from this summary):
-  - **Holiday Collections — Navidad's 3-1-1 droppable pool is built.**
-    `collection: 'navidad'`: commons `unlockable_avatar_christmas_tree`,
-    `unlockable_avatar_gift`, `unlockable_avatar_snowman` (retagged from
-    already-live standalone items, no other fields touched); new rare
-    `unlockable_avatar_reno` (Reindeer); new mega `unlockable_avatar_papa_noel`
-    (Santa Claus) — both OpenMoji, both seasonal (`seasonStart: '11-15'`,
-    `seasonEnd: '01-06'`), matching the existing commons. **Deliberately left
-    untouched**: `unlockable_avatar_santa_hat` (Gorro de Papá Noel) stays a
-    standalone seasonal common, NOT part of this collection — the plan's
-    "Navidad Pack unlocks Santa Hat wearable" line reads as the completion
-    reward being a wearable rather than a background, which
-    `collection_reward` can't do yet (it only renders as
-    `avatarConfig.backgroundImageUrl`, never a corner-badge/worn accessory).
-    No `unlockable_collection_navidad` doc exists yet — don't build one
-    until that wearable-vs-background mechanism question is resolved,
-    otherwise Santa Hat would need yet another one-off special case.
-    Día de los Reyes Magos pack (Royal Star background) is still fully
-    unbuilt — same 3-1-1 structure, no items authored yet.
+  - **Resolved: how a collection's completion reward gets granted, for
+    now.** Scott's call: a collection's reward should just be granted "as if
+    it's any other item they can see in their accessories" for the time
+    being — a normal wearable corner-badge, not locked into the
+    background-only `collection_reward` slot — with a real wearable/
+    background/"sidekick" pet choice staying an open design question for
+    later (he floated Puerto Rico's Coquí as a possible first pet, not
+    decided). Implemented in `chests.js`'s `checkCollectionCompletion`: a
+    collection's reward can now be a plain `type: 'avatar_accessory'` doc
+    tagged `rewardForCollection: '<slug>'` instead of `collection: '<slug>'`
+    (so it's never counted as one of the pieces needed to complete the set)
+    and carrying **no** `rarity`/`weight`/season fields (so it can never be
+    separately chest-rolled — same "no rarity = unreachable via chest"
+    convention documented under `unlockables` below). The function returns
+    `{ ...doc, __rewardKind: 'accessory' }` for this shape; `MisCofresPage.jsx`
+    grants it exactly like a normal accessory pull
+    (`ownedAccessoryIds`/`accessoryCounts`), not into
+    `ownedCollectionRewards`. The OLDER `collection_reward` type/background
+    path still works untouched (`__rewardKind: 'background'`) — Puerto
+    Rico's flag was NOT migrated, still grants a background exactly as
+    before. Don't build the pet/"sidekick" mechanism without a separate
+    scoping pass — it's explicitly a later step, not this one.
+  - **Holiday Collections — Navidad AND Reyes Magos are both fully built**,
+    3-1-1 pool + reward, using the mechanism above. `collection: 'navidad'`:
+    commons `unlockable_avatar_christmas_tree`, `unlockable_avatar_gift`,
+    `unlockable_avatar_snowman`; rare `unlockable_avatar_reno` (Reindeer);
+    mega `unlockable_avatar_papa_noel` (Santa Claus) — all seasonal
+    (`seasonStart: '11-15'`, `seasonEnd: '01-06'`). Reward:
+    `unlockable_avatar_santa_hat` (Gorro de Papá Noel, the item that used to
+    be a standalone droppable common — retagged: `rarity`/`weight`/season
+    stripped, `rewardForCollection: 'navidad'` added). `collection:
+    'reyes_magos'`: commons `unlockable_avatar_camello` (Camel),
+    `unlockable_avatar_vela` (Candle), `unlockable_avatar_zapato` (a shoe
+    left out for gifts, per the tradition); rare `unlockable_avatar_vasija_oro`
+    (a jar of gold, one of the three gifts); mega `unlockable_avatar_rey_mago`
+    (🤴, standing in for a wise king — no "three kings" emoji exists); same
+    seasonal window as Navidad. Reward: new `unlockable_avatar_estrella_real`
+    (🌟 "glowing star" — deliberately a different emoji/codepoint from the
+    plain ⭐ generic "Estrella" standalone item, so the two don't look
+    identical in a chest reveal).
   - **Cultural Collections roster**: Spain, Mexico, Costa Rica, Argentina,
     Puerto Rico, Guatemala, Honduras. **Puerto Rico and Spain now have their
-    full 3-1-1 droppable pools built** (`collection: 'puerto_rico'`/
-    `'espana'`); Mexico, Costa Rica, Argentina, Guatemala, Honduras still
-    need authoring from scratch. Spain's set: commons `unlockable_avatar_paella`,
-    `unlockable_avatar_guitarra_espanola`, `unlockable_avatar_toro` (ox emoji
-    standing in for a bull — no bull emoji exists); rare
-    `unlockable_avatar_flamenco` (Bailaora de Flamenco); mega
-    `unlockable_avatar_jamon_iberico`. **No `unlockable_collection_espana`
-    reward doc exists yet.** `unlockable_avatar_bandera_espana` already
-    exists as a plain, un-collection-tagged, chest-droppable common (same
-    situation as Puerto Rico's set before its own flag got repurposed) —
-    deliberately left untouched rather than retagged, since retagging it
-    into the `collection_reward` role would remove it from the common drop
-    pool retroactively, a real behavior change nobody's confirmed yet. Next
-    step whenever this gets picked back up: decide whether to retag that
-    flag into `unlockable_collection_espana` (mirroring Puerto Rico's
-    `unlockable_collection_puerto_rico` exactly) or author a new image for
-    it instead.
+    full 3-1-1 droppable pools AND a working reward.** Spain's set: commons
+    `unlockable_avatar_paella`, `unlockable_avatar_guitarra_espanola`,
+    `unlockable_avatar_toro` (ox emoji standing in for a bull — no bull
+    emoji exists); rare `unlockable_avatar_flamenco` (Bailaora de Flamenco);
+    mega `unlockable_avatar_jamon_iberico`. Reward:
+    `unlockable_avatar_bandera_espana` (the item that used to be a
+    standalone droppable common — retagged the same way as Santa Hat above:
+    `rarity`/`weight` stripped, `rewardForCollection: 'espana'` added).
+    Mexico, Costa Rica, Argentina, Guatemala, Honduras still need authoring
+    from scratch — nothing built yet for any of them.
+  - **New dedicated admin page: `src/admin/managers/ChestRewardsManager.jsx`**,
+    route `/admin-secret-portal-chest-rewards`. Built because Scott
+    explicitly asked for "just the chest item reward system" separated out
+    — everything chest-droppable (`avatar_accessory`, `perk`,
+    `collection_reward`, the `config/chests` tier/odds editor, and
+    collections grouped with their pieces + reward side by side) lives
+    here now; `UnlockablesManager.jsx` (`/admin-secret-portal-unlockables`)
+    was trimmed down to ONLY `theme`/`avatar_style` (the two still
+    points-gated, nothing to do with chests). The two pages cross-link to
+    each other. A collection's pieces list shows each piece's rarity
+    (switchable inline, same dropdown as before) and collection tag
+    (editable inline too, via a small text input — clearing it back to
+    blank makes a piece a standalone item again); the reward slot shows
+    which kind it is (`fondo de avatar` vs `accesorio normal`) and warns in
+    amber if a collection has pieces but no reward doc yet. The "+ Nuevo
+    Ítem" form's "Es la recompensa de esta colección" checkbox is the only
+    way to author a new `rewardForCollection`-shaped item — ticking it
+    hides rarity/weight/season (a reward is never separately droppable) and
+    repurposes the "Colección" field to mean "which collection this
+    rewards" instead of "which collection this belongs to."
   - **Companion Pets** — a separate avatar-adjacent mascot feature, sourced
     mainly from Epic/Legendary chests. Scott's own note says "(developed in
     Claude)" — unclear if that means built in this session specifically or
@@ -1608,10 +1643,10 @@ A student with no `avatarConfig` yet (or missing `.options`) renders that style'
 **Keyed by:** auto-id.
 **Required fields:** `label` (string), `type` (string — `'theme'`, `'avatar_accessory'`, `'avatar_style'`, `'perk'`, or `'collection_reward'`), `targetId` (string — e.g. a theme's unlock-toggle target; for `avatar_accessory` just a human-chosen slug, not read by anything; for `avatar_style` a real id from `avatarCatalog.js`'s `STYLES` registry, e.g. `"bottts"` — **never the default style's id**, which is always free and never needs an `unlockables` doc; for `perk` one of the 5 fixed mechanic kinds — `near_miss_pass`, `skip_segment`, `double_points`, `streak_freeze`, `song_ticket` — see the Chest Rewards Redesign note under `users` above; for `collection_reward` the collection slug its pieces share), `unlockPoints` (number — **not used** for `avatar_accessory`/`perk`/`collection_reward`, see below)
 **`avatar_style`** behaves exactly like `theme` — a plain points threshold, nothing else (no `imageUrl`/`rarity`/season window, no chest integration, no `ownedAccessoryIds`-style permanent-ownership path). `UnlockablesManager.jsx` renders `targetId` as a dropdown of `AVAILABLE_STYLES` (minus the default style) for this type specifically, rather than the free-text input every other type gets — a typo'd style id would otherwise silently never match anything in `AvatarBuilderPage.jsx`'s unlock check, the same silent-failure shape as other guessed/typo'd id landmines in this file. Both the admin list and the "+ Nuevo Desbloqueable" draft form render a live DiceBear preview (via the shared `StudentAvatar.jsx`, same component students see) next to an `avatar_style` row, instead of the `imageUrl` thumbnail an `avatar_accessory` gets — there's no uploaded image for a style, the preview IS the real generated avatar.
-**`perk`** is chest-only, never points-unlockable — `unlockPoints` is hidden entirely in `UnlockablesManager.jsx` for this type. Shares `rarity`/`weight` with `avatar_accessory` (same chest-pool mechanics), plus mechanic-specific params only relevant to its own `targetId`: `tolerancePercent` (number, `near_miss_pass` only — a flat percentage-point gap under the gate's `passThreshold`) or `durationMinutes`+`multiplier` (numbers, `double_points` only). `skip_segment`/`streak_freeze`/`song_ticket` need no extra params. See the `users.perkTokens` note above for the full redemption mechanics per kind.
-**`collection_reward`** is also never points-unlockable (auto-granted on completing its collection, not rolled or bought) and never enters a chest's drop pool at all — `imageUrl` here is the flag/background art, `targetId` is the collection slug, no `rarity`/`weight`/`unlockPoints` apply.
-**Optional fields:** `imageUrl` (string) — only meaningful for `type: 'avatar_accessory'` or `'collection_reward'`; the overlay art a student's avatar renders on top of the DiceBear base once unlocked (see `users.avatarConfig` above), uploaded via `ImageUploadField` in `UnlockablesManager.jsx`.
-**Policy change (Dec 2026): `avatar_accessory` is chest-only now, same as `perk`.** Every accessory used to also be reachable via a live `totalPoints >= unlockPoints` check (same pattern as the Calma theme toggle) — that path is gone entirely, by deliberate choice: items are meant to feel earned through a chest drop, never grindable past with enough points. `unlockPoints` was bulk-stripped (`deleteField()`) from all 29 live `avatar_accessory` docs in one pass, and `UnlockablesManager.jsx`/`AvatarBuilderPage.jsx` no longer read or display it for this type at all — `AvatarBuilderPage.jsx`'s unlock check is now just `ownedAccessoryIds.includes(item.id)`, nothing else. `theme` and `avatar_style` are UNCHANGED — those two keep the points-threshold path exactly as before (Scott's own words: "a few things like the [Calma theme]... certain styles I'll still keep as unlocked... when it comes to items being dropped, all that is going to be based off of chests and not points"). `rarity` (string) — also only `avatar_accessory`; a tier id from `config/chests`' `tiers` array (not a fixed enum — `UnlockablesManager.jsx`'s rarity dropdown is populated live from that config, so adding a tier there immediately makes it choosable here too) — which chest tier's loot pool this accessory can be pulled from (`src/utils/chests.js`, `MisCofresPage.jsx`). An accessory with no `rarity` set is simply never in any chest's pool, and since there's no points-threshold fallback anymore either, it's effectively unreachable — always set `rarity` on a new accessory. `rarity` is no longer create-only — `UnlockablesManager.jsx` has a per-item dropdown (`handleUpdateRarity`) to re-tag an existing accessory into a different tier later. `weight` (number, default 1, also `perk`) — drop odds WITHIN a tier are weighted, not uniform: chance = this item's weight ÷ the sum of weights of every droppable item in that same rarity pool (`chests.js`'s `pickRandomItem`). A seasonal item getting a temporary boost during its window (e.g. doubling the Santa hat's odds every December) is just an admin raising this number, no code change — every item authored before this field existed has no `weight` and keeps exactly the uniform odds it always had. `collection` (string, optional) — tags this piece as part of a themed set (e.g. `"paraguay"`); `UnlockablesManager.jsx`'s draft form offers existing collection names as a `<datalist>` suggestion so a 2nd/3rd piece doesn't risk a typo'd re-spelling. Completing every `avatar_accessory` sharing a `collection` value auto-grants the matching `collection_reward` doc (same `targetId`) into `users.ownedCollectionRewards` — checked in `MisCofresPage.jsx` right after a new (non-dupe) grant, via `chests.js`'s `checkCollectionCompletion`. No fixed piece-count is enforced in code; Scott's own authoring convention is 3 common + 1 rare + 1 mega per collection, no legendary, but that's a content choice, not a validated schema rule. `active` (bool or absent, **tri-state**) / `seasonStart` + `seasonEnd` (string, `"MM-DD"`, both-or-neither) — seasonal gating, computed by the single shared helper `src/utils/unlockableSeason.js`'s `isAccessoryActive(item)`, read now only by `MisCofresPage.jsx`'s chest-pool filter (since `AvatarBuilderPage.jsx` dropped its points-unlock check entirely, it no longer calls this at all — a seasonal item simply can't be newly WON outside its window, chests being the only acquisition path now). `active: true`/`false` always wins outright, pinning the item on or off regardless of any date window. `active` absent is "Automático": with both `seasonStart`/`seasonEnd` set, in-season is computed live from today's date (`isInSeasonWindow`, which — unlike `ThemeContext.jsx`'s `resolveActiveTheme` — handles a window that wraps across New Year's, e.g. `"11-15"`→`"01-06"`, since that's the common case here); with neither set, "Automático" just means always-on (the old plain behavior, still what a non-seasonal item gets by default). Either way, an item a student already owns via `ownedAccessoryIds` stays wearable regardless of current active/season state — this only ever gates *new* acquisition. `UnlockablesManager.jsx` exposes this as: plain MM-DD text inputs for the window (`handleUpdateSeason` — clearing either field back to blank deletes it from the doc) plus, ONLY once both dates are filled in, a 3-option select (`handleUpdateActiveMode`: Automático/Activo/Inactivo, replacing the plain checkbox an item with no window still gets) with a live "ahora: activo/inactivo" readout next to it so a teacher isn't doing the date math themselves. Picking "Activo"/"Inactivo" there is meant as a **one-year override** — e.g. end Halloween a few days early, or let Christmas run a little past its window — not a permanent departure from the schedule; switching back to "Automático" deletes the `active` field (via `deleteField()`) so the recurring window takes over again next year with nothing left to remember to re-flip.
+**`perk`** is chest-only, never points-unlockable — `unlockPoints` is hidden entirely in `ChestRewardsManager.jsx` for this type. Shares `rarity`/`weight` with `avatar_accessory` (same chest-pool mechanics), plus mechanic-specific params only relevant to its own `targetId`: `tolerancePercent` (number, `near_miss_pass` only — a flat percentage-point gap under the gate's `passThreshold`) or `durationMinutes`+`multiplier` (numbers, `double_points` only). `skip_segment`/`streak_freeze`/`song_ticket` need no extra params. See the `users.perkTokens` note above for the full redemption mechanics per kind.
+**`collection_reward`** is also never points-unlockable (auto-granted on completing its collection, not rolled or bought) and never enters a chest's drop pool at all — `imageUrl` here is the flag/background art, `targetId` is the collection slug, no `rarity`/`weight`/`unlockPoints` apply. **As of Dec 2026, this is no longer the only way to shape a collection's reward** — see `rewardForCollection` below, which is what new collections (Navidad, Reyes Magos, Spain) actually use now; `collection_reward` still works exactly as before and Puerto Rico's flag still uses it, it's just not the default choice for a new collection anymore.
+**Optional fields:** `imageUrl` (string) — only meaningful for `type: 'avatar_accessory'` or `'collection_reward'`; the overlay art a student's avatar renders on top of the DiceBear base once unlocked (see `users.avatarConfig` above), uploaded via `ImageUploadField` in `ChestRewardsManager.jsx`.
+**Policy change (Dec 2026): `avatar_accessory` is chest-only now, same as `perk`.** Every accessory used to also be reachable via a live `totalPoints >= unlockPoints` check (same pattern as the Calma theme toggle) — that path is gone entirely, by deliberate choice: items are meant to feel earned through a chest drop, never grindable past with enough points. `unlockPoints` was bulk-stripped (`deleteField()`) from all 29 live `avatar_accessory` docs in one pass, and `ChestRewardsManager.jsx`/`AvatarBuilderPage.jsx` no longer read or display it for this type at all — `AvatarBuilderPage.jsx`'s unlock check is now just `ownedAccessoryIds.includes(item.id)`, nothing else. `theme` and `avatar_style` are UNCHANGED — those two keep the points-threshold path exactly as before, now exclusively managed in `UnlockablesManager.jsx` (Scott's own words: "a few things like the [Calma theme]... certain styles I'll still keep as unlocked... when it comes to items being dropped, all that is going to be based off of chests and not points"). `rarity` (string) — also only `avatar_accessory`; a tier id from `config/chests`' `tiers` array (not a fixed enum — `ChestRewardsManager.jsx`'s rarity dropdown is populated live from that config, so adding a tier there immediately makes it choosable here too) — which chest tier's loot pool this accessory can be pulled from (`src/utils/chests.js`, `MisCofresPage.jsx`). An accessory with no `rarity` set is simply never in any chest's pool, and since there's no points-threshold fallback anymore either, it's effectively unreachable — always set `rarity` on a new accessory, UNLESS it's a collection's reward item (see `rewardForCollection` below), where having no `rarity` is deliberate. `rarity` is no longer create-only — `ChestRewardsManager.jsx` has a per-item dropdown (`handleUpdateRarity`) to re-tag an existing accessory into a different tier later. `weight` (number, default 1, also `perk`) — drop odds WITHIN a tier are weighted, not uniform: chance = this item's weight ÷ the sum of weights of every droppable item in that same rarity pool (`chests.js`'s `pickRandomItem`). A seasonal item getting a temporary boost during its window (e.g. doubling the Santa hat's odds every December) is just an admin raising this number, no code change — every item authored before this field existed has no `weight` and keeps exactly the uniform odds it always had. `collection` (string, optional) — tags this piece as part of a themed set (e.g. `"paraguay"`); `ChestRewardsManager.jsx`'s draft form offers existing collection names as a `<datalist>` suggestion so a 2nd/3rd piece doesn't risk a typo'd re-spelling, and groups each collection's own pieces together with its reward in its own view (rather than one long flat list). Completing every `avatar_accessory` sharing a `collection` value grants the matching reward item — checked in `MisCofresPage.jsx` right after a new (non-dupe) grant, via `chests.js`'s `checkCollectionCompletion`. No fixed piece-count is enforced in code; Scott's own authoring convention is 3 common + 1 rare + 1 mega per collection, no legendary, but that's a content choice, not a validated schema rule. `rewardForCollection` (string, `avatar_accessory` only, optional) — marks THIS doc as a collection's completion reward instead of one of its droppable pieces: set to the collection's slug (matching what the set's pieces carry in their own `collection` field), and never combined with `collection`/`rarity`/`weight`/season fields on the same doc (a reward is never itself chest-droppable — `pickRandomItem`'s pool filter naturally excludes anything with no `rarity`). `checkCollectionCompletion` returns a doc shaped this way with `__rewardKind: 'accessory'`, and `MisCofresPage.jsx` grants it straight into `ownedAccessoryIds`/`accessoryCounts` — a normal wearable, not a background. This is the reward shape Navidad/Reyes Magos/Spain all use (Scott's explicit call: "for the time being, it's just going to be they get it as if it's any other item" — a real wearable/background/pet choice is still open for later). `ChestRewardsManager.jsx`'s "+ Nuevo Ítem" form has a dedicated "Es la recompensa de esta colección" checkbox that writes this shape; there's no other way to author one. `active` (bool or absent, **tri-state**) / `seasonStart` + `seasonEnd` (string, `"MM-DD"`, both-or-neither) — seasonal gating, computed by the single shared helper `src/utils/unlockableSeason.js`'s `isAccessoryActive(item)`, read now only by `MisCofresPage.jsx`'s chest-pool filter (since `AvatarBuilderPage.jsx` dropped its points-unlock check entirely, it no longer calls this at all — a seasonal item simply can't be newly WON outside its window, chests being the only acquisition path now). `active: true`/`false` always wins outright, pinning the item on or off regardless of any date window. `active` absent is "Automático": with both `seasonStart`/`seasonEnd` set, in-season is computed live from today's date (`isInSeasonWindow`, which — unlike `ThemeContext.jsx`'s `resolveActiveTheme` — handles a window that wraps across New Year's, e.g. `"11-15"`→`"01-06"`, since that's the common case here); with neither set, "Automático" just means always-on (the old plain behavior, still what a non-seasonal item gets by default). Either way, an item a student already owns via `ownedAccessoryIds` stays wearable regardless of current active/season state — this only ever gates *new* acquisition. `ChestRewardsManager.jsx` exposes this as: plain MM-DD text inputs for the window (`handleUpdateSeason` — clearing either field back to blank deletes it from the doc) plus, ONLY once both dates are filled in, a select (`handleUpdateActiveMode`: Automático/Activo/Inactivo, replacing the plain checkbox an item with no window still gets) with a live "ahora: activo/inactivo" readout next to it so a teacher isn't doing the date math themselves. Picking "Activo"/"Inactivo" there is meant as a **one-year override** — e.g. end Halloween a few days early, or let Christmas run a little past its window — not a permanent departure from the schedule; switching back to "Automático" deletes the `active` field (via `deleteField()`) so the recurring window takes over again next year with nothing left to remember to re-flip.
 **Examples:**
 ```json
 { "label": "Tema Calma", "type": "theme", "targetId": "calma", "unlockPoints": 10000 }

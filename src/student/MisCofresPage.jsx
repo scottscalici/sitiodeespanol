@@ -131,7 +131,16 @@ export default function MisCofresPage() {
           [`accessoryCounts.${picked.id}`]: increment(1),
         });
         const collectionReward = await checkCollectionCompletion(picked, nextOwnedIds);
-        if (collectionReward) {
+        if (collectionReward?.__rewardKind === 'accessory') {
+          // Granted exactly like any other accessory pull — wearable as a
+          // normal corner-badge item, not locked to the background slot.
+          // See chests.js's checkCollectionCompletion for why this reward
+          // shape exists alongside the older background-only one.
+          await updateDoc(userRef, {
+            ownedAccessoryIds: arrayUnion(collectionReward.id),
+            [`accessoryCounts.${collectionReward.id}`]: increment(1),
+          });
+        } else if (collectionReward) {
           await updateDoc(userRef, { ownedCollectionRewards: arrayUnion(collectionReward.id) });
         }
       }

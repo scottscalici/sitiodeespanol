@@ -1,0 +1,777 @@
+import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { collection, doc, addDoc, updateDoc, deleteDoc, deleteField, setDoc } from 'firebase/firestore';
+import { db } from '../../firebase';
+import { getCachedCollection, invalidateCollectionCache, invalidateDocCache } from '../../utils/firestoreCache';
+import ImageUploadField from '../shared/ImageUploadField';
+import { getChestConfig, DEFAULT_CHEST_CONFIG } from '../../utils/chests';
+import { isAccessoryActive } from '../../utils/unlockableSeason';
+import { normalizeMD } from '../../utils/monthDay';
+
+// Dedicated home for everything chest-droppable — avatar_accessory, perk,
+// the chest tier/odds config, and cultural/holiday collections (pieces +
+// completion reward). Split out of UnlockablesManager.jsx on purpose: that
+// page still owns `theme`/`avatar_style` (points-gated unlocks, nothing to
+// do with chests), but mixing those in with the actual chest economy made
+// it hard to get a clear picture of "what drops at what rarity, and what
+// does completing a set actually pay out." This page is that picture.
+
+const PERK_KIND_OPTIONS = [
+  { value: 'near_miss_pass', label: 'Pase de Casi-Aprobado' },
+  { value: 'skip_segment', label: 'Saltar un Segmento' },
+  { value: 'double_points', label: 'Bono de Puntos x2' },
+  { value: 'streak_freeze', label: 'Congelar Racha' },
+  { value: 'song_ticket', label: 'Boleto de Canción' },
+];
+
+const BLANK_DRAFT = {
+  label: '',
+  type: 'avatar_accessory', // 'avatar_accessory' | 'perk'
+  targetId: '',
+  imageUrl: '',
+  rarity: '',
+  seasonStart: '',
+  seasonEnd: '',
+  weight: 1,
+  collection: '',
+  isCollectionReward: false,
+  tolerancePercent: 10,
+  durationMinutes: 15,
+  multiplier: 2,
+};
+
+const inputClass =
+  'bg-slate-900 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500';
+
+export default function ChestRewardsManager() {
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [draft, setDraft] = useState(BLANK_DRAFT);
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState('');
+
+  const [chestConfig, setChestConfig] = useState(DEFAULT_CHEST_CONFIG);
+  const [chestSaving, setChestSaving] = useState(false);
+  const [chestStatus, setChestStatus] = useState('');
+
+  const load = async () => {
+    try {
+      const data = await getCachedCollection('unlockables');
+      setItems(data.filter((i) => ['avatar_accessory', 'perk', 'collection_reward'].includes(i.type)));
+    } catch (error) {
+      console.error('Error loading chest items:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    load();
+    getChestConfig()
+      .then(setChestConfig)
+      .catch((err) => console.error('Error loading chest config:', err));
+  }, []);
+
+  // --- Chest tier config (moved verbatim from UnlockablesManager.jsx) ---
+
+  const updateTierField = (idx, field, value) => {
+    setChestConfig((prev) => ({
+      ...prev,
+      tiers: prev.tiers.map((t, i) => (i === idx ? { ...t, [field]: value } : t)),
+    }));
+  };
+
+  const moveTier = (idx, direction) => {
+    setChestConfig((prev) => {
+      const tiers = [...prev.tiers];
+      const newIdx = idx + direction;
+      if (newIdx < 0 || newIdx >= tiers.length) return prev;
+      [tiers[idx], tiers[newIdx]] = [tiers[newIdx], tiers[idx]];
+      return { ...prev, tiers };
+    });
+  };
+
+  const addTier = () => {
+    setChestConfig((prev) => {
+      const tiers = [...prev.tiers];
+      tiers.splice(tiers.length - 1, 0, {
+        id: `tier_${Date.now()}`,
+        label: 'Nuevo Nivel',
+        ratePerStreakDay: 0,
+        cap: 0,
+        points: 50,
+      });
+      return { ...prev, tiers };
+    });
+  };
+
+  const removeTier = (idx) => {
+    setChestConfig((prev) => (prev.tiers.length <= 1 ? prev : { ...prev, tiers: prev.tiers.filter((_, i) => i !== idx) }));
+  };
+
+  const handleSaveChestConfig = async () => {
+    setChestSaving(true);
+    setChestStatus('');
+    try {
+      const cleaned = {
+        tiers: chestConfig.tiers.map((t, i) => ({
+          id: t.id,
+          label: t.label,
+          points: Number(t.points) || 0,
+          ...(i < chestConfig.tiers.length - 1
+            ? { ratePerStreakDay: Number(t.ratePerStreakDay) || 0, cap: Number(t.cap) || 0 }
+            : {}),
+        })),
+      };
+      await setDoc(doc(db, 'config', 'chests'), cleaned);
+      invalidateDocCache('config', 'chests');
+      setChestConfig(cleaned);
+      setChestStatus('✅ Guardado');
+    } catch (error) {
+      console.error('Error saving chest config:', error);
+      setChestStatus('❌ Error al guardar.');
+    } finally {
+      setChestSaving(false);
+    }
+  };
+
+  // --- Per-item editing ---
+
+  const handleUpdateRarity = async (item, newRarity) => {
+    if (!newRarity || newRarity === item.rarity) return;
+    try {
+      await updateDoc(doc(db, 'unlockables', item.id), { rarity: newRarity });
+      invalidateCollectionCache('unlockables');
+      setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, rarity: newRarity } : i)));
+    } catch (error) {
+      console.error('Error updating rarity:', error);
+    }
+  };
+
+  // Re-tag an existing piece into a different (or no) collection. Clearing
+  // it back to blank just makes it a standalone droppable item again.
+  const handleUpdateCollection = async (item, newCollection) => {
+    const trimmed = newCollection.trim();
+    if (trimmed === (item.collection || '')) return;
+    try {
+      await updateDoc(doc(db, 'unlockables', item.id), { collection: trimmed || deleteField() });
+      invalidateCollectionCache('unlockables');
+      setItems((prev) =>
+        prev.map((i) => {
+          if (i.id !== item.id) return i;
+          if (!trimmed) {
+            const copy = { ...i };
+            delete copy.collection;
+            return copy;
+          }
+          return { ...i, collection: trimmed };
+        })
+      );
+    } catch (error) {
+      console.error('Error updating collection tag:', error);
+    }
+  };
+
+  const handleUpdateActive = async (item, newActive) => {
+    try {
+      await updateDoc(doc(db, 'unlockables', item.id), { active: newActive });
+      invalidateCollectionCache('unlockables');
+      setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, active: newActive } : i)));
+    } catch (error) {
+      console.error('Error updating active state:', error);
+    }
+  };
+
+  const handleUpdateActiveMode = async (item, mode) => {
+    try {
+      if (mode === 'auto') {
+        await updateDoc(doc(db, 'unlockables', item.id), { active: deleteField() });
+        invalidateCollectionCache('unlockables');
+        setItems((prev) =>
+          prev.map((i) => {
+            if (i.id !== item.id) return i;
+            const copy = { ...i };
+            delete copy.active;
+            return copy;
+          })
+        );
+      } else {
+        const newActive = mode === 'true';
+        await updateDoc(doc(db, 'unlockables', item.id), { active: newActive });
+        invalidateCollectionCache('unlockables');
+        setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, active: newActive } : i)));
+      }
+    } catch (error) {
+      console.error('Error updating active mode:', error);
+    }
+  };
+
+  const handleUpdateSeason = async (item, field, value) => {
+    const trimmed = normalizeMD(value.trim());
+    if (trimmed === (item[field] || '')) return;
+    try {
+      await updateDoc(doc(db, 'unlockables', item.id), { [field]: trimmed || deleteField() });
+      invalidateCollectionCache('unlockables');
+      setItems((prev) =>
+        prev.map((i) => {
+          if (i.id !== item.id) return i;
+          if (!trimmed) {
+            const copy = { ...i };
+            delete copy[field];
+            return copy;
+          }
+          return { ...i, [field]: trimmed };
+        })
+      );
+    } catch (error) {
+      console.error('Error updating season window:', error);
+    }
+  };
+
+  const handleDelete = async (item) => {
+    if (!window.confirm(`¿Eliminar "${item.label}"? Esto lo vuelve a bloquear para todos.`)) return;
+    try {
+      await deleteDoc(doc(db, 'unlockables', item.id));
+      invalidateCollectionCache('unlockables');
+      setItems((prev) => prev.filter((i) => i.id !== item.id));
+    } catch (error) {
+      console.error('Error deleting item:', error);
+    }
+  };
+
+  const existingCollections = [...new Set(items.filter((i) => i.collection).map((i) => i.collection))];
+
+  const handleAdd = async () => {
+    if (!draft.label.trim() || !draft.targetId.trim()) {
+      setStatus('❌ Completa etiqueta e id.');
+      return;
+    }
+    if (draft.type === 'avatar_accessory' && !draft.imageUrl.trim()) {
+      setStatus('❌ Un accesorio necesita una imagen.');
+      return;
+    }
+    setSaving(true);
+    setStatus('');
+    try {
+      const seasonStart = normalizeMD(draft.seasonStart.trim());
+      const seasonEnd = normalizeMD(draft.seasonEnd.trim());
+      const hasSeason = !!(seasonStart && seasonEnd);
+      // A collection-reward item is never itself chest-droppable — no
+      // rarity/weight/season, and it's tagged `rewardForCollection` instead
+      // of `collection` so it's never counted as one of the pieces a
+      // student needs to complete that same set. See chests.js's
+      // checkCollectionCompletion for how this is read at grant time.
+      await addDoc(collection(db, 'unlockables'), {
+        label: draft.label.trim(),
+        type: draft.type,
+        targetId: draft.targetId.trim(),
+        imageUrl: draft.imageUrl.trim(),
+        ...(draft.type === 'avatar_accessory' && draft.isCollectionReward
+          ? { rewardForCollection: draft.collection.trim() }
+          : {
+              rarity: draft.rarity || chestConfig.tiers[chestConfig.tiers.length - 1]?.id,
+              weight: Number(draft.weight) || 1,
+              ...(draft.type === 'avatar_accessory' && draft.collection.trim() ? { collection: draft.collection.trim() } : {}),
+              ...(draft.type === 'avatar_accessory' ? (hasSeason ? { seasonStart, seasonEnd } : { active: true }) : {}),
+              ...(draft.type === 'perk' && draft.targetId === 'near_miss_pass'
+                ? { tolerancePercent: Number(draft.tolerancePercent) || 10 }
+                : {}),
+              ...(draft.type === 'perk' && draft.targetId === 'double_points'
+                ? { durationMinutes: Number(draft.durationMinutes) || 15, multiplier: Number(draft.multiplier) || 2 }
+                : {}),
+            }),
+      });
+      invalidateCollectionCache('unlockables');
+      setDraft(BLANK_DRAFT);
+      setStatus('✅ Agregado.');
+      await load();
+    } catch (error) {
+      console.error('Error adding item:', error);
+      setStatus('❌ Error al guardar.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400 font-bold uppercase tracking-widest">
+        Cargando...
+      </div>
+    );
+  }
+
+  // Group everything into: collections (pieces + their reward, found via
+  // either the new rewardForCollection field or the older collection_reward
+  // type), and standalone items (no collection either way).
+  const collectionsMap = {};
+  items.forEach((item) => {
+    if ((item.type === 'avatar_accessory' || item.type === 'perk') && item.collection) {
+      collectionsMap[item.collection] = collectionsMap[item.collection] || { pieces: [], reward: null };
+      collectionsMap[item.collection].pieces.push(item);
+    }
+  });
+  items.forEach((item) => {
+    if (item.type === 'avatar_accessory' && item.rewardForCollection) {
+      const key = item.rewardForCollection;
+      collectionsMap[key] = collectionsMap[key] || { pieces: [], reward: null };
+      collectionsMap[key].reward = { ...item, __kind: 'accessory' };
+    }
+    if (item.type === 'collection_reward') {
+      collectionsMap[item.targetId] = collectionsMap[item.targetId] || { pieces: [], reward: null };
+      collectionsMap[item.targetId].reward = { ...item, __kind: 'background' };
+    }
+  });
+  const collectionSlugs = Object.keys(collectionsMap).sort();
+  const standaloneItems = items.filter(
+    (i) => (i.type === 'avatar_accessory' || i.type === 'perk') && !i.collection && !i.rewardForCollection
+  );
+
+  const renderRarityDropdown = (item) => (
+    <select
+      value={item.rarity || chestConfig.tiers[chestConfig.tiers.length - 1]?.id || ''}
+      onChange={(e) => handleUpdateRarity(item, e.target.value)}
+      className="bg-slate-800 border border-slate-700 text-white rounded-md px-2 py-1.5 text-xs focus:outline-none focus:border-indigo-500"
+    >
+      {chestConfig.tiers.map((tier) => (
+        <option key={tier.id} value={tier.id}>
+          {tier.label}
+        </option>
+      ))}
+    </select>
+  );
+
+  const renderItemRow = (item) => (
+    <div key={item.id} className="flex flex-wrap items-center gap-3 bg-slate-900 border border-slate-700 rounded-lg p-3">
+      {item.imageUrl && (
+        <img src={item.imageUrl} alt="" className="w-10 h-10 object-contain rounded-md bg-slate-950 shrink-0" />
+      )}
+      <div className="flex-1 min-w-[140px]">
+        <p className="text-white font-bold text-sm">{item.label}</p>
+        <p className="text-slate-500 text-[10px] font-mono uppercase">{item.type} · {item.targetId}</p>
+      </div>
+      {renderRarityDropdown(item)}
+      <input
+        type="text"
+        list="existing-collections"
+        defaultValue={item.collection || ''}
+        onBlur={(e) => handleUpdateCollection(item, e.target.value)}
+        placeholder="Colección"
+        title="Colección (deja en blanco para un ítem suelto)"
+        className="w-28 bg-slate-800 border border-slate-700 text-white rounded-md px-2 py-1.5 text-xs font-mono focus:outline-none focus:border-indigo-500"
+      />
+      {item.type === 'perk' && (
+        <span className="text-slate-500 text-[10px] font-mono">
+          peso {item.weight ?? 1}
+          {item.targetId === 'near_miss_pass' && ` · tolerancia ${item.tolerancePercent ?? 10}`}
+          {item.targetId === 'double_points' && ` · x${item.multiplier ?? 2} / ${item.durationMinutes ?? 15}min`}
+        </span>
+      )}
+      {item.type === 'avatar_accessory' && (
+        <>
+          <div className="flex items-center gap-1 text-[10px] text-slate-400">
+            <input
+              type="text"
+              defaultValue={item.seasonStart || ''}
+              onBlur={(e) => handleUpdateSeason(item, 'seasonStart', e.target.value)}
+              placeholder="Inicio MM-DD"
+              className="w-20 bg-slate-800 border border-slate-700 text-white rounded-md px-1.5 py-1 font-mono focus:outline-none focus:border-indigo-500"
+            />
+            <span>–</span>
+            <input
+              type="text"
+              defaultValue={item.seasonEnd || ''}
+              onBlur={(e) => handleUpdateSeason(item, 'seasonEnd', e.target.value)}
+              placeholder="Fin MM-DD"
+              className="w-20 bg-slate-800 border border-slate-700 text-white rounded-md px-1.5 py-1 font-mono focus:outline-none focus:border-indigo-500"
+            />
+          </div>
+          {item.seasonStart && item.seasonEnd ? (
+            <select
+              value={item.active === true ? 'true' : item.active === false ? 'false' : 'auto'}
+              onChange={(e) => handleUpdateActiveMode(item, e.target.value)}
+              className="bg-slate-800 border border-slate-700 text-white rounded-md px-2 py-1.5 text-xs focus:outline-none focus:border-indigo-500"
+            >
+              <option value="auto">Automático ({isAccessoryActive(item) ? 'activo' : 'inactivo'})</option>
+              <option value="true">Activo</option>
+              <option value="false">Inactivo</option>
+            </select>
+          ) : (
+            <label className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-slate-400 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={item.active !== false}
+                onChange={(e) => handleUpdateActive(item, e.target.checked)}
+                className="accent-indigo-500"
+              />
+              Activo
+            </label>
+          )}
+        </>
+      )}
+      <button onClick={() => handleDelete(item)} className="text-rose-400 hover:text-rose-300 text-xs font-bold px-2">
+        Eliminar
+      </button>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-slate-950 flex items-start justify-center p-4 sm:p-8">
+      <div className="max-w-4xl w-full space-y-6">
+        <div className="bg-slate-800 p-6 rounded-2xl border border-slate-700 shadow-xl space-y-5">
+          <div className="flex justify-between items-center">
+            <h2 className="text-xl font-black text-white uppercase tracking-widest flex items-center gap-2">
+              <span>🎁</span> Recompensas de Cofres
+            </h2>
+            <div className="flex items-center gap-3">
+              <Link
+                to="/admin-secret-portal-unlockables"
+                className="text-slate-400 hover:text-white text-xs font-bold border border-slate-700 px-3 py-1.5 rounded-lg"
+              >
+                Temas/Estilos →
+              </Link>
+              <Link
+                to="/admin-daily-plan-hub"
+                className="text-slate-400 hover:text-white text-xs font-bold border border-slate-700 px-3 py-1.5 rounded-lg"
+              >
+                ← Hub
+              </Link>
+            </div>
+          </div>
+          <p className="text-slate-400 text-xs">
+            Todo lo que puede caer de un cofre — accesorios de avatar, poderes, y las colecciones culturales/de
+            temporada — vive aquí, separado de Temas/Estilos (esos se desbloquean con puntos, no con cofres).
+            Cada ítem con una "Colección" se agrupa con sus compañeros de set más abajo; su recompensa de
+            completar el set se muestra junto a ellos.
+          </p>
+        </div>
+
+        {collectionSlugs.length > 0 && (
+          <div className="bg-slate-800 p-6 rounded-2xl border border-slate-700 shadow-xl space-y-4">
+            <h3 className="text-lg font-black text-white uppercase tracking-widest">Colecciones</h3>
+            {collectionSlugs.map((slug) => {
+              const { pieces, reward } = collectionsMap[slug];
+              return (
+                <div key={slug} className="bg-slate-900/60 border border-slate-700 rounded-xl p-4 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <p className="text-indigo-300 font-black uppercase tracking-widest text-sm">{slug}</p>
+                    <span className="text-slate-500 text-[10px] font-mono">{pieces.length} pieza(s)</span>
+                  </div>
+                  <div className="space-y-2">{pieces.map(renderItemRow)}</div>
+                  <div className="pt-2 border-t border-slate-700">
+                    {reward ? (
+                      <div className="flex flex-wrap items-center gap-3 bg-emerald-950/40 border border-emerald-800 rounded-lg p-3">
+                        {reward.imageUrl && (
+                          <img src={reward.imageUrl} alt="" className="w-10 h-10 object-contain rounded-md bg-slate-950 shrink-0" />
+                        )}
+                        <div className="flex-1 min-w-[140px]">
+                          <p className="text-emerald-300 font-bold text-sm">🏆 {reward.label}</p>
+                          <p className="text-emerald-600 text-[10px] font-mono uppercase">
+                            recompensa al completar · {reward.__kind === 'background' ? 'fondo de avatar' : 'accesorio normal'}
+                          </p>
+                        </div>
+                        <button onClick={() => handleDelete(reward)} className="text-rose-400 hover:text-rose-300 text-xs font-bold px-2">
+                          Eliminar
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="text-amber-400 text-xs font-bold">
+                        ⚠️ Sin recompensa de completar — agrega un accesorio abajo marcado "Es la recompensa de esta
+                        colección".
+                      </p>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="bg-slate-800 p-6 rounded-2xl border border-slate-700 shadow-xl space-y-3">
+          <h3 className="text-lg font-black text-white uppercase tracking-widest">Ítems Sueltos</h3>
+          {standaloneItems.length === 0 ? (
+            <p className="text-slate-500 text-sm italic">No hay ítems sueltos.</p>
+          ) : (
+            <div className="space-y-2">{standaloneItems.map(renderItemRow)}</div>
+          )}
+        </div>
+
+        <div className="bg-slate-800 p-6 rounded-2xl border border-slate-700 shadow-xl space-y-3">
+          <p className="text-xs font-black text-indigo-400 uppercase tracking-widest">+ Nuevo Ítem</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input
+              type="text"
+              value={draft.label}
+              onChange={(e) => setDraft((d) => ({ ...d, label: e.target.value }))}
+              placeholder="Etiqueta (ej. Corona de Reyes)"
+              className={inputClass}
+            />
+            <select
+              value={draft.type}
+              onChange={(e) => {
+                const type = e.target.value;
+                setDraft((d) => ({ ...d, type, targetId: type === 'perk' ? PERK_KIND_OPTIONS[0]?.value || '' : '' }));
+              }}
+              className={inputClass}
+            >
+              <option value="avatar_accessory">Accesorio de Avatar</option>
+              <option value="perk">Poder / Power-Up</option>
+            </select>
+            {draft.type === 'perk' ? (
+              <select
+                value={draft.targetId}
+                onChange={(e) => setDraft((d) => ({ ...d, targetId: e.target.value }))}
+                className={inputClass}
+              >
+                {PERK_KIND_OPTIONS.map((kind) => (
+                  <option key={kind.value} value={kind.value}>
+                    {kind.label}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                type="text"
+                value={draft.targetId}
+                onChange={(e) => setDraft((d) => ({ ...d, targetId: e.target.value }))}
+                placeholder="ID (ej. corona_reyes)"
+                className={`${inputClass} font-mono`}
+              />
+            )}
+            {draft.type === 'avatar_accessory' && (
+              <div className="sm:col-span-2">
+                <ImageUploadField
+                  value={draft.imageUrl}
+                  onChange={(url) => setDraft((d) => ({ ...d, imageUrl: url }))}
+                  folder="avatar_accessories"
+                  placeholder="https://... (imagen del accesorio)"
+                  inputClassName={`flex-1 ${inputClass}`}
+                />
+              </div>
+            )}
+            {draft.type === 'avatar_accessory' && (
+              <label className="flex items-center gap-2 sm:col-span-2 text-xs font-bold uppercase text-amber-400 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={draft.isCollectionReward}
+                  onChange={(e) => setDraft((d) => ({ ...d, isCollectionReward: e.target.checked }))}
+                  className="accent-amber-500"
+                />
+                Es la recompensa de esta colección (no cae de cofres por su cuenta)
+              </label>
+            )}
+            <input
+              type="text"
+              list="existing-collections"
+              value={draft.collection}
+              onChange={(e) => setDraft((d) => ({ ...d, collection: e.target.value }))}
+              placeholder={draft.isCollectionReward ? 'Colección que recompensa (ej. navidad)' : 'Colección (opcional)'}
+              className={`${inputClass} font-mono`}
+            />
+            <datalist id="existing-collections">
+              {existingCollections.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+            {!draft.isCollectionReward && (
+              <>
+                <select
+                  value={draft.rarity || chestConfig.tiers[chestConfig.tiers.length - 1]?.id || ''}
+                  onChange={(e) => setDraft((d) => ({ ...d, rarity: e.target.value }))}
+                  className={inputClass}
+                >
+                  {chestConfig.tiers.map((tier) => (
+                    <option key={tier.id} value={tier.id}>
+                      Rareza: {tier.label}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="number"
+                  value={draft.weight}
+                  onChange={(e) => setDraft((d) => ({ ...d, weight: e.target.value }))}
+                  placeholder="Peso (odds dentro del nivel)"
+                  className={inputClass}
+                />
+                {draft.type === 'avatar_accessory' && (
+                  <>
+                    <input
+                      type="text"
+                      value={draft.seasonStart}
+                      onChange={(e) => setDraft((d) => ({ ...d, seasonStart: e.target.value }))}
+                      placeholder="Inicio temporada MM-DD (opcional)"
+                      className={`${inputClass} font-mono`}
+                    />
+                    <input
+                      type="text"
+                      value={draft.seasonEnd}
+                      onChange={(e) => setDraft((d) => ({ ...d, seasonEnd: e.target.value }))}
+                      placeholder="Fin temporada MM-DD (opcional)"
+                      className={`${inputClass} font-mono`}
+                    />
+                  </>
+                )}
+                {draft.type === 'perk' && draft.targetId === 'near_miss_pass' && (
+                  <input
+                    type="number"
+                    value={draft.tolerancePercent}
+                    onChange={(e) => setDraft((d) => ({ ...d, tolerancePercent: e.target.value }))}
+                    placeholder="Tolerancia (puntos bajo el umbral)"
+                    className={inputClass}
+                  />
+                )}
+                {draft.type === 'perk' && draft.targetId === 'double_points' && (
+                  <>
+                    <input
+                      type="number"
+                      value={draft.durationMinutes}
+                      onChange={(e) => setDraft((d) => ({ ...d, durationMinutes: e.target.value }))}
+                      placeholder="Duración (minutos)"
+                      className={inputClass}
+                    />
+                    <input
+                      type="number"
+                      value={draft.multiplier}
+                      onChange={(e) => setDraft((d) => ({ ...d, multiplier: e.target.value }))}
+                      placeholder="Multiplicador (ej. 2)"
+                      className={inputClass}
+                    />
+                  </>
+                )}
+              </>
+            )}
+          </div>
+
+          {status && <p className={`text-xs font-bold ${status.includes('❌') ? 'text-rose-400' : 'text-emerald-400'}`}>{status}</p>}
+
+          <button
+            onClick={handleAdd}
+            disabled={saving}
+            className="w-full bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-black uppercase tracking-widest py-3 rounded-lg transition-colors shadow-lg"
+          >
+            {saving ? 'Guardando...' : 'Agregar Ítem'}
+          </button>
+        </div>
+
+        <div className="bg-slate-800 p-6 rounded-2xl border border-slate-700 shadow-xl space-y-5">
+          <h2 className="text-xl font-black text-white uppercase tracking-widest flex items-center gap-2">
+            <span>📦</span> Configuración de Cofres
+          </h2>
+          <p className="text-slate-400 text-xs">
+            Cada 100 puntos que un estudiante gana en un día le dan un cofre. El nivel se sortea al momento de
+            ganarlo: cada nivel (menos el último, el nivel por defecto) tiene su propia probabilidad —{' '}
+            <span className="font-mono">mín(tope, racha × tasa)</span> — así que una racha más larga mejora las
+            probabilidades de niveles más raros. El orden de la lista importa: de más raro (arriba) a más común
+            (abajo) — el último nivel es el que cae cuando ningún otro nivel se sorteó.
+          </p>
+
+          <div className="space-y-2">
+            {chestConfig.tiers.map((tier, idx) => {
+              const isLast = idx === chestConfig.tiers.length - 1;
+              return (
+                <div key={tier.id} className="bg-slate-900 border border-slate-700 rounded-lg p-3 space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      defaultValue={tier.label}
+                      onBlur={(e) => updateTierField(idx, 'label', e.target.value)}
+                      className="flex-1 min-w-[100px] bg-slate-800 border border-slate-700 text-white rounded-md px-2 py-1.5 text-sm font-bold focus:outline-none focus:border-indigo-500"
+                    />
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => moveTier(idx, -1)}
+                        disabled={idx === 0}
+                        title="Subir (más raro)"
+                        className="w-7 h-7 bg-slate-700 hover:bg-slate-600 disabled:opacity-30 text-white rounded-md text-xs font-black"
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => moveTier(idx, 1)}
+                        disabled={isLast}
+                        title="Bajar (más común)"
+                        className="w-7 h-7 bg-slate-700 hover:bg-slate-600 disabled:opacity-30 text-white rounded-md text-xs font-black"
+                      >
+                        ↓
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => removeTier(idx)}
+                      disabled={chestConfig.tiers.length <= 1}
+                      className="text-rose-400 hover:text-rose-300 disabled:opacity-30 text-xs font-bold px-2"
+                    >
+                      Eliminar
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3">
+                    {isLast ? (
+                      <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">
+                        Nivel por defecto — sin probabilidad propia
+                      </span>
+                    ) : (
+                      <>
+                        <label className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-slate-400">
+                          Tasa/racha
+                          <input
+                            type="number"
+                            step="0.01"
+                            defaultValue={(tier.ratePerStreakDay || 0) * 100}
+                            onBlur={(e) => updateTierField(idx, 'ratePerStreakDay', Number(e.target.value) / 100)}
+                            className="w-20 bg-slate-800 border border-slate-700 text-white rounded-md px-2 py-1 text-sm text-right focus:outline-none focus:border-indigo-500"
+                          />
+                          <span>% / día</span>
+                        </label>
+                        <label className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-slate-400">
+                          Tope
+                          <input
+                            type="number"
+                            step="1"
+                            defaultValue={(tier.cap || 0) * 100}
+                            onBlur={(e) => updateTierField(idx, 'cap', Number(e.target.value) / 100)}
+                            className="w-16 bg-slate-800 border border-slate-700 text-white rounded-md px-2 py-1 text-sm text-right focus:outline-none focus:border-indigo-500"
+                          />
+                          <span>%</span>
+                        </label>
+                      </>
+                    )}
+                    <label className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-slate-400 ml-auto">
+                      Puntos al abrir
+                      <input
+                        type="number"
+                        defaultValue={tier.points}
+                        onBlur={(e) => updateTierField(idx, 'points', Number(e.target.value))}
+                        className="w-20 bg-slate-800 border border-slate-700 text-white rounded-md px-2 py-1 text-sm text-right font-bold focus:outline-none focus:border-indigo-500"
+                      />
+                    </label>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <button type="button" onClick={addTier} className="text-indigo-400 hover:text-indigo-300 text-xs font-bold">
+            + Agregar Nivel
+          </button>
+
+          <div className="border-t border-slate-700 pt-4 flex flex-wrap items-center gap-4">
+            {chestStatus && (
+              <p className={`text-xs font-bold ${chestStatus.includes('❌') ? 'text-rose-400' : 'text-emerald-400'}`}>
+                {chestStatus}
+              </p>
+            )}
+            <button
+              onClick={handleSaveChestConfig}
+              disabled={chestSaving}
+              className="ml-auto bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-black uppercase tracking-widest py-2.5 px-6 rounded-lg transition-colors shadow-lg"
+            >
+              {chestSaving ? 'Guardando...' : 'Guardar Configuración'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

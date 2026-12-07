@@ -125,12 +125,6 @@ export function pickRandomItem(array) {
   return array[array.length - 1]; // floating-point fallback, should be unreachable
 }
 
-// Given a just-granted avatar_accessory with a `collection` tag, checks
-// whether the student now owns every piece tagged with that same
-// `collection` value and, if so, returns the matching `collection_reward`
-// item (never written here — the caller decides what to do with it). Pure
-// lookup, no Firestore writes, so it's safe to call speculatively on every
-// cosmetic grant regardless of whether that item is part of a collection.
 // Same "plain top-level function, not inline in a component" reasoning as
 // pickRandomItem's own comment above — the impure-function purity rule flags
 // Date.now()/Math.random() lexically inside a component body even when only
@@ -139,6 +133,24 @@ export function makeTokenId() {
   return `tok_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
+// Given a just-granted avatar_accessory with a `collection` tag, checks
+// whether the student now owns every piece tagged with that same
+// `collection` value and, if so, returns the matching reward item (never
+// written here — the caller decides what to do with it). Pure lookup, no
+// Firestore writes, so it's safe to call speculatively on every cosmetic
+// grant regardless of whether that item is part of a collection.
+//
+// Two reward shapes coexist: the original `collection_reward` type
+// (background-only, granted into `ownedCollectionRewards` — Puerto Rico's
+// flag) and a plain `avatar_accessory` tagged `rewardForCollection` instead
+// of `collection` (granted exactly like any other accessory pull, into
+// `ownedAccessoryIds` — used by Navidad/Reyes Magos/Spain, since the plan
+// for now is a reward a student just sees in their normal accessories, not
+// locked to the background slot; a real wearable/background/pet choice is
+// still an open design question). `__rewardKind` on the returned object
+// tells the caller which grant path to use. A reward item's own doc never
+// carries the `collection` tag its set's pieces share, so it's never
+// mistaken for one of the pieces required to complete the set.
 export async function checkCollectionCompletion(picked, ownedAccessoryIdsAfterGrant) {
   if (!picked?.collection) return null;
   const allUnlockables = await getCachedCollection('unlockables');
@@ -147,5 +159,12 @@ export async function checkCollectionCompletion(picked, ownedAccessoryIdsAfterGr
   );
   const allOwned = pieces.length > 0 && pieces.every((p) => ownedAccessoryIdsAfterGrant.includes(p.id));
   if (!allOwned) return null;
-  return allUnlockables.find((u) => u.type === 'collection_reward' && u.targetId === picked.collection) || null;
+  const accessoryReward = allUnlockables.find(
+    (u) => u.type === 'avatar_accessory' && u.rewardForCollection === picked.collection
+  );
+  if (accessoryReward) return { ...accessoryReward, __rewardKind: 'accessory' };
+  const backgroundReward = allUnlockables.find(
+    (u) => u.type === 'collection_reward' && u.targetId === picked.collection
+  );
+  return backgroundReward ? { ...backgroundReward, __rewardKind: 'background' } : null;
 }
