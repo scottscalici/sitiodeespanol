@@ -343,7 +343,11 @@ const Header = ({
           className="flex items-center gap-1.5 bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 rounded-xl px-3 py-2 transition-colors"
           title="Mercado de Intercambios"
         >
-          <span className="text-xl leading-none">🔄</span>
+          <img
+            src="https://firebasestorage.googleapis.com/v0/b/senorplus-1926c.firebasestorage.app/o/site_assets%2Fmercado_icon.jpg?alt=media&token=09f24917-3cd0-4ecc-ba25-cf6fb36c3866"
+            alt="Mercado de Intercambios"
+            className="w-6 h-6 rounded-sm object-cover"
+          />
         </Link>
 
         {/* PERK TOKENS — only shown with at least one unredeemed token, same
