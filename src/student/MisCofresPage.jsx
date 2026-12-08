@@ -103,6 +103,18 @@ export default function MisCofresPage() {
         return;
       }
 
+      if (picked.type === 'perk' && picked.targetId === 'pass_card') {
+        // Pass Card is the one perk kind that isn't a perkTokens entry — it's
+        // a flat count (users.passCards, see src/utils/passCard.js), so a
+        // chest pull increments it directly by the catalog item's own
+        // passCardQty rather than pushing a token with nothing to track.
+        const qty = Number(picked.passCardQty) || 1;
+        await awardPoints(currentUser.uid, basePoints, { countsTowardChest: false });
+        await updateDoc(userRef, { passCards: increment(qty) });
+        setResult({ rarity: chest.rarity, item: picked, kind: 'pass_card', passCardQty: qty, points: basePoints });
+        return;
+      }
+
       if (picked.type === 'perk') {
         // Perks stack — there's no "dupe" concept for a consumable token, a
         // second one is just another token to use later. Always a fresh
@@ -237,7 +249,15 @@ export default function MisCofresPage() {
             <p className="text-xs font-black uppercase tracking-widest text-slate-400">
               Cofre {tierLabel(result.rarity)}
             </p>
-            {result.kind === 'perk' ? (
+            {result.kind === 'pass_card' ? (
+              <>
+                <span className="text-5xl block">🎫</span>
+                <p className="text-xl font-black">+{result.passCardQty} Pases</p>
+                <p className="text-sm text-slate-400">
+                  Úsalos con el botón "Usar Pase" en una Ruta de Aprendizaje o en la práctica de una Recuperación.
+                </p>
+              </>
+            ) : result.kind === 'perk' ? (
               <>
                 <span className="text-5xl block">🎟️</span>
                 <p className="text-xl font-black">¡Nuevo poder! {result.item.label}</p>

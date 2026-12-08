@@ -671,16 +671,42 @@ stable across unrelated re-renders.
     (doesn't exist yet in any form — not the same as `SongTicketQueue.jsx`).
   - **Tiered Grade Bumps** (5% Rare / 10% Mega / 15% Epic / 25% Legendary,
     confirmed by Scott) — the one piece that touches real grades, not just
-    cosmetics/consumables. Still needs a real design pass before any code:
-    which grade/assignment it applies to, whether it's one-time-use like
-    `skip_segment` or a session window like `double_points`, and how (if at
-    all) it interacts with Schoology export. Treat this as higher-stakes than
-    everything else on this list — don't build it off a guess.
+    cosmetics/consumables. **Scope confirmed, Dec 2026: Learning Path
+    segment `masteryThreshold` ONLY — never Recuperaciones' gate
+    `passThreshold`.** The worked example Scott gave: segment needs 80% to
+    pass, student gets 77%, a 5% bump makes it 82%, now it passes. Still
+    needs a real design pass before any code: `masteryThreshold`'s pass/fail
+    check actually lives in `StudentLearningPath.jsx`'s `onComplete` handler
+    (around the "¡Buen esfuerzo!... Necesitas al menos X%" message), NOT
+    inside `WorkoutEngine.jsx` itself — so unlike Pass Card, this button
+    belongs on that end-of-segment screen, a different integration point.
+    Still open: one-time-use like `skip_segment` vs. a session window like
+    `double_points`, and how (if at all) it interacts with Schoology export.
+    Treat this as higher-stakes than everything else on this list — don't
+    build it off a guess.
   - **Pass Card — built, Dec 2026.** Note the naming collision this replaced:
     an EARLIER draft of this plan used "Pass Cards" to mean new drop
     sources/quantities for the existing `skip_segment` perk (whole-segment
-    auto-complete) — Scott's actual ask turned out to be a DIFFERENT,
-    brand-new mechanic entirely, and `skip_segment` is unaffected/unchanged.
+    auto-complete) — Scott confirmed the 1 Rare / 3 Mega / 10 Epic / 25
+    Legendary scheme is for the NEW mechanic below, and `skip_segment` is
+    "a whole different thing" he wants earnable from Epic or Legendary only.
+    **Also discovered while wiring this: despite all five perk mechanics
+    being fully coded (`perkRedemption.js`, `perkMultiplier.js`,
+    `perkStreakFreeze.js`, the perk branch in `MisCofresPage.jsx`'s
+    `handleOpen`), the live `unlockables` collection had ZERO `type: 'perk'`
+    docs before this round** — every `perk` example in this file up to now
+    was illustrative JSON, never actually written to Firestore, so
+    `near_miss_pass`/`double_points`/`streak_freeze`/`song_ticket` have
+    never actually been chest-droppable in production (nothing to drop from
+    an empty pool). `skip_segment` is in the same boat — the "currently
+    Legendary-only" phrasing in earlier drafts of this file described
+    aspirational intent, not a real catalog doc. Fixed only for what this
+    round covers: 4 real `pass_card` docs (rare/mega/epic/legendary ×
+    1/3/10/25) and 2 real `skip_segment` docs (epic, legendary) were created
+    directly in Firestore. `near_miss_pass`/`double_points`/`streak_freeze`/
+    `song_ticket` are STILL catalog-empty — flag this to Scott before
+    assuming any of them are live; backfilling their catalog docs is a
+    separate, not-yet-asked-for step.
     The real Pass Card: `users.passCards` (plain number, not a `perkTokens`
     entry — there's nothing per-use worth remembering, so no tolerance/
     duration/params to carry) is spent via `src/utils/passCard.js`'s
@@ -701,11 +727,16 @@ stable across unrelated re-renders.
     `ReassessmentEngine.jsx` (the real graded reassessment exam) has its own
     entirely separate question UI and never touches `WorkoutEngine` at all —
     so Pass Cards reach every practice/gate context and structurally cannot
-    reach a live reassessment attempt. **No drop sources yet** — the only
-    grant path right now is +10 on any collection completion (see
-    `checkCollectionCompletion` note above); per-tier chest quantities are
-    the "little more granular control" Scott flagged as a later step, not
-    this round.
+    reach a live reassessment attempt. Drops from Rare/Mega/Epic/Legendary
+    chests (1/3/10/25, via the `pass_card` catalog docs above — a
+    `MisCofresPage.jsx` perk-branch special case grants `passCards` by
+    `increment(picked.passCardQty)` directly rather than pushing a
+    `perkTokens` entry, since there's nothing per-use to remember), on top
+    of the flat +10 on any collection completion (see
+    `checkCollectionCompletion` note above). `ChestRewardsManager.jsx`'s
+    perk form shows a "Cuántos pases otorga" quantity field only when
+    `targetId === 'pass_card'`, same conditional-field convention as
+    `tolerancePercent`/`durationMinutes`+`multiplier`.
   - **Time Boosts** (+30s each) — a new perk kind, not yet built at all: 1 in
     Rare, 3 in Mega, 10 in Epic, 20 in Legendary.
   - **Point Multipliers by chest tier** — the existing `double_points` perk
@@ -1744,10 +1775,14 @@ A student with no `avatarConfig` yet (or missing `.options`) renders that style'
   (plain number, default absent/0) — a flat countable resource, deliberately
   NOT shaped like `perkTokens` (there's nothing per-use worth remembering,
   unlike `tolerancePercent`/`durationMinutes`, so no array of individual
-  tokens). The only grant source right now is +10 on completing ANY
-  collection (`MisCofresPage.jsx`'s `handleOpen`, right where
-  `checkCollectionCompletion` resolves a reward) — no chest-tier drop
-  sources yet, see the Pass Card note under "Planned ideas" above for why.
+  tokens). Granted two ways: +10 on completing ANY collection
+  (`MisCofresPage.jsx`'s `handleOpen`, right where
+  `checkCollectionCompletion` resolves a reward), and from Rare/Mega/Epic/
+  Legendary chests (1/3/10/25) via a `type: 'perk', targetId: 'pass_card'`
+  catalog doc's `passCardQty` field, `increment`-ed directly rather than
+  pushed as a `perkTokens` entry — see the Pass Card note under "Planned
+  ideas" above for the full catalog-authoring story, including the discovery
+  that no perk had ever had a real catalog doc before this round.
   Spent via `src/utils/passCard.js`'s `redeemPassCard(uid)` (plain
   read-then-decrement, not a transaction — self-serve/single-party, same
   risk tolerance as `perkRedemption.js`) from a "🎫 Usar Pase" button inside

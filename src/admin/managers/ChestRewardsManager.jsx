@@ -17,6 +17,7 @@ import { normalizeMD } from '../../utils/monthDay';
 // does completing a set actually pay out." This page is that picture.
 
 const PERK_KIND_OPTIONS = [
+  { value: 'pass_card', label: 'Pase (revela respuesta)' },
   { value: 'near_miss_pass', label: 'Pase de Casi-Aprobado' },
   { value: 'skip_segment', label: 'Saltar un Segmento' },
   { value: 'double_points', label: 'Bono de Puntos x2' },
@@ -57,6 +58,7 @@ const BLANK_DRAFT = {
   tolerancePercent: 10,
   durationMinutes: 15,
   multiplier: 2,
+  passCardQty: 1,
 };
 
 const inputClass =
@@ -336,6 +338,9 @@ export default function ChestRewardsManager() {
               ...(draft.type === 'perk' && draft.targetId === 'double_points'
                 ? { durationMinutes: Number(draft.durationMinutes) || 15, multiplier: Number(draft.multiplier) || 2 }
                 : {}),
+              ...(draft.type === 'perk' && draft.targetId === 'pass_card'
+                ? { passCardQty: Math.max(1, Number(draft.passCardQty) || 1) }
+                : {}),
             }),
       });
       invalidateCollectionCache('unlockables');
@@ -422,6 +427,7 @@ export default function ChestRewardsManager() {
           peso {item.weight ?? 1}
           {item.targetId === 'near_miss_pass' && ` · tolerancia ${item.tolerancePercent ?? 10}`}
           {item.targetId === 'double_points' && ` · x${item.multiplier ?? 2} / ${item.durationMinutes ?? 15}min`}
+          {item.targetId === 'pass_card' && ` · cantidad ${item.passCardQty ?? 1}`}
         </span>
       )}
       {item.type === 'avatar_accessory' && (
@@ -742,6 +748,16 @@ export default function ChestRewardsManager() {
                       className={`${inputClass} font-mono`}
                     />
                   </>
+                )}
+                {draft.type === 'perk' && draft.targetId === 'pass_card' && (
+                  <input
+                    type="number"
+                    min="1"
+                    value={draft.passCardQty}
+                    onChange={(e) => setDraft((d) => ({ ...d, passCardQty: e.target.value }))}
+                    placeholder="Cuántos pases otorga este cofre (ej. 1, 3, 10, 25)"
+                    className={inputClass}
+                  />
                 )}
                 {draft.type === 'perk' && draft.targetId === 'near_miss_pass' && (
                   <input
