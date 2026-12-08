@@ -721,7 +721,19 @@ stable across unrelated re-renders.
     create-only, so adjusting e.g. `near_miss_pass`'s tolerance meant
     deleting and recreating the doc. `handleUpdatePerkParam(item, field,
     rawValue)` mirrors `handleUpdateRarity`'s shape generically across all
-    three fields.
+    three fields. **Also built: in-place image replacement** — a "🖼️
+    Reemplazar imagen" toggle on every `avatar_accessory`/`pet` row (and on
+    a collection's reward item, shown in its own separate block) expands an
+    `ImageUploadField` bound to `handleUpdateImage(item, newUrl)`, which just
+    updates `imageUrl` on the SAME doc id. This is the answer to "can I
+    replace an item in a collection without deleting it" — swapping the
+    artwork this way never orphans a student who already pulled/owns that
+    piece (unlike delete-and-recreate, where a collection's required-pieces
+    list is computed live from whatever currently carries its `collection`
+    tag, so deleting a piece silently drops anyone who'd already collected
+    it from counting toward the set). Deleting and recreating is still the
+    only path for retitling what an item actually IS (a different
+    `targetId`/mechanic) — this only replaces the art on an existing one.
     The real Pass Card: `users.passCards` (plain number, not a `perkTokens`
     entry — there's nothing per-use worth remembering, so no tolerance/
     duration/params to carry) is spent via `src/utils/passCard.js`'s

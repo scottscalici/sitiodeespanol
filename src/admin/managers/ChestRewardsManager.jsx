@@ -75,6 +75,11 @@ export default function ChestRewardsManager() {
   const [chestSaving, setChestSaving] = useState(false);
   const [chestStatus, setChestStatus] = useState('');
 
+  // Which existing item (by id) currently has its image-replace control
+  // expanded — collapsed by default so the item list doesn't show a full
+  // upload/pick/remove control on every row at once.
+  const [editingImageId, setEditingImageId] = useState(null);
+
   const load = async () => {
     try {
       const data = await getCachedCollection('unlockables');
@@ -207,6 +212,23 @@ export default function ChestRewardsManager() {
       setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, [field]: value } : i)));
     } catch (error) {
       console.error(`Error updating ${field}:`, error);
+    }
+  };
+
+  // Replaces an existing item's artwork IN PLACE — same doc id, so a
+  // student who already owns it (or already has it counting toward a
+  // collection) keeps that ownership; only the image changes. This was
+  // the alternative Scott asked for instead of delete-and-recreate, which
+  // orphans anyone who'd already collected the old piece (a collection's
+  // required-pieces list is computed live from whatever currently carries
+  // its `collection` tag — see checkCollectionCompletion).
+  const handleUpdateImage = async (item, newUrl) => {
+    try {
+      await updateDoc(doc(db, 'unlockables', item.id), { imageUrl: newUrl });
+      invalidateCollectionCache('unlockables');
+      setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, imageUrl: newUrl } : i)));
+    } catch (error) {
+      console.error('Error updating image:', error);
     }
   };
 
@@ -421,7 +443,8 @@ export default function ChestRewardsManager() {
   );
 
   const renderItemRow = (item) => (
-    <div key={item.id} className="flex flex-wrap items-center gap-3 bg-slate-900 border border-slate-700 rounded-lg p-3">
+    <div key={item.id}>
+    <div className="flex flex-wrap items-center gap-3 bg-slate-900 border border-slate-700 rounded-lg p-3">
       {item.imageUrl && (
         <img src={item.imageUrl} alt="" className="w-10 h-10 object-contain rounded-md bg-slate-950 shrink-0" />
       )}
@@ -429,6 +452,16 @@ export default function ChestRewardsManager() {
         <p className="text-white font-bold text-sm">{item.label}</p>
         <p className="text-slate-500 text-[10px] font-mono uppercase">{item.type} · {item.targetId}</p>
       </div>
+      {(item.type === 'avatar_accessory' || item.type === 'pet') && (
+        <button
+          type="button"
+          onClick={() => setEditingImageId((prev) => (prev === item.id ? null : item.id))}
+          title="Reemplazar la imagen de este ítem (conserva el mismo id, no afecta a quien ya lo tenga)"
+          className="text-sky-400 hover:text-sky-300 text-[10px] font-black uppercase tracking-widest px-2 shrink-0"
+        >
+          🖼️ {editingImageId === item.id ? 'Cerrar' : 'Reemplazar imagen'}
+        </button>
+      )}
       {renderRarityDropdown(item)}
       <input
         type="text"
@@ -558,6 +591,18 @@ export default function ChestRewardsManager() {
         Eliminar
       </button>
     </div>
+    {editingImageId === item.id && (
+      <div className="mt-2 bg-slate-800 border border-sky-700 rounded-lg p-3">
+        <ImageUploadField
+          value={item.imageUrl}
+          onChange={(url) => handleUpdateImage(item, url)}
+          folder={item.type === 'pet' ? 'pets' : 'avatar_accessories'}
+          placeholder={item.type === 'pet' ? 'https://... (imagen de la mascota)' : 'https://... (imagen del accesorio)'}
+          inputClassName="flex-1 bg-slate-900 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"
+        />
+      </div>
+    )}
+    </div>
   );
 
   return (
@@ -605,6 +650,7 @@ export default function ChestRewardsManager() {
                   <div className="space-y-2">{pieces.map(renderItemRow)}</div>
                   <div className="pt-2 border-t border-slate-700">
                     {reward ? (
+                      <div>
                       <div className="flex flex-wrap items-center gap-3 bg-emerald-950/40 border border-emerald-800 rounded-lg p-3">
                         {reward.imageUrl && (
                           <img src={reward.imageUrl} alt="" className="w-10 h-10 object-contain rounded-md bg-slate-950 shrink-0" />
@@ -616,9 +662,29 @@ export default function ChestRewardsManager() {
                             {reward.collectionCategory && ` · ${reward.collectionCategory === 'holiday' ? 'Festividades' : 'Pasaporte'}`}
                           </p>
                         </div>
+                        <button
+                          type="button"
+                          onClick={() => setEditingImageId((prev) => (prev === reward.id ? null : reward.id))}
+                          title="Reemplazar la imagen de esta recompensa (conserva el mismo id)"
+                          className="text-sky-400 hover:text-sky-300 text-[10px] font-black uppercase tracking-widest px-2 shrink-0"
+                        >
+                          🖼️ {editingImageId === reward.id ? 'Cerrar' : 'Reemplazar imagen'}
+                        </button>
                         <button onClick={() => handleDelete(reward)} className="text-rose-400 hover:text-rose-300 text-xs font-bold px-2">
                           Eliminar
                         </button>
+                      </div>
+                      {editingImageId === reward.id && (
+                        <div className="mt-2 bg-slate-800 border border-sky-700 rounded-lg p-3">
+                          <ImageUploadField
+                            value={reward.imageUrl}
+                            onChange={(url) => handleUpdateImage(reward, url)}
+                            folder="avatar_accessories"
+                            placeholder="https://... (imagen de la recompensa)"
+                            inputClassName="flex-1 bg-slate-900 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"
+                          />
+                        </div>
+                      )}
                       </div>
                     ) : (
                       <p className="text-amber-400 text-xs font-bold">
