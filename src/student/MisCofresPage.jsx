@@ -343,7 +343,6 @@ export default function MisCofresPage() {
                 </Link>
               </div>
             )}
-            <p className="text-2xl font-black text-amber-400">+{result.points} puntos</p>
             <button
               type="button"
               onClick={() => setResult(null)}
