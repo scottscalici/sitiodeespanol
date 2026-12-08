@@ -121,7 +121,14 @@ export default function MisCofresPage() {
         // instance, snapshotting the catalog item's mechanic params at win
         // time so a later catalog edit never retroactively changes a token
         // a student already holds.
-        const newToken = {
+        //
+        // tokenQty lets ONE chest pull grant several identical tokens at
+        // once — e.g. a Legendary skip_segment pull granting 2 separate
+        // skip-a-segment uses instead of 1, while an Epic pull still only
+        // grants 1 (Scott's own tiering: "legendary gets 2, epic stays 1").
+        // Defaults to 1 for every existing catalog doc that doesn't set it.
+        const tokenQty = Number(picked.tokenQty) || 1;
+        const newTokens = Array.from({ length: tokenQty }, () => ({
           id: makeTokenId(),
           kind: picked.targetId,
           wonAt: new Date().toISOString(),
@@ -130,9 +137,9 @@ export default function MisCofresPage() {
             durationMinutes: picked.durationMinutes,
             multiplier: picked.multiplier,
           },
-        };
+        }));
         await awardPoints(currentUser.uid, basePoints, { countsTowardChest: false });
-        await updateDoc(userRef, { perkTokens: arrayUnion(newToken) });
+        await updateDoc(userRef, { perkTokens: arrayUnion(...newTokens) });
         setResult({ rarity: chest.rarity, item: picked, kind: 'perk', points: basePoints });
         return;
       }
@@ -260,7 +267,10 @@ export default function MisCofresPage() {
             ) : result.kind === 'perk' ? (
               <>
                 <span className="text-5xl block">🎟️</span>
-                <p className="text-xl font-black">¡Nuevo poder! {result.item.label}</p>
+                <p className="text-xl font-black">
+                  ¡Nuevo poder! {result.item.label}
+                  {Number(result.item.tokenQty) > 1 && ` x${result.item.tokenQty}`}
+                </p>
                 <p className="text-sm text-slate-400">Revísalo en "Mis Recompensas" para usarlo cuando quieras.</p>
               </>
             ) : result.kind === 'pet' ? (

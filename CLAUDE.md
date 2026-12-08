@@ -764,6 +764,41 @@ stable across unrelated re-renders.
     perk form shows a "Cuántos pases otorga" quantity field only when
     `targetId === 'pass_card'`, same conditional-field convention as
     `tolerancePercent`/`durationMinutes`+`multiplier`.
+  - **`skip_segment` ("Saltar un Segmento") per-tier quantity, Dec 2026.**
+    Scott's call: Legendary grants 2 skip-a-segment uses per pull, Epic
+    stays at 1. Unlike `pass_card`, `skip_segment` is still tracked the
+    original way — one `perkTokens` array entry per use, redeemed via
+    `arrayRemove` (see `StudentLearningPath.jsx`'s skip button) — so
+    "grants 2" means pushing 2 separate token entries from one chest pull,
+    not a counter field. New generic field: a catalog doc's own `tokenQty`
+    (defaults to 1 when absent, so every other existing perk is unaffected)
+    read in `MisCofresPage.jsx`'s generic perk branch, which now builds
+    `Array.from({length: tokenQty}, () => ({...}))` and `arrayUnion(...tokens)`
+    instead of pushing a single token. `ChestRewardsManager.jsx` shows a
+    "Cuántos saltos otorga" field only for `targetId === 'skip_segment'`,
+    both at creation and as an inline editor (same `handleUpdatePerkParam`
+    convention as `passCardQty`/`tolerancePercent`) — freely reusable for
+    any other perk kind that ever wants multi-grant tiering, not hardcoded
+    to `skip_segment` specifically.
+  - **Chest Rewards Manager item lists now sort, Dec 2026.** Every item row
+    (a collection's own pieces, and the flat "Ítems Sueltos" list) used to
+    render in whatever arbitrary order Firestore returned — with 70+ total
+    catalog docs and zero grouping, a just-added item was genuinely hard to
+    spot, which is also how a mislabeled duplicate can go unnoticed (it
+    doesn't land next to the real item it was meant to match). Fixed with
+    `byTypeThenLabel` (type order: `avatar_accessory` → `pet` → `perk`, then
+    `label.localeCompare` within each type) applied to `standaloneItems` and
+    to every collection's own `pieces` array.
+  - **Known catalog cleanup still pending, flagged not fixed**: a perk doc
+    (id `Mv4G7XWpOOsgjtY7HShx`) is labeled "Pase de Casi-Aprobado" but its
+    real `targetId` is `pass_card` (Mega, qty 1) — almost certainly created
+    by clicking the wrong option in the perk-kind dropdown right after
+    `pass_card` was added to the FRONT of that list, with the label typed
+    to match the INTENDED kind rather than the one actually selected.
+    Flagged to Scott rather than silently fixed/deleted, since the intent
+    (a real second `near_miss_pass` at Mega? a mistake to delete outright?)
+    wasn't confirmed. Now easy to spot — the sort above puts it right next
+    to the real `near_miss_pass` doc.
   - **Time Boosts** (+30s each) — a new perk kind, not yet built at all: 1 in
     Rare, 3 in Mega, 10 in Epic, 20 in Legendary.
   - **Point Multipliers by chest tier — built, Dec 2026.** Scott's confirmed

@@ -59,6 +59,7 @@ const BLANK_DRAFT = {
   durationMinutes: 15,
   multiplier: 2,
   passCardQty: 1,
+  tokenQty: 1,
 };
 
 const inputClass =
@@ -380,6 +381,9 @@ export default function ChestRewardsManager() {
               ...(draft.type === 'perk' && draft.targetId === 'pass_card'
                 ? { passCardQty: Math.max(1, Number(draft.passCardQty) || 1) }
                 : {}),
+              ...(draft.type === 'perk' && draft.targetId === 'skip_segment'
+                ? { tokenQty: Math.max(1, Number(draft.tokenQty) || 1) }
+                : {}),
             }),
       });
       invalidateCollectionCache('unlockables');
@@ -401,6 +405,20 @@ export default function ChestRewardsManager() {
       </div>
     );
   }
+
+  // Items used to render in whatever arbitrary order Firestore returned
+  // them — with 70+ catalog docs and no grouping, a newly-added item was
+  // genuinely hard to find by eye (this is also how a mislabeled duplicate
+  // can go unnoticed: it doesn't sit next to the real item it was meant to
+  // match). Sort by type first (so avatar_accessory/pet/perk cluster
+  // together), then alphabetically by label within each type.
+  const TYPE_SORT_ORDER = { avatar_accessory: 0, pet: 1, perk: 2 };
+  const byTypeThenLabel = (a, b) => {
+    const ta = TYPE_SORT_ORDER[a.type] ?? 99;
+    const tb = TYPE_SORT_ORDER[b.type] ?? 99;
+    if (ta !== tb) return ta - tb;
+    return (a.label || '').localeCompare(b.label || '', 'es');
+  };
 
   // Group everything into: collections (pieces + their reward, found via
   // either the new rewardForCollection field or the older collection_reward
@@ -424,9 +442,10 @@ export default function ChestRewardsManager() {
     }
   });
   const collectionSlugs = Object.keys(collectionsMap).sort();
-  const standaloneItems = items.filter(
-    (i) => (i.type === 'avatar_accessory' || i.type === 'perk' || i.type === 'pet') && !i.collection && !i.rewardForCollection
-  );
+  collectionSlugs.forEach((slug) => collectionsMap[slug].pieces.sort(byTypeThenLabel));
+  const standaloneItems = items
+    .filter((i) => (i.type === 'avatar_accessory' || i.type === 'perk' || i.type === 'pet') && !i.collection && !i.rewardForCollection)
+    .sort(byTypeThenLabel);
 
   const renderRarityDropdown = (item) => (
     <select
@@ -514,6 +533,18 @@ export default function ChestRewardsManager() {
                 min="1"
                 defaultValue={item.passCardQty ?? 1}
                 onBlur={(e) => handleUpdatePerkParam(item, 'passCardQty', e.target.value)}
+                className="w-12 bg-slate-800 border border-slate-700 text-white rounded px-1 py-0.5 text-[10px] focus:outline-none focus:border-indigo-500"
+              />
+            </>
+          )}
+          {item.targetId === 'skip_segment' && (
+            <>
+              · otorga
+              <input
+                type="number"
+                min="1"
+                defaultValue={item.tokenQty ?? 1}
+                onBlur={(e) => handleUpdatePerkParam(item, 'tokenQty', e.target.value)}
                 className="w-12 bg-slate-800 border border-slate-700 text-white rounded px-1 py-0.5 text-[10px] focus:outline-none focus:border-indigo-500"
               />
             </>
@@ -879,6 +910,16 @@ export default function ChestRewardsManager() {
                     value={draft.passCardQty}
                     onChange={(e) => setDraft((d) => ({ ...d, passCardQty: e.target.value }))}
                     placeholder="Cuántos pases otorga este cofre (ej. 1, 3, 10, 25)"
+                    className={inputClass}
+                  />
+                )}
+                {draft.type === 'perk' && draft.targetId === 'skip_segment' && (
+                  <input
+                    type="number"
+                    min="1"
+                    value={draft.tokenQty}
+                    onChange={(e) => setDraft((d) => ({ ...d, tokenQty: e.target.value }))}
+                    placeholder="Cuántos saltos otorga este cofre (ej. 1, 2)"
                     className={inputClass}
                   />
                 )}
