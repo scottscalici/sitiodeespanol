@@ -22,7 +22,7 @@ const humanizeSlug = (slug) =>
     .join(' ');
 
 function CollectionCard({ collectionInfo, variant }) {
-  const { label, imageUrl, ownedCount, totalCount, rewardOwned, hasReward, pieces, ownedAccessoryIds } = collectionInfo;
+  const { label, imageUrl, ownedCount, totalCount, rewardOwned, hasReward, pieces } = collectionInfo;
   const complete = hasReward && rewardOwned;
   const started = ownedCount > 0;
 
@@ -68,9 +68,7 @@ function CollectionCard({ collectionInfo, variant }) {
           <span
             key={p.id}
             title={p.label}
-            className={`w-2.5 h-2.5 rounded-full ${
-              ownedAccessoryIds.includes(p.id) ? 'bg-emerald-400' : 'bg-white/15'
-            }`}
+            className={`w-2.5 h-2.5 rounded-full ${p.owned ? 'bg-emerald-400' : 'bg-white/15'}`}
           />
         ))}
       </div>
@@ -102,10 +100,16 @@ export default function ColeccionesPage() {
 
   const collections = useMemo(() => {
     const ownedAccessoryIds = userData?.ownedAccessoryIds || [];
+    const ownedPetIds = userData?.ownedPetIds || [];
     const ownedCollectionRewards = userData?.ownedCollectionRewards || [];
+    // A collection's pieces can be a mix of avatar_accessory and pet docs
+    // (Puerto Rico's Coquí is a pet — droppable and displayable as one, but
+    // still counts toward the set, per Scott's own call) — ownership has to
+    // be checked against the right owned-ids list per piece's own type.
+    const isPieceOwned = (p) => (p.type === 'pet' ? ownedPetIds.includes(p.id) : ownedAccessoryIds.includes(p.id));
     const map = {};
     items.forEach((item) => {
-      if (item.type === 'avatar_accessory' && item.collection) {
+      if ((item.type === 'avatar_accessory' || item.type === 'pet') && item.collection) {
         map[item.collection] = map[item.collection] || { pieces: [], reward: null };
         map[item.collection].pieces.push(item);
       }
@@ -125,7 +129,7 @@ export default function ColeccionesPage() {
     return Object.entries(map)
       .map(([slug, data]) => {
         const { pieces, reward } = data;
-        const ownedCount = pieces.filter((p) => ownedAccessoryIds.includes(p.id)).length;
+        const ownedCount = pieces.filter(isPieceOwned).length;
         const rewardOwned = reward
           ? reward.rewardKind === 'accessory'
             ? ownedAccessoryIds.includes(reward.id)
@@ -140,8 +144,9 @@ export default function ColeccionesPage() {
           rewardOwned,
           ownedCount,
           totalCount: pieces.length,
-          pieces: [...pieces].sort((a, b) => (a.label || '').localeCompare(b.label || '')),
-          ownedAccessoryIds,
+          pieces: [...pieces]
+            .sort((a, b) => (a.label || '').localeCompare(b.label || ''))
+            .map((p) => ({ ...p, owned: isPieceOwned(p) })),
         };
       })
       .sort((a, b) => a.label.localeCompare(b.label));

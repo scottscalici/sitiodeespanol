@@ -246,7 +246,9 @@ export async function buyListing(uid, buyerName, listingId, offeredItems, catalo
     if (!alreadyOwned) {
       const nextOwnedIds = [...(buyerData.ownedAccessoryIds || []), listing.itemId];
       const picked = byId.get(listing.itemId);
-      collectionReward = picked ? await checkCollectionCompletion(picked, nextOwnedIds) : null;
+      collectionReward = picked
+        ? await checkCollectionCompletion(picked, nextOwnedIds, buyerData.ownedPetIds || [])
+        : null;
     }
 
     const sellerRef = doc(db, 'users', listing.sellerUid);

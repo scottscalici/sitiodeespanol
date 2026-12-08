@@ -133,12 +133,22 @@ export function makeTokenId() {
   return `tok_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
-// Given a just-granted avatar_accessory with a `collection` tag, checks
-// whether the student now owns every piece tagged with that same
+// Given a just-granted avatar_accessory OR pet with a `collection` tag,
+// checks whether the student now owns every piece tagged with that same
 // `collection` value and, if so, returns the matching reward item (never
 // written here — the caller decides what to do with it). Pure lookup, no
 // Firestore writes, so it's safe to call speculatively on every cosmetic
 // grant regardless of whether that item is part of a collection.
+//
+// A collection's pieces can be a MIX of avatar_accessory and pet type docs
+// (e.g. Puerto Rico's Coquí piece is a `pet` so it can also be displayed as
+// one, per Scott's own call: "if they receive this item from a drop, it is
+// a pet... and still count as getting part of the collection done") — so
+// ownership has to be checked against the right owned-ids list per piece,
+// never just one array. `ownedPetIdsAfterGrant` defaults to `[]` for call
+// sites that only ever grant accessories (Trade Market never trades pets),
+// where it's effectively a no-op unless a collection happens to include a
+// pet piece.
 //
 // Two reward shapes coexist: the original `collection_reward` type
 // (background-only, granted into `ownedCollectionRewards` — Puerto Rico's
@@ -151,13 +161,15 @@ export function makeTokenId() {
 // tells the caller which grant path to use. A reward item's own doc never
 // carries the `collection` tag its set's pieces share, so it's never
 // mistaken for one of the pieces required to complete the set.
-export async function checkCollectionCompletion(picked, ownedAccessoryIdsAfterGrant) {
+export async function checkCollectionCompletion(picked, ownedAccessoryIdsAfterGrant, ownedPetIdsAfterGrant = []) {
   if (!picked?.collection) return null;
   const allUnlockables = await getCachedCollection('unlockables');
   const pieces = allUnlockables.filter(
-    (u) => u.type === 'avatar_accessory' && u.collection === picked.collection
+    (u) => (u.type === 'avatar_accessory' || u.type === 'pet') && u.collection === picked.collection
   );
-  const allOwned = pieces.length > 0 && pieces.every((p) => ownedAccessoryIdsAfterGrant.includes(p.id));
+  const allOwned = pieces.length > 0 && pieces.every((p) =>
+    p.type === 'pet' ? ownedPetIdsAfterGrant.includes(p.id) : ownedAccessoryIdsAfterGrant.includes(p.id)
+  );
   if (!allOwned) return null;
   const accessoryReward = allUnlockables.find(
     (u) => u.type === 'avatar_accessory' && u.rewardForCollection === picked.collection

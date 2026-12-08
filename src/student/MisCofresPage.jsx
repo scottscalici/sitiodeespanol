@@ -95,11 +95,34 @@ export default function MisCofresPage() {
         // plain membership list like ownedAccessoryIds, but deliberately
         // simpler: no accessoryCounts/Trade Market integration yet, since
         // nobody's asked for pet trading — arrayUnion is a no-op on a dupe
-        // pull, so there's nothing special to branch on here.
+        // pull, so there's nothing special to branch on there.
+        //
+        // A pet CAN still be one of a collection's required pieces (Scott's
+        // own call for Coquí: droppable as a pet, displayable as a pet, but
+        // still counts toward completing Puerto Rico) — so a non-dupe pet
+        // pull runs through checkCollectionCompletion exactly like a
+        // non-dupe accessory pull does, just checked against ownedPetIds
+        // instead of ownedAccessoryIds.
         const isDupePet = ownedPetIds.includes(picked.id);
         await awardPoints(currentUser.uid, basePoints, { countsTowardChest: false });
         await updateDoc(userRef, { ownedPetIds: arrayUnion(picked.id) });
-        setResult({ rarity: chest.rarity, item: picked, kind: 'pet', isDupe: isDupePet, points: basePoints });
+        let collectionReward = null;
+        if (!isDupePet) {
+          const nextOwnedPetIds = [...ownedPetIds, picked.id];
+          collectionReward = await checkCollectionCompletion(picked, ownedAccessoryIds, nextOwnedPetIds);
+          if (collectionReward?.__rewardKind === 'accessory') {
+            await updateDoc(userRef, {
+              ownedAccessoryIds: arrayUnion(collectionReward.id),
+              [`accessoryCounts.${collectionReward.id}`]: increment(1),
+            });
+          } else if (collectionReward) {
+            await updateDoc(userRef, { ownedCollectionRewards: arrayUnion(collectionReward.id) });
+          }
+          if (collectionReward) {
+            await updateDoc(userRef, { passCards: increment(10) });
+          }
+        }
+        setResult({ rarity: chest.rarity, item: picked, kind: 'pet', isDupe: isDupePet, points: basePoints, collectionReward });
         return;
       }
 
@@ -171,7 +194,7 @@ export default function MisCofresPage() {
           ownedAccessoryIds: arrayUnion(picked.id),
           [`accessoryCounts.${picked.id}`]: increment(1),
         });
-        collectionReward = await checkCollectionCompletion(picked, nextOwnedIds);
+        collectionReward = await checkCollectionCompletion(picked, nextOwnedIds, ownedPetIds);
         if (collectionReward?.__rewardKind === 'accessory') {
           // Granted exactly like any other accessory pull — wearable as a
           // normal corner-badge item, not locked to the background slot.
