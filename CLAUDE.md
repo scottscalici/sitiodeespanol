@@ -346,6 +346,24 @@ stable across unrelated re-renders.
   When building any future speaking-twin practice_pods doc, set BOTH
   `mode: 'speaking'` on the document AND `speakingOnly: true` on every
   one of its segments — neither one implies the other.
+- **A speaking-twin circle never gates a quiz, Dec 2026 — Scott's call.**
+  A `_hablar` doc was sometimes cloned from its typing sibling WITH
+  `gateConfig`/`evalLink` still attached, since cloning a pod copies
+  everything including those fields unless hand-stripped — the symptom was
+  a student/teacher/admin seeing the exact same quiz-linked circle listed
+  TWICE wherever gate-enabled circles are surfaced (same evalDia/evalLabel/
+  title, since both twins point at the same quiz). Fixed as a code-level
+  filter, not a data cleanup: `podDocs.filter((d) => ... && d.mode !== 'speaking')`
+  is now applied independently in all three places that build a gate-circle
+  list — `Recuperacion.jsx` (student's own recuperación picker),
+  `TeacherRecuperacionTab.jsx` (teacher's passed-students-by-quiz view), and
+  `ReassessmentConfigManager.jsx` (admin's "elige una evaluación" picker) —
+  kept in sync by hand, no shared helper between them yet. A speaking twin
+  that still carries a stray `gateConfig`/`evalLink` in Firestore is
+  harmless now (deliberately left in place rather than bulk-stripped from
+  every doc) — it's simply never surfaced or reachable through any of the
+  three UIs above. Don't add gate/evalLink controls that a speaking-twin
+  doc can reach without also applying this same filter.
 - **Evaluación día resolution** (`src/utils/evaluaciones.js`,
   `resolveCurrentEvalDia`): plain exact-label-string match against a live,
   *never cached* list from `fetchEvaluacionOptions(course)`. If a día
