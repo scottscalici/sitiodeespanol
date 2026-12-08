@@ -288,7 +288,19 @@ export async function buyListing(uid, buyerName, listingId, offeredItems, catalo
     }
     buyerUpdates[`accessoryCounts.${listing.itemId}`] = increment(1);
     if (!alreadyOwned) buyerUpdates.ownedAccessoryIds = arrayUnion(listing.itemId);
-    if (collectionReward) buyerUpdates.ownedCollectionRewards = arrayUnion(collectionReward.id);
+    if (collectionReward?.__rewardKind === 'accessory') {
+      // Granted exactly like any other accessory pull — same shape as
+      // MisCofresPage.jsx's own chest-grant branches, so a reward earned
+      // via a trade is indistinguishable from one earned via a chest.
+      buyerUpdates.ownedAccessoryIds = arrayUnion(
+        ...(alreadyOwned ? [] : [listing.itemId]),
+        collectionReward.id
+      );
+      buyerUpdates[`accessoryCounts.${collectionReward.id}`] = increment(1);
+    } else if (collectionReward) {
+      buyerUpdates.ownedCollectionRewards = arrayUnion(collectionReward.id);
+    }
+    if (collectionReward) buyerUpdates.passCards = increment(10);
 
     tx.update(buyerRef, buyerUpdates);
     tx.update(sellerRef, sellerUpdates);
