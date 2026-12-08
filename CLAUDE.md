@@ -789,16 +789,16 @@ stable across unrelated re-renders.
     `byTypeThenLabel` (type order: `avatar_accessory` → `pet` → `perk`, then
     `label.localeCompare` within each type) applied to `standaloneItems` and
     to every collection's own `pieces` array.
-  - **Known catalog cleanup still pending, flagged not fixed**: a perk doc
-    (id `Mv4G7XWpOOsgjtY7HShx`) is labeled "Pase de Casi-Aprobado" but its
-    real `targetId` is `pass_card` (Mega, qty 1) — almost certainly created
-    by clicking the wrong option in the perk-kind dropdown right after
-    `pass_card` was added to the FRONT of that list, with the label typed
-    to match the INTENDED kind rather than the one actually selected.
-    Flagged to Scott rather than silently fixed/deleted, since the intent
-    (a real second `near_miss_pass` at Mega? a mistake to delete outright?)
-    wasn't confirmed. Now easy to spot — the sort above puts it right next
-    to the real `near_miss_pass` doc.
+  - **`near_miss_pass` ("Pase de Casi-Aprobado") tiered tolerance, Dec 2026
+    — resolves the mislabeled-doc flag above.** Scott's call: 4 real tiers
+    instead of 1, each a different `tolerancePercent` ("boost"): Rare 10%,
+    Mega 15%, Epic 20%, Legendary 25%. The mislabeled doc (`Mv4G7XWpOOsgjtY7HShx`
+    — labeled "Pase de Casi-Aprobado" but actually wired as `pass_card`) was
+    exactly what he'd meant to create: fixed in place (`targetId` corrected
+    to `near_miss_pass`, `tolerancePercent: 15`, no doc recreated) to become
+    the Mega tier. Epic and Legendary are new docs. No code change needed —
+    `redeemNearMissPass` already reads whichever tier's own
+    `tolerancePercent` won the pull.
   - **Time Boosts** (+30s each) — a new perk kind, not yet built at all: 1 in
     Rare, 3 in Mega, 10 in Epic, 20 in Legendary.
   - **Point Multipliers by chest tier — built, Dec 2026.** Scott's confirmed
