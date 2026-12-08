@@ -61,8 +61,25 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
   const [initialCount, setInitialCount] = useState(0);
   const [initialRegularCount, setInitialRegularCount] = useState(0);
   const [initialSentenceCount, setInitialSentenceCount] = useState(0);
-  const [retries, setRetries] = useState(0);
   const [attempts, setAttempts] = useState(0);
+  // Distinct ORIGINAL question ids ever gotten wrong at least once — see
+  // markMissed below and the finishing-score comment in handleNext. This is
+  // deliberately NOT a raw wrong-SUBMISSION counter: a matching question's
+  // every mismatched pair click, or a question retried several times
+  // before finally landing, would otherwise count once per failed attempt
+  // rather than once per distinct question — over-penalizing far past
+  // "how many of the 15 assigned questions did the student actually miss,"
+  // which is what masteryThreshold/the student's own sense of their score
+  // is meant to measure.
+  const [missedIds, setMissedIds] = useState(() => new Set());
+  // A retry/opt-out copy's id carries a `_retry_<timestamp>`/
+  // `_rep1_<timestamp>` suffix (see handleCheck/handleOptOut below) — strip
+  // both back to the original base id so missing the SAME question on a
+  // 2nd/3rd retry only ever counts once, not once per failed attempt.
+  const markMissed = (id) => {
+    const baseId = id.split('_retry_')[0].split('_rep1_')[0];
+    setMissedIds((prev) => (prev.has(baseId) ? prev : new Set(prev).add(baseId)));
+  };
 
   // Interaction State
   const [userAnswer, setUserAnswer] = useState('');
@@ -968,7 +985,7 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
     if (currentQ?.type === 'matching' && matchSelEs && matchSelEn) {
       const isValid = currentQ.pairs.some(p => p.es === matchSelEs && p.en === matchSelEn);
       if (isValid) setMatchedPairs(prev => [...prev, matchSelEs]);
-      else setRetries(prev => prev + 1);
+      else { markMissed(currentQ.id); }
       setTimeout(() => { setMatchSelEs(null); setMatchSelEn(null); }, 200);
     }
   }, [matchSelEs, matchSelEn, currentIndex, questions]);
@@ -1035,7 +1052,7 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
                 setComplexPhase('conjugate');
                 return;
             } else {
-                setIsCorrect(false); setIsChecked(true); setRetries(prev => prev + 1);
+                setIsCorrect(false); setIsChecked(true); markMissed(currentQ.id);
                 setQuestions(prev => [...prev, { ...currentQ, id: currentQ.id + '_retry_' + Date.now() }]);
                 return;
             }
@@ -1044,7 +1061,7 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
             const { correct, missedArticle, missedAccent } = checkAnswerLeniently(userAnswer, currentQ.targetVerb, true);
             setIsCorrect(correct); setMissedArticle(missedArticle); setMissedAccent(missedAccent); setIsChecked(true);
             if (!correct) {
-                setRetries(prev => prev + 1);
+                markMissed(currentQ.id);
                 setQuestions(prev => [...prev, { ...currentQ, id: currentQ.id + '_retry_' + Date.now(), complexPhaseFallback: 'conjugate' }]);
             } else {
                 setAttempts(prev => prev + 1);
@@ -1060,7 +1077,7 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
         );
         setIsCorrect(correct); setIsChecked(true);
         if (!correct) {
-            setRetries(prev => prev + 1);
+            markMissed(currentQ.id);
             setQuestions(prev => [...prev, { ...currentQ, id: currentQ.id + '_retry_' + Date.now() }]);
         } else {
             setAttempts(prev => prev + 1);
@@ -1093,7 +1110,7 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
     setIsCorrect(correct); setMissedArticle(missedArticle); setMissedAccent(missedAccent); setIsChecked(true);
 
     if (!correct) {
-      setRetries(prev => prev + 1);
+      markMissed(currentQ.id);
       setQuestions(prev => [...prev, { ...currentQ, id: currentQ.id + '_retry_' + Date.now() }]);
     } else {
       setAttempts(prev => prev + 1);
@@ -1106,7 +1123,17 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
       setCurrentIndex(currentIndex + 1);
       resetInteractiveState(nextQ.complexPhaseFallback || 'build');
     } else {
-      const finalScore = Math.round((initialCount / (initialCount + retries)) * 100);
+      // NOT initialCount/(initialCount+retries) — `retries` is a raw count
+      // of every wrong SUBMISSION (a matching question's every mismatched
+      // pair click, or every failed retry of the same hard question all
+      // bump it once each), so it over-penalizes far past "how many of the
+      // assigned questions did the student actually miss." `missedIds` (see
+      // markMissed) instead counts each distinct original question at most
+      // once no matter how many times it was retried, so missing 1 of 15
+      // genuinely scores ~93%, not something in the 70s.
+      const missedCount = Math.min(missedIds.size, initialCount);
+      const correctCount = Math.max(0, initialCount - missedCount);
+      const finalScore = Math.round((correctCount / (initialCount || 1)) * 100);
       onComplete(segment.id, finalScore, initialCount, initialRegularCount, initialSentenceCount);
     }
   };

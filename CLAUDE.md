@@ -78,6 +78,49 @@ keyed on the path's own pods array and the active segment. If this code is
 touched again, keep anything passed into `WorkoutEngine` referentially
 stable across unrelated re-renders.
 
+## Fixed landmine: WorkoutEngine's finishing score over-penalized retries, Dec 2026
+
+`WorkoutEngine.jsx` (Learning Path / Practice Circle segments) is a
+retry-until-correct engine — a wrong answer doesn't lock the student out,
+it marks the question wrong and re-appends a fresh copy of it onto the END
+of the queue to be answered again later (`handleCheck`'s `setQuestions(prev
+=> [...prev, {...currentQ, id: currentQ.id + '_retry_' + Date.now()}])`).
+The score shown at completion (`handleNext`'s finishing branch) used to be
+`Math.round((initialCount / (initialCount + retries)) * 100)`, where
+`retries` was a plain counter bumped once per wrong SUBMISSION — not once
+per distinct question missed. That over-penalized hard: a `matching`
+question's every mismatched pair click bumped it once each (a student
+normally solves these by a bit of trial and error, never perceived as
+"getting a question wrong"), and retrying the SAME hard question 3-4 times
+before finally landing it bumped it once per failed attempt, not once for
+the whole ordeal. A student reported missing 1 of 15 and seeing a score in
+the 70s, then missing 2 and seeing ~71% — barely moving — which is exactly
+what this formula produces once a handful of wrong submissions (matching
+misclicks, or several failed retries on one question) pile up under a
+numerator that never reflects "how many of the 15 you actually got wrong."
+
+Fixed by tracking `missedIds` (a `Set` of distinct ORIGINAL question ids,
+via a new `markMissed(id)` helper) instead of a raw submission counter —
+every wrong-answer branch (general wrong, `sentence_builder_complex`'s
+build/conjugate phases, `multi_cloze`, and the `matching` mismatch effect)
+calls `markMissed(currentQ.id)` alongside what used to be `setRetries(...)`.
+`markMissed` strips a retried/opt-out copy's `_retry_<ts>`/`_rep1_<ts>` id
+suffix back to the original base id first, so missing the same question
+on a 2nd or 3rd retry only ever counts once. The finishing score is now
+`Math.round(((initialCount - missedIds.size) / initialCount) * 100)` —
+missing 1 of 15 now genuinely scores ~93%, not something in the 70s. The
+old `retries` counter was removed entirely (it had no other reader).
+
+**Left deliberately untouched**: `handleTimeUp` (the `isSpeedRound`
+boss-battle timeout path) already used a different, already-correct
+formula — `attempts / initialCount`, where `attempts` is "how many of the
+original questions were completed correctly before time ran out." That
+one measures partial progress under a ticking clock and was never the bug;
+reusing it for the normal finishing case wouldn't work anyway, since
+`attempts` is guaranteed to equal `initialCount` by the time every
+question has eventually been answered correctly (which is required to
+reach `handleNext`'s finishing branch at all) — it would always show 100%.
+
 ## Shared systems
 
 - **Dashboard daily-plan card redesigns — Tareas sticky note, Oraciones
