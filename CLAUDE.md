@@ -703,10 +703,18 @@ stable across unrelated re-renders.
     aspirational intent, not a real catalog doc. Fixed only for what this
     round covers: 4 real `pass_card` docs (rare/mega/epic/legendary ×
     1/3/10/25) and 2 real `skip_segment` docs (epic, legendary) were created
-    directly in Firestore. `near_miss_pass`/`double_points`/`streak_freeze`/
-    `song_ticket` are STILL catalog-empty — flag this to Scott before
-    assuming any of them are live; backfilling their catalog docs is a
-    separate, not-yet-asked-for step.
+    directly in Firestore. **Update, Dec 2026 — backfilled the remaining
+    four on Scott's go-ahead**: `near_miss_pass` (rare, `tolerancePercent:
+    10`), `double_points` (epic, `durationMinutes: 15, multiplier: 2`),
+    `streak_freeze` (rare, pure insurance with no academic upside, so kept
+    at the same tier as `near_miss_pass` rather than something rarer),
+    `song_ticket` (common, lowest stakes since Scott still manually
+    approves/denies every submission from the queue). These 4 rarity/weight
+    choices were this session's own judgment call, not something Scott
+    specified — they're freely re-tagged per item via `ChestRewardsManager.jsx`'s
+    existing inline rarity dropdown if he wants different tiers. All 6 perk
+    kinds now have a real catalog doc and are genuinely chest-droppable for
+    the first time.
     The real Pass Card: `users.passCards` (plain number, not a `perkTokens`
     entry — there's nothing per-use worth remembering, so no tolerance/
     duration/params to carry) is spent via `src/utils/passCard.js`'s
