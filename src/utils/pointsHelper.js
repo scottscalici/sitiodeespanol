@@ -20,6 +20,18 @@ export const getWeekKey = (d = new Date()) => {
 // YYYY-MM, from the local calendar date — see getWeekKey for why not toISOString().
 export const getMonthKey = (d = new Date()) => new Date(d).toLocaleDateString('en-CA').slice(0, 7);
 
+// True when this account should be treated as a no-consequence admin
+// preview — every point/progress-award gate in the app skips entirely for
+// this. That's the default (and only) behavior for any admin account,
+// EXCEPT one that's opted into `adminPlayMode` (Scott's own account, Dec
+// 2026 — he wants to actually earn points/chests/progress and experience
+// the app the way a student does, while keeping every other admin-only
+// bypass — jump to any pod, skip a warmup, no minimum-wait timers, etc. —
+// completely untouched). Never gate navigation/preview bypasses on this;
+// it's only for "does this write real points/progress."
+export const isAdminPreview = (userData) =>
+  userData?.role === 'admin' && !userData?.adminPlayMode;
+
 // Real calendar date (local, YYYY-MM-DD) — streaks track actual daily usage,
 // not the course's scheduled "liveDia".
 export const getTodayDateKey = (d = new Date()) => new Date(d).toLocaleDateString('en-CA');
@@ -151,8 +163,9 @@ export const awardPoints = async (uid, points, options = {}) => {
     const snap = await tx.get(userRef);
     const data = snap.exists() ? snap.data() : {};
 
-    // Admins testing content shouldn't rack up scores meant for students.
-    if (data.role === 'admin') return;
+    // Admins testing content shouldn't rack up scores meant for students —
+    // unless they've opted into adminPlayMode. See isAdminPreview above.
+    if (isAdminPreview(data)) return;
 
     if (data.course) {
       const lastInitial = data.lastName ? `${data.lastName.trim().charAt(0).toUpperCase()}.` : '';

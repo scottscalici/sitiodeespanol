@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { collection, query, where, getDocs, getDoc, doc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
-import { awardPoints } from '../utils/pointsHelper';
+import { awardPoints, isAdminPreview } from '../utils/pointsHelper';
 import { QUESTION_TYPES, getItemCount, getQuestionPreview } from '../shared/questionTypes';
 import { normalizeLegacyPracticeQuestion } from '../utils/legacyPracticeQuestion';
 
@@ -161,7 +161,7 @@ export default function PracticeCardEngine({ onClose }) {
   // card stays resumable indefinitely, same as the saved high score itself,
   // since the student may always come back to try for a better one.
   const saveProgress = (payload) => {
-    if (!progressKey || !userData?.uid || userData.role === 'admin') return;
+    if (!progressKey || !userData?.uid || isAdminPreview(userData)) return;
     setDoc(
       doc(db, 'users', userData.uid),
       { progress: { practiceCards: { [progressKey]: { inProgress: payload } } } },
@@ -243,7 +243,7 @@ export default function PracticeCardEngine({ onClose }) {
       const existingGrade = userData?.progress?.practiceCards?.[progressKey]?.grade ?? -1;
       const isNewHighScore = newGrade > existingGrade;
 
-      if (userData?.uid && userData.role !== 'admin') {
+      if (userData?.uid && !isAdminPreview(userData)) {
         if (isNewHighScore) {
           await setDoc(
             doc(db, 'users', userData.uid),

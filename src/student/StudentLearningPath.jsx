@@ -4,7 +4,7 @@ import { doc, getDoc, setDoc, arrayRemove } from 'firebase/firestore';
 import { db } from '../firebase.js';
 import WorkoutEngine from './WorkoutEngine';
 import { useAuth } from '../context/AuthContext';
-import { getWeekKey, getMonthKey, getTodayDateKey, bumpStreak } from '../utils/pointsHelper';
+import { getWeekKey, getMonthKey, getTodayDateKey, bumpStreak, isAdminPreview } from '../utils/pointsHelper';
 import { computeChestAward } from '../utils/chests';
 import { getAssignedDominioTasks, buildGradedProgressNode } from '../utils/learningPathProgress';
 import { applyActiveMultiplier, multiplierFieldUpdate } from '../utils/perkMultiplier';
@@ -625,9 +625,12 @@ export default function StudentLearningPath() {
 
             // --- 3. FIRESTORE SAVE (flat for a new-shape path, nested under
             //     the legacy branch key for a path built before the split) ---
-            // Admins can freely browse/test any pod already (see isLocked below) and
-            // shouldn't rack up scores or progress meant for students.
-            if (!isAdmin && userData && userData.uid && selectedPathId) {
+            // Admins can freely browse/test any pod already (see isLocked below,
+            // untouched by adminPlayMode) and by default shouldn't rack up
+            // scores/progress meant for students — unless they've opted into
+            // adminPlayMode (Scott's own account, Dec 2026), in which case this
+            // write runs exactly like it would for a student. See isAdminPreview.
+            if (!isAdminPreview(userData) && userData && userData.uid && selectedPathId) {
               try {
                 const userRef = doc(db, 'users', userData.uid);
                 const snap = await getDoc(userRef);

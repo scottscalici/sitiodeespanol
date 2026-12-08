@@ -4,7 +4,7 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { QUESTION_TYPES } from '../shared/questionTypes';
 import { useAuth } from '../context/AuthContext';
-import { awardPoints } from '../utils/pointsHelper';
+import { awardPoints, isAdminPreview } from '../utils/pointsHelper';
 
 const normalize = (str) =>
   (str || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim();
@@ -73,7 +73,7 @@ const MusicaEngine = () => {
   useEffect(() => {
     const total = song?.questions?.length || 0;
     if (total === 0 || completedQuestions.size !== total) return;
-    if (!userData?.uid || userData.role === 'admin') return;
+    if (!userData?.uid || isAdminPreview(userData)) return;
     if (userData?.progress?.musica?.[id]?.completed) return;
 
     const correctCount = Object.values(firstAttemptRef.current).filter(Boolean).length;

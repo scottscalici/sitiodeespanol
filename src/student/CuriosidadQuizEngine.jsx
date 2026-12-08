@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { doc, getDoc, setDoc, arrayRemove } from 'firebase/firestore';
 import { db } from '../firebase.js';
 import { useAuth } from '../context/AuthContext';
-import { getWeekKey, getMonthKey, getTodayDateKey, bumpStreak } from '../utils/pointsHelper';
+import { getWeekKey, getMonthKey, getTodayDateKey, bumpStreak, isAdminPreview } from '../utils/pointsHelper';
 import { computeChestAward } from '../utils/chests';
 import { applyActiveMultiplier, multiplierFieldUpdate } from '../utils/perkMultiplier';
 import { applyStreakFreeze } from '../utils/perkStreakFreeze';
@@ -144,7 +144,7 @@ export default function CuriosidadQuizEngine() {
     const grade = totalItems > 0 ? Math.round((correctCount / totalItems) * 100) : 0;
     setFinalGrade(grade);
 
-    if (!userData || !userData.uid || isAdmin) {
+    if (!userData || !userData.uid || isAdminPreview(userData)) {
       setFinished(true);
       setSaveState('saved');
       return;

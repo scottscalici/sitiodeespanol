@@ -3,7 +3,7 @@ import { useNavigate, useParams, Link } from 'react-router-dom';
 import { doc, getDoc, setDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
-import { awardPoints } from '../utils/pointsHelper';
+import { awardPoints, isAdminPreview } from '../utils/pointsHelper';
 import { QUESTION_TYPES, getItemCount } from '../shared/questionTypes';
 
 // A reading card: a passage (text, optional images/audio) that stays
@@ -85,7 +85,7 @@ export default function ReadingCardEngine() {
   const totalItems = questions.reduce((sum, q) => sum + getItemCount(q), 0);
 
   const saveProgress = (payload) => {
-    if (!cardData?.id || !userData?.uid || userData.role === 'admin') return;
+    if (!cardData?.id || !userData?.uid || isAdminPreview(userData)) return;
     setDoc(
       doc(db, 'users', userData.uid),
       { progress: { readingCards: { [cardData.id]: { inProgress: payload } } } },
@@ -150,7 +150,7 @@ export default function ReadingCardEngine() {
       const existingGrade = userData?.progress?.readingCards?.[cardData.id]?.grade ?? -1;
       const isNewHighScore = newGrade > existingGrade;
 
-      if (userData?.uid && userData.role !== 'admin') {
+      if (userData?.uid && !isAdminPreview(userData)) {
         if (isNewHighScore) {
           await setDoc(
             doc(db, 'users', userData.uid),

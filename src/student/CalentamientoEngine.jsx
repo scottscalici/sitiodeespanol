@@ -13,7 +13,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../firebase.js';
 import { useAuth } from '../context/AuthContext';
-import { getWeekKey, getMonthKey, getTodayDateKey, bumpStreak } from '../utils/pointsHelper';
+import { getWeekKey, getMonthKey, getTodayDateKey, bumpStreak, isAdminPreview } from '../utils/pointsHelper';
 import { computeChestAward } from '../utils/chests';
 import { applyActiveMultiplier, multiplierFieldUpdate } from '../utils/perkMultiplier';
 import { applyStreakFreeze } from '../utils/perkStreakFreeze';
@@ -305,7 +305,7 @@ export default function CalentamientoEngine({ onClose }) {
   // vocabDone permanently marks this day's vocab as complete, independent of
   // whichever verb set is active, so a redo with new verbs can skip it.
   const saveDraft = async (snapshot, { vocabDone = false } = {}) => {
-    if (!userData || !userData.uid || userData.role === 'admin' || !warmupData?.docId) return;
+    if (!userData || !userData.uid || isAdminPreview(userData) || !warmupData?.docId) return;
     try {
       const userRef = doc(db, 'users', userData.uid);
       await setDoc(
@@ -519,8 +519,9 @@ export default function CalentamientoEngine({ onClose }) {
 
     const pointsEarnedThisSession = pointsEarned + speedBonus;
 
-    // Admins testing content shouldn't rack up scores meant for students.
-    if (userData && userData.uid && userData.role !== 'admin') {
+    // Admins testing content shouldn't rack up scores meant for students —
+    // unless they've opted into adminPlayMode. See isAdminPreview.
+    if (userData && userData.uid && !isAdminPreview(userData)) {
       try {
         const userRef = doc(db, 'users', userData.uid);
         // We pull the ABSOLUTE FRESHEST data directly from the database
