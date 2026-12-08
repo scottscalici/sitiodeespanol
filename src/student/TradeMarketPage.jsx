@@ -16,6 +16,7 @@ import {
   cancelListing,
   buyListing,
   fetchOpenListings,
+  SAME_TIER_SWAP_QTY,
 } from '../utils/tradeMarket';
 
 // Small "pick a combination of spares that sums to exactly N" control,
@@ -167,7 +168,8 @@ export default function TradeMarketPage() {
         <h1 className="text-3xl sm:text-4xl font-black uppercase tracking-tighter mt-6 mb-2">Mercado de Intercambios</h1>
         <p className="text-sm text-slate-400 mb-6">
           Cada artículo repetido que ganas en un cofre es un duplicado — puedes gastar 5 duplicados de un nivel para
-          subir de nivel, o intercambiarlos con un compañero por un artículo específico.
+          subir de nivel, venderlos por 5 duplicados del nivel inferior, o intercambiar 1 duplicado del MISMO nivel
+          directamente por el artículo de un compañero.
         </p>
 
         {status && <p className="text-sm font-bold mb-4">{status}</p>}
@@ -248,7 +250,10 @@ export default function TradeMarketPage() {
                 <div key={l.id} className="flex items-center gap-3 text-sm">
                   {l.itemImageUrl && <img src={l.itemImageUrl} alt={l.itemLabel} className="w-10 h-10 object-contain" />}
                   <span className="flex-1">{l.itemLabel} <span className="text-slate-500">({tierLabel(l.tier)})</span></span>
-                  <span className="text-xs text-slate-500">pide {l.priceQty} de {tierLabel(l.priceTier)}</span>
+                  <span className="text-xs text-slate-500">
+                    pide {l.priceQty} de {tierLabel(l.priceTier)}
+                    {l.tier !== l.priceTier && ` · o ${SAME_TIER_SWAP_QTY} de ${tierLabel(l.tier)}`}
+                  </span>
                   <button
                     type="button"
                     disabled={busy}
@@ -276,13 +281,25 @@ export default function TradeMarketPage() {
                 const myOffers = spareBreakdown[l.priceTier] || [];
                 const panelKey = `buy:${l.id}`;
                 const haveEnough = myOffers.reduce((s, it) => s + it.spareCount, 0) >= l.priceQty;
+                // The same-tier swap only shows as a SEPARATE option when
+                // it's actually different from the regular price — at the
+                // bottom tier the two are already identical (priceTier ===
+                // tier there), so a second button would just duplicate the
+                // first one.
+                const showSwap = l.tier !== l.priceTier;
+                const mySwapOffers = spareBreakdown[l.tier] || [];
+                const swapPanelKey = `swap:${l.id}`;
+                const haveSwapItem = mySwapOffers.reduce((s, it) => s + it.spareCount, 0) >= SAME_TIER_SWAP_QTY;
                 return (
                   <div key={l.id} className="border-t border-white/5 pt-3 first:border-0 first:pt-0">
                     <div className="flex items-center gap-3 flex-wrap">
                       {l.itemImageUrl && <img src={l.itemImageUrl} alt={l.itemLabel} className="w-10 h-10 object-contain" />}
                       <div className="flex-1 min-w-[140px]">
                         <p className="text-sm font-bold">{l.itemLabel} <span className="text-slate-500 font-normal">({tierLabel(l.tier)})</span></p>
-                        <p className="text-xs text-slate-500">de {l.sellerName} — pide {l.priceQty} de {tierLabel(l.priceTier)}</p>
+                        <p className="text-xs text-slate-500">
+                          de {l.sellerName} — pide {l.priceQty} de {tierLabel(l.priceTier)}
+                          {showSwap && ` · o intercambia ${SAME_TIER_SWAP_QTY} de ${tierLabel(l.tier)}`}
+                        </p>
                       </div>
                       <button
                         type="button"
@@ -292,6 +309,17 @@ export default function TradeMarketPage() {
                       >
                         Comprar
                       </button>
+                      {showSwap && (
+                        <button
+                          type="button"
+                          disabled={!haveSwapItem}
+                          onClick={() => setOpenPanel(openPanel === swapPanelKey ? null : swapPanelKey)}
+                          title={`Intercambiar un duplicado de nivel ${tierLabel(l.tier)} por "${l.itemLabel}"`}
+                          className="bg-violet-600 hover:bg-violet-500 disabled:opacity-30 disabled:cursor-not-allowed text-white font-black uppercase text-xs tracking-widest px-3 py-2 rounded-xl transition-colors"
+                        >
+                          Intercambiar
+                        </button>
+                      )}
                     </div>
                     {openPanel === panelKey && (
                       <div className="mt-3 bg-slate-900/60 rounded-xl p-3">
@@ -300,6 +328,17 @@ export default function TradeMarketPage() {
                           target={l.priceQty}
                           busy={busy}
                           confirmLabel="Confirmar compra"
+                          onConfirm={(chosen) => handleBuy(l, chosen)}
+                        />
+                      </div>
+                    )}
+                    {openPanel === swapPanelKey && (
+                      <div className="mt-3 bg-slate-900/60 rounded-xl p-3">
+                        <SpareQtyPicker
+                          items={mySwapOffers}
+                          target={SAME_TIER_SWAP_QTY}
+                          busy={busy}
+                          confirmLabel="Confirmar intercambio"
                           onConfirm={(chosen) => handleBuy(l, chosen)}
                         />
                       </div>

@@ -21,11 +21,15 @@
 //      TOP_TIER_SAME_QTY).
 //   2. listItemForTrade / cancelListing / buyListing — peer-to-peer: a
 //      student lists one of their own spares (escrowed immediately), and
-//      any other student can buy it instantly by paying 5 of their own
-//      spares at the tier one step more common — no seller-approval step,
+//      any other student can buy it instantly by paying EITHER 5 of their
+//      own spares at the tier one step more common, OR — Scott's own later
+//      addition — exactly 1 duplicate of the EXACT SAME tier as the listed
+//      item (a straight swap: "as long as it's the same tier and a
+//      duplicate for both parties involved"). No seller-approval step,
 //      since listing it IS the consent. The commonest tier has nothing
-//      below it to price in — it lists for 2 of its OWN spares instead
-//      (see BOTTOM_TIER_SAME_QTY).
+//      below it to price in — its stored "regular" price already
+//      degenerates to the same 1-of-same-tier rule (see
+//      BOTTOM_TIER_SAME_QTY), so there's nothing extra to offer there.
 import {
   doc,
   collection,
@@ -44,9 +48,19 @@ export const TRADE_QTY = 5;
 // fresh legendary chest).
 export const TOP_TIER_SAME_QTY = 4;
 // The commonest tier (last array index) has no tier below it to price a
-// listing in — instead, it lists for this many of ITS OWN spares (e.g. 2
-// common duplicates buys a classmate's specific spare common item).
-export const BOTTOM_TIER_SAME_QTY = 2;
+// listing in — instead, it lists for this many of ITS OWN spares (e.g. 1
+// common duplicate buys a classmate's specific spare common item). Equal
+// to the universal same-tier swap qty below (1) since, for this one tier,
+// the "regular" price and the swap price are the same thing — there's
+// nothing cheaper to fall back to.
+export const BOTTOM_TIER_SAME_QTY = 1;
+// Every listing, at every tier, can ALSO be bought by offering exactly this
+// many duplicates of the listed item's OWN tier — Scott's own call: "a
+// straight 1-for-1 swap of two duplicates at the SAME tier," available
+// alongside (not instead of) the regular tier-below price, except at the
+// bottom tier where it already IS the regular price (see
+// BOTTOM_TIER_SAME_QTY above).
+export const SAME_TIER_SWAP_QTY = 1;
 
 // Given config/chests' own tiers array (rarest-first — see chests.js'
 // DEFAULT_CHEST_CONFIG comment), the tier one step MORE rare (what spares
@@ -201,12 +215,19 @@ export async function cancelListing(uid, listingId) {
   });
 }
 
-// offeredItems: [{ itemId, qty }] from the BUYER's own spares, must sum to
-// the listing's own priceQty and every itemId must be tagged
-// `rarity === listing.priceTier`. No seller-approval step — listing an item
-// already was the seller's consent; this transaction's own atomicity (every
-// read happens before any write, and the listing's status is re-checked
-// fresh) is what stops two buyers from both landing the same listing.
+// offeredItems: [{ itemId, qty }] from the BUYER's own spares. Two valid
+// ways to pay, checked here rather than passed in as a mode flag, since
+// which one the buyer meant is unambiguous from the shape of what they
+// offered: EITHER the listing's own stored priceQty at priceTier (the
+// regular tier-below price), OR exactly SAME_TIER_SWAP_QTY (1) of the
+// listing's own `tier` (the universal same-tier swap — Scott's own call,
+// see this file's header comment). At the bottom tier these two paths are
+// already identical (priceTier === tier there), so there's nothing
+// ambiguous even in that degenerate case. No seller-approval step —
+// listing an item already was the seller's consent; this transaction's own
+// atomicity (every read happens before any write, and the listing's status
+// is re-checked fresh) is what stops two buyers from both landing the same
+// listing.
 export async function buyListing(uid, buyerName, listingId, offeredItems, catalogItems) {
   const listingRef = doc(db, 'trade_listings', listingId);
   const buyerRef = doc(db, 'users', uid);
@@ -216,12 +237,19 @@ export async function buyListing(uid, buyerName, listingId, offeredItems, catalo
     const listing = listingSnap.data();
     if (!listing || listing.status !== 'open') throw new Error('Esta oferta ya no está disponible.');
     if (listing.sellerUid === uid) throw new Error('No puedes comprar tu propia oferta.');
-    if (sumQty(offeredItems) !== listing.priceQty) {
-      throw new Error(`Debes ofrecer exactamente ${listing.priceQty} duplicados.`);
+
+    const offeredQty = sumQty(offeredItems);
+    const isSameTierSwap = offeredQty === SAME_TIER_SWAP_QTY;
+    const requiredTier = isSameTierSwap ? listing.tier : listing.priceTier;
+    const requiredQty = isSameTierSwap ? SAME_TIER_SWAP_QTY : listing.priceQty;
+    if (offeredQty !== requiredQty) {
+      throw new Error(
+        `Debes ofrecer ${listing.priceQty} duplicados de nivel ${listing.priceTier}, o ${SAME_TIER_SWAP_QTY} del mismo nivel (${listing.tier}).`
+      );
     }
     const byId = new Map(catalogItems.map((c) => [c.id, c]));
     for (const { itemId } of offeredItems) {
-      if (byId.get(itemId)?.rarity !== listing.priceTier) {
+      if (byId.get(itemId)?.rarity !== requiredTier) {
         throw new Error('Uno de los artículos ofrecidos no es del nivel correcto.');
       }
     }
