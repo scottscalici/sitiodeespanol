@@ -705,16 +705,23 @@ stable across unrelated re-renders.
     1/3/10/25) and 2 real `skip_segment` docs (epic, legendary) were created
     directly in Firestore. **Update, Dec 2026 — backfilled the remaining
     four on Scott's go-ahead**: `near_miss_pass` (rare, `tolerancePercent:
-    10`), `double_points` (epic, `durationMinutes: 15, multiplier: 2`),
+    10`), `double_points` (4 separate tiered docs — see "Point Multipliers
+    by chest tier" above for the final Rare/Mega/Epic/Legendary scheme),
     `streak_freeze` (rare, pure insurance with no academic upside, so kept
-    at the same tier as `near_miss_pass` rather than something rarer),
-    `song_ticket` (common, lowest stakes since Scott still manually
-    approves/denies every submission from the queue). These 4 rarity/weight
-    choices were this session's own judgment call, not something Scott
-    specified — they're freely re-tagged per item via `ChestRewardsManager.jsx`'s
-    existing inline rarity dropdown if he wants different tiers. All 6 perk
-    kinds now have a real catalog doc and are genuinely chest-droppable for
-    the first time.
+    at a modest tier rather than something rarer), `song_ticket`
+    (**legendary-only** per Scott's correction, not the common tier this
+    session first guessed — see its own entry above for what a legendary
+    pull specifically means). `streak_freeze`'s rarity was this session's
+    own judgment call, not something Scott specified — freely re-tagged via
+    `ChestRewardsManager.jsx`'s inline rarity dropdown, same as any item.
+    All 6 perk kinds now have a real catalog doc and are genuinely
+    chest-droppable for the first time. **Also built: inline editors for a
+    perk's own mechanic fields** (`tolerancePercent`, `durationMinutes`+
+    `multiplier`, `passCardQty`), not just rarity — these used to be
+    create-only, so adjusting e.g. `near_miss_pass`'s tolerance meant
+    deleting and recreating the doc. `handleUpdatePerkParam(item, field,
+    rawValue)` mirrors `handleUpdateRarity`'s shape generically across all
+    three fields.
     The real Pass Card: `users.passCards` (plain number, not a `perkTokens`
     entry — there's nothing per-use worth remembering, so no tolerance/
     duration/params to carry) is spent via `src/utils/passCard.js`'s
@@ -747,14 +754,16 @@ stable across unrelated re-renders.
     `tolerancePercent`/`durationMinutes`+`multiplier`.
   - **Time Boosts** (+30s each) — a new perk kind, not yet built at all: 1 in
     Rare, 3 in Mega, 10 in Epic, 20 in Legendary.
-  - **Point Multipliers by chest tier** — the existing `double_points` perk
-    (`users.activeMultiplier`, `perkMultiplier.js`) currently has no
-    tier-specific values; the plan wants Common 1.5x/5min, Rare 1.5x/10min,
-    Mega 1.5x/15min, Epic 2x/10min, Legendary 2x/15min (today it's whatever
-    a given `unlockables` `perk` doc's own `durationMinutes`/`multiplier`
-    says, authored by hand per item — this would mean authoring one
-    `double_points` item per tier with these exact values, not a code
-    change to the mechanic itself).
+  - **Point Multipliers by chest tier — built, Dec 2026.** Scott's confirmed
+    (and final) scheme, NO Common tier: Rare 1.5x/10min, Mega 1.5x/15min,
+    Epic 2x/10min, Legendary 2x/15min — four separate `double_points`
+    `unlockables` docs, one per tier, each with its own `durationMinutes`/
+    `multiplier` (an earlier draft of this note also listed a Common
+    1.5x/5min tier; Scott's exact wording this round omitted Common
+    entirely, so `double_points` does NOT drop from Common chests). No code
+    change was needed for the mechanic itself (`perkMultiplier.js` already
+    just reads whatever the winning doc's own fields say) — only authoring
+    the 4 catalog docs, each via `addDoc` at the admin SDK level.
   - **Reassessment power-up lockout**: no pass cards, time boosts, or any
     power-up may be used DURING a reassessment itself — only during the
     practice that unlocks the reassessment gate (confirmed again by Scott:
@@ -1770,7 +1779,7 @@ A student with no `avatarConfig` yet (or missing `.options`) renders that style'
     - **`skip_segment`** (legendary) only ever targets the student's own *current* active segment (`WorkoutEngine`'s `onComplete` never allows completing out of order, so there's nothing to pick) and counts as a full 100%/mastered completion for every downstream reader — confirmed `StudentLearningPath.jsx`'s completion %, `highest_pod_reached`, and badge triggers all derive purely from the `podIndex`/`segmentIndex` pointer in `users.progress[pathId]`, with no per-segment score stored anywhere to fake. Awards **0 points** (the legendary chest that earned the token already paid out). The button lives inline on `StudentLearningPath.jsx` next to the current segment, not on the rewards page, since that's the only place the right pods/task/due-date context already exists; it still goes through `buildGradedProgressNode` for late-credit parity when the tarea has `enforceDueDate: true`.
     - **`double_points`**: `users.activeMultiplier = { multiplier, expiresAt }`, manually activated (a button on `/mis-recompensas`), never stacks — activating one always just resets a fresh window from that moment, it doesn't compound or extend. Applied via `src/utils/perkMultiplier.js`'s `applyActiveMultiplier(data, rawPoints)`, called in all 4 point-award places *before* any weekly/monthly/daily/chest math sees the points, so it's a genuine multiplier on everything downstream, not a display trick on one number. `Header.jsx` shows a live countdown badge while active, purely cosmetic (the real expiry is enforced server-side on the next point award, not by the countdown reaching zero).
     - **`streak_freeze`**: auto-insurance, not manually activated — a student can't know in advance which day they'll miss. `src/utils/perkStreakFreeze.js`'s `applyStreakFreeze(data, bumpedFields)`, called right after `bumpStreak(data)` in all 4 places: if a reset was about to happen (not a brand-new streak) and an unredeemed `streak_freeze` token exists, overrides back to "continuing" and returns that token for `arrayRemove`.
-    - **`song_ticket`**: the one perk that keeps a manual review step. Submitting (from `/mis-recompensas`) writes to the new `song_submissions` collection and consumes the token immediately — the pending state lives on the submission, not the token. `/admin-song-tickets` (`SongTicketQueue.jsx`) lists pending ones for approve/reject; no pending-count badge anywhere in `adminLinks.js` for this, matching the same precedent as the existing reading-cards grading queue.
+    - **`song_ticket`**: the one perk that keeps a manual review step. Submitting (from `/mis-recompensas`) writes to the new `song_submissions` collection and consumes the token immediately — the pending state lives on the submission, not the token. `/admin-song-tickets` (`SongTicketQueue.jsx`) lists pending ones for approve/reject; no pending-count badge anywhere in `adminLinks.js` for this, matching the same precedent as the existing reading-cards grading queue. **Legendary-only, Dec 2026** (its one `unlockables` doc was moved off `common` to `rarity: 'legendary'` — no other tier drops it). The underlying mechanic is the same request-and-approve flow either way, but Scott's own framing for what a Legendary pull specifically means is a step up from "play my song in class": "pick a song we will do an activity with (assuming it's appropriate)" — i.e. build a whole class activity around the song, not just play it. That's a judgment call Scott makes by hand when he reviews a submission in `SongTicketQueue.jsx`, not a schema or code distinction — there's only one `song_ticket` kind and one review queue.
   - **`ownedCollectionRewards`** (string[] of `unlockables` ids) — parallel to `ownedAccessoryIds` but for the new `collection_reward` type, kept separate since a collection reward renders as a flag background behind the avatar circle (`StudentAvatar.jsx`, `avatarConfig.backgroundImageUrl` — a denormalized snapshot taken at save time in `AvatarBuilderPage.jsx`'s "Fondo" picker, same convention as `accessoryImageUrl`), not a corner badge. Granted automatically by `MisCofresPage.jsx` the instant a newly-won `avatar_accessory` with a `collection` tag completes that set (`chests.js`'s `checkCollectionCompletion` — pure lookup, no write of its own) — never itself rolled from a chest.
 - **Chest Rewards Redesign, Phase 2** (Dec 2026 — duplicate trade-up + peer-to-peer Trade Market, `/mercado`, `src/utils/tradeMarket.js`, `src/student/TradeMarketPage.jsx`): closes a real gap Phase 1 left open — a repeat chest pull of an already-owned `avatar_accessory` paid double points (`dupeMultiplier`, see `MisCofresPage.jsx`'s `handleOpen`) but the extra copy itself was never recorded anywhere, so there was no way to know a student had a "spare" to trade.
   - **`accessoryCounts`** (object `{ [itemId]: number }`) — new field, added ALONGSIDE `ownedAccessoryIds`, never replacing it. `ownedAccessoryIds` keeps meaning exactly what it always has (plain membership, read by every existing unlock check) and no reader of it changed. `accessoryCounts` is the only new thing: total copies of that item ever won, written by `MisCofresPage.jsx`'s `handleOpen` on EVERY `avatar_accessory` grant now (`increment(1)` via a dotted field path, e.g. `accessoryCounts.unlockable_avatar_vejigante` — safe because it's written with `updateDoc`, not `setDoc({merge:true})`, see the bucketing-schemes dotted-key footgun earlier in this file). **A "spare" of item X is `accessoryCounts[X] - 1`** — the first copy is never spendable, so a student can never trade away their only one. This is the only place in the app that tracks quantity rather than plain ownership.

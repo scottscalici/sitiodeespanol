@@ -193,6 +193,23 @@ export default function ChestRewardsManager() {
     }
   };
 
+  // Generic inline editor for a perk's own mechanic field (tolerancePercent,
+  // durationMinutes, multiplier, passCardQty) — mirrors handleUpdateRarity's
+  // shape. Previously these were only ever set once at creation time; a
+  // teacher who wanted to tweak e.g. near_miss_pass's tolerance later had no
+  // way to do it short of deleting and recreating the doc.
+  const handleUpdatePerkParam = async (item, field, rawValue) => {
+    const value = Number(rawValue);
+    if (!Number.isFinite(value) || value === item[field]) return;
+    try {
+      await updateDoc(doc(db, 'unlockables', item.id), { [field]: value });
+      invalidateCollectionCache('unlockables');
+      setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, [field]: value } : i)));
+    } catch (error) {
+      console.error(`Error updating ${field}:`, error);
+    }
+  };
+
   const handleUpdateAccessorySlot = async (item, newSlot) => {
     if (!newSlot || newSlot === (item.accessorySlot || 'corner')) return;
     try {
@@ -423,11 +440,51 @@ export default function ChestRewardsManager() {
         className="w-28 bg-slate-800 border border-slate-700 text-white rounded-md px-2 py-1.5 text-xs font-mono focus:outline-none focus:border-indigo-500"
       />
       {item.type === 'perk' && (
-        <span className="text-slate-500 text-[10px] font-mono">
+        <span className="flex items-center gap-1.5 text-slate-500 text-[10px] font-mono">
           peso {item.weight ?? 1}
-          {item.targetId === 'near_miss_pass' && ` · tolerancia ${item.tolerancePercent ?? 10}`}
-          {item.targetId === 'double_points' && ` · x${item.multiplier ?? 2} / ${item.durationMinutes ?? 15}min`}
-          {item.targetId === 'pass_card' && ` · cantidad ${item.passCardQty ?? 1}`}
+          {item.targetId === 'near_miss_pass' && (
+            <>
+              · tolerancia
+              <input
+                type="number"
+                defaultValue={item.tolerancePercent ?? 10}
+                onBlur={(e) => handleUpdatePerkParam(item, 'tolerancePercent', e.target.value)}
+                className="w-12 bg-slate-800 border border-slate-700 text-white rounded px-1 py-0.5 text-[10px] focus:outline-none focus:border-indigo-500"
+              />
+            </>
+          )}
+          {item.targetId === 'double_points' && (
+            <>
+              · x
+              <input
+                type="number"
+                step="0.1"
+                defaultValue={item.multiplier ?? 2}
+                onBlur={(e) => handleUpdatePerkParam(item, 'multiplier', e.target.value)}
+                className="w-12 bg-slate-800 border border-slate-700 text-white rounded px-1 py-0.5 text-[10px] focus:outline-none focus:border-indigo-500"
+              />
+              /
+              <input
+                type="number"
+                defaultValue={item.durationMinutes ?? 15}
+                onBlur={(e) => handleUpdatePerkParam(item, 'durationMinutes', e.target.value)}
+                className="w-12 bg-slate-800 border border-slate-700 text-white rounded px-1 py-0.5 text-[10px] focus:outline-none focus:border-indigo-500"
+              />
+              min
+            </>
+          )}
+          {item.targetId === 'pass_card' && (
+            <>
+              · cantidad
+              <input
+                type="number"
+                min="1"
+                defaultValue={item.passCardQty ?? 1}
+                onBlur={(e) => handleUpdatePerkParam(item, 'passCardQty', e.target.value)}
+                className="w-12 bg-slate-800 border border-slate-700 text-white rounded px-1 py-0.5 text-[10px] focus:outline-none focus:border-indigo-500"
+              />
+            </>
+          )}
         </span>
       )}
       {item.type === 'avatar_accessory' && (
