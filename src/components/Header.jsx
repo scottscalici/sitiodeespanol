@@ -316,9 +316,9 @@ const Header = ({
           title="Mi Pasaporte"
         >
           <img
-            src="https://firebasestorage.googleapis.com/v0/b/senorplus-1926c.firebasestorage.app/o/site_assets%2Fpasaporte_icon.webp?alt=media&token=3afa1d40-349c-495d-93d5-5bcd7a62f5a3"
+            src="https://firebasestorage.googleapis.com/v0/b/senorplus-1926c.firebasestorage.app/o/site_assets%2Fpasaporte_icon_v2.png?alt=media&token=8d481bf3-5b8c-4d64-8c23-15a2dd733594"
             alt="Mi Pasaporte"
-            className="w-6 h-6 rounded-sm object-cover"
+            className="w-9 h-9 object-contain"
           />
         </Link>
 
@@ -344,9 +344,9 @@ const Header = ({
           title="Mercado de Intercambios"
         >
           <img
-            src="https://firebasestorage.googleapis.com/v0/b/senorplus-1926c.firebasestorage.app/o/site_assets%2Fmercado_icon.jpg?alt=media&token=09f24917-3cd0-4ecc-ba25-cf6fb36c3866"
+            src="https://firebasestorage.googleapis.com/v0/b/senorplus-1926c.firebasestorage.app/o/site_assets%2Fmercado_icon_v2.png?alt=media&token=4f2f43fd-0941-414c-97c7-d88c763ae856"
             alt="Mercado de Intercambios"
-            className="w-6 h-6 rounded-sm object-cover"
+            className="w-9 h-9 object-contain"
           />
         </Link>
 
