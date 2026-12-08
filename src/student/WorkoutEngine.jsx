@@ -4,6 +4,7 @@ import { PAIR_MAP, POOL_MAP } from '../utils/distractorConfig';
 import { checkAnswerLeniently } from '../utils/checkAnswer';
 import { playAudio } from '../utils/playAudio';
 import { getCachedBucketedItem, getCachedDoc } from '../utils/firestoreCache';
+import { redeemPassCard } from '../utils/passCard';
 
 // verbs is a bucketed collection — a verb's own ID deterministically says
 // which bucket document holds it, so a lookup needs no extra read to find
@@ -43,7 +44,13 @@ const HISTORY_CHANCE_BY_MODE = { new: 0, mixed: 0.5, review: 1 };
 const LEGACY_HISTORY_CHANCE = 0.2;
 
 export default function WorkoutEngine({ segment, history = [], sentenceHistory = [], podIndex = 0, onClose, onComplete }) {
-  const { currentUser } = useAuth();
+  const { currentUser, userData } = useAuth();
+
+  // Local, optimistic copy of the student's Pass Card count — AuthContext
+  // deliberately has no live listener on users/{uid} (see CLAUDE.md's
+  // Firestore-read-cost landmine), so a spend here decrements this local
+  // copy directly rather than re-fetching from Firestore after every use.
+  const [localPassCards, setLocalPassCards] = useState(userData?.passCards || 0);
 
   const [questions, setQuestions] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -77,6 +84,7 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
   const [isCorrect, setIsCorrect] = useState(false);
   const [missedArticle, setMissedArticle] = useState(false);
   const [missedAccent, setMissedAccent] = useState(false);
+  const [usedPass, setUsedPass] = useState(false);
 
   // ========================================================================
   // ⏱️ SPEED ROUND (BOSS BATTLE)
@@ -987,7 +995,25 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
     setUserAnswer(''); setSelectedOption(null); setBuiltSentence([]);
     setMatchSelEs(null); setMatchSelEn(null); setMatchedPairs([]);
     setIsChecked(false); setIsCorrect(false); setMissedArticle(false); setMissedAccent(false);
-    setComplexPhase(fallbackPhase); setMultiClozeSelections([]);
+    setComplexPhase(fallbackPhase); setMultiClozeSelections([]); setUsedPass(false);
+  };
+
+  // Spends one Pass Card and marks the CURRENT question correct — same
+  // accounting as a genuine correct answer (attempts+1, no retry), so it
+  // costs nothing toward the final score. Deliberately type-agnostic: rather
+  // than reaching into every question type's own interactive sub-state
+  // (builtSentence, multiClozeSelections, matchedPairs, ...) to visually
+  // fill in the right answer, the reveal is shown generically in the shared
+  // feedback panel below (see the `usedPass` branch there) — one hook point
+  // instead of one per question type.
+  const handleUsePass = async () => {
+    if (!currentUser?.uid || localPassCards <= 0 || isChecked) return;
+    const result = await redeemPassCard(currentUser.uid);
+    if (!result.ok) { setLocalPassCards(0); return; }
+    setLocalPassCards(result.remaining);
+    setIsCorrect(true); setIsChecked(true); setMissedArticle(false); setMissedAccent(false);
+    setUsedPass(true);
+    setAttempts(prev => prev + 1);
   };
 
   const handleCheck = () => {
@@ -1528,32 +1554,54 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
             {isChecked && (
               <div className="flex flex-col animate-fade-in">
                 <div className="flex items-center gap-3">
-                  <span className={`text-xl md:text-2xl font-black ${isCorrect ? 'text-emerald-700' : 'text-red-700'}`}>{isCorrect ? '¡Excelente!' : 'Incorrecto'}</span>
+                  <span className={`text-xl md:text-2xl font-black ${isCorrect ? 'text-emerald-700' : 'text-red-700'}`}>{usedPass ? '🎫 ¡Pase usado!' : isCorrect ? '¡Excelente!' : 'Incorrecto'}</span>
                   {currentQ.type !== 'matching' && (
                     <button onClick={() => playAudio(primaryAnswer(currentQ.correctAnswer))} className={`p-2 rounded-full transition-transform active:scale-95 ${isCorrect ? 'bg-emerald-200 text-emerald-800 hover:bg-emerald-300' : 'bg-red-200 text-red-800 hover:bg-red-300'}`}>🔊</button>
                   )}
                 </div>
-                {!isCorrect && currentQ.type !== 'matching' && (
+                {/* usedPass shows the canonical correct answer the same way
+                    an incorrect attempt does, even though isCorrect is true
+                    here — otherwise a passed question would just say
+                    "¡Excelente!" with nothing to show for it, since the
+                    student's own typed/selected state was never touched. */}
+                {(!isCorrect || usedPass) && currentQ.type !== 'matching' && (
                   <>
-                    <span className="text-red-900 text-sm md:text-base font-medium mt-1">Respuesta correcta: <strong className="font-black">{currentQ.correctAnswer}</strong></span>
-                    {missedAccent && (
+                    <span className={`text-sm md:text-base font-medium mt-1 ${isCorrect ? 'text-emerald-900' : 'text-red-900'}`}>Respuesta correcta: <strong className="font-black">{currentQ.correctAnswer}</strong></span>
+                    {missedAccent && !usedPass && (
                       <span className="text-red-700 text-sm md:text-base font-bold mt-1">¡Cuidado! Te faltó un acento o lo pusiste donde no iba.</span>
                     )}
                   </>
                 )}
-                {isCorrect && missedArticle && (
+                {usedPass && currentQ.type === 'matching' && (
+                  <span className="text-emerald-900 text-sm md:text-base font-medium mt-1">
+                    {currentQ.pairs.map((p) => `${p.es} = ${p.en}`).join(' · ')}
+                  </span>
+                )}
+                {isCorrect && !usedPass && missedArticle && (
                   <span className="text-emerald-900 text-sm md:text-base font-medium mt-1">⚠️ No olvides el artículo: <strong className="font-black">{currentQ.correctAnswer}</strong></span>
                 )}
               </div>
             )}
           </div>
 
-          <button onClick={isChecked ? handleNext : handleCheck}
-            disabled={isButtonDisabled}
-            className={`px-6 py-3 md:px-8 md:py-3 rounded-2xl font-black text-base md:text-lg shadow-md transition-all active:scale-95 ${isChecked ? isCorrect ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-red-600 hover:bg-red-700 text-white' : 'bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50'}`}
-          >
-            {isChecked ? 'Continuar' : 'Comprobar'}
-          </button>
+          <div className="flex items-center gap-3">
+            {!isChecked && localPassCards > 0 && (
+              <button
+                type="button"
+                onClick={handleUsePass}
+                title="Usa un pase: revela la respuesta correcta y cuenta como si la hubieras acertado"
+                className="px-4 py-3 md:px-6 md:py-3 rounded-2xl font-black text-sm md:text-base shadow-md transition-all active:scale-95 bg-purple-600 hover:bg-purple-700 text-white whitespace-nowrap"
+              >
+                🎫 Usar Pase <span className="text-purple-200">({localPassCards})</span>
+              </button>
+            )}
+            <button onClick={isChecked ? handleNext : handleCheck}
+              disabled={isButtonDisabled}
+              className={`px-6 py-3 md:px-8 md:py-3 rounded-2xl font-black text-base md:text-lg shadow-md transition-all active:scale-95 ${isChecked ? isCorrect ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-red-600 hover:bg-red-700 text-white' : 'bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50'}`}
+            >
+              {isChecked ? 'Continuar' : 'Comprobar'}
+            </button>
+          </div>
         </div>
       </div>
     </div>

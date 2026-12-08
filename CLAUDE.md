@@ -518,6 +518,33 @@ stable across unrelated re-renders.
     Rico's flag was NOT migrated, still grants a background exactly as
     before. Don't build the pet/"sidekick" mechanism without a separate
     scoping pass — it's explicitly a later step, not this one.
+    **Update, Dec 2026 — Scott clarified he does NOT want auto-applied
+    backgrounds, but DOES want every collection reward earnable as a
+    background option** (not corner-badge-only): every `rewardForCollection`
+    doc should also carry `canUseAsBackground: true` so it shows up in
+    `AvatarBuilderPage.jsx`'s Fondo picker alongside being a normal worn
+    accessory — a student still has to pick it there themselves, nothing
+    auto-switches. `ChestRewardsManager.jsx`'s "Es la recompensa de esta
+    colección" checkbox now pre-checks "Puede usarse como fondo" the moment
+    it's ticked (still freely uncheckable); Navidad's Gorro and Reyes
+    Magos's Estrella Real were back-patched with `canUseAsBackground: true`
+    to match (Spain's banner already had it; Puerto Rico's flag doesn't need
+    it, already background-only via the older `collection_reward` path).
+    Also confirmed as already-true, not a gap: a reward doc is NEVER
+    chest-droppable regardless of reward shape, since it never carries a
+    `rarity` field — `pickRandomItem`'s pool filter naturally excludes it.
+  - **Collection-completion bonus: +10 Pass Cards, Dec 2026.** Alongside
+    whichever single reward item a collection grants, completing ANY
+    collection now also adds `increment(10)` to `users.passCards` (in
+    `MisCofresPage.jsx`'s `handleOpen`, right after the existing
+    reward-shape branch) — Scott's own call to start simple ("if they
+    complete any collection, they just get 10 free passes") rather than
+    per-collection admin-configurable quantities/guaranteed-rarity drops,
+    which he's explicitly deferred to a later, more granular pass. See the
+    Pass Card entry under "Planned ideas" above for what a Pass Card
+    actually does and where it's spent. Surfaced in the chest-open reveal
+    modal's existing "🎉 ¡Colección completa!" panel as a "🎫 +10 Pases"
+    line, and as a read-only count on `/mis-recompensas`.
   - **Holiday Collections — Navidad AND Reyes Magos are both fully built**,
     3-1-1 pool + reward, using the mechanism above. `collection: 'navidad'`:
     commons `unlockable_avatar_christmas_tree`, `unlockable_avatar_gift`,
@@ -642,18 +669,43 @@ stable across unrelated re-renders.
   - **Teacher Alert Log** — new admin page/feed logging when a student opens
     an Epic or Legendary chest, for spotting unusual account activity
     (doesn't exist yet in any form — not the same as `SongTicketQueue.jsx`).
-  - **Tiered Grade Bumps** (5% Rare / 10% Mega / 15% Epic / 25% Legendary) —
-    the one piece that touches real grades, not just cosmetics/consumables.
-    Needs a real design pass before any code: which grade/assignment it
-    applies to, whether it's one-time-use like `skip_segment` or a session
-    window like `double_points`, and how (if at all) it interacts with
-    Schoology export. Treat this as higher-stakes than everything else on
-    this list — don't build it off a guess.
-  - **Pass Cards** (the existing `skip_segment` perk, currently Legendary-only
-    per the Chest Rewards Redesign Phase 1 note under `users` above) would
-    gain new drop sources and per-tier quantities: 1 in Rare, 3 in Mega, 10
-    in Epic, 25 in Legendary. This is an expansion of where `skip_segment`
-    tokens come from, not a new perk kind.
+  - **Tiered Grade Bumps** (5% Rare / 10% Mega / 15% Epic / 25% Legendary,
+    confirmed by Scott) — the one piece that touches real grades, not just
+    cosmetics/consumables. Still needs a real design pass before any code:
+    which grade/assignment it applies to, whether it's one-time-use like
+    `skip_segment` or a session window like `double_points`, and how (if at
+    all) it interacts with Schoology export. Treat this as higher-stakes than
+    everything else on this list — don't build it off a guess.
+  - **Pass Card — built, Dec 2026.** Note the naming collision this replaced:
+    an EARLIER draft of this plan used "Pass Cards" to mean new drop
+    sources/quantities for the existing `skip_segment` perk (whole-segment
+    auto-complete) — Scott's actual ask turned out to be a DIFFERENT,
+    brand-new mechanic entirely, and `skip_segment` is unaffected/unchanged.
+    The real Pass Card: `users.passCards` (plain number, not a `perkTokens`
+    entry — there's nothing per-use worth remembering, so no tolerance/
+    duration/params to carry) is spent via `src/utils/passCard.js`'s
+    `redeemPassCard(uid)` (plain read-then-decrement, not a `runTransaction`
+    — self-serve/single-party like `perkRedemption.js`, not peer-to-peer like
+    the Trade Market). Redeeming shows a "🎫 Usar Pase (N)" button inside
+    `WorkoutEngine.jsx` on any unanswered question — clicking it marks that
+    question correct (same `attempts`/score accounting as a genuine correct
+    answer, no `retries` penalty) and reveals the canonical right answer
+    generically in the shared feedback panel (reusing `currentQ.correctAnswer`
+    under a new `usedPass` condition, rather than reaching into every
+    question type's own interactive sub-state — `matching` gets its own
+    small pairs-list reveal since it has no single `correctAnswer` string).
+    **Wiring it only into `WorkoutEngine.jsx` is what makes the lockout rule
+    below hold automatically, with no extra guard needed**: `WorkoutEngine` is
+    what both `StudentLearningPath.jsx` (Ruta de Aprendizaje) and
+    `Recuperacion.jsx` (the gate-practice `phase === 'session'`) render, but
+    `ReassessmentEngine.jsx` (the real graded reassessment exam) has its own
+    entirely separate question UI and never touches `WorkoutEngine` at all —
+    so Pass Cards reach every practice/gate context and structurally cannot
+    reach a live reassessment attempt. **No drop sources yet** — the only
+    grant path right now is +10 on any collection completion (see
+    `checkCollectionCompletion` note above); per-tier chest quantities are
+    the "little more granular control" Scott flagged as a later step, not
+    this round.
   - **Time Boosts** (+30s each) — a new perk kind, not yet built at all: 1 in
     Rare, 3 in Mega, 10 in Epic, 20 in Legendary.
   - **Point Multipliers by chest tier** — the existing `double_points` perk
@@ -666,12 +718,14 @@ stable across unrelated re-renders.
     change to the mechanic itself).
   - **Reassessment power-up lockout**: no pass cards, time boosts, or any
     power-up may be used DURING a reassessment itself — only during the
-    practice that unlocks the reassessment gate. `perkRedemption.js`'s
-    `near_miss_pass` already only ever touches `recuperaciones` (the gate
-    quiz), never a live reassessment attempt, so that one's already
-    consistent with this rule; Pass Cards/Time Boosts don't exist yet so
-    there's nothing to lock out yet, but build the restriction in from the
-    start whenever they're built, not bolted on after.
+    practice that unlocks the reassessment gate (confirmed again by Scott:
+    "I do mean the gatekeeping practices, not actual assessments ever").
+    `perkRedemption.js`'s `near_miss_pass` already only ever touches
+    `recuperaciones` (the gate quiz), never a live reassessment attempt;
+    Pass Card (above) is consistent with this by construction, since it only
+    lives inside `WorkoutEngine.jsx`. Time Boosts don't exist yet, but build
+    the same restriction in from the start whenever they're built, not
+    bolted on after.
   - **Reassessment Gate Reductions** — a new way to shrink/bypass the
     `recuperaciones` gate's required practice-question count: Rare -5
     questions, Mega -10, Epic cut in half, Legendary full one-time bypass.
@@ -1686,6 +1740,22 @@ A student with no `avatarConfig` yet (or missing `.options`) renders that style'
   - **Mechanic 2 — peer-to-peer Trade Market**: a student explicitly lists one of their own spares (`listItemForTrade`) — the copy is escrowed (`accessoryCounts` decremented) the instant it's listed, so it can't also be spent via mechanic 1 or listed twice, and listing it IS the owner's consent (confirmed with Scott: no separate seller-approval step). Any OTHER student, site-wide (not restricted to course/section — also confirmed), can buy it instantly (`buyListing`) by paying `TRADE_QTY` (5) of their OWN spares at the tier one step more common than the listed item's tier — **except at the commonest tier**, which has no tier below it to price in: it lists for `BOTTOM_TIER_SAME_QTY` (2) of its OWN spares instead (2 common duplicates buys a classmate's specific spare common item they're willing to part with). Either way the exact offered items physically transfer to the seller's `accessoryCounts` (not melted into an abstract currency), so the seller's new spares compose naturally with mechanic 1 afterward, matching Scott's own walkthrough ("that person can use those 5 duplicates... and open up a new rare chest"). Both mechanics' functions are Firestore transactions (`runTransaction`, same pattern `pointsHelper.js`'s `awardPoints` already uses) that re-verify spare counts fresh at write time — never trust a stale client read — so two students can never race to double-spend the same spare or buy an already-sold listing.
   - **`nextTierUp`/`nextTierDown`** (in `tradeMarket.js`) return the tier ITSELF at the two ends of the array, rather than `null` — `isTopTier`/`isBottomTier`/`convertQtyFor`/`listingQtyFor` are what a caller actually checks to know the same-tier edge case applies and which quantity to require.
   - **`trade_listings`** (new collection, see its own entry below) is what a listing actually is.
+- **Chest Rewards Redesign, Phase 3** (Dec 2026 — Pass Card): `passCards`
+  (plain number, default absent/0) — a flat countable resource, deliberately
+  NOT shaped like `perkTokens` (there's nothing per-use worth remembering,
+  unlike `tolerancePercent`/`durationMinutes`, so no array of individual
+  tokens). The only grant source right now is +10 on completing ANY
+  collection (`MisCofresPage.jsx`'s `handleOpen`, right where
+  `checkCollectionCompletion` resolves a reward) — no chest-tier drop
+  sources yet, see the Pass Card note under "Planned ideas" above for why.
+  Spent via `src/utils/passCard.js`'s `redeemPassCard(uid)` (plain
+  read-then-decrement, not a transaction — self-serve/single-party, same
+  risk tolerance as `perkRedemption.js`) from a "🎫 Usar Pase" button inside
+  `WorkoutEngine.jsx` on any unanswered question, which marks that question
+  correct and reveals the right answer — see that same "Planned ideas" note
+  for the full mechanic and why wiring it only into `WorkoutEngine.jsx` is
+  what keeps it out of the real reassessment exam for free. Displayed
+  read-only (no action needed there) on `/mis-recompensas`.
 **Example:**
 ```json
 {

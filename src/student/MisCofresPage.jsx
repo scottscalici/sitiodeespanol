@@ -165,6 +165,15 @@ export default function MisCofresPage() {
         } else if (collectionReward) {
           await updateDoc(userRef, { ownedCollectionRewards: arrayUnion(collectionReward.id) });
         }
+        if (collectionReward) {
+          // Flat starter bonus for completing ANY collection, on top of
+          // whichever single reward item the set itself grants — Scott's own
+          // call for now: "if they complete any collection, they just get 10
+          // free passes," with per-collection admin control (a different
+          // fixed quantity, or a guaranteed-rarity drop instead) deferred to
+          // a later round.
+          await updateDoc(userRef, { passCards: increment(10) });
+        }
       }
       setResult({ rarity: chest.rarity, item: picked, isDupe, points: basePoints, collectionReward });
     } catch (error) {
@@ -274,6 +283,7 @@ export default function MisCofresPage() {
                 <p className="text-sm text-white">
                   También ganaste: <span className="font-black">{result.collectionReward.label}</span>
                 </p>
+                <p className="text-sm text-purple-300 font-bold">🎫 +10 Pases</p>
                 <Link to="/mi-pasaporte" className="text-xs underline text-amber-300">
                   Ver en Mi Pasaporte
                 </Link>

@@ -638,7 +638,19 @@ export default function ChestRewardsManager() {
                 <input
                   type="checkbox"
                   checked={draft.isCollectionReward}
-                  onChange={(e) => setDraft((d) => ({ ...d, isCollectionReward: e.target.checked }))}
+                  onChange={(e) =>
+                    setDraft((d) => ({
+                      ...d,
+                      isCollectionReward: e.target.checked,
+                      // Scott's standing call: every collection reward should
+                      // be earnable as a background option, never auto-applied
+                      // — pre-check it here so a new reward starts right
+                      // rather than relying on the admin to remember the
+                      // separate "Puede usarse como fondo" box below. Still
+                      // freely uncheckable per item.
+                      canUseAsBackground: e.target.checked ? true : d.canUseAsBackground,
+                    }))
+                  }
                   className="accent-amber-500"
                 />
                 Es la recompensa de esta colección (no cae de cofres por su cuenta)
