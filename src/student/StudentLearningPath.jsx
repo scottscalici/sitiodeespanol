@@ -79,6 +79,14 @@ export default function StudentLearningPath() {
   const [feedbackModal, setFeedbackModal] = useState(null); // { tone, emoji, title, message }
   const closeFeedbackModal = () => setFeedbackModal(null);
 
+  // The most recent FAILED attempt's raw score, so a won grade_bump token can
+  // be offered right on the failure modal when it would actually be enough
+  // to cross the threshold — cleared on a pass, overwritten on each new
+  // failed attempt (see onComplete below). Not persisted; purely in-memory,
+  // since a grade bump is only ever offered in direct response to the
+  // attempt that just happened, never retroactively.
+  const [lastFailedAttempt, setLastFailedAttempt] = useState(null); // { segId, score, masteryThreshold }
+
   // --- 1. FIND EVERY DOMINIO UNIT ASSIGNED TO THIS STUDENT'S COURSE SO FAR ---
   useEffect(() => {
     const fetchAssignments = async () => {
@@ -259,6 +267,62 @@ export default function StudentLearningPath() {
   const isPastDue = selectedTask && Number(selectedTask.day_due) < liveDia;
 
   const skipSegmentToken = (userData?.perkTokens || []).find((t) => t.kind === 'skip_segment');
+
+  // Tiered Grade Bump — Learning Path segment masteryThreshold ONLY, never
+  // Recuperaciones' gate passThreshold (that's near_miss_pass's job, a
+  // separate mechanic). One-time-use, same perkTokens shape as skip_segment
+  // (arrayRemove on redeem) — not a session window like double_points, since
+  // there's nothing to leave "armed" here: it only ever applies to the exact
+  // segment attempt that just failed, right on that failure's own feedback
+  // modal, never pre-activated ahead of time.
+  const gradeBumpToken = (userData?.perkTokens || []).find((t) => t.kind === 'grade_bump');
+  const activeSegDef = pods[activePodIndex]?.segments[activeSegmentIndex];
+  const gradeBumpEligible = !!(
+    gradeBumpToken &&
+    lastFailedAttempt &&
+    lastFailedAttempt.segId === activeSegDef?.id &&
+    lastFailedAttempt.score + (gradeBumpToken.params?.boostPercent || 0) >= lastFailedAttempt.masteryThreshold
+  );
+
+  // Applying it advances the pointer exactly like a real passing completion
+  // (same nextSegmentPointer math skip_segment already uses) — there's no
+  // per-segment score stored anywhere for a Dominio path (completion % is
+  // purely derived from the podIndex/segmentIndex pointer, see
+  // learningPathProgress.js's getUnitSummary), so a bumped pass is
+  // indistinguishable from a natural one to every downstream reader,
+  // including Schoology export — nothing extra to flag.
+  const handleUseGradeBump = async () => {
+    if (!gradeBumpToken || !lastFailedAttempt || !userData?.uid) return;
+    const { newPodIdx, newSegIdx } = nextSegmentPointer(pods, activePodIndex, activeSegmentIndex);
+    const gradedFields = (!legacyBranchKey && selectedTask)
+      ? buildGradedProgressNode({
+          existingProgressNode: progressNode,
+          newPodIndex: newPodIdx,
+          newSegmentIndex: newSegIdx,
+          meta: { isFlat: true, pods: pods.map((p) => ({ segmentCount: p.segments?.length || 0, isBonus: !!p.isBonus })), totalPods: pods.length },
+          task: selectedTask,
+          fechaByDia,
+        })
+      : { podIndex: newPodIdx, segmentIndex: newSegIdx };
+    const newProgressNode = { path_points: pathPoints, ...gradedFields };
+    const { score, masteryThreshold } = lastFailedAttempt;
+    const boostPercent = gradeBumpToken.params?.boostPercent || 0;
+
+    await setDoc(doc(db, 'users', userData.uid), {
+      perkTokens: arrayRemove(gradeBumpToken),
+      progress: {
+        [selectedPathId]: legacyBranchKey ? { [legacyBranchKey]: newProgressNode } : newProgressNode,
+      },
+    }, { merge: true });
+
+    setLastFailedAttempt(null);
+    setFeedbackModal({
+      tone: 'success',
+      emoji: '📈',
+      title: '¡Bono de Nota aplicado!',
+      message: `${score}% + ${boostPercent}% de bono = suficiente para pasar el ${masteryThreshold}% — ¡avanzaste!`,
+    });
+  };
 
   // Skip-a-segment: advances the pointer exactly like a real 100% completion
   // (see nextSegmentPointer's own comment) but awards 0 points — the
@@ -651,6 +715,7 @@ export default function StudentLearningPath() {
             // --- 4. FEEDBACK --- (same pass bar as the advance check above,
             // not the fixed 80/90/100 multiplier scale, which never moves)
             if (score >= masteryThreshold) {
+              setLastFailedAttempt(null);
               setFeedbackModal({
                 tone: 'success',
                 emoji: '🎉',
@@ -658,6 +723,7 @@ export default function StudentLearningPath() {
                 message: `Obtuviste un ${score}%. Multiplicador: ${multiplier}x (+${totalPointsEarned} pts)`,
               });
             } else {
+              setLastFailedAttempt({ segId, score, masteryThreshold });
               setFeedbackModal({
                 tone: 'warning',
                 emoji: '💪',
@@ -700,6 +766,14 @@ export default function StudentLearningPath() {
             <p className="text-sm text-slate-300 font-medium mb-6">
               {feedbackModal.message}
             </p>
+            {feedbackModal.tone === 'warning' && gradeBumpEligible && (
+              <button
+                onClick={handleUseGradeBump}
+                className="mb-3 w-full px-6 py-3 rounded-xl font-black text-xs uppercase tracking-widest text-white shadow-md transition-all hover:scale-105 bg-purple-600 hover:bg-purple-700"
+              >
+                📈 Usar Bono de Nota (+{gradeBumpToken.params?.boostPercent ?? 0}%)
+              </button>
+            )}
             <button
               onClick={closeFeedbackModal}
               className={`px-8 py-3 rounded-xl font-black text-xs uppercase tracking-widest text-white shadow-md transition-all hover:scale-105 ${

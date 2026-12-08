@@ -19,6 +19,7 @@ import { normalizeMD } from '../../utils/monthDay';
 const PERK_KIND_OPTIONS = [
   { value: 'pass_card', label: 'Pase (revela respuesta)' },
   { value: 'near_miss_pass', label: 'Pase de Casi-Aprobado' },
+  { value: 'grade_bump', label: 'Bono de Nota (Ruta de Aprendizaje)' },
   { value: 'skip_segment', label: 'Saltar un Segmento' },
   { value: 'double_points', label: 'Bono de Puntos x2' },
   { value: 'streak_freeze', label: 'Congelar Racha' },
@@ -60,6 +61,7 @@ const BLANK_DRAFT = {
   multiplier: 2,
   passCardQty: 1,
   tokenQty: 1,
+  boostPercent: 10,
 };
 
 const inputClass =
@@ -375,6 +377,9 @@ export default function ChestRewardsManager() {
               ...(draft.type === 'perk' && draft.targetId === 'near_miss_pass'
                 ? { tolerancePercent: Number(draft.tolerancePercent) || 10 }
                 : {}),
+              ...(draft.type === 'perk' && draft.targetId === 'grade_bump'
+                ? { boostPercent: Number(draft.boostPercent) || 10 }
+                : {}),
               ...(draft.type === 'perk' && draft.targetId === 'double_points'
                 ? { durationMinutes: Number(draft.durationMinutes) || 15, multiplier: Number(draft.multiplier) || 2 }
                 : {}),
@@ -547,6 +552,18 @@ export default function ChestRewardsManager() {
                 onBlur={(e) => handleUpdatePerkParam(item, 'tokenQty', e.target.value)}
                 className="w-12 bg-slate-800 border border-slate-700 text-white rounded px-1 py-0.5 text-[10px] focus:outline-none focus:border-indigo-500"
               />
+            </>
+          )}
+          {item.targetId === 'grade_bump' && (
+            <>
+              · bono
+              <input
+                type="number"
+                defaultValue={item.boostPercent ?? 10}
+                onBlur={(e) => handleUpdatePerkParam(item, 'boostPercent', e.target.value)}
+                className="w-12 bg-slate-800 border border-slate-700 text-white rounded px-1 py-0.5 text-[10px] focus:outline-none focus:border-indigo-500"
+              />
+              %
             </>
           )}
         </span>
@@ -929,6 +946,15 @@ export default function ChestRewardsManager() {
                     value={draft.tolerancePercent}
                     onChange={(e) => setDraft((d) => ({ ...d, tolerancePercent: e.target.value }))}
                     placeholder="Tolerancia (puntos bajo el umbral)"
+                    className={inputClass}
+                  />
+                )}
+                {draft.type === 'perk' && draft.targetId === 'grade_bump' && (
+                  <input
+                    type="number"
+                    value={draft.boostPercent}
+                    onChange={(e) => setDraft((d) => ({ ...d, boostPercent: e.target.value }))}
+                    placeholder="Bono (puntos % sobre la nota del segmento)"
                     className={inputClass}
                   />
                 )}

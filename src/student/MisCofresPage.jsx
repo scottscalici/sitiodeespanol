@@ -159,6 +159,7 @@ export default function MisCofresPage() {
             tolerancePercent: picked.tolerancePercent,
             durationMinutes: picked.durationMinutes,
             multiplier: picked.multiplier,
+            boostPercent: picked.boostPercent,
           },
         }));
         await awardPoints(currentUser.uid, basePoints, { countsTowardChest: false });

@@ -10,6 +10,7 @@ import { buildMultiplierGrant } from '../utils/perkMultiplier';
 
 const KIND_LABELS = {
   near_miss_pass: { emoji: '🎯', label: 'Pase de Casi-Aprobado' },
+  grade_bump: { emoji: '📈', label: 'Bono de Nota' },
   skip_segment: { emoji: '⏭️', label: 'Saltar un Segmento' },
   double_points: { emoji: '⚡', label: 'Bono de Puntos x2' },
   streak_freeze: { emoji: '🧊', label: 'Congelar Racha' },
@@ -133,6 +134,13 @@ export default function MisRecompensasPage() {
                   Ve a tu Ruta de Aprendizaje y busca el botón para saltar tu segmento actual.
                 </p>
               )}
+
+              {kind === 'grade_bump' && kindTokens.map((token) => (
+                <p key={token.id} className="text-sm text-slate-400">
+                  +{token.params?.boostPercent ?? 10}% — si no apruebas un segmento en tu Ruta de
+                  Aprendizaje por poco, el botón "Usar Bono de Nota" aparecerá ahí para aplicarlo.
+                </p>
+              ))}
 
               {kind === 'double_points' && kindTokens.map((token) => (
                 <div key={token.id} className="flex items-center justify-between gap-3 py-1">
