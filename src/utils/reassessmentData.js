@@ -9,18 +9,99 @@ import { db } from '../firebase';
 // official, auto-graded attempt whose score the gradebook reads.
 const docId = (uid, circleId) => `${uid}__${circleId}`;
 
+// Optimal-string-alignment distance: insert/delete/substitute cost 1 edit
+// each, plus an adjacent-transposition special case ALSO counted as a
+// single edit (so "autopitsa" vs "autopista" — one letter swap — comes
+// out to 1, not the 2 a plain Levenshtein distance would charge for it).
+// Small/self-contained on purpose — this only ever runs on short, already-
+// normalized vocab words, never full sentences.
+const osaDistance = (a, b) => {
+  const m = a.length, n = b.length;
+  const d = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = 0; i <= m; i++) d[i][0] = i;
+  for (let j = 0; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      }
+    }
+  }
+  return d[m][n];
+};
+
+const stripLeadingArticle = (s) => s.toLowerCase().trim().replace(/^(el|la|los|las|un|una|unos|unas)\s+/i, '');
+const stripAccents = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
+const normalizeVocabAnswer = (s) => stripAccents(stripLeadingArticle(s)).replace(/\s+/g, ' ').trim();
+
+// Scoped to `vocab_recall` questions only (Scott's own ask: "on
+// reassessment vocab quizzes" — verb conjugation and sentence-discernment
+// questions stay exact-match, see gradeAnswers below). Three leniency
+// tiers, least-to-most forgiving:
+//   - A wrong, missing, or extra leading article never costs anything —
+//     "autopista" for an answer key of "la autopista" (or vice versa) is
+//     full credit, since the noun itself is what's being tested here, not
+//     gender agreement on the article.
+//   - A single accent mistake (missing, extra, or just in the wrong
+//     place) is half credit — accents are compared by stripping them
+//     entirely from both sides, so ANY discrepancy in accenting falls in
+//     this one bucket rather than needing per-letter accent logic.
+//   - A single-letter spelling slip (one insert/delete/substitute, or one
+//     adjacent-letter swap) is also half credit, via the OSA distance
+//     above — e.g. "autopitsa" for "autopista". Two or more edits, or a
+//     different word entirely, is 0 — a reassessment is allowed to stay
+//     strict past a single near-miss.
+// `correctStr` is `forma` — one or more comma-joined accepted answers
+// (see reassessmentVocabGenerator.js) — the best credit across any of
+// them wins.
+export const gradeVocabRecallAnswer = (userStr, correctStr) => {
+  const candidates = (correctStr || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const userTrimmed = (userStr || '').trim();
+  if (!userTrimmed || candidates.length === 0) return { credit: 0, reason: 'blank' };
+
+  let best = { credit: 0, reason: 'wrong' };
+  for (const candidate of candidates) {
+    if (userTrimmed.toLowerCase() === candidate.toLowerCase()) return { credit: 1, reason: 'exact' };
+
+    if (stripLeadingArticle(userTrimmed) === stripLeadingArticle(candidate)) {
+      best = { credit: 1, reason: 'article' };
+      continue;
+    }
+    if (best.credit >= 0.5) continue;
+
+    const userNorm = normalizeVocabAnswer(userTrimmed);
+    const candNorm = normalizeVocabAnswer(candidate);
+    if (userNorm === candNorm) {
+      best = { credit: 0.5, reason: 'accent' };
+    } else if (candNorm.length >= 4 && osaDistance(userNorm, candNorm) === 1) {
+      best = { credit: 0.5, reason: 'spelling' };
+    }
+  }
+  return best;
+};
+
 // Pure, no Firestore — shared between ReassessmentEngine (grading a
 // student's own submit) and the teacher's "Finalizar Ahora" glitch action,
 // so both grade identically rather than keeping two copies in sync by hand.
+// `correct` can now be fractional (a sum of per-question credit, not a
+// plain count) since `vocab_recall` questions can earn 0.5 — only `score`
+// (the rounded percentage) is read anywhere outside this file, so that's
+// harmless.
 export const gradeAnswers = (questions, answerMap) => {
-  let correct = 0;
+  let creditSum = 0;
   (questions || []).forEach((q, idx) => {
-    const userVal = (answerMap?.[idx] || '').trim().toLowerCase();
-    const allowed = (q.forma || '').toLowerCase().split(/[/|;,]/).map((a) => a.trim());
-    if (allowed.includes(userVal)) correct += 1;
+    const userVal = (answerMap?.[idx] || '').trim();
+    if (q.type === 'vocab_recall') {
+      creditSum += gradeVocabRecallAnswer(userVal, q.forma || '').credit;
+    } else {
+      const allowed = (q.forma || '').toLowerCase().split(/[/|;,]/).map((a) => a.trim());
+      if (allowed.includes(userVal.toLowerCase())) creditSum += 1;
+    }
   });
   const total = (questions || []).length;
-  return { correct, total, score: total > 0 ? Math.round((correct / total) * 100) : 0 };
+  return { correct: creditSum, total, score: total > 0 ? Math.round((creditSum / total) * 100) : 0 };
 };
 
 export const fetchReassessmentAttempt = async (uid, circleId) => {

@@ -13,6 +13,7 @@ import {
   reassertActiveReassessmentLock,
   logReassessmentTabSwitch,
   gradeAnswers,
+  gradeVocabRecallAnswer,
   countViolationEpisodes,
 } from '../utils/reassessmentData';
 import { fetchClassSchedule, fetchScheduleOverrideForDate, mergeScheduleBlocks, isReassessmentWindowOpen } from '../utils/classSchedule';
@@ -574,13 +575,30 @@ export default function ReassessmentEngine() {
       </div>
       <div className="space-y-2">
         {questions.map((q, idx) => {
-          const userVal = (finishedAnswers[idx] || '').trim().toLowerCase();
-          const allowed = (q.forma || '').toLowerCase().split(/[/|;,]/).map((a) => a.trim());
-          const correct = allowed.includes(userVal);
+          const rawAnswer = finishedAnswers[idx] || '';
+          // vocab_recall gets the same partial-credit grading gradeAnswers
+          // used to compute the score (see reassessmentData.js) — everything
+          // else stays the original exact-match check, unchanged.
+          let credit;
+          if (q.type === 'vocab_recall') {
+            credit = gradeVocabRecallAnswer(rawAnswer, q.forma || '').credit;
+          } else {
+            const userVal = rawAnswer.trim().toLowerCase();
+            const allowed = (q.forma || '').toLowerCase().split(/[/|;,]/).map((a) => a.trim());
+            credit = allowed.includes(userVal) ? 1 : 0;
+          }
+          const correct = credit === 1;
+          const isHalf = credit === 0.5;
           return (
             <div
               key={idx}
-              className={`p-3 rounded-xl border ${correct ? 'bg-emerald-950/30 border-emerald-700' : 'bg-rose-950/30 border-rose-700'}`}
+              className={`p-3 rounded-xl border ${
+                correct
+                  ? 'bg-emerald-950/30 border-emerald-700'
+                  : isHalf
+                  ? 'bg-amber-950/30 border-amber-700'
+                  : 'bg-rose-950/30 border-rose-700'
+              }`}
             >
               <p className="text-xs font-bold text-slate-300">
                 {q.type === 'sentence_recall' ? (
@@ -594,7 +612,8 @@ export default function ReassessmentEngine() {
                 )}
               </p>
               <p className="text-sm">
-                Tu respuesta: <span className="font-bold">{finishedAnswers[idx] || '—'}</span>
+                Tu respuesta: <span className="font-bold">{rawAnswer || '—'}</span>
+                {isHalf && <span className="text-amber-400 font-bold"> · ½ punto</span>}
                 {!correct && <span className="text-emerald-400 font-bold"> · Correcta: {q.forma}</span>}
               </p>
             </div>
