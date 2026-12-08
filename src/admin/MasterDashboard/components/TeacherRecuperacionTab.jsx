@@ -10,6 +10,7 @@ import {
   setReassessmentEnteredInGradebook,
 } from '../../../utils/reassessmentData';
 import { resetRecuperacionForRetake } from '../../../utils/recuperacionData';
+import ReassessmentAnswersModal from './ReassessmentAnswersModal';
 
 // Teacher-facing eligibility list: only who's PASSED the recuperación gate
 // for a given quiz, grouped by course and quiz, most recent quiz first —
@@ -25,6 +26,7 @@ export default function TeacherRecuperacionTab() {
   const [isLoading, setIsLoading] = useState(true);
   const [groupsByCourse, setGroupsByCourse] = useState({ s2: [], s4: [] });
   const [resettingKey, setResettingKey] = useState(null);
+  const [viewingAnswers, setViewingAnswers] = useState(null); // { attempt, studentName, evalLabel }
 
   // No setIsLoading(true) here on purpose: `isLoading` starts true (see
   // useState above) and this same function is also called from
@@ -92,6 +94,12 @@ export default function TeacherRecuperacionTab() {
               }
             : null,
           overrideUntil: overrideActive ? attempt.override.openUntil : null,
+          // Already-fetched in bulk above (getCachedCollection) — the full
+          // attempt doc, questions/answers/history included, so the
+          // answers-viewer modal below needs no extra Firestore read of its
+          // own. Kept even when there's no CURRENT finished attempt, since
+          // a teacher-cleared retake leaves the prior attempt in `history`.
+          fullAttempt: attempt || null,
         });
       });
 
@@ -322,6 +330,14 @@ export default function TeacherRecuperacionTab() {
                           </label>
                           <button
                             type="button"
+                            onClick={() => setViewingAnswers({ attempt: s.fullAttempt, studentName: s.studentName, evalLabel: g.evalLabel })}
+                            className="bg-violet-900 hover:bg-violet-800 text-violet-200 text-[9px] font-black uppercase tracking-widest px-2 py-1 rounded"
+                            title="Ver las preguntas y respuestas reales de este intento"
+                          >
+                            👁️ Ver Respuestas
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => handleReset(s.uid, s.circleId)}
                             disabled={resettingKey === key}
                             className="bg-slate-700 hover:bg-slate-600 text-slate-200 text-[9px] font-black uppercase tracking-widest px-2 py-1 rounded disabled:opacity-50"
@@ -330,6 +346,16 @@ export default function TeacherRecuperacionTab() {
                             {resettingKey === key ? '...' : '🔄 Reiniciar'}
                           </button>
                         </>
+                      )}
+                      {!s.reassessment && s.fullAttempt?.history?.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setViewingAnswers({ attempt: s.fullAttempt, studentName: s.studentName, evalLabel: g.evalLabel })}
+                          className="bg-violet-900 hover:bg-violet-800 text-violet-200 text-[9px] font-black uppercase tracking-widest px-2 py-1 rounded"
+                          title="Ver intentos anteriores (reiniciado desde entonces)"
+                        >
+                          👁️ Ver Intentos Anteriores
+                        </button>
                       )}
                       {!s.reassessment && (
                         s.overrideUntil ? (
@@ -383,6 +409,14 @@ export default function TeacherRecuperacionTab() {
         {renderCourseColumn('Español II (S2)', groupsByCourse.s2)}
         {renderCourseColumn('IB Español (S4)', groupsByCourse.s4)}
       </div>
+      {viewingAnswers && (
+        <ReassessmentAnswersModal
+          attempt={viewingAnswers.attempt}
+          studentName={viewingAnswers.studentName}
+          evalLabel={viewingAnswers.evalLabel}
+          onClose={() => setViewingAnswers(null)}
+        />
+      )}
     </main>
   );
 }
