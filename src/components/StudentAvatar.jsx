@@ -58,7 +58,7 @@ export default function StudentAvatar({ avatarConfig, uid, size = 40, className 
           src={avatarConfig.petImageUrl}
           alt=""
           aria-hidden="true"
-          className="absolute pointer-events-none rounded-full bg-slate-800 ring-2 ring-slate-900 object-cover"
+          className="absolute pointer-events-none rounded-full bg-slate-800 ring-2 ring-slate-900 object-contain"
           style={{
             width: size * 0.42,
             height: size * 0.42,
