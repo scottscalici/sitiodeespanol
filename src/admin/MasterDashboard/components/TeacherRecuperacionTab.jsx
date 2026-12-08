@@ -47,7 +47,12 @@ export default function TeacherRecuperacionTab() {
       // circleId -> { course, evalDia (live-resolved), evalLabel }
       const circleMeta = {};
       podDocs
-        .filter((d) => Array.isArray(d.pods))
+        // A speaking-twin doc never gates a quiz — see the matching filter
+        // in Recuperacion.jsx/ReassessmentConfigManager.jsx. Excluding it
+        // from circleMeta means a passed recuperación tied to a speaking
+        // circleId (if one still exists from before this was fixed) just
+        // finds no meta below and is silently dropped, same as a deleted gate.
+        .filter((d) => Array.isArray(d.pods) && d.mode !== 'speaking')
         .forEach((d) => {
           d.pods.forEach((pod) => {
             if (!pod.gateConfig || !pod.evalLink) return;

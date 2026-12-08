@@ -82,7 +82,12 @@ export default function Recuperacion() {
 
         const circles = [];
         podDocs
-          .filter((d) => d.course === course && Array.isArray(d.pods))
+          // A speaking-twin doc never gates a quiz on its own — only the
+          // typing circle does, so a student sees exactly one recuperación
+          // entry per quiz instead of a confusing typing+hablar pair. See
+          // the matching filter in ReassessmentConfigManager.jsx/
+          // TeacherRecuperacionTab.jsx, kept in sync by hand.
+          .filter((d) => d.course === course && Array.isArray(d.pods) && d.mode !== 'speaking')
           .forEach((d) => {
             d.pods.forEach((pod) => {
               if (!pod.gateConfig || !pod.evalLink) return;
