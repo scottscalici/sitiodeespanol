@@ -456,7 +456,11 @@ stable across unrelated re-renders.
 
 ## Planned ideas — noted, not started (don't build without confirming first)
 
-- **"Bandera de la Hispanidad" (`unlockable_avatar_bandera_hispanidad`, currently an epic-tier `avatar_accessory`) should eventually become an avatar BACKGROUND instead**, not a corner-badge accessory. Today the only way an `imageUrl` renders as a background rather than a corner badge is the `collection_reward` type (`StudentAvatar.jsx`'s `avatarConfig.backgroundImageUrl`, see that type's own entry under `unlockables` below) — and that type is never chest-droppable on its own, only auto-granted on completing a themed `avatar_accessory` collection. Converting this specific item means either (a) retagging it to `type: 'collection_reward'` and giving it a real completable collection to be the payoff for, or (b) a new mechanism this app doesn't have yet — backgrounds droppable directly from a chest, independent of any collection. Which approach wasn't decided; confirm with Scott before touching the live doc.
+- **Resolved: "Bandera de la Hispanidad" as a background.** Scott confirmed
+  (Dec 2026) he already self-serviced this via the existing `canUseAsBackground`
+  checkbox in `ChestRewardsManager.jsx` — no code change needed, same path
+  Spain's flag already uses (see that field's own note under `unlockables`
+  below). No longer an open item.
 - **Class-wide one-day homework extension, auto-applying to Dominio tareas**:
   Scott wants a way to grant a one-class-day extension on homework (e.g. a
   cancelled class, an assembly) that, for Dominio tareas specifically
@@ -479,19 +483,24 @@ stable across unrelated re-renders.
   - **Still exactly 5 tiers** (common, rare, mega, epic, legendary) — an
     earlier draft of the plan also said "Uncommon," which Scott confirmed
     was a misspeak, not a real 6th tier. `config/chests` stays as-is.
-  - **Trade Market direction (not yet built)**: the plan's "1-for-1 swaps of
-    unowned items" should become **a straight 1-for-1 swap of two
-    duplicates at the SAME tier** — e.g. Scott's spare rare-tier Santa Hat
-    for a classmate's spare rare-tier Dragón, no tier math, no quantity. This
-    would **replace**, not extend, the already-shipped Trade Market
-    mechanic in `src/utils/tradeMarket.js`/`TradeMarketPage.jsx` (currently:
-    pay `TRADE_QTY` (5) spares at one tier for 1 specific item at the tier
-    above, or the top/bottom-tier same-tier edge cases — see that file's own
-    comments and the `trade_listings` schema below). Mechanic 1
-    (`convertSparesToChest`, self-serve 5-spares → 1 chest of the next tier
-    up, no partner needed) wasn't mentioned in this plan either way — don't
-    assume it's being removed, that's a separate question for whenever this
-    gets picked up.
+  - **Resolved: Trade Market direction — built, Dec 2026.** Scott's final
+    call, after confirming the self-serve 5-spares-for-next-tier trade-up
+    (`convertSparesToChest`) was already live and should stay: add a
+    same-tier 1-for-1 duplicate swap as an **additional** way to pay for any
+    existing listing, not a replacement for the regular 5-spares-at-the-tier-
+    below price — a buyer can satisfy a listing either way. New export
+    `SAME_TIER_SWAP_QTY = 1` in `tradeMarket.js`; `buyListing` now accepts
+    either payment shape, branching on whether the buyer's offered qty is
+    `SAME_TIER_SWAP_QTY` (checked against `listing.tier`) or the listing's
+    normal `priceQty`/`priceTier`. This also folded in the old bottom-tier
+    2-for-1 special case — `BOTTOM_TIER_SAME_QTY` changed from `2` to `1`,
+    since at the commonest tier (no tier below to price in) the "regular"
+    price and the new universal same-tier-swap price are now identical
+    rules, not two different ones. `TradeMarketPage.jsx` shows a second
+    "Intercambiar" button + its own spare-qty picker on every listing where
+    `tier !== priceTier` (skipped at the bottom tier, where a second button
+    would be redundant with the regular one). No seller action needed — an
+    existing listing is unaffected either way.
   Pieces still fully unbuilt, unscoped, and NOT confirmed beyond the plan's
   own wording (read back with Scott before designing any of these — several
   conflict with or extend already-shipped mechanics and need their own
@@ -1917,7 +1926,7 @@ A starter set of 10 `avatar_accessory` docs (medalla, dos banderas, calabaza, lo
 - `itemId`, `itemLabel`, `itemImageUrl` (strings — the specific `avatar_accessory` being offered)
 - `tier` (string) — the listed item's own `rarity`
 - `priceTier` (string) — the tier one step more common than `tier` in `config/chests`' live order (`nextTierDown`), **except at the commonest tier itself** (no tier below it to price in) — there, `priceTier` equals `tier` (a same-tier trade: e.g. a common item prices in common duplicates)
-- `priceQty` (number) — `TRADE_QTY` (5) normally, `BOTTOM_TIER_SAME_QTY` (2) for that same commonest-tier same-tier case — derived at listing time (`listingQtyFor`), not teacher-configurable
+- `priceQty` (number) — `TRADE_QTY` (5) normally, `BOTTOM_TIER_SAME_QTY` (1, see below) for the commonest-tier same-tier case — derived at listing time (`listingQtyFor`), not teacher-configurable
 - `status` (string) — `'open'` | `'fulfilled'` | (doc deleted outright on cancel, not soft-deleted — see `cancelListing`)
 - `createdAt` (ISO string)
 **Optional fields (set on fulfillment):** `buyerUid`, `buyerName` (strings|null), `fulfilledAt` (ISO string|null)
@@ -1932,6 +1941,8 @@ A starter set of 10 `avatar_accessory` docs (medalla, dos banderas, calabaza, lo
 }
 ```
 Listing escrows the seller's spare immediately (`accessoryCounts[itemId]` decremented the instant the doc is created) — the listing itself is the seller's consent, so buying never needs a separate approval step; `buyListing` just re-verifies the listing is still `'open'` and the buyer's offered items are still genuine spares, inside one transaction. `fetchOpenListings()` is a plain one-time `getDocs` (no live listener — same Firestore-read-cost discipline as the `users/{uid}` landmine above, just applied to a different collection), so `/mercado` only refreshes its market view on page load or right after the viewer's own action, not the instant someone else lists or buys something.
+
+**Same-tier 1-for-1 swap, Dec 2026** — a second, universal way to pay for ANY open listing, alongside its stored `priceQty`/`priceTier`, confirmed by Scott: "allow a 1-for-1 same tier swap... as long as it's the same tier, a duplicate for both parties involved." New export `SAME_TIER_SWAP_QTY = 1` in `tradeMarket.js`. `buyListing` now accepts either payment shape — it checks the SHAPE of what the buyer offered, not a flag on the listing itself: `offeredQty === SAME_TIER_SWAP_QTY` means the buyer is paying with 1 spare of the listing's own `tier` (not `priceTier`); any other offered qty is checked against the listing's stored `priceQty`/`priceTier` as before. This is additive, not a replacement for the regular 5-spares-at-the-tier-below price — a buyer can satisfy any listing either way, and nothing about an existing listing doc changes. It also folded in what used to be a separate bottom-tier special case: `BOTTOM_TIER_SAME_QTY` changed from `2` to `1`, since at the commonest tier (no tier below it to price in) the listing's own `priceQty`/`priceTier` already degenerates to "1 of the same tier" — the same rule the universal swap already provides, not a second one. `TradeMarketPage.jsx` shows a second "Intercambiar" button + its own spare-qty picker on each listing where `tier !== priceTier` (skipped at the bottom tier, where a second button would just duplicate the regular one).
 
 ### `leaderboard_history`
 **Keyed by:** `${period}-${key}-${course}` (e.g. `weekly-2026-09-21-s2`, `monthly-2026-09-s2`). Written automatically (never by hand) the first time anyone in a course earns points in the FOLLOWING period — a one-time snapshot, never re-written once it exists.
