@@ -886,6 +886,51 @@ stable across unrelated re-renders.
     `reassessment_configs`' existing `questionCount` field without a messy
     two-systems-disagreeing state.
 
+## `users.adminPlayMode` — Scott's own account earns real points, Dec 2026
+
+Every point/progress-award call site in the app has always hard-skipped
+for `role === 'admin'` (so a teacher previewing content never racks up a
+fake score) — Scott asked to experience the site the way a student does on
+his own account specifically: earn points, open chests, see his own
+Learning Path progress, trade — while keeping every other admin-only
+bypass (jump to any pod regardless of lock state, the Calentamiento admin
+skip button, no minimum-wait timer on Curiosidades) exactly as it is.
+
+Fixed with a new `users.adminPlayMode` boolean + a single shared helper,
+`isAdminPreview(userData)` in `pointsHelper.js`:
+```js
+export const isAdminPreview = (userData) =>
+  userData?.role === 'admin' && !userData?.adminPlayMode;
+```
+This — not a plain `role === 'admin'` check — is now what every
+point/progress-award gate tests: `pointsHelper.js`'s own `awardPoints`
+(the shared chokepoint), plus the 3 engines that historically bypass it
+with their own hand-rolled copy (`CalentamientoEngine.jsx`,
+`CuriosidadQuizEngine.jsx`, `StudentLearningPath.jsx` — see the "4 places,
+not 1" pattern documented elsewhere in this file), plus
+`PracticeCardEngine.jsx`/`ReadingCardEngine.jsx`/`MusicaEngine.jsx`, which
+all call the shared `awardPoints()` but ALSO had their own outer
+`role === 'admin'` gate wrapping the `completed`/`grade` write itself (so
+fixing only `awardPoints` wouldn't have been enough — the grade/progress
+write never would have run to call it). **Every one of these is a
+point/progress-WRITE gate, never a navigation/preview gate** —
+`StudentLearningPath.jsx`'s pod/segment-lock bypass (`podLocked = !isAdmin
+&& ...`, `canClick: isAdmin || ...`, the "ADMIN" badge), the Calentamiento
+skip button, and the Curiosidades minimum-wait-timer bypass all still key
+off the plain `isAdmin` boolean, completely untouched — an admin with
+`adminPlayMode` on keeps every one of those abilities AND now also earns
+real points/chests/progress for whatever they actually complete.
+
+An admin account with `adminPlayMode: true` is still structurally excluded
+from every leaderboard/Hall of Fame view regardless — those already filter
+`where('role', '==', 'student')`, so this needed no change at all.
+
+There's no admin UI toggle for this yet — it's set directly on a user doc
+(a one-off script was used to flip it on Scott's own account). If a second
+admin ever wants the same experience, the same one-field write is all
+that's needed; there's no reason this couldn't grow a small settings
+toggle later if it comes up again.
+
 ## Scope decisions made on purpose (don't "fix" these without asking)
 
 - **Preferred name** (`src/utils/studentDisplay.js`, `getDisplayName`) is
