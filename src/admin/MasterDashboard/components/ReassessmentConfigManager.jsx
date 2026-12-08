@@ -63,6 +63,13 @@ export default function ReassessmentConfigManager() {
                 id: `${d.path_id}__${pod.id}`,
                 course: d.course,
                 title: pod.title,
+                // A typing circle and its speaking twin are both legitimate,
+                // independently gate-enabled circles that can share the exact
+                // same evalLink/title (see CLAUDE.md's speaking-twin note) —
+                // without this flag the two look like an identical duplicate
+                // row in the picker below. `mode` on the DOCUMENT is the real
+                // speaking-twin signal, not a path_id suffix guess.
+                isSpeaking: d.mode === 'speaking',
                 evalLabel: pod.evalLink.label,
                 evalDia: resolveCurrentEvalDia(evalOptionsByCourse[d.course] || [], pod.evalLink),
                 // May be '' for grammar/verb-content pods (FormLearningPath
@@ -284,7 +291,7 @@ export default function ReassessmentConfigManager() {
         <option value="">Elige una evaluación con gate habilitado...</option>
         {visibleCircles.map((c) => (
           <option key={c.id} value={c.id}>
-            Día {c.evalDia ?? '?'} — {c.evalLabel} ({c.title})
+            Día {c.evalDia ?? '?'} — {c.evalLabel} ({c.title}){c.isSpeaking ? ' 🗣️ Hablar' : ''}
           </option>
         ))}
       </select>
