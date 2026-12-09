@@ -769,7 +769,14 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
             // otherwise the exact count the segment promised could silently
             // come up short (the generic tense-filter below would just skip
             // the question instead of guaranteeing the requested split).
-            const forcedTense = tenseForSlot ? tenseForSlot[i] : null;
+            // `i < tenseForSlot.length` matters because a caller can inflate
+            // `total_questions` past what the segment itself was authored
+            // with (Recuperacion.jsx's gate bumps it up to the gate's own
+            // questionCount) — `tenseForSlot` stays sized to the ORIGINAL
+            // total_questions, so any slot past its end falls back to the
+            // plain targetTenses/random behavior below instead of being
+            // forced into a tense that doesn't exist at that index.
+            const forcedTense = tenseForSlot && i < tenseForSlot.length ? tenseForSlot[i] : null;
             const verbPool = forcedTense
               ? validVerbs.filter((v) => v.fullData?.tenses?.[forcedTense] && typeof v.fullData.tenses[forcedTense] === 'object')
               : validVerbs;
@@ -784,7 +791,7 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
           if (target.fullData && target.fullData.tenses) {
             let availableTenses = Object.keys(target.fullData.tenses).filter(t => typeof target.fullData.tenses[t] === 'object');
 
-            if (tenseForSlot) {
+            if (tenseForSlot && i < tenseForSlot.length) {
               const forced = tenseForSlot[i];
               availableTenses = availableTenses.includes(forced) ? [forced] : [];
             } else if (targetTenses) {
