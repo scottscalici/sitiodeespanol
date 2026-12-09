@@ -363,6 +363,28 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   atomically) — unlike `VocabPodGeneratorModal.jsx`, which only returns
   pods for the surrounding form to save later. Auto-generates a Path ID
   (`${course}_${slugifyTextbook}_cap${chapter}`) when none is set yet.
+- **Landmine: a Practice Hub circle only ever plays its pod's FIRST segment
+  — `PracticeHub.jsx`'s own circle list is built with `const segment =
+  pod.segments?.[0]`, hardcoded.** This is correct for every normal
+  `practice_pods` pod (one circle = one segment, by design — unlike
+  `learning_paths`, where `StudentLearningPath.jsx` walks every segment in
+  a pod sequentially), but a pod authored with MULTIPLE segments — e.g.
+  copying the graded-Learning-Path habit of "Afirmativos" + "Negativos" as
+  two separate segments in one pod — silently strands every segment past
+  the first: it's fully saved in Firestore, shows up fine in the admin
+  Circle Builder, but a student can never reach it through the real
+  Practice Hub UI, with no error anywhere. Bit `mandatos_informales`'s
+  "Mandatos Informales (Verbo): Mixto" circle for real (Dec 2026, reported
+  as "only 5 affirmative questions show up") — it had a 2nd "Negativos"
+  segment (5 more questions, 44 verbs) that had never once been reachable.
+  Fixed by merging into ONE segment using `targetTenses`/`targetTenseCounts`
+  (see the segment-shape doc below) rather than splitting by polarity
+  across segments — the only way to get genuinely "mixed" content through
+  ONE Practice Hub circle. When building a Practice Hub circle that needs
+  to mix two sub-topics/tenses/polarities, always reach for one segment
+  with `targetTenses` (+ `targetTenseCounts` for an exact split) instead of
+  multiple segments in the pod — multiple segments are a `learning_paths`-
+  only pattern, structurally invisible here.
 - **Landmine: a `practice_pods` doc's top-level `mode` field is a
   completely separate switch from `segment.speakingOnly`, and only
   `PracticeHub.jsx` reads it.** `segment.speakingOnly` (documented in the
@@ -1282,7 +1304,8 @@ Bulk-import format (Sentence Manager's paste box) is pipe-delimited, NOT this JS
 - `questionMix` (object) — `{ recall, mc, matching, listen, speak, sentence }` (all numbers; default `{5,3,1,1,0,0}`). `recall` = typed-answer "conjugate"/write count (graded leniently via `checkAnswerLeniently`); `sentence` = oraciones count. **`questionMix.recall` is dead weight on a `grammar` segment** — grammar segments always have `introduced_concepts: []`, which makes `WorkoutEngine.jsx` treat every draw as a grammar turn regardless of the mix; only `sentence`/`total_questions` matter there.
 - `isSpeedRound` (bool), `timeLimit` (number, seconds)
 - `targetTense` (string) — verb segments only; one of `VERB_TENSES` ids or `'ALL'` — single value, not a list
-- `targetTenses` (string[], optional) — verb segments only; checked FIRST, before `targetTense`. Lets a segment mix a FIXED SET of two+ specific tense ids (e.g. `['imperativo_afirmativo', 'imperativo_negativo']` for a combined affirmative+negative commands segment) instead of being locked to one tense or `'ALL'`. Purely additive — a segment that omits it falls through to the `targetTense`/`'ALL'` logic exactly as before. Built for the Nosotros/Vosotros commands content, where one segment is meant to draw from both command polarities at once.
+- `targetTenses` (string[], optional) — verb segments only; checked FIRST, before `targetTense`. Lets a segment mix a FIXED SET of two+ specific tense ids (e.g. `['imperativo_afirmativo', 'imperativo_negativo']` for a combined affirmative+negative commands segment) instead of being locked to one tense or `'ALL'`. Purely additive — a segment that omits it falls through to the `targetTense`/`'ALL'` logic exactly as before. Built for the Nosotros/Vosotros commands content, where one segment is meant to draw from both command polarities at once. **On its own, `targetTenses` draws each question's tense independently at random** — over many attempts it trends toward an even split across however many tenses are listed, but any ONE attempt's actual count per tense is chance, never guaranteed.
+- `targetTenseCounts` (object, optional, Dec 2026) — only meaningful alongside `targetTenses`; an EXACT count per tense across the segment's questions (e.g. `{ imperativo_afirmativo: 8, imperativo_negativo: 7 }`), for when the random split `targetTenses` alone gives isn't good enough (built for `mandatos_informales`'s merged "Mixto" circle below, where Scott specifically wanted 8 affirmative + 7 negative every attempt, not "whatever lands near 50/50"). `WorkoutEngine.jsx` pre-builds a shuffled per-question-slot tense assignment from these counts, then — ONLY for that slot — restricts both which verb can be drawn (must have that exact tense populated on its live Verb Vault doc) and which tense gets used, rather than the generic post-hoc filter `targetTenses` alone does. The counts should sum to `total_questions`; a shortfall (or a slot whose forced tense genuinely isn't populated on the verb drawn, which shouldn't happen given the pre-filter but is still handled defensively) just silently draws fewer questions for that slot, same tolerance as every other empty-tense-cell case in this engine. Omitting it keeps `targetTenses`'s old random-split behavior unchanged.
 - `targetSubject` (string) — one of `VERB_SUBJECTS` ids or `'any'`
 - `introduced_concepts` (array) — shape depends on `contentType`:
   - `vocab`: `{ id, label, tags, fullData: { palabra, traduccion, metadata, ... } }` — `id` must be a real `vocabulary` doc id (live re-fetched every attempt, so editing the word later is safe/transparent)

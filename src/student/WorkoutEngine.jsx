@@ -224,6 +224,21 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
       // rather than the single tense targetTense allows. Only ever narrows
       // — a segment that doesn't set this keeps today's exact behavior.
       const targetTenses = Array.isArray(segment.targetTenses) && segment.targetTenses.length > 0 ? segment.targetTenses : null;
+      // Optional, and only meaningful alongside targetTenses: an EXACT count
+      // of each tense across the segment's questions (e.g. 8 affirmative +
+      // 7 negative tú commands), rather than leaving the split to chance —
+      // targetTenses alone draws each question's tense independently at
+      // random and can land anywhere near an even split, never a guaranteed
+      // one. { [tenseId]: count } (should sum to total_questions; a
+      // shortfall just silently draws fewer questions for the missing
+      // slots, same as any other empty-tense-cell case). Built once here as
+      // a shuffled per-question-slot assignment consumed by index below.
+      const targetTenseCounts = (targetTenses && segment.targetTenseCounts && typeof segment.targetTenseCounts === 'object')
+        ? segment.targetTenseCounts
+        : null;
+      const tenseForSlot = targetTenseCounts
+        ? shuffle(Object.entries(targetTenseCounts).flatMap(([tense, count]) => Array(count).fill(tense)))
+        : null;
       const targetSubject = segment.targetSubject || 'any';
       const historyChance = segment.reviewMode ? (HISTORY_CHANCE_BY_MODE[segment.reviewMode] ?? LEGACY_HISTORY_CHANCE) : LEGACY_HISTORY_CHANCE;
       // Speaking-only mode: every vocab/verb question in this segment becomes
@@ -749,18 +764,30 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
             if (!target) continue;
           } else {
             const isHistoryTurn = forceHistory || (validHistory.length > 0 && Math.random() < historyChance);
+            // When this slot has a forced tense (targetTenseCounts), only a
+            // verb that actually has that tense populated may be drawn —
+            // otherwise the exact count the segment promised could silently
+            // come up short (the generic tense-filter below would just skip
+            // the question instead of guaranteeing the requested split).
+            const forcedTense = tenseForSlot ? tenseForSlot[i] : null;
+            const verbPool = forcedTense
+              ? validVerbs.filter((v) => v.fullData?.tenses?.[forcedTense] && typeof v.fullData.tenses[forcedTense] === 'object')
+              : validVerbs;
 
             if (isHistoryTurn && validHistory.length > 0) target = validHistory[Math.floor(Math.random() * validHistory.length)];
-            else if (validVerbs.length > 0 && Math.random() < 0.6) target = validVerbs[Math.floor(Math.random() * validVerbs.length)];
+            else if (verbPool.length > 0 && (forcedTense || Math.random() < 0.6)) target = verbPool[Math.floor(Math.random() * verbPool.length)];
             else if (validVocab.length > 0) target = validVocab[Math.floor(Math.random() * validVocab.length)];
-            else if (validVerbs.length > 0) target = validVerbs[Math.floor(Math.random() * validVerbs.length)];
+            else if (verbPool.length > 0) target = verbPool[Math.floor(Math.random() * verbPool.length)];
             else continue;
           }
 
           if (target.fullData && target.fullData.tenses) {
             let availableTenses = Object.keys(target.fullData.tenses).filter(t => typeof target.fullData.tenses[t] === 'object');
 
-            if (targetTenses) {
+            if (tenseForSlot) {
+              const forced = tenseForSlot[i];
+              availableTenses = availableTenses.includes(forced) ? [forced] : [];
+            } else if (targetTenses) {
               availableTenses = availableTenses.filter((t) => targetTenses.includes(t));
             } else if (targetTense !== 'ALL' && availableTenses.includes(targetTense)) {
               availableTenses = [targetTense];
