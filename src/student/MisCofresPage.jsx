@@ -83,13 +83,26 @@ export default function MisCofresPage() {
       const pool = catalogItems.filter((a) => a.rarity === chest.rarity && isAccessoryActive(a));
       const userRef = doc(db, 'users', currentUser.uid);
 
-      await updateDoc(userRef, { pendingChests: arrayRemove(chest) });
+      // Everything below is folded into ONE updateDoc call per branch —
+      // the chest's removal from pendingChests included — instead of
+      // removing the chest as its own separate round trip up front. That
+      // used to leave a real window where the chest was already gone
+      // server-side but the actual item/perk/points grant was still a
+      // separate write yet to happen: if that later write ever failed or
+      // got interrupted (a network hiccup, the tab closing mid-sequence),
+      // the chest vanished with nothing granted — exactly the "no item,
+      // no chest" report this was built to rule out. A single updateDoc
+      // call is atomic as one document write, so now it's all-or-nothing:
+      // either the chest is gone AND the reward landed, or neither
+      // happened and the chest is still sitting in pendingChests to retry.
+      const payload = { pendingChests: arrayRemove(chest) };
 
       if (pool.length === 0) {
         // Nothing configured for this rarity yet — don't strand the chest,
         // just pay out its points with no item. countsTowardChest: false so
         // this payout can't re-trigger the chest threshold itself (see
         // pointsHelper.js's awardPoints for why).
+        await updateDoc(userRef, payload);
         await awardPoints(currentUser.uid, basePoints, { countsTowardChest: false });
         setResult({ rarity: chest.rarity, points: basePoints });
         return;
@@ -113,24 +126,21 @@ export default function MisCofresPage() {
         // non-dupe accessory pull does, just checked against ownedPetIds
         // instead of ownedAccessoryIds.
         const isDupePet = ownedPetIds.includes(picked.id);
-        await awardPoints(currentUser.uid, basePoints, { countsTowardChest: false });
-        await updateDoc(userRef, { ownedPetIds: arrayUnion(picked.id) });
+        payload.ownedPetIds = arrayUnion(picked.id);
         let collectionReward = null;
         if (!isDupePet) {
           const nextOwnedPetIds = [...ownedPetIds, picked.id];
           collectionReward = await checkCollectionCompletion(picked, ownedAccessoryIds, nextOwnedPetIds);
           if (collectionReward?.__rewardKind === 'accessory') {
-            await updateDoc(userRef, {
-              ownedAccessoryIds: arrayUnion(collectionReward.id),
-              [`accessoryCounts.${collectionReward.id}`]: increment(1),
-            });
+            payload.ownedAccessoryIds = arrayUnion(collectionReward.id);
+            payload[`accessoryCounts.${collectionReward.id}`] = increment(1);
           } else if (collectionReward) {
-            await updateDoc(userRef, { ownedCollectionRewards: arrayUnion(collectionReward.id) });
+            payload.ownedCollectionRewards = arrayUnion(collectionReward.id);
           }
-          if (collectionReward) {
-            await updateDoc(userRef, { passCards: increment(10) });
-          }
+          if (collectionReward) payload.passCards = increment(10);
         }
+        await updateDoc(userRef, payload);
+        await awardPoints(currentUser.uid, basePoints, { countsTowardChest: false });
         setResult({ rarity: chest.rarity, item: picked, kind: 'pet', isDupe: isDupePet, points: basePoints, collectionReward });
         return;
       }
@@ -141,8 +151,9 @@ export default function MisCofresPage() {
         // chest pull increments it directly by the catalog item's own
         // passCardQty rather than pushing a token with nothing to track.
         const qty = Number(picked.passCardQty) || 1;
+        payload.passCards = increment(qty);
+        await updateDoc(userRef, payload);
         await awardPoints(currentUser.uid, basePoints, { countsTowardChest: false });
-        await updateDoc(userRef, { passCards: increment(qty) });
         setResult({ rarity: chest.rarity, item: picked, kind: 'pass_card', passCardQty: qty, points: basePoints });
         return;
       }
@@ -171,8 +182,9 @@ export default function MisCofresPage() {
             boostPercent: picked.boostPercent,
           },
         }));
+        payload.perkTokens = arrayUnion(...newTokens);
+        await updateDoc(userRef, payload);
         await awardPoints(currentUser.uid, basePoints, { countsTowardChest: false });
-        await updateDoc(userRef, { perkTokens: arrayUnion(...newTokens) });
         setResult({ rarity: chest.rarity, item: picked, kind: 'perk', points: basePoints });
         return;
       }
@@ -185,7 +197,7 @@ export default function MisCofresPage() {
       // tradeable value on its own). Every accessory pull pays the tier's
       // own basePoints, dupe or not; see chests.js, dupeMultiplier removed
       // entirely rather than left as a dead config knob at 0.
-      await awardPoints(currentUser.uid, basePoints, { countsTowardChest: false });
+      //
       // accessoryCounts tracks how many copies of each item a student has
       // ever won — separate from ownedAccessoryIds (a plain membership
       // list, left untouched for every existing unlock check) and only
@@ -197,25 +209,21 @@ export default function MisCofresPage() {
       // itself happens silently in the background.
       let collectionReward = null;
       if (isDupe) {
-        await updateDoc(userRef, { [`accessoryCounts.${picked.id}`]: increment(1) });
+        payload[`accessoryCounts.${picked.id}`] = increment(1);
       } else {
         const nextOwnedIds = [...ownedAccessoryIds, picked.id];
-        await updateDoc(userRef, {
-          ownedAccessoryIds: arrayUnion(picked.id),
-          [`accessoryCounts.${picked.id}`]: increment(1),
-        });
+        payload.ownedAccessoryIds = arrayUnion(picked.id);
+        payload[`accessoryCounts.${picked.id}`] = increment(1);
         collectionReward = await checkCollectionCompletion(picked, nextOwnedIds, ownedPetIds);
         if (collectionReward?.__rewardKind === 'accessory') {
           // Granted exactly like any other accessory pull — wearable as a
           // normal corner-badge item, not locked to the background slot.
           // See chests.js's checkCollectionCompletion for why this reward
           // shape exists alongside the older background-only one.
-          await updateDoc(userRef, {
-            ownedAccessoryIds: arrayUnion(collectionReward.id),
-            [`accessoryCounts.${collectionReward.id}`]: increment(1),
-          });
+          payload.ownedAccessoryIds = arrayUnion(picked.id, collectionReward.id);
+          payload[`accessoryCounts.${collectionReward.id}`] = increment(1);
         } else if (collectionReward) {
-          await updateDoc(userRef, { ownedCollectionRewards: arrayUnion(collectionReward.id) });
+          payload.ownedCollectionRewards = arrayUnion(collectionReward.id);
         }
         if (collectionReward) {
           // Flat starter bonus for completing ANY collection, on top of
@@ -224,9 +232,11 @@ export default function MisCofresPage() {
           // free passes," with per-collection admin control (a different
           // fixed quantity, or a guaranteed-rarity drop instead) deferred to
           // a later round.
-          await updateDoc(userRef, { passCards: increment(10) });
+          payload.passCards = increment(10);
         }
       }
+      await updateDoc(userRef, payload);
+      await awardPoints(currentUser.uid, basePoints, { countsTowardChest: false });
       setResult({ rarity: chest.rarity, item: picked, isDupe, points: basePoints, collectionReward });
     } catch (error) {
       console.error('Error opening chest:', error);
