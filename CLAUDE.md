@@ -78,6 +78,32 @@ keyed on the path's own pods array and the active segment. If this code is
 touched again, keep anything passed into `WorkoutEngine` referentially
 stable across unrelated re-renders.
 
+A third, fixed gotcha from the same root cause (Dec 2026): **`MisCofresPage.jsx`'s
+chest-open button wasn't idempotent, and the stale 30s-poll `userData` let a
+student trigger it more than once on the same already-opened chest.**
+`handleOpen` unconditionally rolls an item and grants it (points, ownership,
+collection-completion check — a real write, never a preview) every time
+it's called, with no check for whether the clicked chest is still actually
+present in the server's `pendingChests`. Since `userData` (and the
+`pendingChests` array this page renders from) only refreshes on the 30s
+poll above, the just-opened chest's card stayed on screen and clickable for
+up to 30 seconds after the real `arrayRemove` already fired — clicking it
+again just no-op'd the now-absent `arrayRemove`, then rolled and granted a
+SECOND real item anyway. Reported as a student seeing a different item on
+each repeated click, sometimes ending up owning more than one item from a
+single chest, and once ending up with neither an item nor a chest left at
+all (a race between a fast repeat-click and the chest already having been
+consumed, against a UI that never reflected either state change). Fixed
+with a local `openedIds` Set: added to synchronously the instant a chest's
+button is clicked (before any `await`), filtering that chest out of the
+rendered grid immediately rather than waiting on `userData` to catch up,
+plus an explicit `refreshUserData()` in `handleOpen`'s `finally` so the
+real server state lands as soon as the write settles instead of waiting out
+the rest of the 30s window. Same shape of bug could exist anywhere else a
+button's visibility/enabled-state is gated on `userData` without either
+locally hiding it on click or calling `refreshUserData()` afterward — worth
+checking if something similar is ever reported elsewhere.
+
 ## Fixed landmine: WorkoutEngine's finishing score over-penalized retries, Dec 2026
 
 `WorkoutEngine.jsx` (Learning Path / Practice Circle segments) is a

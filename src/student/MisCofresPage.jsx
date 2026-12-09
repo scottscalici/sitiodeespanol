@@ -23,7 +23,7 @@ const RANK_STYLES = [
 const DEFAULT_STYLE = { emoji: '📦', border: 'border-white/20', bg: 'bg-white/5 hover:bg-white/10' };
 
 export default function MisCofresPage() {
-  const { currentUser, userData } = useAuth();
+  const { currentUser, userData, refreshUserData } = useAuth();
   const { theme } = useActiveTheme() || {};
   const pageBgClass = theme?.styles?.pageBackground || 'bg-slate-900';
   const pageBgStyle = parseHeaderGradientStyle(pageBgClass);
@@ -37,6 +37,14 @@ export default function MisCofresPage() {
   const [chestConfig, setChestConfig] = useState(DEFAULT_CHEST_CONFIG);
   const [opening, setOpening] = useState(null); // chest id currently being opened
   const [result, setResult] = useState(null); // { rarity, item?, isDupe?, points, kind?, collectionReward? }
+  // `userData` only refreshes on a 30s poll (see AuthContext's no-live-
+  // listener landmine) — without this, a chest card stays rendered (and
+  // clickable) for up to 30s after it's already been opened and removed
+  // server-side, and handleOpen never checked whether the chest was still
+  // actually pending before re-rolling and re-granting another item. Track
+  // locally-opened chest ids so the card disappears the instant it's
+  // clicked, not whenever the next poll happens to land.
+  const [openedIds, setOpenedIds] = useState(() => new Set());
 
   useEffect(() => {
     getCachedCollection('unlockables')
@@ -49,7 +57,7 @@ export default function MisCofresPage() {
       .catch((err) => console.error('Error loading chest config:', err));
   }, []);
 
-  const pendingChests = userData?.pendingChests || [];
+  const pendingChests = (userData?.pendingChests || []).filter((c) => !openedIds.has(c.id));
   const ownedAccessoryIds = userData?.ownedAccessoryIds || [];
   const ownedPetIds = userData?.ownedPetIds || [];
 
@@ -61,7 +69,8 @@ export default function MisCofresPage() {
   };
 
   const handleOpen = async (chest) => {
-    if (!currentUser?.uid) return;
+    if (!currentUser?.uid || openedIds.has(chest.id)) return;
+    setOpenedIds((prev) => new Set(prev).add(chest.id));
     setOpening(chest.id);
     try {
       const tierConfig = chestConfig.tiers.find((t) => t.id === chest.rarity) || chestConfig.tiers[chestConfig.tiers.length - 1];
@@ -223,6 +232,10 @@ export default function MisCofresPage() {
       console.error('Error opening chest:', error);
     } finally {
       setOpening(null);
+      // Pulls the real pendingChests (and every other field this just
+      // wrote) so the stale 30s-poll copy doesn't un-hide this chest's
+      // card later and invite a second real open on it.
+      refreshUserData();
     }
   };
 
