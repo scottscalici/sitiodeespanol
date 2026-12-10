@@ -415,6 +415,7 @@ export default function TeacherRecuperacionTab() {
           studentName={viewingAnswers.studentName}
           evalLabel={viewingAnswers.evalLabel}
           onClose={() => setViewingAnswers(null)}
+          onOverrideApplied={load}
         />
       )}
     </main>

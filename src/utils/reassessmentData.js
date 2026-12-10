@@ -88,26 +88,70 @@ export const gradeVocabRecallAnswer = (userStr, correctStr) => {
   return best;
 };
 
+// Per-question credit (0, 0.5, or 1) — the single source of truth now
+// shared by gradeAnswers below, ReassessmentAnswersModal's teacher Q&A
+// viewer, and ReassessmentEngine's own "finished" results screen, which
+// used to each hand-duplicate this exact vocab_recall-vs-everything-else
+// branch independently (kept in sync by hand, a real drift risk — see
+// CLAUDE.md). `overrides` is a reassessment_attempts doc's own
+// `manualOverrides` map ({ [questionIndex]: credit }, keys end up as
+// strings once round-tripped through Firestore, which is why this reads
+// via bracket access rather than assuming a number key) — a teacher's
+// override for a given question index always wins over whatever the
+// auto-grader would say, since it represents a deliberate correction made
+// AFTER auto-grading already ran.
+export const gradeQuestionCredit = (q, rawAnswer, overrides = {}, idx) => {
+  const overrideCredit = overrides?.[idx];
+  if (overrideCredit === 0 || overrideCredit === 0.5 || overrideCredit === 1) {
+    return { credit: overrideCredit, overridden: true };
+  }
+  if (q.type === 'vocab_recall') {
+    return { ...gradeVocabRecallAnswer(rawAnswer, q.forma || ''), overridden: false };
+  }
+  const userVal = (rawAnswer || '').trim().toLowerCase();
+  const allowed = (q.forma || '').toLowerCase().split(/[/|;,]/).map((a) => a.trim());
+  return { credit: allowed.includes(userVal) ? 1 : 0, overridden: false };
+};
+
 // Pure, no Firestore — shared between ReassessmentEngine (grading a
 // student's own submit) and the teacher's "Finalizar Ahora" glitch action,
 // so both grade identically rather than keeping two copies in sync by hand.
 // `correct` can now be fractional (a sum of per-question credit, not a
 // plain count) since `vocab_recall` questions can earn 0.5 — only `score`
 // (the rounded percentage) is read anywhere outside this file, so that's
-// harmless.
-export const gradeAnswers = (questions, answerMap) => {
+// harmless. `overrides` defaults to `{}` so every existing 2-arg call site
+// (a brand-new attempt has no overrides yet) is unaffected.
+export const gradeAnswers = (questions, answerMap, overrides = {}) => {
   let creditSum = 0;
   (questions || []).forEach((q, idx) => {
     const userVal = (answerMap?.[idx] || '').trim();
-    if (q.type === 'vocab_recall') {
-      creditSum += gradeVocabRecallAnswer(userVal, q.forma || '').credit;
-    } else {
-      const allowed = (q.forma || '').toLowerCase().split(/[/|;,]/).map((a) => a.trim());
-      if (allowed.includes(userVal.toLowerCase())) creditSum += 1;
-    }
+    creditSum += gradeQuestionCredit(q, userVal, overrides, idx).credit;
   });
   const total = (questions || []).length;
   return { correct: creditSum, total, score: total > 0 ? Math.round((creditSum / total) * 100) : 0 };
+};
+
+// Teacher-driven correction, applied AFTER an attempt already auto-graded —
+// "give credit back" or "take credit away" on one specific question.
+// Rewrites manualOverrides and recomputes `score` through the exact same
+// gradeAnswers/gradeQuestionCredit path everything else uses, so the stored
+// score can never drift from what replaying the question list would show.
+// Passing `credit` as null/undefined clears that question's override
+// (reverts it to whatever the auto-grader says).
+export const applyManualOverride = async (uid, circleId, questionIndex, credit) => {
+  const ref = doc(db, 'reassessment_attempts', docId(uid, circleId));
+  const snap = await getDoc(ref);
+  if (!snap.exists()) throw new Error('Reassessment attempt not found');
+  const data = snap.data();
+  const manualOverrides = { ...(data.manualOverrides || {}) };
+  if (credit === null || credit === undefined) {
+    delete manualOverrides[questionIndex];
+  } else {
+    manualOverrides[questionIndex] = credit;
+  }
+  const { score } = gradeAnswers(data.questions, data.answers, manualOverrides);
+  await setDoc(ref, { manualOverrides, score }, { merge: true });
+  return { manualOverrides, score };
 };
 
 export const fetchReassessmentAttempt = async (uid, circleId) => {

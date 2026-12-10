@@ -1,28 +1,25 @@
 import { useState } from 'react';
-import { gradeVocabRecallAnswer } from '../../../utils/reassessmentData';
+import { gradeQuestionCredit, applyManualOverride } from '../../../utils/reassessmentData';
 
-// Grades one question exactly the way ReassessmentEngine.jsx's own
-// student-facing "finished" screen does (gradeVocabRecallAnswer for
-// vocab_recall, plain exact-match otherwise) — kept in sync by hand with
-// that file since there's no shared per-question renderer between them yet.
-const gradeOne = (q, rawAnswer) => {
-  let credit;
-  if (q.type === 'vocab_recall') {
-    credit = gradeVocabRecallAnswer(rawAnswer, q.forma || '').credit;
-  } else {
-    const userVal = (rawAnswer || '').trim().toLowerCase();
-    const allowed = (q.forma || '').toLowerCase().split(/[/|;,]/).map((a) => a.trim());
-    credit = allowed.includes(userVal) ? 1 : 0;
-  }
-  return { correct: credit === 1, isHalf: credit === 0.5 };
-};
+// Identifies which attempt a props object refers to — used below to reset
+// localAttempt when the teacher opens a DIFFERENT student's/attempt's modal
+// without closing it first (the modal itself never unmounts between clicks,
+// since `viewingAnswers &&` in TeacherRecuperacionTab stays truthy).
+const attemptKey = (a) => (a ? `${a.uid}__${a.circleId}` : null);
 
-function QuestionList({ questions, answers }) {
+// `onOverride(idx, credit)` is only passed for the CURRENT finished attempt
+// (never for a `history` entry — those are archived snapshots from a prior
+// teacher-initiated retake, not something a teacher corrects after the fact)
+// — its absence is what hides the override buttons entirely for history.
+function QuestionList({ questions, answers, overrides = {}, onOverride, busyIdx }) {
   return (
     <div className="space-y-2">
       {(questions || []).map((q, idx) => {
         const rawAnswer = answers?.[idx] || '';
-        const { correct, isHalf } = gradeOne(q, rawAnswer);
+        const { credit, overridden } = gradeQuestionCredit(q, rawAnswer, overrides, idx);
+        const correct = credit === 1;
+        const isHalf = credit === 0.5;
+        const isBusy = busyIdx === idx;
         return (
           <div
             key={idx}
@@ -49,7 +46,59 @@ function QuestionList({ questions, answers }) {
               Respuesta: <span className="font-bold">{rawAnswer || '—'}</span>
               {isHalf && <span className="text-amber-400 font-bold"> · ½ punto</span>}
               {!correct && <span className="text-emerald-400 font-bold"> · Correcta: {q.forma}</span>}
+              {overridden && <span className="text-violet-400 font-bold"> · ✏️ Ajustado por el profesor</span>}
             </p>
+            {onOverride && (
+              <div className="flex items-center gap-1.5 mt-2">
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => onOverride(idx, 1)}
+                  className={`px-2 py-0.5 rounded-lg text-xs font-black border disabled:opacity-40 ${
+                    overridden && credit === 1
+                      ? 'bg-emerald-600 border-emerald-500 text-white'
+                      : 'bg-slate-900 border-slate-700 text-emerald-400 hover:border-emerald-600'
+                  }`}
+                >
+                  ✓
+                </button>
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => onOverride(idx, 0.5)}
+                  className={`px-2 py-0.5 rounded-lg text-xs font-black border disabled:opacity-40 ${
+                    overridden && credit === 0.5
+                      ? 'bg-amber-600 border-amber-500 text-white'
+                      : 'bg-slate-900 border-slate-700 text-amber-400 hover:border-amber-600'
+                  }`}
+                >
+                  ½
+                </button>
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => onOverride(idx, 0)}
+                  className={`px-2 py-0.5 rounded-lg text-xs font-black border disabled:opacity-40 ${
+                    overridden && credit === 0
+                      ? 'bg-rose-600 border-rose-500 text-white'
+                      : 'bg-slate-900 border-slate-700 text-rose-400 hover:border-rose-600'
+                  }`}
+                >
+                  ✗
+                </button>
+                {overridden && (
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => onOverride(idx, null)}
+                    className="px-2 py-0.5 rounded-lg text-xs font-bold border bg-slate-900 border-slate-700 text-slate-400 hover:text-white disabled:opacity-40"
+                  >
+                    ↺ Auto
+                  </button>
+                )}
+                {isBusy && <span className="text-xs text-slate-500">Guardando…</span>}
+              </div>
+            )}
           </div>
         );
       })}
@@ -67,10 +116,55 @@ function QuestionList({ questions, answers }) {
 // status/score/Q&A plus any archived `history` entries (each from a
 // teacher-initiated retake), collapsed by default since there can be
 // several.
-export default function ReassessmentAnswersModal({ attempt, studentName, evalLabel, onClose }) {
+//
+// Manual grade overrides: a teacher can give or take away credit on any
+// question of the CURRENT finished attempt (never on an archived `history`
+// entry — those are frozen past attempts, not something to keep correcting)
+// after auto-grading already ran. `localAttempt` is this component's own
+// copy of `attempt`, updated in place the instant a write succeeds, so the
+// score banner and per-question colors react immediately without waiting
+// on TeacherRecuperacionTab's own bulk `load()` to refresh its list —
+// `onOverrideApplied` (optional) still triggers that parent refresh too, so
+// the row's own score badge stays correct after the modal is closed.
+export default function ReassessmentAnswersModal({ attempt, studentName, evalLabel, onClose, onOverrideApplied }) {
   const [expandedHistory, setExpandedHistory] = useState(null);
-  if (!attempt) return null;
-  const history = attempt.history || [];
+  const [localAttempt, setLocalAttempt] = useState(attempt);
+  const [localKey, setLocalKey] = useState(attemptKey(attempt));
+  const [busyIdx, setBusyIdx] = useState(null);
+  const [error, setError] = useState(null);
+
+  // Adjusting state during render (React's own recommended pattern for
+  // "reset state when a prop identifying a different item changes") rather
+  // than an effect — avoids a setState-in-effect cascading-render lint
+  // error, and (more importantly) avoids a visible flash of the PREVIOUS
+  // student's attempt for one frame before an effect would've caught up.
+  if (attemptKey(attempt) !== localKey) {
+    setLocalKey(attemptKey(attempt));
+    setLocalAttempt(attempt);
+  }
+
+  if (!localAttempt) return null;
+  const history = localAttempt.history || [];
+
+  const handleOverride = async (idx, credit) => {
+    setError(null);
+    setBusyIdx(idx);
+    try {
+      const { manualOverrides, score } = await applyManualOverride(
+        localAttempt.uid,
+        localAttempt.circleId,
+        idx,
+        credit
+      );
+      setLocalAttempt((prev) => ({ ...prev, manualOverrides, score }));
+      onOverrideApplied?.();
+    } catch (err) {
+      console.error('Failed to apply manual override', err);
+      setError('No se pudo guardar el ajuste. Intenta de nuevo.');
+    } finally {
+      setBusyIdx(null);
+    }
+  };
 
   return (
     <div
@@ -95,18 +189,29 @@ export default function ReassessmentAnswersModal({ attempt, studentName, evalLab
           </button>
         </div>
 
-        {attempt.status === 'finished' ? (
+        {localAttempt.status === 'finished' ? (
           <>
             <div className="bg-slate-900 border border-slate-700 rounded-xl p-4 text-center mb-4">
               <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Resultado actual</p>
-              <p className="text-3xl font-black text-emerald-400">{attempt.score}%</p>
-              {(attempt.tabSwitchLog || []).length > 0 && (
+              <p className="text-3xl font-black text-emerald-400">{localAttempt.score}%</p>
+              {(localAttempt.tabSwitchLog || []).length > 0 && (
                 <p className="text-rose-400 text-xs font-bold mt-1">
-                  ⚠️ Salió de la pestaña {attempt.tabSwitchLog.length} {attempt.tabSwitchLog.length === 1 ? 'vez' : 'veces'}
+                  ⚠️ Salió de la pestaña {localAttempt.tabSwitchLog.length}{' '}
+                  {localAttempt.tabSwitchLog.length === 1 ? 'vez' : 'veces'}
                 </p>
               )}
             </div>
-            <QuestionList questions={attempt.questions} answers={attempt.answers} />
+            <p className="text-[11px] text-slate-500 mb-2">
+              Usa ✓ / ½ / ✗ en cualquier pregunta para ajustar la nota manualmente — el resultado se recalcula al instante.
+            </p>
+            {error && <p className="text-rose-400 text-xs font-bold mb-2">{error}</p>}
+            <QuestionList
+              questions={localAttempt.questions}
+              answers={localAttempt.answers}
+              overrides={localAttempt.manualOverrides}
+              onOverride={handleOverride}
+              busyIdx={busyIdx}
+            />
           </>
         ) : (
           <p className="text-slate-400 text-sm italic">
