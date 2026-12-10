@@ -1,5 +1,6 @@
 import { doc, getDoc, setDoc, arrayUnion } from 'firebase/firestore';
 import { db } from '../firebase';
+import { generateAcceptedVariants } from './checkAnswer';
 
 // One doc per student+circle, same id convention as recuperaciones (see
 // recuperacionData.js) — a reassessment is the second stage of the same
@@ -53,11 +54,16 @@ const normalizeVocabAnswer = (s) => stripAccents(stripLeadingArticle(s)).replace
 //     above — e.g. "autopitsa" for "autopista". Two or more edits, or a
 //     different word entirely, is 0 — a reassessment is allowed to stay
 //     strict past a single near-miss.
-// `correctStr` is `forma` — one or more comma-joined accepted answers
-// (see reassessmentVocabGenerator.js) — the best credit across any of
-// them wins.
+// `correctStr` is `forma` — one or more comma-joined accepted answers,
+// which can themselves carry a masc/fem or article slash (e.g. "lleno/a",
+// "el/la profesor(a)") — the best credit across any expanded candidate
+// wins. Candidate expansion reuses checkAnswer.js's generateAcceptedVariants
+// (the same slash-expansion WorkoutEngine/PracticeCardEngine already rely
+// on) rather than a bare comma-split, which used to leave a masc/fem
+// suffix like "lleno/a" never matching a student's perfectly correct
+// "lleno" or "llena" — see CLAUDE.md for the real report this came from.
 export const gradeVocabRecallAnswer = (userStr, correctStr) => {
-  const candidates = (correctStr || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const candidates = generateAcceptedVariants(correctStr || '');
   const userTrimmed = (userStr || '').trim();
   if (!userTrimmed || candidates.length === 0) return { credit: 0, reason: 'blank' };
 

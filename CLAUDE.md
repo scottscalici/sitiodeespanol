@@ -1473,6 +1473,53 @@ The site-wide lockout flag this writes alongside itself lives on `users/{uid}.ac
 - A single-letter spelling slip (one insert/delete/substitute, or one adjacent-letter transposition, e.g. `autopitsa` for `autopista`) is **also half credit**, via an optimal-string-alignment (restricted Damerau-Levenshtein) edit distance, gated to words ≥4 characters post-normalization so a 2-3 letter word can't accidentally full-credit a genuinely different short word. Two+ edits, or a different word entirely, stays 0 — Scott's own call that a reassessment is allowed to stay strict past a single near-miss, and he explicitly okayed punting on finer-grained spelling leniency if it got too complicated (it didn't).
 `gradeAnswers` now sums FRACTIONAL credit (a vocab question can contribute 0, 0.5, or 1) rather than a plain correct-count — only the rounded `score` percentage is read anywhere outside this file (`ReassessmentEngine.jsx`'s 3 finalize branches, `TeacherRecuperacionTab.jsx`'s `endReassessmentNow` glitch-recovery path), so this is safe; the `correct` field in `gradeAnswers`'s own return value is no longer necessarily an integer, by design. `ReassessmentEngine.jsx`'s own "finished" results screen (what the STUDENT sees after submitting) now shows a half-credit vocab answer in amber, distinct from full-credit emerald and zero-credit rose.
 
+**Fixed landmine: `gradeVocabRecallAnswer` never expanded a masc/fem or
+article slash in `forma`, so a perfectly correct answer like `lleno`
+scored 0 against a `forma` of `lleno/a`.** Reported by Scott reviewing
+`ReassessmentAnswersModal.jsx`'s per-question view for a "Vocabulario
+2.1" attempt scored 30% (Alayna Oxley) — two questions (`lleno/a`,
+`lento/a`) showed students' entirely valid masculine-form answers marked
+wrong. Root cause: `gradeVocabRecallAnswer`'s `candidates` used to be a
+bare `correctStr.split(',')` — unlike `checkAnswer.js`'s
+`generateAcceptedVariants` (already used everywhere else typed Spanish is
+graded — `WorkoutEngine.jsx`/`PracticeCardEngine.jsx`), it never expanded
+a `palabra/a`-style gender suffix into its two real words, so "lleno" vs
+the literal string "lleno/a" was 2 edit-distance away — past every one of
+`gradeVocabRecallAnswer`'s 3 leniency tiers (all gated to a single edit).
+Fixed by exporting `generateAcceptedVariants` from `checkAnswer.js` and
+having `gradeVocabRecallAnswer` call it to build `candidates` instead of
+the bare comma-split — reuses the exact same expansion every other typed-
+answer grader already trusts, rather than a second hand-rolled copy.
+**A real regression was caught and fixed before this shipped**: pulling in
+`generateAcceptedVariants` as-is dropped the ORIGINAL untouched string as
+a candidate whenever a `forma` contained a parenthetical (e.g.
+`"bajar(se) de"`) — that function only ever added the two DERIVED forms
+(parens stripped, parenthetical content removed), never the literal
+original, so a student who typed the exact correct answer verbatim
+(parens included) went from full credit to zero. Fixed in
+`generateAcceptedVariants` itself (iterate `[part, withParens,
+withoutParens]`, not just the latter two) — a strict improvement
+everywhere this function is used, not just reassessments, since the gap
+was latent there too. Both fixes were verified end-to-end by replaying
+every `finished` `reassessment_attempts` doc's real stored
+`questions`/`answers` against the corrected grading before touching
+anything, not just unit-tested in isolation — **7 of 23 attempts had a
+stale `score`** (graded under whatever version of this logic existed at
+submission time, never retroactively recomputed): Aarika Devendran
+(Vocab 2.2 55→60%, Vocab 2.3 80→100%), Alayna Oxley (Vocab 2.1 30→95%,
+across the two regrade passes), Natalie Khoshi (Vocab 2.3 90→100%), Larsa
+Jamoua (Vocab 2.2 90→100%, Vocab 2.3 20→100%), Manreet Kaur (Vocab 2.3
+30→95%) — all 7 docs backed up to `backups/` before any write. **Three of
+these were already marked `enteredInGradebook: true`** (Natalie, Larsa's
+2.3, Manreet) — their Schoology entries were made from the old, too-strict
+scores and need manual correction; the other 4 were never entered yet, so
+nothing outside Firestore needs fixing for them. A reassessment attempt's
+`score` is a frozen-at-submission-time snapshot by design (matches
+`questions`/`answers` also being frozen, so grading is reproducible) — but
+that means ANY future improvement to either grading function needs the
+same kind of full-collection regrade-and-diff pass to actually reach
+already-finished attempts, not just new ones.
+
 **Teacher-facing Q&A viewer, Dec 2026** (`src/admin/MasterDashboard/components/ReassessmentAnswersModal.jsx`) — closes what used to be a real gap: before this, the only place anyone could review a reassessment's actual question-by-question answers was the student's own `ReassessmentEngine.jsx` "finished" screen, for their own attempt only. A "👁️ Ver Respuestas" button in `TeacherRecuperacionTab.jsx` (shown next to a finished reassessment, or as "👁️ Ver Intentos Anteriores" when the current attempt was since teacher-reset but `history` still holds prior ones) opens this modal with the full `reassessment_attempts/{uid}__{circleId}` doc — no extra Firestore read needed, since `TeacherRecuperacionTab.jsx`'s own `load()` already bulk-fetches the whole collection and now carries the raw doc through as `fullAttempt` on each student row. The modal renders the current attempt's score/tab-switch count plus every question with the student's actual answer, the correct answer when wrong, and an amber "· ½ punto" tag for `vocab_recall`'s half-credit case — via a small shared `gradeOne()` inside the modal file that mirrors `ReassessmentEngine.jsx`'s own per-question grading exactly (not a shared helper between the two yet, kept in sync by hand same as the speaking-twin filter elsewhere in this file). Any archived `history` entries (from a prior teacher-initiated retake) render below, collapsed by default, each independently expandable to the same per-question view.
 
 ### `recuperaciones`

@@ -23,7 +23,10 @@ const stripArticlesAndPronouns = (s) => {
 // A correct answer can list several accepted forms ("el/la profesor(a)",
 // "unos/unas amigos") — expands article/gender slashes and semicolon/comma
 // separated alternatives into every literal string a student could type.
-const generateAcceptedVariants = (correctStr) => {
+// Exported so other graders (e.g. reassessmentData.js's gradeVocabRecallAnswer)
+// can reuse the exact same slash-expansion instead of re-deriving it and
+// missing cases this one already handles correctly.
+export const generateAcceptedVariants = (correctStr) => {
   let variants = new Set();
   const parts = correctStr.split(/[;,]/).map((p) => p.trim());
 
@@ -31,7 +34,12 @@ const generateAcceptedVariants = (correctStr) => {
     let withParens = part.replace(/[()]/g, '');
     let withoutParens = part.replace(/\(.*?\)/g, '').replace(/\s+/g, ' ').trim();
 
-    [withParens, withoutParens].forEach((base) => {
+    // The untouched original (parens and all, e.g. "bajar(se) de") must stay
+    // a candidate too — a student who types the exact literal form shown
+    // should never score worse than one who drops or expands the
+    // parenthetical. Without this, only the two DERIVED forms were ever
+    // offered, so the verbatim original silently stopped matching anything.
+    [part, withParens, withoutParens].forEach((base) => {
       if (!base) return;
       let expandedArticles = [base];
       const articleReplacements = [
