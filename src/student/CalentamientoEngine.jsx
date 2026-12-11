@@ -36,7 +36,19 @@ export default function CalentamientoEngine({ onClose }) {
   // Verb Module States
   const [verbInputs, setVerbInputs] = useState({});
   const [verbResults, setVerbResults] = useState({});
-  
+  // Which verb page (by its 1-based currentModule number) was JUST checked,
+  // with no answer edited since — lets pressing Enter in a verb input do
+  // double duty: the first Enter on a page checks it (same as clicking
+  // "Revisar Bloque"), and a second Enter (nothing changed in between)
+  // advances to the next page (same as "Siguiente"), so a student can keep
+  // both hands on the keyboard instead of reaching for the mouse twice per
+  // page. Cleared the instant any verb input on the page changes, so
+  // editing an answer after checking always forces a fresh re-check before
+  // Enter will advance again — this matters because the FINAL grade reads
+  // whatever's in verbResults at finish time, which only updates on an
+  // actual check, not on every keystroke.
+  const [justCheckedModule, setJustCheckedModule] = useState(null);
+
   // Diagnostic Tracking States
   const [checkedOnce, setCheckedOnce] = useState({}); 
   const [firstAttemptErrors, setFirstAttemptErrors] = useState([]);
@@ -44,7 +56,11 @@ export default function CalentamientoEngine({ onClose }) {
   // Vocab Station States
   const [vocabPhase, setVocabPhase] = useState('preview'); // 'preview', 'match', 'done'
   const [shuffledEngAnswers, setShuffledEngAnswers] = useState([]);
-  const [selectedSpanishCard, setSelectedSpanishCard] = useState(null);
+  // { side: 'es'|'en', card } — either side can be clicked first (see
+  // handleMatchAttempt below); this replaces an earlier Spanish-only
+  // `selectedSpanishCard`, which silently did nothing if a student tapped
+  // the English side first.
+  const [selectedCard, setSelectedCard] = useState(null);
   const [matchedPairs, setMatchedPairs] = useState([]);
 
   // Final-score auto-save tracking (fires once, no manual click required)
@@ -73,7 +89,7 @@ export default function CalentamientoEngine({ onClose }) {
   useEffect(() => {
     setVocabPhase('preview');
     setMatchedPairs([]);
-    setSelectedSpanishCard(null);
+    setSelectedCard(null);
     setShuffledEngAnswers([]);
   }, [currentModule]);
 
@@ -371,6 +387,7 @@ export default function CalentamientoEngine({ onClose }) {
 
     setVerbResults(newResults);
     setCheckedOnce(newCheckedOnce);
+    setJustCheckedModule(pageIndex);
 
     // Add any new errors found during this check to our master list
     const mergedErrors =
@@ -434,15 +451,23 @@ export default function CalentamientoEngine({ onClose }) {
     setVocabPhase('match');
   };
 
-  // Vocab Flow: Handle Match Click
-  const handleMatchAttempt = (englishCard, totalSliceCount, vocabPageIndex) => {
-    if (
-      selectedSpanishCard &&
-      selectedSpanishCard.palabra === englishCard.palabra
-    ) {
-      const newMatched = [...matchedPairs, englishCard.palabra];
+  // Vocab Flow: Handle Match Click — either side can be tapped first. The
+  // first tap (on EITHER column) just selects a card; a second tap on a
+  // card from the OPPOSITE column attempts the match; a second tap on the
+  // SAME column just re-selects (lets a student change their mind about
+  // which Spanish/English card they meant without forcing a wrong-guess
+  // penalty). `side` is 'es' or 'en'; `card` is the clicked card's own
+  // object ({ palabra, traduccion }) either way.
+  const handleMatchAttempt = (side, card, totalSliceCount, vocabPageIndex) => {
+    if (!selectedCard || selectedCard.side === side) {
+      setSelectedCard({ side, card });
+      return;
+    }
+
+    if (selectedCard.card.palabra === card.palabra) {
+      const newMatched = [...matchedPairs, card.palabra];
       setMatchedPairs(newMatched);
-      setSelectedSpanishCard(null);
+      setSelectedCard(null);
 
       // Check if all are done
       if (newMatched.length === totalSliceCount) {
@@ -473,7 +498,7 @@ export default function CalentamientoEngine({ onClose }) {
         title: 'Incorrecto',
         message: 'Intenta de nuevo.',
       });
-      setSelectedSpanishCard(null);
+      setSelectedCard(null);
     }
   };
 
@@ -797,6 +822,7 @@ export default function CalentamientoEngine({ onClose }) {
                             ...verbInputs,
                             [globalIdx]: next,
                           });
+                          setJustCheckedModule(null);
                         }}
                         onKeyDown={(e) => {
                           if (
@@ -806,6 +832,19 @@ export default function CalentamientoEngine({ onClose }) {
                             e.target.selectionEnd <= negativePrefix.length
                           ) {
                             e.preventDefault();
+                            return;
+                          }
+                          // First Enter on this page checks it; a second
+                          // Enter with nothing edited since advances — see
+                          // justCheckedModule's own comment above.
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            if (justCheckedModule === currentModule) {
+                              closeFeedbackModal();
+                              setCurrentModule(currentModule + 1);
+                            } else {
+                              handleCheckVerbs(currentModule);
+                            }
                           }
                         }}
                         onFocus={clampCursorPastPrefix}
@@ -923,8 +962,8 @@ export default function CalentamientoEngine({ onClose }) {
                 {vocabPhase === 'match' && (
                   <div>
                     <p className="text-xs text-slate-400 mb-4 text-center">
-                      Selecciona un término en español y luego su significado
-                      correcto en inglés.
+                      Selecciona un término (en español o en inglés) y luego
+                      su pareja correcta en el otro lado.
                     </p>
                     <div className="grid grid-cols-2 gap-4">
                       {/* Spanish Side (Original Order) */}
@@ -932,13 +971,13 @@ export default function CalentamientoEngine({ onClose }) {
                         {slice.map((p, i) => (
                           <button
                             key={`es-${i}`}
-                            onClick={() => setSelectedSpanishCard(p)}
+                            onClick={() => handleMatchAttempt('es', p, slice.length, vocabPageIndex)}
                             disabled={matchedPairs.includes(p.palabra)}
-                            className={`w-full p-3 border rounded-xl text-xs font-bold text-left transition-all 
+                            className={`w-full p-3 border rounded-xl text-xs font-bold text-left transition-all
                             ${
                               matchedPairs.includes(p.palabra)
                                 ? 'opacity-20 pointer-events-none bg-slate-950 border-slate-900 text-slate-700'
-                                : selectedSpanishCard?.palabra === p.palabra
+                                : selectedCard?.side === 'es' && selectedCard.card.palabra === p.palabra
                                 ? 'border-sky-400 bg-sky-950 text-white'
                                 : 'bg-slate-800 border-slate-700 text-slate-300 hover:border-slate-500'
                             }`}
@@ -952,18 +991,14 @@ export default function CalentamientoEngine({ onClose }) {
                         {shuffledEngAnswers.map((p, i) => (
                           <button
                             key={`en-${i}`}
-                            onClick={() =>
-                              handleMatchAttempt(
-                                p,
-                                slice.length,
-                                vocabPageIndex
-                              )
-                            }
+                            onClick={() => handleMatchAttempt('en', p, slice.length, vocabPageIndex)}
                             disabled={matchedPairs.includes(p.palabra)}
-                            className={`w-full p-3 border rounded-xl text-xs font-bold text-left transition-all 
+                            className={`w-full p-3 border rounded-xl text-xs font-bold text-left transition-all
                             ${
                               matchedPairs.includes(p.palabra)
                                 ? 'opacity-20 pointer-events-none bg-slate-950 border-slate-900 text-slate-700'
+                                : selectedCard?.side === 'en' && selectedCard.card.palabra === p.palabra
+                                ? 'border-amber-400 bg-amber-950 text-white'
                                 : 'bg-slate-800 border-slate-700 text-slate-300 hover:border-amber-400'
                             }`}
                           >

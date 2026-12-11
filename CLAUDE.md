@@ -587,6 +587,32 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   input (locked against edit/delete) — `forma` for those must itself start
   with `"no "` (e.g. `"no lo toques"`) since the full typed string is what
   gets compared.
+- **Calentamiento verb page: Enter does double duty, Dec 2026** (Scott's
+  ask, to let a student keep both hands on the keyboard). Each verb
+  input's `onKeyDown` now also handles `Enter`: the first Enter on a page
+  calls `handleCheckVerbs` (same as clicking "Revisar Bloque"); a second
+  Enter, with nothing edited in between, instead closes any open feedback
+  modal and advances (same as "Siguiente"). Tracked by `justCheckedModule`
+  (the 1-based page number last checked with no edit since) — every verb
+  input's `onChange` clears it back to `null`, so editing an answer after
+  checking always forces a fresh re-check before Enter will advance again.
+  This matters for real: the final grade reads whatever's in `verbResults`
+  at finish time, which a keystroke alone never updates, only an actual
+  check does — letting Enter skip straight to "advance" after an unchecked
+  edit would silently grade the student on a stale, already-superseded
+  answer.
+- **Calentamiento vocab matching now accepts either side first, Dec 2026.**
+  Used to require clicking the Spanish card before the English one —
+  clicking English first silently did nothing (the old `selectedSpanishCard`
+  state had no English-side equivalent, so `handleMatchAttempt` just
+  compared the English click against `null` and always "failed" without
+  even showing the usual "Incorrecto" feedback). Replaced with a single
+  `selectedCard: { side: 'es'|'en', card }` state: a first tap on either
+  column selects it (re-tapping the SAME column just changes the
+  selection, no penalty), and a tap on the OPPOSITE column attempts the
+  match. Both columns now also show the same sky/amber highlight style
+  while selected (only the Spanish side used to visually confirm its own
+  selection before this).
 
 ## Planned ideas — noted, not started (don't build without confirming first)
 
