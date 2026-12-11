@@ -114,10 +114,14 @@ export default function MisCofresPage() {
         // A pet is a separate "show off" slot from the avatar itself — it
         // never layers onto the avatar circle the way an accessory does
         // (see StudentAvatar.jsx's petImageUrl handling). Ownership is a
-        // plain membership list like ownedAccessoryIds, but deliberately
-        // simpler: no accessoryCounts/Trade Market integration yet, since
-        // nobody's asked for pet trading — arrayUnion is a no-op on a dupe
-        // pull, so there's nothing special to branch on there.
+        // plain membership list like ownedAccessoryIds, PLUS — as of Dec
+        // 2026, mirroring accessoryCounts exactly — `petCounts`, so a dupe
+        // pet pull is a real tradeable spare instead of just vanishing
+        // (arrayUnion is still a no-op on ownedPetIds for a dupe, but
+        // petCounts keeps incrementing regardless — same split as the
+        // accessory branch below). See tradeMarket.js's header comment for
+        // why pets and accessories are kept as two separate, non-mixing
+        // duplicate economies rather than one shared pool.
         //
         // A pet CAN still be one of a collection's required pieces (Scott's
         // own call for Coquí: droppable as a pet, displayable as a pet, but
@@ -127,6 +131,7 @@ export default function MisCofresPage() {
         // instead of ownedAccessoryIds.
         const isDupePet = ownedPetIds.includes(picked.id);
         payload.ownedPetIds = arrayUnion(picked.id);
+        payload[`petCounts.${picked.id}`] = increment(1);
         let collectionReward = null;
         if (!isDupePet) {
           const nextOwnedPetIds = [...ownedPetIds, picked.id];
@@ -326,7 +331,10 @@ export default function MisCofresPage() {
                 {!result.isDupe ? (
                   <p className="text-xl font-black">¡Nueva mascota! {result.item.label}</p>
                 ) : (
-                  <p className="text-sm text-slate-400">Ya tenías a "{result.item.label}" como mascota.</p>
+                  <p className="text-sm text-slate-400">
+                    Ya tenías a "{result.item.label}" como mascota — este es un duplicado que puedes usar en el{' '}
+                    <Link to="/mercado" className="underline text-sky-400">Mercado de Intercambios</Link>.
+                  </p>
                 )}
                 <p className="text-xs text-slate-500">
                   Elige tu mascota activa en "Mi Avatar" — te acompaña a tu lado, no sobre el avatar.

@@ -7,6 +7,25 @@
 // item X is `accessoryCounts[X] - 1`: the first copy is never spendable, so
 // a student can never trade away their only one.
 //
+// Extended (Dec 2026) to also cover `type: 'pet'` items via the exact same
+// shape on a parallel field, `users.petCounts: { [petId]: number }` — a
+// dupe pet pull used to just vanish (arrayUnion is a no-op on an id already
+// in `ownedPetIds`), with nothing earned and nothing to trade. Pets and
+// accessories are kept as two SEPARATE, non-mixing economies throughout
+// this file — a pet spare can only convert/trade for another pet spare,
+// never an accessory one, even within the same rarity tier (both tracked
+// via a `kind` of `'pet'`|`'accessory'`, derived from the catalog item's
+// own `type`, never guessed from its id string — a handful of pets still
+// carry an `unlockable_avatar_*` id from before they were converted from
+// `avatar_accessory`, so the id prefix alone is not a reliable signal, see
+// CLAUDE.md's `unlockables.pet` note). `kind` is resolved once, at listing
+// time, and snapshotted onto the `trade_listings` doc itself (same
+// denormalization convention as `tier`/`priceTier`) — `cancelListing` never
+// receives a catalog to re-derive it from, so this is the only place it can
+// come from later. A listing with no `kind` stored (every one created
+// before this change) defaults to `'accessory'` via `countsField`/
+// `ownedField` below, which is correct — every listing before now WAS one.
+//
 // Two mechanics, both Firestore transactions (same runTransaction pattern as
 // pointsHelper.js's awardPoints) so a race between two students can never
 // double-spend the same spare:
@@ -40,6 +59,13 @@ import {
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import { checkCollectionCompletion } from './chests';
+
+// The two parallel, non-mixing duplicate economies this file supports —
+// see the file header comment above. `kind` is always resolved from a
+// catalog item's own `type` field (never from its id string).
+const countsField = (kind) => (kind === 'pet' ? 'petCounts' : 'accessoryCounts');
+const ownedField = (kind) => (kind === 'pet' ? 'ownedPetIds' : 'ownedAccessoryIds');
+const kindOf = (item) => (item?.type === 'pet' ? 'pet' : 'accessory');
 
 export const TRADE_QTY = 5;
 // The rarest tier (array index 0) has no tier above it to self-serve
@@ -97,7 +123,11 @@ export function listingQtyFor(tiers, tier) {
 // per item the student has at least one SPARE of (count - 1 > 0), grouped
 // by that item's own `rarity` from the unlockables catalog. Items with no
 // `rarity` set (never chest-droppable at all — see CLAUDE.md) are skipped,
-// same as they're skipped from every chest's own drop pool.
+// same as they're skipped from every chest's own drop pool. Kind-agnostic
+// by design — pass `users.accessoryCounts` for the accessory breakdown or
+// `users.petCounts` for the pet one; `catalogItems` can be the same merged
+// list either way, since this only ever looks up ids that are actual keys
+// in whichever counts object was passed in.
 export function getSpareBreakdown(accessoryCounts = {}, catalogItems = []) {
   const byId = new Map(catalogItems.map((c) => [c.id, c]));
   const breakdown = {};
@@ -120,30 +150,40 @@ const sumQty = (chosenItems) => chosenItems.reduce((sum, c) => sum + c.qty, 0);
 
 // chosenItems: [{ itemId, qty }], must sum to exactly convertQtyFor(tiers,
 // tier) (TRADE_QTY normally, TOP_TIER_SAME_QTY for the rarest tier's
-// same-tier reroll) and every itemId must be tagged `rarity === tier` in
-// the catalog. Returns the new chest's rarity on success, throws with a
-// student-facing message on failure (the caller is expected to catch and
-// show it, same convention as perkRedemption.js's redeemNearMissPass
-// returning { ok, ... } — here we throw instead since there's no "almost
-// but not quite" case worth a soft failure, just a flat yes/no on whether
-// the spend is valid right now).
+// same-tier reroll), every itemId must be tagged `rarity === tier` in the
+// catalog, AND every itemId must be the SAME kind (all pets or all
+// accessories — see this file's header comment on why the two never mix).
+// Returns the new chest's rarity on success, throws with a student-facing
+// message on failure (the caller is expected to catch and show it, same
+// convention as perkRedemption.js's redeemNearMissPass returning { ok, ... }
+// — here we throw instead since there's no "almost but not quite" case
+// worth a soft failure, just a flat yes/no on whether the spend is valid
+// right now).
 export async function convertSparesToChest(uid, tier, chosenItems, tiers, catalogItems) {
   const requiredQty = convertQtyFor(tiers, tier);
   if (sumQty(chosenItems) !== requiredQty) {
     throw new Error(`Debes elegir exactamente ${requiredQty} duplicados.`);
   }
   const byId = new Map(catalogItems.map((c) => [c.id, c]));
+  let kind = null;
   for (const { itemId } of chosenItems) {
-    if (byId.get(itemId)?.rarity !== tier) {
+    const item = byId.get(itemId);
+    if (item?.rarity !== tier) {
       throw new Error('Uno de los artículos elegidos no es de ese nivel.');
     }
+    const itemKind = kindOf(item);
+    if (kind === null) kind = itemKind;
+    else if (kind !== itemKind) {
+      throw new Error('No puedes mezclar mascotas y accesorios en el mismo intercambio.');
+    }
   }
+  const countsKey = countsField(kind);
   const nextTier = nextTierUp(tiers, tier);
 
   const userRef = doc(db, 'users', uid);
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(userRef);
-    const counts = snap.data()?.accessoryCounts || {};
+    const counts = snap.data()?.[countsKey] || {};
     for (const { itemId, qty } of chosenItems) {
       if ((counts[itemId] || 0) - 1 < qty) {
         throw new Error('Ya no tienes suficientes duplicados de uno de esos artículos.');
@@ -151,7 +191,7 @@ export async function convertSparesToChest(uid, tier, chosenItems, tiers, catalo
     }
     const updates = {};
     for (const { itemId, qty } of chosenItems) {
-      updates[`accessoryCounts.${itemId}`] = increment(-qty);
+      updates[`${countsKey}.${itemId}`] = increment(-qty);
     }
     const newChest = {
       id: `chest_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
@@ -164,13 +204,17 @@ export async function convertSparesToChest(uid, tier, chosenItems, tiers, catalo
   return nextTier;
 }
 
-// Escrows the spare immediately — accessoryCounts drops by 1 the moment
-// it's listed, so the same copy can't also be spent via
-// convertSparesToChest or listed a second time. Returns the new listing's
-// Firestore id.
+// Escrows the spare immediately — accessoryCounts/petCounts drops by 1 the
+// moment it's listed, so the same copy can't also be spent via
+// convertSparesToChest or listed a second time. `kind` is derived here from
+// the item's own catalog `type` and snapshotted onto the listing doc, since
+// nothing downstream (cancelListing in particular) gets a catalog to
+// re-derive it from later. Returns the new listing's Firestore id.
 export async function listItemForTrade(uid, sellerName, itemId, tiers, catalogItems) {
   const item = catalogItems.find((c) => c.id === itemId);
   if (!item) throw new Error('Artículo no encontrado.');
+  const kind = kindOf(item);
+  const countsKey = countsField(kind);
   const priceTier = nextTierDown(tiers, item.rarity);
   const priceQty = listingQtyFor(tiers, item.rarity);
 
@@ -178,10 +222,11 @@ export async function listItemForTrade(uid, sellerName, itemId, tiers, catalogIt
   const listingRef = doc(collection(db, 'trade_listings'));
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(userRef);
-    const count = snap.data()?.accessoryCounts?.[itemId] || 0;
+    const count = snap.data()?.[countsKey]?.[itemId] || 0;
     if (count - 1 < 1) throw new Error('Ya no tienes un duplicado de ese artículo.');
-    tx.update(userRef, { [`accessoryCounts.${itemId}`]: increment(-1) });
+    tx.update(userRef, { [`${countsKey}.${itemId}`]: increment(-1) });
     tx.set(listingRef, {
+      kind,
       sellerUid: uid,
       sellerName,
       itemId,
@@ -201,7 +246,10 @@ export async function listItemForTrade(uid, sellerName, itemId, tiers, catalogIt
 }
 
 // Only the seller who created a still-open listing can cancel it. Restores
-// the escrowed copy back to their own accessoryCounts.
+// the escrowed copy back to their own accessoryCounts/petCounts — `kind`
+// comes from the listing's own stored field (never re-derived), falling
+// back to 'accessory' for a listing created before this field existed
+// (every one of those really was an accessory).
 export async function cancelListing(uid, listingId) {
   const listingRef = doc(db, 'trade_listings', listingId);
   const userRef = doc(db, 'users', uid);
@@ -210,24 +258,27 @@ export async function cancelListing(uid, listingId) {
     const listing = snap.data();
     if (!listing || listing.status !== 'open') throw new Error('Esta oferta ya no está disponible.');
     if (listing.sellerUid !== uid) throw new Error('Solo quien puso el artículo en venta puede cancelarlo.');
-    tx.update(userRef, { [`accessoryCounts.${listing.itemId}`]: increment(1) });
+    const countsKey = countsField(listing.kind);
+    tx.update(userRef, { [`${countsKey}.${listing.itemId}`]: increment(1) });
     tx.delete(listingRef);
   });
 }
 
-// offeredItems: [{ itemId, qty }] from the BUYER's own spares. Two valid
-// ways to pay, checked here rather than passed in as a mode flag, since
-// which one the buyer meant is unambiguous from the shape of what they
-// offered: EITHER the listing's own stored priceQty at priceTier (the
-// regular tier-below price), OR exactly SAME_TIER_SWAP_QTY (1) of the
-// listing's own `tier` (the universal same-tier swap — Scott's own call,
-// see this file's header comment). At the bottom tier these two paths are
-// already identical (priceTier === tier there), so there's nothing
-// ambiguous even in that degenerate case. No seller-approval step —
-// listing an item already was the seller's consent; this transaction's own
-// atomicity (every read happens before any write, and the listing's status
-// is re-checked fresh) is what stops two buyers from both landing the same
-// listing.
+// offeredItems: [{ itemId, qty }] from the BUYER's own spares — of the
+// SAME kind as the listing (a pet listing must be paid in pet spares, an
+// accessory listing in accessory spares; checked below alongside the
+// existing tier check). Two valid ways to pay, checked here rather than
+// passed in as a mode flag, since which one the buyer meant is unambiguous
+// from the shape of what they offered: EITHER the listing's own stored
+// priceQty at priceTier (the regular tier-below price), OR exactly
+// SAME_TIER_SWAP_QTY (1) of the listing's own `tier` (the universal
+// same-tier swap — Scott's own call, see this file's header comment). At
+// the bottom tier these two paths are already identical (priceTier ===
+// tier there), so there's nothing ambiguous even in that degenerate case.
+// No seller-approval step — listing an item already was the seller's
+// consent; this transaction's own atomicity (every read happens before any
+// write, and the listing's status is re-checked fresh) is what stops two
+// buyers from both landing the same listing.
 export async function buyListing(uid, buyerName, listingId, offeredItems, catalogItems) {
   const listingRef = doc(db, 'trade_listings', listingId);
   const buyerRef = doc(db, 'users', uid);
@@ -237,6 +288,10 @@ export async function buyListing(uid, buyerName, listingId, offeredItems, catalo
     const listing = listingSnap.data();
     if (!listing || listing.status !== 'open') throw new Error('Esta oferta ya no está disponible.');
     if (listing.sellerUid === uid) throw new Error('No puedes comprar tu propia oferta.');
+
+    const kind = listing.kind || 'accessory';
+    const countsKey = countsField(kind);
+    const ownedKey = ownedField(kind);
 
     const offeredQty = sumQty(offeredItems);
     const isSameTierSwap = offeredQty === SAME_TIER_SWAP_QTY;
@@ -249,21 +304,25 @@ export async function buyListing(uid, buyerName, listingId, offeredItems, catalo
     }
     const byId = new Map(catalogItems.map((c) => [c.id, c]));
     for (const { itemId } of offeredItems) {
-      if (byId.get(itemId)?.rarity !== requiredTier) {
+      const offeredItem = byId.get(itemId);
+      if (offeredItem?.rarity !== requiredTier) {
         throw new Error('Uno de los artículos ofrecidos no es del nivel correcto.');
+      }
+      if (kindOf(offeredItem) !== kind) {
+        throw new Error('Uno de los artículos ofrecidos no es del mismo tipo (mascota/accesorio) que lo que compras.');
       }
     }
 
     const buyerSnap = await tx.get(buyerRef);
     const buyerData = buyerSnap.data() || {};
-    const counts = buyerData.accessoryCounts || {};
+    const counts = buyerData[countsKey] || {};
     for (const { itemId, qty } of offeredItems) {
       if ((counts[itemId] || 0) - 1 < qty) {
         throw new Error('Ya no tienes suficientes duplicados de uno de los artículos ofrecidos.');
       }
     }
 
-    const alreadyOwned = (buyerData.ownedAccessoryIds || []).includes(listing.itemId);
+    const alreadyOwned = (buyerData[ownedKey] || []).includes(listing.itemId);
 
     // Not a transaction read (checkCollectionCompletion reads the cached
     // `unlockables` collection via a plain getDocs, never tx.get) — safe to
@@ -272,10 +331,19 @@ export async function buyListing(uid, buyerName, listingId, offeredItems, catalo
     // transaction's own tx.get calls, already all issued above.
     let collectionReward = null;
     if (!alreadyOwned) {
-      const nextOwnedIds = [...(buyerData.ownedAccessoryIds || []), listing.itemId];
       const picked = byId.get(listing.itemId);
+      // checkCollectionCompletion checks a piece against the owned-ids
+      // array matching ITS OWN type (ownedPetIds for a pet piece,
+      // ownedAccessoryIds otherwise) — only the array for `kind` gains the
+      // item just bought; the other one is passed through unchanged.
+      const nextOwnedAccessoryIds = kind === 'accessory'
+        ? [...(buyerData.ownedAccessoryIds || []), listing.itemId]
+        : (buyerData.ownedAccessoryIds || []);
+      const nextOwnedPetIds = kind === 'pet'
+        ? [...(buyerData.ownedPetIds || []), listing.itemId]
+        : (buyerData.ownedPetIds || []);
       collectionReward = picked
-        ? await checkCollectionCompletion(picked, nextOwnedIds, buyerData.ownedPetIds || [])
+        ? await checkCollectionCompletion(picked, nextOwnedAccessoryIds, nextOwnedPetIds)
         : null;
     }
 
@@ -283,17 +351,24 @@ export async function buyListing(uid, buyerName, listingId, offeredItems, catalo
     const buyerUpdates = {};
     const sellerUpdates = {};
     for (const { itemId, qty } of offeredItems) {
-      buyerUpdates[`accessoryCounts.${itemId}`] = increment(-qty);
-      sellerUpdates[`accessoryCounts.${itemId}`] = increment(qty);
+      buyerUpdates[`${countsKey}.${itemId}`] = increment(-qty);
+      sellerUpdates[`${countsKey}.${itemId}`] = increment(qty);
     }
-    buyerUpdates[`accessoryCounts.${listing.itemId}`] = increment(1);
-    if (!alreadyOwned) buyerUpdates.ownedAccessoryIds = arrayUnion(listing.itemId);
+    buyerUpdates[`${countsKey}.${listing.itemId}`] = increment(1);
+    if (!alreadyOwned) buyerUpdates[ownedKey] = arrayUnion(listing.itemId);
     if (collectionReward?.__rewardKind === 'accessory') {
-      // Granted exactly like any other accessory pull — same shape as
-      // MisCofresPage.jsx's own chest-grant branches, so a reward earned
-      // via a trade is indistinguishable from one earned via a chest.
+      // A collection's reward is always an avatar_accessory-shaped doc
+      // regardless of whether the PIECE that completed the set was a pet
+      // or an accessory — granted exactly like any other accessory pull,
+      // same shape as MisCofresPage.jsx's own chest-grant branches, so a
+      // reward earned via a trade is indistinguishable from one earned via
+      // a chest. Combined into the SAME arrayUnion as the just-bought
+      // item's own ownership grant only when that item is ALSO an
+      // accessory (kind === 'accessory') — when it's a pet, that grant
+      // already landed on ownedPetIds above via `ownedKey`, so this one is
+      // purely the reward.
       buyerUpdates.ownedAccessoryIds = arrayUnion(
-        ...(alreadyOwned ? [] : [listing.itemId]),
+        ...(kind === 'accessory' && !alreadyOwned ? [listing.itemId] : []),
         collectionReward.id
       );
       buyerUpdates[`accessoryCounts.${collectionReward.id}`] = increment(1);

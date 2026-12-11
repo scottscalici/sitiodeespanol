@@ -65,6 +65,85 @@ function SpareQtyPicker({ items, target, onConfirm, confirmLabel, busy }) {
   );
 }
 
+// One "Tus Duplicados" block, reused for both the accessory breakdown and
+// the pet breakdown — `sectionKind` namespaces `openPanel` keys (`convert:
+// pet:common` vs `convert:accessory:common`) since both sections can have a
+// row for the SAME tier id at once, and openPanel is one shared piece of
+// page state.
+function DuplicatesSection({ sectionKind, title, emptyText, breakdown, tiers, tierLabel, openPanel, setOpenPanel, busy, onConvert, onList }) {
+  if (Object.keys(breakdown).length === 0) {
+    return (
+      <section className="bg-slate-800/60 border border-white/10 rounded-2xl p-5 mb-6">
+        <h2 className="text-lg font-black uppercase tracking-tight mb-3">{title}</h2>
+        <p className="text-sm text-slate-500 italic">{emptyText}</p>
+      </section>
+    );
+  }
+  return (
+    <section className="bg-slate-800/60 border border-white/10 rounded-2xl p-5 mb-6">
+      <h2 className="text-lg font-black uppercase tracking-tight mb-3">{title}</h2>
+      <div className="space-y-4">
+        {tiers.map((t) => {
+          const items = breakdown[t.id];
+          if (!items?.length) return null;
+          const total = items.reduce((s, it) => s + it.spareCount, 0);
+          // Both always return a real tier id now — the top tier's "up"
+          // and the bottom tier's "down" are itself (same-tier edge case),
+          // each at its own required quantity instead of the standard 5
+          // (see convertQtyFor/listingQtyFor).
+          const upTier = nextTierUp(tiers, t.id);
+          const downTier = nextTierDown(tiers, t.id);
+          const convertQty = convertQtyFor(tiers, t.id);
+          const listQty = listingQtyFor(tiers, t.id);
+          const panelKey = `convert:${sectionKind}:${t.id}`;
+          return (
+            <div key={t.id} className="border-t border-white/5 pt-3 first:border-0 first:pt-0">
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <p className="text-sm font-bold">
+                  {tierLabel(t.id)} <span className="text-slate-500 font-normal">({total} duplicados)</span>
+                </p>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    disabled={total < convertQty}
+                    onClick={() => setOpenPanel(openPanel === panelKey ? null : panelKey)}
+                    className="bg-amber-500 hover:bg-amber-400 disabled:opacity-30 disabled:cursor-not-allowed text-slate-900 font-black uppercase text-xs tracking-widest px-3 py-2 rounded-xl transition-colors"
+                  >
+                    Convertir {convertQty} → cofre {tierLabel(upTier)}
+                  </button>
+                  {items.map((it) => (
+                    <button
+                      key={it.itemId}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => onList(it.itemId)}
+                      title={`Poner "${it.label}" en venta por ${listQty} de ${tierLabel(downTier)}`}
+                      className="bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white font-bold text-xs px-3 py-2 rounded-xl transition-colors"
+                    >
+                      Vender {it.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {openPanel === panelKey && (
+                <div className="mt-3 bg-slate-900/60 rounded-xl p-3">
+                  <SpareQtyPicker
+                    items={items}
+                    target={convertQty}
+                    busy={busy}
+                    confirmLabel={`Convertir en cofre ${tierLabel(upTier)}`}
+                    onConfirm={(chosen) => onConvert(t.id, chosen)}
+                  />
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 export default function TradeMarketPage() {
   const { currentUser, userData, refreshUserData } = useAuth();
   const { theme } = useActiveTheme() || {};
@@ -91,7 +170,7 @@ export default function TradeMarketPage() {
 
   useEffect(() => {
     getCachedCollection('unlockables')
-      .then((items) => setCatalogItems(items.filter((u) => u.type === 'avatar_accessory')))
+      .then((items) => setCatalogItems(items.filter((u) => u.type === 'avatar_accessory' || u.type === 'pet')))
       .catch((err) => console.error('Error loading catalog:', err));
     getChestConfig()
       .then(setChestConfig)
@@ -102,10 +181,20 @@ export default function TradeMarketPage() {
   const tiers = chestConfig.tiers;
   const tierLabel = (id) => tiers.find((t) => t.id === id)?.label || id;
 
+  // Two separate, non-mixing breakdowns — pets and accessories never trade
+  // for each other (see tradeMarket.js's header comment). getSpareBreakdown
+  // only ever looks up ids that are actual keys in whichever counts object
+  // is passed in, so handing it the same merged catalogItems for both calls
+  // is safe — a pet id simply never appears as a key in accessoryCounts.
   const spareBreakdown = useMemo(
     () => getSpareBreakdown(userData?.accessoryCounts || {}, catalogItems),
     [userData?.accessoryCounts, catalogItems]
   );
+  const petSpareBreakdown = useMemo(
+    () => getSpareBreakdown(userData?.petCounts || {}, catalogItems),
+    [userData?.petCounts, catalogItems]
+  );
+  const breakdownForKind = (kind) => (kind === 'pet' ? petSpareBreakdown : spareBreakdown);
 
   const myListings = listings.filter((l) => l.sellerUid === currentUser?.uid);
   const marketListings = listings.filter((l) => l.sellerUid !== currentUser?.uid);
@@ -167,79 +256,43 @@ export default function TradeMarketPage() {
 
         <h1 className="text-3xl sm:text-4xl font-black uppercase tracking-tighter mt-6 mb-2">Mercado de Intercambios</h1>
         <p className="text-sm text-slate-400 mb-6">
-          Cada artículo repetido que ganas en un cofre es un duplicado — puedes gastar 5 duplicados de un nivel para
-          subir de nivel, venderlos por 5 duplicados del nivel inferior, o intercambiar 1 duplicado del MISMO nivel
-          directamente por el artículo de un compañero.
+          Cada artículo o mascota repetido que ganas en un cofre es un duplicado — puedes gastar 5 duplicados de un
+          nivel para subir de nivel, venderlos por 5 duplicados del nivel inferior, o intercambiar 1 duplicado del
+          MISMO nivel directamente por el artículo de un compañero. Las mascotas y los accesorios son duplicados
+          separados — no se mezclan entre sí.
         </p>
 
         {status && <p className="text-sm font-bold mb-4">{status}</p>}
 
-        {/* TUS DUPLICADOS */}
-        <section className="bg-slate-800/60 border border-white/10 rounded-2xl p-5 mb-6">
-          <h2 className="text-lg font-black uppercase tracking-tight mb-3">Tus Duplicados</h2>
-          {Object.keys(spareBreakdown).length === 0 ? (
-            <p className="text-sm text-slate-500 italic">Todavía no tienes ningún duplicado.</p>
-          ) : (
-            <div className="space-y-4">
-              {tiers.map((t) => {
-                const items = spareBreakdown[t.id];
-                if (!items?.length) return null;
-                const total = items.reduce((s, it) => s + it.spareCount, 0);
-                // Both always return a real tier id now — the top tier's
-                // "up" and the bottom tier's "down" are itself (same-tier
-                // edge case), each at its own required quantity instead of
-                // the standard 5 (see convertQtyFor/listingQtyFor).
-                const upTier = nextTierUp(tiers, t.id);
-                const downTier = nextTierDown(tiers, t.id);
-                const convertQty = convertQtyFor(tiers, t.id);
-                const listQty = listingQtyFor(tiers, t.id);
-                const panelKey = `convert:${t.id}`;
-                return (
-                  <div key={t.id} className="border-t border-white/5 pt-3 first:border-0 first:pt-0">
-                    <div className="flex items-center justify-between gap-3 flex-wrap">
-                      <p className="text-sm font-bold">
-                        {tierLabel(t.id)} <span className="text-slate-500 font-normal">({total} duplicados)</span>
-                      </p>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <button
-                          type="button"
-                          disabled={total < convertQty}
-                          onClick={() => setOpenPanel(openPanel === panelKey ? null : panelKey)}
-                          className="bg-amber-500 hover:bg-amber-400 disabled:opacity-30 disabled:cursor-not-allowed text-slate-900 font-black uppercase text-xs tracking-widest px-3 py-2 rounded-xl transition-colors"
-                        >
-                          Convertir {convertQty} → cofre {tierLabel(upTier)}
-                        </button>
-                        {items.map((it) => (
-                          <button
-                            key={it.itemId}
-                            type="button"
-                            disabled={busy}
-                            onClick={() => handleList(it.itemId)}
-                            title={`Poner "${it.label}" en venta por ${listQty} de ${tierLabel(downTier)}`}
-                            className="bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white font-bold text-xs px-3 py-2 rounded-xl transition-colors"
-                          >
-                            Vender {it.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    {openPanel === panelKey && (
-                      <div className="mt-3 bg-slate-900/60 rounded-xl p-3">
-                        <SpareQtyPicker
-                          items={items}
-                          target={convertQty}
-                          busy={busy}
-                          confirmLabel={`Convertir en cofre ${tierLabel(upTier)}`}
-                          onConfirm={(chosen) => handleConvert(t.id, chosen)}
-                        />
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
+        {/* TUS DUPLICADOS — accesorios y mascotas son dos economías
+            separadas que nunca se mezclan (ver el comentario de cabecera de
+            tradeMarket.js), así que cada una tiene su propia sección. */}
+        <DuplicatesSection
+          sectionKind="accessory"
+          title="Tus Duplicados — Accesorios"
+          emptyText="Todavía no tienes ningún accesorio duplicado."
+          breakdown={spareBreakdown}
+          tiers={tiers}
+          tierLabel={tierLabel}
+          openPanel={openPanel}
+          setOpenPanel={setOpenPanel}
+          busy={busy}
+          onConvert={handleConvert}
+          onList={handleList}
+        />
+        <DuplicatesSection
+          sectionKind="pet"
+          title="Tus Duplicados — Mascotas"
+          emptyText="Todavía no tienes ninguna mascota duplicada."
+          breakdown={petSpareBreakdown}
+          tiers={tiers}
+          tierLabel={tierLabel}
+          openPanel={openPanel}
+          setOpenPanel={setOpenPanel}
+          busy={busy}
+          onConvert={handleConvert}
+          onList={handleList}
+        />
 
         {/* MIS OFERTAS */}
         {myListings.length > 0 && (
@@ -249,7 +302,9 @@ export default function TradeMarketPage() {
               {myListings.map((l) => (
                 <div key={l.id} className="flex items-center gap-3 text-sm">
                   {l.itemImageUrl && <img src={l.itemImageUrl} alt={l.itemLabel} className="w-10 h-10 object-contain" />}
-                  <span className="flex-1">{l.itemLabel} <span className="text-slate-500">({tierLabel(l.tier)})</span></span>
+                  <span className="flex-1">
+                    {l.kind === 'pet' && '🐾 '}{l.itemLabel} <span className="text-slate-500">({tierLabel(l.tier)})</span>
+                  </span>
                   <span className="text-xs text-slate-500">
                     pide {l.priceQty} de {tierLabel(l.priceTier)}
                     {l.tier !== l.priceTier && ` · o ${SAME_TIER_SWAP_QTY} de ${tierLabel(l.tier)}`}
@@ -278,7 +333,13 @@ export default function TradeMarketPage() {
           ) : (
             <div className="space-y-4">
               {marketListings.map((l) => {
-                const myOffers = spareBreakdown[l.priceTier] || [];
+                // A listing's own `kind` (absent on one created before this
+                // field existed — always 'accessory' then, see
+                // tradeMarket.js) decides which of the two breakdowns the
+                // buyer pays FROM — a pet listing can only be bought with
+                // pet spares, never accessory ones.
+                const listingBreakdown = breakdownForKind(l.kind);
+                const myOffers = listingBreakdown[l.priceTier] || [];
                 const panelKey = `buy:${l.id}`;
                 const haveEnough = myOffers.reduce((s, it) => s + it.spareCount, 0) >= l.priceQty;
                 // The same-tier swap only shows as a SEPARATE option when
@@ -287,7 +348,7 @@ export default function TradeMarketPage() {
                 // tier there), so a second button would just duplicate the
                 // first one.
                 const showSwap = l.tier !== l.priceTier;
-                const mySwapOffers = spareBreakdown[l.tier] || [];
+                const mySwapOffers = listingBreakdown[l.tier] || [];
                 const swapPanelKey = `swap:${l.id}`;
                 const haveSwapItem = mySwapOffers.reduce((s, it) => s + it.spareCount, 0) >= SAME_TIER_SWAP_QTY;
                 return (
@@ -295,7 +356,9 @@ export default function TradeMarketPage() {
                     <div className="flex items-center gap-3 flex-wrap">
                       {l.itemImageUrl && <img src={l.itemImageUrl} alt={l.itemLabel} className="w-10 h-10 object-contain" />}
                       <div className="flex-1 min-w-[140px]">
-                        <p className="text-sm font-bold">{l.itemLabel} <span className="text-slate-500 font-normal">({tierLabel(l.tier)})</span></p>
+                        <p className="text-sm font-bold">
+                          {l.kind === 'pet' && '🐾 '}{l.itemLabel} <span className="text-slate-500 font-normal">({tierLabel(l.tier)})</span>
+                        </p>
                         <p className="text-xs text-slate-500">
                           de {l.sellerName} — pide {l.priceQty} de {tierLabel(l.priceTier)}
                           {showSwap && ` · o intercambia ${SAME_TIER_SWAP_QTY} de ${tierLabel(l.tier)}`}
