@@ -95,7 +95,7 @@ export default function MisRecompensasPage() {
         <h1 className="text-3xl sm:text-4xl font-black uppercase tracking-tighter mt-6 mb-2">Mis Recompensas</h1>
         <p className="text-sm text-slate-400 mb-8">Tus poderes ganados en cofres — úsalos cuando quieras.</p>
 
-        {tokens.length === 0 && (userData?.passCards || 0) === 0 && (
+        {tokens.length === 0 && (userData?.passCards || 0) === 0 && (userData?.timeBoosts || 0) === 0 && (
           <p className="text-slate-500 italic">Todavía no tienes ningún poder — ¡abre un cofre para conseguir uno!</p>
         )}
 
@@ -111,6 +111,21 @@ export default function MisRecompensasPage() {
             <p className="text-sm text-slate-400">
               Úsalos con el botón "Usar Pase" en una Ruta de Aprendizaje o en la práctica de una Recuperación —
               revela la respuesta correcta y cuenta como acertada.
+            </p>
+          </div>
+        )}
+
+        {/* Same flat-counter shape as Pass Cards above (users.timeBoosts),
+            also never shown/used from this page — spent from the button
+            next to the countdown clock during a speed round. */}
+        {(userData?.timeBoosts || 0) > 0 && (
+          <div className="bg-slate-800/60 border border-white/10 rounded-2xl p-5 mb-6">
+            <h2 className="text-lg font-black uppercase tracking-tight mb-2 flex items-center gap-2">
+              <span>⏱️</span> Boosts de Tiempo <span className="text-xs text-slate-500 font-bold">×{userData.timeBoosts}</span>
+            </h2>
+            <p className="text-sm text-slate-400">
+              Úsalos con el botón junto al cronómetro durante un reto de velocidad en una Ruta de Aprendizaje o en
+              la práctica de una Recuperación — cada uno añade 30 segundos al reloj.
             </p>
           </div>
         )}

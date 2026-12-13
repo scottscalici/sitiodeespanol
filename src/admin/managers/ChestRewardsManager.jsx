@@ -24,6 +24,7 @@ const PERK_KIND_OPTIONS = [
   { value: 'double_points', label: 'Bono de Puntos x2' },
   { value: 'streak_freeze', label: 'Congelar Racha' },
   { value: 'song_ticket', label: 'Boleto de Canción' },
+  { value: 'time_boost', label: 'Boost de Tiempo (+30s)' },
 ];
 
 // Forward-looking classification only — every slot still renders in the
@@ -62,6 +63,7 @@ const BLANK_DRAFT = {
   passCardQty: 1,
   tokenQty: 1,
   boostPercent: 10,
+  timeBoostQty: 1,
 };
 
 const inputClass =
@@ -389,6 +391,9 @@ export default function ChestRewardsManager() {
               ...(draft.type === 'perk' && draft.targetId === 'skip_segment'
                 ? { tokenQty: Math.max(1, Number(draft.tokenQty) || 1) }
                 : {}),
+              ...(draft.type === 'perk' && draft.targetId === 'time_boost'
+                ? { timeBoostQty: Math.max(1, Number(draft.timeBoostQty) || 1) }
+                : {}),
             }),
       });
       invalidateCollectionCache('unlockables');
@@ -550,6 +555,18 @@ export default function ChestRewardsManager() {
                 min="1"
                 defaultValue={item.tokenQty ?? 1}
                 onBlur={(e) => handleUpdatePerkParam(item, 'tokenQty', e.target.value)}
+                className="w-12 bg-slate-800 border border-slate-700 text-white rounded px-1 py-0.5 text-[10px] focus:outline-none focus:border-indigo-500"
+              />
+            </>
+          )}
+          {item.targetId === 'time_boost' && (
+            <>
+              · otorga
+              <input
+                type="number"
+                min="1"
+                defaultValue={item.timeBoostQty ?? 1}
+                onBlur={(e) => handleUpdatePerkParam(item, 'timeBoostQty', e.target.value)}
                 className="w-12 bg-slate-800 border border-slate-700 text-white rounded px-1 py-0.5 text-[10px] focus:outline-none focus:border-indigo-500"
               />
             </>
@@ -937,6 +954,16 @@ export default function ChestRewardsManager() {
                     value={draft.tokenQty}
                     onChange={(e) => setDraft((d) => ({ ...d, tokenQty: e.target.value }))}
                     placeholder="Cuántos saltos otorga este cofre (ej. 1, 2)"
+                    className={inputClass}
+                  />
+                )}
+                {draft.type === 'perk' && draft.targetId === 'time_boost' && (
+                  <input
+                    type="number"
+                    min="1"
+                    value={draft.timeBoostQty}
+                    onChange={(e) => setDraft((d) => ({ ...d, timeBoostQty: e.target.value }))}
+                    placeholder="Cuántos boosts de tiempo otorga este cofre (ej. 1, 3, 10, 20)"
                     className={inputClass}
                   />
                 )}

@@ -5,6 +5,7 @@ import { checkAnswerLeniently } from '../utils/checkAnswer';
 import { playAudio } from '../utils/playAudio';
 import { getCachedBucketedItem, getCachedDoc } from '../utils/firestoreCache';
 import { redeemPassCard } from '../utils/passCard';
+import { redeemTimeBoost, TIME_BOOST_SECONDS } from '../utils/timeBoost';
 
 // verbs is a bucketed collection — a verb's own ID deterministically says
 // which bucket document holds it, so a lookup needs no extra read to find
@@ -51,6 +52,8 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
   // Firestore-read-cost landmine), so a spend here decrements this local
   // copy directly rather than re-fetching from Firestore after every use.
   const [localPassCards, setLocalPassCards] = useState(userData?.passCards || 0);
+  // Same optimistic-local convention as localPassCards above, for Time Boosts.
+  const [localTimeBoosts, setLocalTimeBoosts] = useState(userData?.timeBoosts || 0);
 
   const [questions, setQuestions] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -1067,6 +1070,20 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
     setAttempts(prev => prev + 1);
   };
 
+  // Spends one Time Boost and adds TIME_BOOST_SECONDS to the ticking
+  // isSpeedRound clock — purely a timer side effect, unlike Pass Card it
+  // never touches grading/question state, so there's no question-type
+  // special-casing needed. Only offered while the clock hasn't already hit
+  // zero (handleTimeUp already ends the segment at that point, so there's
+  // nothing left to extend).
+  const handleUseTimeBoost = async () => {
+    if (!currentUser?.uid || localTimeBoosts <= 0 || timeLeft <= 0) return;
+    const result = await redeemTimeBoost(currentUser.uid);
+    if (!result.ok) { setLocalTimeBoosts(0); return; }
+    setLocalTimeBoosts(result.remaining);
+    setTimeLeft((prev) => prev + TIME_BOOST_SECONDS);
+  };
+
   const handleCheck = () => {
     const currentQ = questions[currentIndex];
     if (currentQ.type === 'matching') return;
@@ -1246,10 +1263,22 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
         <span className="text-slate-500 font-black text-sm">{currentIndex + 1}/{questions.length}</span>
 
         {isSpeedRound && (
-          <div className={`font-mono text-xl font-black flex items-center gap-1 transition-colors duration-300 ${
-            timeLeft <= 10 ? 'text-rose-600 animate-pulse drop-shadow-md' : 'text-slate-700'
-          }`}>
-            ⏱️ {timeLeft}s
+          <div className="flex items-center gap-2">
+            <div className={`font-mono text-xl font-black flex items-center gap-1 transition-colors duration-300 ${
+              timeLeft <= 10 ? 'text-rose-600 animate-pulse drop-shadow-md' : 'text-slate-700'
+            }`}>
+              ⏱️ {timeLeft}s
+            </div>
+            {localTimeBoosts > 0 && (
+              <button
+                type="button"
+                onClick={handleUseTimeBoost}
+                title={`Añade ${TIME_BOOST_SECONDS} segundos al reloj`}
+                className="px-3 py-1.5 rounded-xl font-black text-xs shadow-sm transition-all active:scale-95 bg-cyan-600 hover:bg-cyan-700 text-white whitespace-nowrap"
+              >
+                ⏱️+{TIME_BOOST_SECONDS}s <span className="text-cyan-200">({localTimeBoosts})</span>
+              </button>
+            )}
           </div>
         )}
       </div>

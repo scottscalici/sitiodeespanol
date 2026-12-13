@@ -997,8 +997,34 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
     the Mega tier. Epic and Legendary are new docs. No code change needed —
     `redeemNearMissPass` already reads whichever tier's own
     `tolerancePercent` won the pull.
-  - **Time Boosts** (+30s each) — a new perk kind, not yet built at all: 1 in
-    Rare, 3 in Mega, 10 in Epic, 20 in Legendary.
+  - **Time Boosts — built, Dec 2026.** New perk kind `time_boost`: 1 in
+    Rare, 3 in Mega, 10 in Epic, 20 in Legendary, each +30 seconds. Shaped
+    exactly like Pass Card (see its own note under `users` below) rather
+    than a `perkTokens` entry — a flat counter, `users.timeBoosts`, since
+    every boost is a fixed amount with nothing per-use worth remembering.
+    New `src/utils/timeBoost.js`'s `redeemTimeBoost(uid)` (plain
+    read-then-decrement, same low-stakes risk tolerance as
+    `passCard.js`/`perkRedemption.js` — not a transaction). Spent from a
+    "⏱️+30s (N)" button in `WorkoutEngine.jsx`, shown only while
+    `isSpeedRound` and `timeLeft > 0`, right next to the countdown clock —
+    clicking it calls `setTimeLeft((prev) => prev + TIME_BOOST_SECONDS)`
+    directly, with no effect on grading/question state at all (unlike Pass
+    Card, which also marks the current question correct). Being wired only
+    into `WorkoutEngine.jsx` is what satisfies the lockout rule below for
+    free, the same way Pass Card already does — `ReassessmentEngine.jsx`
+    (the real graded reassessment) never renders `WorkoutEngine`, so a Time
+    Boost structurally can't reach it, while it DOES reach both a Learning
+    Path/Practice Circle speed-round segment and the Recuperaciones gate
+    practice (`Recuperacion.jsx`'s `gateSegment` sets `isSpeedRound: true`
+    and renders the same `WorkoutEngine`). `MisCofresPage.jsx`'s
+    `handleOpen` grants it via a `targetId === 'time_boost'` special case
+    (`increment(picked.timeBoostQty)`), mirroring the `pass_card` branch
+    exactly; `ChestRewardsManager.jsx` got a matching `timeBoostQty`
+    conditional field (create-time + inline `handleUpdatePerkParam` editor)
+    and a `PERK_KIND_OPTIONS` entry; `MisRecompensasPage.jsx` shows the
+    count read-only (same convention as Pass Cards there — never
+    used/spent from that page). 4 real catalog docs seeded directly via
+    `addDoc`, same as every other perk kind's backfill.
   - **Point Multipliers by chest tier — built, Dec 2026.** Scott's confirmed
     (and final) scheme, NO Common tier: Rare 1.5x/10min, Mega 1.5x/15min,
     Epic 2x/10min, Legendary 2x/15min — four separate `double_points`
@@ -1015,10 +1041,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
     "I do mean the gatekeeping practices, not actual assessments ever").
     `perkRedemption.js`'s `near_miss_pass` already only ever touches
     `recuperaciones` (the gate quiz), never a live reassessment attempt;
-    Pass Card (above) is consistent with this by construction, since it only
-    lives inside `WorkoutEngine.jsx`. Time Boosts don't exist yet, but build
-    the same restriction in from the start whenever they're built, not
-    bolted on after.
+    Pass Card and Time Boost (both above) are consistent with this by
+    construction, since both only ever live inside `WorkoutEngine.jsx`.
   - **Reassessment Gate Reductions** — a new way to shrink/bypass the
     `recuperaciones` gate's required practice-question count: Rare -5
     questions, Mega -10, Epic cut in half, Legendary full one-time bypass.
@@ -2234,7 +2258,7 @@ A student with no `avatarConfig` yet (or missing `.options`) renders that style'
 
 ### `unlockables`
 **Keyed by:** auto-id.
-**Required fields:** `label` (string), `type` (string — `'theme'`, `'avatar_accessory'`, `'avatar_style'`, `'perk'`, `'pet'`, or `'collection_reward'`), `targetId` (string — e.g. a theme's unlock-toggle target; for `avatar_accessory`/`pet` just a human-chosen slug, not read by anything; for `avatar_style` a real id from `avatarCatalog.js`'s `STYLES` registry, e.g. `"bottts"` — **never the default style's id**, which is always free and never needs an `unlockables` doc; for `perk` one of the fixed mechanic kinds — `near_miss_pass`, `grade_bump`, `skip_segment`, `double_points`, `streak_freeze`, `song_ticket` — see the Chest Rewards Redesign note under `users` above; for `collection_reward` the collection slug its pieces share), `unlockPoints` (number — **not used** for `avatar_accessory`/`perk`/`pet`/`collection_reward`, see below)
+**Required fields:** `label` (string), `type` (string — `'theme'`, `'avatar_accessory'`, `'avatar_style'`, `'perk'`, `'pet'`, or `'collection_reward'`), `targetId` (string — e.g. a theme's unlock-toggle target; for `avatar_accessory`/`pet` just a human-chosen slug, not read by anything; for `avatar_style` a real id from `avatarCatalog.js`'s `STYLES` registry, e.g. `"bottts"` — **never the default style's id**, which is always free and never needs an `unlockables` doc; for `perk` one of the fixed mechanic kinds — `pass_card`, `near_miss_pass`, `grade_bump`, `skip_segment`, `double_points`, `streak_freeze`, `song_ticket`, `time_boost` — see the Chest Rewards Redesign note under `users` above; for `collection_reward` the collection slug its pieces share), `unlockPoints` (number — **not used** for `avatar_accessory`/`perk`/`pet`/`collection_reward`, see below)
 **`avatar_style`** behaves exactly like `theme` — a plain points threshold, nothing else (no `imageUrl`/`rarity`/season window, no chest integration, no `ownedAccessoryIds`-style permanent-ownership path). `UnlockablesManager.jsx` renders `targetId` as a dropdown of `AVAILABLE_STYLES` (minus the default style) for this type specifically, rather than the free-text input every other type gets — a typo'd style id would otherwise silently never match anything in `AvatarBuilderPage.jsx`'s unlock check, the same silent-failure shape as other guessed/typo'd id landmines in this file. Both the admin list and the "+ Nuevo Desbloqueable" draft form render a live DiceBear preview (via the shared `StudentAvatar.jsx`, same component students see) next to an `avatar_style` row, instead of the `imageUrl` thumbnail an `avatar_accessory` gets — there's no uploaded image for a style, the preview IS the real generated avatar.
 **`pet`** (new Dec 2026) is chest-droppable exactly like `avatar_accessory` — same `rarity`/`weight`/`collection`/season fields, same pool-filter in `MisCofresPage.jsx`'s `handleOpen`, authored via `ChestRewardsManager.jsx`'s same form (uploads to a `pets/` Storage folder instead of `avatar_accessories/`). What's different is ownership and rendering, not drop mechanics: granted into `users.ownedPetIds` (a separate plain membership array, not `ownedAccessoryIds`) — **plus, as of Dec 2026, `users.petCounts` (see the Chest Rewards Redesign, Phase 4 note under `users` below) tracks HOW MANY copies, mirroring `accessoryCounts`, so a duplicate pet pull is a real tradeable spare instead of just vanishing** — and a student's EQUIPPED pet is a deliberate, separate choice (`avatarConfig.petId`/`petImageUrl`, set via `AvatarBuilderPage.jsx`'s "Mascota" section) rendered by `StudentAvatar.jsx` as a sibling docked just outside the avatar circle's edge — NOT layered inside the circle the way `accessoryImageUrl` is. That distinction is the entire point of the feature (Scott: a pet is "a separate thing... not actually on their avatar," unlike an accessory in "the bottom right corner"). **Pet roster so far**: `unlockable_pet_fenix` (Fénix, legendary — OpenMoji's Phoenix ZWJ sequence 🐦‍🔥, codepoint `1F426-200D-1F525`, note the hyphenated multi-codepoint filename, not a single 4-5 hex digit code like every other OpenMoji item in this file), `unlockable_pet_gato` (Gato, common, 🐈), `unlockable_pet_perro` (Perro, common, 🐕), `unlockable_pet_coqui` (Coquí, **mega, `collection: 'puerto_rico'`** — see below for why it carries a collection tag, unlike the other 3 standalone pets) — Fénix/Gato/Perro have no `collection`. **Coquí's art is a custom full-color illustrated character (a frog in a blue jacket/red pants, hand-drawn style), not an OpenMoji/game-icons.net emoji like every other item in this file** — deliberately chosen over an earlier plain black-silhouette SVG trace of a Taíno-style coquí symbol Scott considered first, because a solid-black silhouette doesn't read against this app's dark-themed pages (`MisCofresPage.jsx`/`ChestRewardsManager.jsx`/etc. are all dark backgrounds) — a full-color illustration with its own outline doesn't have that problem. Uploaded to `pets/coqui.png` in Storage. **Coquí IS Puerto Rico's mega-tier collection piece, Dec 2026** — Scott's explicit call: "if they receive this item from a drop, it is a pet... and still count as getting part of the collection done," and NOT a new "earned pet" reward mechanic (an idea he declined when offered). This replaced an older plain-SVG-icon `avatar_accessory` also called "El Coquí" (`unlockable_avatar_coqui`, deleted — only owner was Scott's own admin/test account, confirmed via query before deleting, zero real students affected) that held the mega slot before; `rarity: 'mega'` on the pet doc preserves Puerto Rico's 3-common/1-rare/1-mega shape. See the `collection` field note above (in this doc's own `unlockables` entry) for the code changes this required across `chests.js`/`MisCofresPage.jsx`/`tradeMarket.js`/`ColeccionesPage.jsx` to let a `pet`-type doc count as a collection piece at all — before this, `checkCollectionCompletion` and Mi Pasaporte's own piece-ownership check only ever looked at `avatar_accessory` docs and `ownedAccessoryIds`. Pet doc ids use an `unlockable_pet_<slug>` prefix, not `unlockable_avatar_<slug>` (that prefix is reserved for things created back when only `avatar_accessory` existed) — keep using `unlockable_pet_` for any new pet going forward, to keep type obvious from the id alone.
   - **Loro and Dragón were converted from `avatar_accessory` to `pet`** (ids kept as-is, still `unlockable_avatar_loro`/`unlockable_avatar_dragon` despite the type change — only new pets going forward use the `unlockable_pet_` id prefix, see above). This required a real migration, run once with Scott present to approve the permission prompt (a prior same-session attempt without him watching was refused, both the full version and a narrower catalog-only retag — the system treats a shrunk retry right after a denial as working around it, so don't attempt that again, always get a human in the loop first for anything touching real student `users` docs in bulk): all 24 students who already owned either item had it moved from `ownedAccessoryIds`/`accessoryCounts` into `ownedPetIds`, and the 3 who had Loro equipped as their avatar accessory (`avatarConfig.accessoryId`) had that carried over to `avatarConfig.petId` instead, so their avatar didn't suddenly go bare. **Grifo (épico) was converted the same way right after** — 2 existing owners, neither had it equipped, migrated cleanly. So `avatar_accessory`→`pet` conversions so far: Loro, Dragón, Grifo, **and now Coquí too (Dec 2026)** — Coquí is the one case where staying a collection piece AND becoming a pet were both wanted at once, which is what drove the mixed-type-collection code change documented in its own entry just above (every other conversion here is still a plain standalone pet with no `collection`). Snowman/Toro/Camello/Reno stay as `avatar_accessory` by Scott's own call, since each is a required piece of an already-built collection (Navidad, Spain, Reyes Magos) and nobody's asked for them to become pets too.

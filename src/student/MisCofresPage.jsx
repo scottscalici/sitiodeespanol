@@ -9,6 +9,7 @@ import { getCachedCollection } from '../utils/firestoreCache';
 import { awardPoints } from '../utils/pointsHelper';
 import { getChestConfig, DEFAULT_CHEST_CONFIG, pickRandomItem, checkCollectionCompletion, makeTokenId } from '../utils/chests';
 import { isAccessoryActive } from '../utils/unlockableSeason';
+import { TIME_BOOST_SECONDS } from '../utils/timeBoost';
 
 // Visual flourish by rarity RANK (array index), not a hardcoded id, since
 // tiers are fully admin-configurable (UnlockablesManager.jsx) — rank 0 is
@@ -163,6 +164,19 @@ export default function MisCofresPage() {
         return;
       }
 
+      if (picked.type === 'perk' && picked.targetId === 'time_boost') {
+        // Same flat-counter shape as Pass Card above (users.timeBoosts, see
+        // src/utils/timeBoost.js) — every boost is a fixed +30s with
+        // nothing per-use to remember, so a plain increment is all this
+        // needs rather than a perkTokens entry.
+        const qty = Number(picked.timeBoostQty) || 1;
+        payload.timeBoosts = increment(qty);
+        await updateDoc(userRef, payload);
+        await awardPoints(currentUser.uid, basePoints, { countsTowardChest: false });
+        setResult({ rarity: chest.rarity, item: picked, kind: 'time_boost', timeBoostQty: qty, points: basePoints });
+        return;
+      }
+
       if (picked.type === 'perk') {
         // Perks stack — there's no "dupe" concept for a consumable token, a
         // second one is just another token to use later. Always a fresh
@@ -314,6 +328,15 @@ export default function MisCofresPage() {
                 <p className="text-xl font-black">+{result.passCardQty} Pases</p>
                 <p className="text-sm text-slate-400">
                   Úsalos con el botón "Usar Pase" en una Ruta de Aprendizaje o en la práctica de una Recuperación.
+                </p>
+              </>
+            ) : result.kind === 'time_boost' ? (
+              <>
+                <span className="text-5xl block">⏱️</span>
+                <p className="text-xl font-black">+{result.timeBoostQty} Boost{result.timeBoostQty > 1 ? 's' : ''} de Tiempo</p>
+                <p className="text-sm text-slate-400">
+                  Cada uno añade {TIME_BOOST_SECONDS} segundos al reloj durante un reto de velocidad — úsalos con el
+                  botón junto al cronómetro en una Ruta de Aprendizaje o en la práctica de una Recuperación.
                 </p>
               </>
             ) : result.kind === 'perk' ? (
