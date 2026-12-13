@@ -5,7 +5,7 @@ import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { useActiveTheme } from '../context/ThemeContext';
 import { parseHeaderGradientStyle } from '../utils/parseHeaderGradient';
-import { redeemNearMissPass, listEligibleNearMissCircles } from '../utils/perkRedemption';
+import { redeemNearMissPass, listEligibleNearMissCircles, describeGateReduction } from '../utils/perkRedemption';
 import { buildMultiplierGrant } from '../utils/perkMultiplier';
 
 const KIND_LABELS = {
@@ -15,6 +15,7 @@ const KIND_LABELS = {
   double_points: { emoji: '⚡', label: 'Bono de Puntos x2' },
   streak_freeze: { emoji: '🧊', label: 'Congelar Racha' },
   song_ticket: { emoji: '🎟️', label: 'Boleto de Canción' },
+  gate_reduction: { emoji: '🧮', label: 'Reducción de Práctica' },
 };
 
 export default function MisRecompensasPage() {
@@ -149,6 +150,13 @@ export default function MisRecompensasPage() {
                   Ve a tu Ruta de Aprendizaje y busca el botón para saltar tu segmento actual.
                 </p>
               )}
+
+              {kind === 'gate_reduction' && kindTokens.map((token) => (
+                <p key={token.id} className="text-sm text-slate-400">
+                  {describeGateReduction(token.params)} — ve a Recuperación, abre la evaluación que quieres, y
+                  aplícalo antes de empezar tu intento de práctica.
+                </p>
+              ))}
 
               {kind === 'grade_bump' && kindTokens.map((token) => (
                 <p key={token.id} className="text-sm text-slate-400">

@@ -25,6 +25,17 @@ const PERK_KIND_OPTIONS = [
   { value: 'streak_freeze', label: 'Congelar Racha' },
   { value: 'song_ticket', label: 'Boleto de Canción' },
   { value: 'time_boost', label: 'Boost de Tiempo (+30s)' },
+  { value: 'gate_reduction', label: 'Reducción de Práctica (Recuperación)' },
+];
+
+// gate_reduction's own 3 shapes — distinct from near_miss_pass (which fakes
+// a passing SCORE after an attempt): this instead shrinks the gate's own
+// required practice-question count up front, or (bypass) skips the practice
+// entirely. See Recuperacion.jsx/perkRedemption.js for how each is read.
+const GATE_REDUCTION_TYPE_OPTIONS = [
+  { value: 'flat', label: 'Resta un número fijo de preguntas' },
+  { value: 'percent', label: 'Reduce un porcentaje (ej. a la mitad)' },
+  { value: 'bypass', label: 'Salta la práctica por completo' },
 ];
 
 // Forward-looking classification only — every slot still renders in the
@@ -64,6 +75,8 @@ const BLANK_DRAFT = {
   tokenQty: 1,
   boostPercent: 10,
   timeBoostQty: 1,
+  gateReductionType: 'flat',
+  gateReductionAmount: 5,
 };
 
 const inputClass =
@@ -394,6 +407,14 @@ export default function ChestRewardsManager() {
               ...(draft.type === 'perk' && draft.targetId === 'time_boost'
                 ? { timeBoostQty: Math.max(1, Number(draft.timeBoostQty) || 1) }
                 : {}),
+              ...(draft.type === 'perk' && draft.targetId === 'gate_reduction'
+                ? {
+                    reductionType: draft.gateReductionType,
+                    ...(draft.gateReductionType !== 'bypass'
+                      ? { reductionAmount: Math.max(1, Number(draft.gateReductionAmount) || 1) }
+                      : {}),
+                  }
+                : {}),
             }),
       });
       invalidateCollectionCache('unlockables');
@@ -582,6 +603,21 @@ export default function ChestRewardsManager() {
               />
               %
             </>
+          )}
+          {item.targetId === 'gate_reduction' && item.reductionType !== 'bypass' && (
+            <>
+              · {item.reductionType === 'percent' ? '%' : 'preguntas'}
+              <input
+                type="number"
+                min="1"
+                defaultValue={item.reductionAmount ?? 5}
+                onBlur={(e) => handleUpdatePerkParam(item, 'reductionAmount', e.target.value)}
+                className="w-12 bg-slate-800 border border-slate-700 text-white rounded px-1 py-0.5 text-[10px] focus:outline-none focus:border-indigo-500"
+              />
+            </>
+          )}
+          {item.targetId === 'gate_reduction' && item.reductionType === 'bypass' && (
+            <span className="text-amber-400">· salta la práctica por completo</span>
           )}
         </span>
       )}
@@ -966,6 +1002,31 @@ export default function ChestRewardsManager() {
                     placeholder="Cuántos boosts de tiempo otorga este cofre (ej. 1, 3, 10, 20)"
                     className={inputClass}
                   />
+                )}
+                {draft.type === 'perk' && draft.targetId === 'gate_reduction' && (
+                  <>
+                    <select
+                      value={draft.gateReductionType}
+                      onChange={(e) => setDraft((d) => ({ ...d, gateReductionType: e.target.value }))}
+                      className={inputClass}
+                    >
+                      {GATE_REDUCTION_TYPE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                    {draft.gateReductionType !== 'bypass' && (
+                      <input
+                        type="number"
+                        min="1"
+                        value={draft.gateReductionAmount}
+                        onChange={(e) => setDraft((d) => ({ ...d, gateReductionAmount: e.target.value }))}
+                        placeholder={draft.gateReductionType === 'percent' ? 'Porcentaje a reducir (ej. 50)' : 'Preguntas a restar (ej. 5)'}
+                        className={inputClass}
+                      />
+                    )}
+                  </>
                 )}
                 {draft.type === 'perk' && draft.targetId === 'near_miss_pass' && (
                   <input

@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, arrayRemove } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { getCachedCollection } from '../utils/firestoreCache';
 import { fetchEvaluacionOptions, resolveCurrentEvalDia } from '../utils/evaluaciones';
 import { fetchRecuperacionDoc, submitReflection, recordGateAttempt } from '../utils/recuperacionData';
+import { applyGateBypass, describeGateReduction } from '../utils/perkRedemption';
 import WorkoutEngine from './WorkoutEngine';
 
 // Same reasoning as Practice Hub's EMPTY_HISTORY constant: WorkoutEngine's
@@ -59,6 +60,14 @@ export default function Recuperacion() {
   const [sessionNonce, setSessionNonce] = useState(0);
   const [feedbackModal, setFeedbackModal] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
+  // A flat/percent gate_reduction's params, applied to the NEXT attempt
+  // only — set the instant the student chooses to spend that token (see
+  // handleStartWithReduction) and cleared again once that attempt finishes,
+  // so it never silently carries over to a later attempt for free. Never
+  // persisted — the token itself (perkTokens, Firestore) is the only
+  // lasting record that it was spent.
+  const [appliedReduction, setAppliedReduction] = useState(null);
+  const [isApplyingPerk, setIsApplyingPerk] = useState(false);
 
   useEffect(() => {
     const load = async () => {
@@ -135,13 +144,21 @@ export default function Recuperacion() {
     setSelectedCircle(circle);
     const existing = docsByCircle[circle.id];
     setReflectionAnswers(existing?.reflection || {});
+    setAppliedReduction(null);
     setPhase(existing?.reflection ? 'gate' : 'reflect');
   };
 
   const backToList = () => {
     setSelectedCircle(null);
+    setAppliedReduction(null);
     setPhase('list');
   };
+
+  // Gate Reductions are distinct from near_miss_pass — this shrinks the
+  // gate's own required-question count up front (or, for a `bypass` token,
+  // skips practice entirely), rather than faking a passing score on an
+  // existing attempt.
+  const gateReductionTokens = (userData?.perkTokens || []).filter((t) => t.kind === 'gate_reduction');
 
   const handleSubmitReflection = async () => {
     if (!REFLECTION_PROMPTS.every((p) => (reflectionAnswers[p.key] || '').trim())) return;
@@ -168,8 +185,47 @@ export default function Recuperacion() {
     setPhase('session');
   };
 
+  // Spends a flat/percent gate_reduction token on the attempt about to
+  // start — the token is only consumed here, at the moment it actually buys
+  // a reduced attempt, never just by being selected (so leaving this page
+  // before starting never wastes it). `bypass` tokens never reach this
+  // function — see handleUseGateBypass below.
+  const handleStartWithReduction = async (token) => {
+    setIsApplyingPerk(true);
+    setErrorMessage('');
+    try {
+      await updateDoc(doc(db, 'users', uid), { perkTokens: arrayRemove(token) });
+      setAppliedReduction(token.params);
+      setSessionNonce((n) => n + 1);
+      setPhase('session');
+    } catch (err) {
+      console.error('Error applying gate reduction:', err);
+      setErrorMessage('No se pudo aplicar la reducción. Intenta de nuevo.');
+    }
+    setIsApplyingPerk(false);
+  };
+
+  const handleUseGateBypass = async (token) => {
+    setIsApplyingPerk(true);
+    setErrorMessage('');
+    try {
+      const result = await applyGateBypass(uid, selectedCircle.id, token);
+      if (!result.ok) {
+        setErrorMessage('No se pudo aplicar la reducción — puede que ya hayas aprobado esta recuperación.');
+      } else {
+        setDocsByCircle((prev) => ({ ...prev, [selectedCircle.id]: result.doc }));
+        setFeedbackModal({ score: 100, passed: true, threshold: selectedCircle.gateConfig.passThreshold, viaBypass: true });
+      }
+    } catch (err) {
+      console.error('Error applying gate bypass:', err);
+      setErrorMessage('No se pudo aplicar la reducción. Intenta de nuevo.');
+    }
+    setIsApplyingPerk(false);
+  };
+
   const handleGateComplete = async (segId, score) => {
     setPhase('gate');
+    setAppliedReduction(null);
     setErrorMessage('');
     try {
       const updated = await recordGateAttempt(uid, selectedCircle.id, score, selectedCircle.gateConfig.passThreshold);
@@ -186,6 +242,23 @@ export default function Recuperacion() {
   // the time limit, question count bumped up to the concept count so
   // "full coverage" is a real guarantee rather than best-effort, and no
   // pinned sentences / history — a gate only tests this quiz's own concepts.
+  // A flat/percent gate_reduction only ever shrinks the gate's own
+  // questionCount fed into this same Math.max formula — conceptCount (the
+  // fullCoverage floor) is untouched, so this can't break the invariant the
+  // targetTenseCounts gate-inflation fix above already depends on.
+  const effectiveQuestionCount = useMemo(() => {
+    const base = selectedCircle?.gateConfig?.questionCount || 0;
+    if (!appliedReduction) return base;
+    if (appliedReduction.reductionType === 'flat') {
+      return Math.max(1, base - (Number(appliedReduction.reductionAmount) || 0));
+    }
+    if (appliedReduction.reductionType === 'percent') {
+      const pct = Number(appliedReduction.reductionAmount) || 0;
+      return Math.max(1, Math.round(base * (1 - pct / 100)));
+    }
+    return base;
+  }, [selectedCircle, appliedReduction]);
+
   const gateSegment = useMemo(() => {
     if (!selectedCircle) return null;
     const conceptCount = selectedCircle.segment.introduced_concepts?.length || 0;
@@ -195,9 +268,9 @@ export default function Recuperacion() {
       fullCoverage: true,
       isSpeedRound: true,
       timeLimit: selectedCircle.gateConfig.timeLimitSeconds,
-      total_questions: Math.max(selectedCircle.gateConfig.questionCount, conceptCount),
+      total_questions: Math.max(effectiveQuestionCount, conceptCount),
     };
-  }, [selectedCircle]);
+  }, [selectedCircle, effectiveQuestionCount]);
 
   if (isLoading) {
     return (
@@ -303,8 +376,40 @@ export default function Recuperacion() {
             <button onClick={backToList} className="text-xs font-bold text-slate-400 hover:text-slate-600 mb-4">← Volver</button>
             <h2 className="text-xl font-black text-slate-800 mb-1">{selectedCircle.evalLabel}</h2>
             <p className="text-sm text-slate-500 font-bold mb-4">
-              {selectedCircle.gateConfig.questionCount} preguntas · {Math.round(selectedCircle.gateConfig.timeLimitSeconds / 60)} minutos · necesitas {selectedCircle.gateConfig.passThreshold}% para aprobar
+              {appliedReduction ? (
+                <>
+                  <span className="line-through text-slate-300 mr-1">{selectedCircle.gateConfig.questionCount}</span>
+                  {effectiveQuestionCount} preguntas
+                </>
+              ) : (
+                `${selectedCircle.gateConfig.questionCount} preguntas`
+              )} · {Math.round(selectedCircle.gateConfig.timeLimitSeconds / 60)} minutos · necesitas {selectedCircle.gateConfig.passThreshold}% para aprobar
             </p>
+
+            {!docsByCircle[selectedCircle.id]?.passed && gateReductionTokens.length > 0 && !appliedReduction && (
+              <div className="bg-cyan-50 border border-cyan-200 rounded-xl p-4 mb-4">
+                <p className="text-xs font-black uppercase tracking-widest text-cyan-700 mb-2">🧮 Reducción de Práctica</p>
+                <div className="space-y-2">
+                  {gateReductionTokens.map((token) => (
+                    <div key={token.id} className="flex items-center justify-between gap-3">
+                      <p className="text-sm text-slate-700 font-bold">{describeGateReduction(token.params)}</p>
+                      <button
+                        type="button"
+                        disabled={isApplyingPerk}
+                        onClick={() => (
+                          token.params?.reductionType === 'bypass'
+                            ? handleUseGateBypass(token)
+                            : handleStartWithReduction(token)
+                        )}
+                        className="text-[10px] font-black uppercase tracking-widest bg-cyan-600 hover:bg-cyan-700 disabled:opacity-50 text-white px-3 py-1.5 rounded-full transition-colors shrink-0"
+                      >
+                        Usar
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {docsByCircle[selectedCircle.id]?.passed && (
               <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 mb-4 text-emerald-800 font-bold text-sm">
@@ -356,7 +461,9 @@ export default function Recuperacion() {
                 {feedbackModal.passed ? '¡Aprobaste!' : 'Todavía no'}
               </h3>
               <p className="text-sm text-slate-500 font-bold mb-6">
-                Obtuviste un {feedbackModal.score}% (necesitas {feedbackModal.threshold}%)
+                {feedbackModal.viaBypass
+                  ? 'Aprobado con tu Reducción de Práctica — saltaste la sesión por completo.'
+                  : `Obtuviste un ${feedbackModal.score}% (necesitas ${feedbackModal.threshold}%)`}
               </p>
               {/* A strong pass (90%+) can jump straight into the reevaluación
                   from here — the circle still needs an actual

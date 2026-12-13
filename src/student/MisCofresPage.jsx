@@ -199,6 +199,10 @@ export default function MisCofresPage() {
             durationMinutes: picked.durationMinutes,
             multiplier: picked.multiplier,
             boostPercent: picked.boostPercent,
+            // gate_reduction only — see perkRedemption.js's describeGateReduction
+            // and Recuperacion.jsx for how these are read.
+            reductionType: picked.reductionType,
+            reductionAmount: picked.reductionAmount,
           },
         }));
         payload.perkTokens = arrayUnion(...newTokens);

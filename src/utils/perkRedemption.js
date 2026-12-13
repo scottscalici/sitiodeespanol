@@ -81,6 +81,47 @@ export const listEligibleNearMissCircles = async (uid, tolerancePercent) => {
   return results;
 };
 
+// Gate Reductions shrink the recuperación gate's own practice-question
+// count up front, rather than faking a passing score after the fact — that's
+// near_miss_pass's job, a distinct mechanism from this one. A `flat`/
+// `percent` reduction never needs a server write at all — Recuperacion.jsx
+// computes the reduced total_questions client-side for that one attempt and
+// only consumes the token (arrayRemove) the moment the student actually
+// starts that attempt with it applied, so a token is never silently wasted
+// by navigating away before using it. Only `bypass` (legendary-only — skips
+// practice entirely) needs a real write, since there's no attempt to play at
+// all: this mirrors redeemNearMissPass's own write shape, minus the
+// tolerance/bestScore check (a bypass doesn't care how close a prior attempt
+// was, or whether one even exists).
+export const applyGateBypass = async (uid, circleId, token) => {
+  const existing = await fetchRecuperacionDoc(uid, circleId);
+  if (existing?.passed) return { ok: false, reason: 'already_passed' };
+
+  const now = new Date().toISOString();
+  const updated = {
+    attempts: [...(existing?.attempts || []), { score: 100, passed: true, timestamp: now, viaPerk: true, viaGateBypass: true }],
+    bestScore: Math.max(existing?.bestScore || 0, 100),
+    passed: true,
+    passedAt: now,
+    updated_at: now,
+  };
+  await setDoc(doc(db, 'recuperaciones', `${uid}__${circleId}`), updated, { merge: true });
+  invalidateCollectionCache('recuperaciones');
+
+  await updateDoc(doc(db, 'users', uid), { perkTokens: arrayRemove(token) });
+  return { ok: true, doc: { ...existing, ...updated } };
+};
+
+// Shared wording for a gate_reduction token's effect, read by both
+// Recuperacion.jsx (where it's actually spent) and MisRecompensasPage.jsx
+// (where it's just listed, read-only, same convention as skip_segment).
+export const describeGateReduction = (params) => {
+  if (!params) return 'Reducción de Práctica';
+  if (params.reductionType === 'bypass') return '🏆 Salta la práctica por completo — aprueba al instante';
+  if (params.reductionType === 'percent') return `➗ Reduce las preguntas a la mitad`;
+  return `➖ Reduce las preguntas en ${params.reductionAmount ?? 0}`;
+};
+
 // Skip-a-segment is built inline in StudentLearningPath.jsx, where `pods`,
 // `selectedTask`, `fechaByDia`, and `buildGradedProgressNode` are already in
 // scope from the same component's normal segment-completion path — this is
