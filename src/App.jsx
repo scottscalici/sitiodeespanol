@@ -89,6 +89,7 @@ import ConectoresManager from './admin/managers/ConectoresManager';
 import ImpostorThemesManager from './admin/managers/ImpostorThemesManager';
 import UnlockablesManager from './admin/managers/UnlockablesManager';
 import ChestRewardsManager from './admin/managers/ChestRewardsManager';
+import AvatarSlotPositionManager from './admin/managers/AvatarSlotPositionManager';
 import PathManager from './admin/managers/PathManager';
 import SeatingChartManager from './admin/managers/SeatingChartManager';
 import RosterManager from './admin/managers/RosterManager';
@@ -494,6 +495,14 @@ function App() {
               element={
                 <AdminRoute user={user} role={role}>
                   <ChestRewardsManager />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/admin-avatar-slot-positions"
+              element={
+                <AdminRoute user={user} role={role}>
+                  <AvatarSlotPositionManager />
                 </AdminRoute>
               }
             />

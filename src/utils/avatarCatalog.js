@@ -381,6 +381,52 @@ const STYLES = {
 // display label, in a stable order (insertion order of STYLES above).
 export const AVAILABLE_STYLES = Object.entries(STYLES).map(([id, s]) => ({ id, label: s.label }));
 
+// The four independently-worn accessory slots layered on top of the avatar
+// circle (Dec 2026) — distinct from the original 'corner' slot
+// (accessoryId/accessoryImageUrl), which is untouched by this system
+// entirely and keeps working exactly as it always has. `unlockables`'
+// `accessorySlot` field already carried these four values as forward-looking
+// prep (see ChestRewardsManager.jsx) before anything actually rendered them
+// — this is what makes that field real. Z-order matters a little (hat can
+// overlap the top of glasses/earrings on some styles) — SLOT_IDS' own order
+// is also the render order StudentAvatar.jsx draws them in, back to front.
+export const SLOT_IDS = ['facial_hair', 'earrings', 'glasses', 'hat'];
+export const SLOT_LABELS = {
+  hat: 'Sombrero',
+  earrings: 'Aretes',
+  glasses: 'Lentes',
+  facial_hair: 'Vello Facial',
+};
+// Top-to-bottom reading order for any UI that LISTS the four slots (the
+// builder's picker sections, the admin tool's tabs) — deliberately a
+// different order from SLOT_IDS above, which is the render z-order
+// (back-to-front) and would read oddly as a list.
+export const SLOT_DISPLAY_ORDER = ['hat', 'glasses', 'earrings', 'facial_hair'];
+
+// A sane, centered starting point for any (style, slot) combination nobody's
+// positioned yet via the admin drag tool (AvatarSlotPositionManager.jsx) —
+// never undefined, never 0,0. Deliberately the SAME fallback for every
+// style (the seed script writes these same values into
+// config/avatar_slot_positions for all 12 styles as a starting point too) —
+// the whole point of the admin tool is correcting these per style
+// afterward; this is just what renders before that's been done, or if a
+// 13th style is ever added and not immediately tuned.
+const FALLBACK_SLOT_POSITIONS = {
+  hat: { x: 50, y: 18, scale: 55 },
+  glasses: { x: 50, y: 46, scale: 42 },
+  earrings: { x: 50, y: 56, scale: 18 },
+  facial_hair: { x: 50, y: 64, scale: 32 },
+};
+
+// `allPositions` is the whole config/avatar_slot_positions doc (or null/{}
+// while it's still loading) — shaped `{ [styleId]: { [slot]: {x,y,scale} } }`.
+// Falls back one level at a time: a style with no entry at all, or one
+// that's missing just this particular slot, both land on the same generic
+// fallback above rather than crashing or rendering at 0,0.
+export function getSlotPosition(allPositions, styleId, slot) {
+  return allPositions?.[styleId]?.[slot] || FALLBACK_SLOT_POSITIONS[slot];
+}
+
 const styleOf = (styleId) => STYLES[styleId] || STYLES[DEFAULT_STYLE_ID];
 
 export function getStyleFeatures(styleId) {

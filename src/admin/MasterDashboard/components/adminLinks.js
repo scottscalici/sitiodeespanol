@@ -82,6 +82,7 @@ export const ADMIN_SECTIONS = [
       { to: '/admin-secret-portal-gamification', label: 'Insignias', emoji: '🏆' },
       { to: '/admin-secret-portal-unlockables', label: 'Desbloqueables', emoji: '🔓' },
       { to: '/admin-secret-portal-chest-rewards', label: 'Recompensas de Cofres', emoji: '🎁' },
+      { to: '/admin-avatar-slot-positions', label: 'Posición de Accesorios', emoji: '📐' },
       { to: '/admin-song-tickets', label: 'Boletos de Canción', emoji: '🎟️' },
     ],
   },

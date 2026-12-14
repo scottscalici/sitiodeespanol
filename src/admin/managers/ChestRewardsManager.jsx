@@ -38,20 +38,16 @@ const GATE_REDUCTION_TYPE_OPTIONS = [
   { value: 'bypass', label: 'Salta la práctica por completo' },
 ];
 
-// Forward-looking classification only — every slot still renders in the
-// exact same spot today (the one bottom-right corner badge StudentAvatar.jsx
-// draws from accessoryImageUrl). Tagging an item now as 'hat'/'earrings'/
-// etc. costs nothing and means it won't need re-tagging later once a real
-// per-slot placement UI exists (Scott's own plan: a tool to position a hat
-// on each avatar style's head, with a default spot per style and a small
-// nudge a student can apply themselves) — that tool reads this field
-// rather than needing every accessory re-classified from scratch.
+// Real now (Dec 2026) — 'corner' stays the original single badge
+// (accessoryImageUrl, untouched); the other four are independently worn at
+// once, layered on top per-style via config/avatar_slot_positions, set
+// visually in AvatarSlotPositionManager.jsx ("Posición de Accesorios").
 const ACCESSORY_SLOT_OPTIONS = [
-  { value: 'corner', label: 'Esquina (como hoy)' },
-  { value: 'hat', label: 'Sombrero (futuro)' },
-  { value: 'earrings', label: 'Aretes (futuro)' },
-  { value: 'glasses', label: 'Lentes (futuro)' },
-  { value: 'facial_hair', label: 'Vello facial (futuro)' },
+  { value: 'corner', label: 'Esquina (como siempre)' },
+  { value: 'hat', label: 'Sombrero' },
+  { value: 'earrings', label: 'Aretes' },
+  { value: 'glasses', label: 'Lentes' },
+  { value: 'facial_hair', label: 'Vello facial' },
 ];
 
 const BLANK_DRAFT = {
@@ -626,7 +622,7 @@ export default function ChestRewardsManager() {
           <select
             value={item.accessorySlot || 'corner'}
             onChange={(e) => handleUpdateAccessorySlot(item, e.target.value)}
-            title="Dónde se usará esto eventualmente — por ahora todo se dibuja en la esquina sin importar lo que elijas aquí"
+            title="Dónde se dibuja este accesorio — la posición exacta por estilo se ajusta en Posición de Accesorios"
             className="bg-slate-800 border border-slate-700 text-white rounded-md px-2 py-1.5 text-xs focus:outline-none focus:border-indigo-500"
           >
             {ACCESSORY_SLOT_OPTIONS.map((opt) => (
@@ -903,7 +899,7 @@ export default function ChestRewardsManager() {
                   value={draft.accessorySlot}
                   onChange={(e) => setDraft((d) => ({ ...d, accessorySlot: e.target.value }))}
                   className={inputClass}
-                  title="Dónde se usará esto eventualmente — por ahora todo se dibuja en la esquina sin importar lo que elijas aquí"
+                  title="Dónde se dibuja este accesorio — la posición exacta por estilo se ajusta en Posición de Accesorios"
                 >
                   {ACCESSORY_SLOT_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>

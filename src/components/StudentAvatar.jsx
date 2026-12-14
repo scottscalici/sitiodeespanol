@@ -1,11 +1,12 @@
-import { useMemo } from 'react';
-import { generateAvatarSvgMarkup } from '../utils/avatarCatalog';
+import { useEffect, useMemo, useState } from 'react';
+import { generateAvatarSvgMarkup, getSlotPosition, SLOT_IDS } from '../utils/avatarCatalog';
+import { getCachedDoc } from '../utils/firestoreCache';
 
 // Shared everywhere a student's own avatar renders (Header, Leaderboard, the
 // Avatar Builder's own live preview, ...). `avatarConfig` is the
 // `users/{uid}.avatarConfig` field — `{ style, options, accessoryImageUrl,
-// backgroundImageUrl, petImageUrl }` — or null/undefined for a student who
-// hasn't customized anything yet, in
+// backgroundImageUrl, petImageUrl, slotAccessories }` — or null/undefined
+// for a student who hasn't customized anything yet, in
 // which case a deterministic default avatar (in the default style) is
 // generated from `uid` as the seed so nobody ever shows a broken/missing
 // avatar. `style` is optional too — a config saved before alternate styles
@@ -36,6 +37,23 @@ export default function StudentAvatar({ avatarConfig, uid, size = 40, className 
     ? { backgroundImage: `url(${avatarConfig.backgroundImageUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }
     : undefined;
 
+  // The per-style/per-slot placement config (Dec 2026) — one shared cached
+  // singleton doc, same convention as config/chests via getChestConfig().
+  // Starts null (nothing renders positioned yet) and fills in once, right
+  // after the first mount of ANY avatar on the page — cheap even though
+  // this component renders many times (Header, Leaderboard rows, ...)
+  // since getCachedDoc dedupes concurrent callers and caches the result.
+  const [slotPositions, setSlotPositions] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    getCachedDoc('config', 'avatar_slot_positions').then((doc) => {
+      if (!cancelled) setSlotPositions(doc || {});
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   return (
     <div className={`relative shrink-0 ${className}`} style={{ width: size, height: size }}>
       <div
@@ -52,6 +70,36 @@ export default function StudentAvatar({ avatarConfig, uid, size = 40, className 
             style={{ width: size * 0.45, height: size * 0.45, bottom: 0, right: 0 }}
           />
         )}
+        {/* Independently-worn slot accessories (hat/earrings/glasses/facial
+            hair, Dec 2026) — layered on top of the SVG same as the corner
+            accessory above, but positioned per the active style's own saved
+            spot (or a safe centered fallback) instead of a fixed corner.
+            avatarConfig.slotAccessories is `{ [slot]: {id, imageUrl} }`; a
+            student can have any subset equipped alongside a corner
+            accessory at the same time — these are two fully independent
+            fields. SLOT_IDS' own order is deliberately the z-order (back to
+            front), so e.g. a hat can sit visually over glasses/earrings. */}
+        {SLOT_IDS.map((slot) => {
+          const item = avatarConfig?.slotAccessories?.[slot];
+          if (!item?.imageUrl) return null;
+          const pos = getSlotPosition(slotPositions, avatarConfig?.style, slot);
+          return (
+            <img
+              key={slot}
+              src={item.imageUrl}
+              alt=""
+              aria-hidden="true"
+              className="absolute pointer-events-none"
+              style={{
+                width: size * (pos.scale / 100),
+                height: size * (pos.scale / 100),
+                left: `${pos.x}%`,
+                top: `${pos.y}%`,
+                transform: 'translate(-50%, -50%)',
+              }}
+            />
+          );
+        })}
       </div>
       {/* A pet is deliberately NOT layered inside the circle like
           accessoryImageUrl above — Scott's own distinction: a worn

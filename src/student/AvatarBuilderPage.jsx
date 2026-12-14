@@ -10,6 +10,9 @@ import {
   DEFAULT_STYLE_ID,
   AVAILABLE_STYLES,
   QUICK_LOOK_PRESETS,
+  SLOT_IDS,
+  SLOT_DISPLAY_ORDER,
+  SLOT_LABELS,
   getStyleFeatures,
   getDefaultOptionsForStyle,
   applyQuickLook,
@@ -34,6 +37,10 @@ export default function AvatarBuilderPage() {
   const [styleId, setStyleId] = useState(DEFAULT_STYLE_ID);
   const [options, setOptions] = useState(() => getDefaultOptionsForStyle(DEFAULT_STYLE_ID));
   const [accessory, setAccessory] = useState(null); // the chosen unlockables doc, or null for "none"
+  // Independently-worn slot accessories (hat/earrings/glasses/facial_hair,
+  // Dec 2026) — fully separate from `accessory` above (which is always the
+  // 'corner' slot, untouched by this). `{ [slot]: unlockablesDoc | null }`.
+  const [slotAccessories, setSlotAccessories] = useState({});
   const [background, setBackground] = useState(null); // the chosen collection_reward doc, or null for "none"
   const [pet, setPet] = useState(null); // the chosen `type: 'pet'` doc, or null for "none"
   const [unlockableItems, setUnlockableItems] = useState([]);
@@ -46,6 +53,13 @@ export default function AvatarBuilderPage() {
   const ownedPetIds = useMemo(() => userData?.ownedPetIds || [], [userData]);
 
   const accessories = useMemo(() => unlockableItems.filter((u) => u.type === 'avatar_accessory'), [unlockableItems]);
+  // The original single-accessory grid below is now 'corner'-only — an item
+  // tagged into one of the four new slots (SLOT_IDS) is picked from its own
+  // section further down instead, never shown (or pickable) twice.
+  const cornerAccessories = useMemo(
+    () => accessories.filter((a) => (a.accessorySlot || 'corner') === 'corner'),
+    [accessories]
+  );
   // Only ever an already-owned reward/item, never points-gated — a locked
   // preview wouldn't mean anything here. Two independent sources: the
   // original `collection_reward` type (background-only, Puerto Rico's
@@ -111,10 +125,30 @@ export default function AvatarBuilderPage() {
   useEffect(() => {
     const savedId = userData?.avatarConfig?.accessoryId;
     if (!savedId || accessory) return;
-    const match = accessories.find((a) => a.id === savedId);
+    const match = cornerAccessories.find((a) => a.id === savedId);
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (match) setAccessory(match);
-  }, [accessories, userData, accessory]);
+  }, [cornerAccessories, userData, accessory]);
+
+  // Same resolve-on-load, once per slot, for the new slotAccessories map.
+  useEffect(() => {
+    const saved = userData?.avatarConfig?.slotAccessories;
+    if (!saved || accessories.length === 0) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSlotAccessories((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const slot of SLOT_IDS) {
+        if (next[slot] || !saved[slot]?.id) continue;
+        const match = accessories.find((a) => a.id === saved[slot].id);
+        if (match) {
+          next[slot] = match;
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [accessories, userData]);
 
   // Same resolve-on-load as accessoryId, just for the background.
   useEffect(() => {
@@ -134,6 +168,18 @@ export default function AvatarBuilderPage() {
     if (match) setPet(match);
   }, [ownedPets, userData, pet]);
 
+  // { [slot]: {id, imageUrl} }, only for slots that actually have something
+  // equipped — mirrors the shape StudentAvatar.jsx reads directly.
+  const slotAccessoriesPayload = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(slotAccessories)
+          .filter(([, item]) => item)
+          .map(([slot, item]) => [slot, { id: item.id, imageUrl: item.imageUrl }])
+      ),
+    [slotAccessories]
+  );
+
   const draftConfig = useMemo(
     () => ({
       style: styleId,
@@ -141,8 +187,9 @@ export default function AvatarBuilderPage() {
       accessoryImageUrl: accessory?.imageUrl || null,
       backgroundImageUrl: background?.imageUrl || null,
       petImageUrl: pet?.imageUrl || null,
+      slotAccessories: slotAccessoriesPayload,
     }),
-    [styleId, options, accessory, background, pet]
+    [styleId, options, accessory, background, pet, slotAccessoriesPayload]
   );
 
   const styleFeatures = getStyleFeatures(styleId);
@@ -177,6 +224,7 @@ export default function AvatarBuilderPage() {
             backgroundImageUrl: background?.imageUrl || null,
             petId: pet?.id || null,
             petImageUrl: pet?.imageUrl || null,
+            slotAccessories: slotAccessoriesPayload,
           },
         },
         { merge: true }
@@ -344,7 +392,7 @@ export default function AvatarBuilderPage() {
             >
               Ninguno
             </button>
-            {accessories.map((item) => {
+            {cornerAccessories.map((item) => {
               // Chest-only, no points-threshold path at all — a student
               // unlocks an accessory exclusively by winning it from a chest
               // (ownedAccessoryIds). This used to also accept totalPoints
@@ -381,11 +429,58 @@ export default function AvatarBuilderPage() {
                 </button>
               );
             })}
-            {accessories.length === 0 && (
+            {cornerAccessories.length === 0 && (
               <p className="text-xs text-slate-500 italic">Todavía no hay accesorios disponibles.</p>
             )}
           </div>
         </div>
+
+        {/* Independently-worn slot accessories (hat/earrings/glasses/facial
+            hair, Dec 2026) — a student can equip one per slot, all at once,
+            alongside the corner accessory above. Each section only renders
+            once at least one owned item is actually tagged for that slot
+            (same "only show if non-empty" convention as Fondo/Mascota below)
+            — today only the Santa hat is tagged 'hat', so most of these
+            stay hidden until more items are retagged via Chest Rewards. */}
+        {SLOT_DISPLAY_ORDER.map((slot) => {
+          const slotItems = accessories.filter((a) => a.accessorySlot === slot && ownedAccessoryIds.includes(a.id));
+          if (slotItems.length === 0) return null;
+          const current = slotAccessories[slot] || null;
+          return (
+            <div className="mt-8" key={slot}>
+              <h2 className="text-xs font-black uppercase tracking-widest text-slate-300 mb-3">
+                {SLOT_LABELS[slot]}
+              </h2>
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => setSlotAccessories((prev) => ({ ...prev, [slot]: null }))}
+                  className={`w-16 h-16 rounded-xl border-2 flex items-center justify-center text-[10px] font-black uppercase text-center transition-colors ${
+                    !current ? 'border-amber-400 bg-amber-400/10 text-amber-300' : 'border-white/20 bg-white/5 text-slate-400'
+                  }`}
+                >
+                  Ninguno
+                </button>
+                {slotItems.map((item) => {
+                  const selected = current?.id === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setSlotAccessories((prev) => ({ ...prev, [slot]: item }))}
+                      title={item.label}
+                      className={`w-16 h-16 rounded-xl border-2 flex items-center justify-center overflow-hidden transition-colors ${
+                        selected ? 'border-amber-400 bg-amber-400/10' : 'border-white/20 bg-white/5 hover:border-white/40'
+                      }`}
+                    >
+                      <img src={item.imageUrl} alt={item.label} className="w-10 h-10 object-contain" />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
 
         {ownedBackgrounds.length > 0 && (
           <div className="mt-8">
