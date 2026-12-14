@@ -7,7 +7,7 @@ import { useActiveTheme } from '../context/ThemeContext';
 import { parseHeaderGradientStyle } from '../utils/parseHeaderGradient';
 import { getCachedCollection } from '../utils/firestoreCache';
 import { awardPoints } from '../utils/pointsHelper';
-import { getChestConfig, DEFAULT_CHEST_CONFIG, pickRandomItem, checkCollectionCompletion, makeTokenId } from '../utils/chests';
+import { getChestConfig, DEFAULT_CHEST_CONFIG, pickRandomItem, checkCollectionCompletion, makeTokenId, getPointsUntilNextChest } from '../utils/chests';
 import { isAccessoryActive } from '../utils/unlockableSeason';
 import { TIME_BOOST_SECONDS } from '../utils/timeBoost';
 
@@ -293,7 +293,11 @@ export default function MisCofresPage() {
         </p>
 
         {pendingChests.length === 0 ? (
-          <p className="text-slate-500 italic">No tienes cofres por abrir todavía — ¡sigue ganando puntos!</p>
+          <p className="text-slate-500 italic">
+            No tienes cofres por abrir todavía — te faltan{' '}
+            <span className="text-white font-black not-italic">{getPointsUntilNextChest(userData)}</span> puntos para
+            el próximo. ¡Sigue ganando puntos!
+          </p>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
             {pendingChests.map((chest) => {

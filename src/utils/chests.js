@@ -21,6 +21,22 @@ const getTodayDateKey = (d = new Date()) => new Date(d).toLocaleDateString('en-C
 
 export const CHEST_POINTS_THRESHOLD = 100;
 
+// "Points until your next chest" — a student's own `chestPoints` keeps
+// growing past 100 all day (see computeChestAward below, which never resets
+// it to a remainder), so this is purely a DISPLAY derivation, computed fresh
+// from whatever's on `userData` rather than a field written anywhere. A
+// stale `chestDayKey` (yesterday's, or missing for a student who's never
+// earned chest points yet) is treated as 0 points so far today — same
+// day-boundary check computeChestAward itself does. Scott's own example:
+// 5 points left, earns 20 → chestPoints lands on 115 → 15 rolls over toward
+// the NEXT chest → this returns 85, not a confusing "-15" or a reset to 0.
+export const getPointsUntilNextChest = (userData) => {
+  const today = getTodayDateKey();
+  const pointsToday = userData?.chestDayKey === today ? (userData?.chestPoints || 0) : 0;
+  const remainder = pointsToday % CHEST_POINTS_THRESHOLD;
+  return remainder === 0 ? CHEST_POINTS_THRESHOLD : CHEST_POINTS_THRESHOLD - remainder;
+};
+
 // Falls back to this if `config/chests` is missing entirely (not yet
 // configured, or someone deleted it) — same "still works, just at a
 // sensible default" posture as ThemeUnlockToggle's DEFAULT_CALMA_UNLOCK_POINTS.

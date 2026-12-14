@@ -7,6 +7,7 @@ import { doc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { getCachedCollection, getCachedDoc } from '../utils/firestoreCache';
 import { getTitleForPoints, getAllEarnedBadges, isBadgeUpgrade, DEFAULT_TITLE_TIERS } from '../utils/gamification';
+import { getPointsUntilNextChest } from '../utils/chests';
 import BadgeIcon from './BadgeIcon';
 import StudentAvatar from './StudentAvatar';
 import TrophyCase from './TrophyCase';
@@ -322,18 +323,45 @@ const Header = ({
           />
         </Link>
 
-        {/* CHESTS — only shown once there's at least one unopened chest, so
-            it never crowds the header for a student with none pending */}
-        {(userData?.pendingChests || []).length > 0 && (
-          <Link
-            to="/mis-cofres"
-            className="flex items-center gap-1.5 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 rounded-xl px-3 py-2 transition-colors animate-pulse"
-            title="Abrir mis cofres"
-          >
-            <span className="text-xl leading-none">📦</span>
-            <span className="text-xs font-black">{userData.pendingChests.length}</span>
-          </Link>
-        )}
+        {/* CHESTS — always visible now, Dec 2026 (used to hide entirely with
+            none pending, which also meant a student with no chest yet had no
+            way to see how close they were to one — Scott's own ask, since
+            chests are still new enough that "some might not even realize
+            what's going on"). Two states sharing the same icon+badge shape
+            as every other header chip: a pending chest (unchanged pulsing
+            amber "open me", count = how many waiting) always wins over the
+            progress number, since that's the more actionable state; with
+            none pending, a calmer badge shows getPointsUntilNextChest's own
+            derivation instead — purely a display number, nothing written
+            anywhere, so it already reflects the correct post-rollover
+            remainder the instant userData refreshes (e.g. 5 left, earns 20,
+            lands on 115 → shows 85 for the next one, never a confusing
+            negative or a reset to 0). */}
+        {(() => {
+          const pendingCount = (userData?.pendingChests || []).length;
+          const pointsLeft = getPointsUntilNextChest(userData);
+          return (
+            <Link
+              to="/mis-cofres"
+              className={`flex items-center gap-1.5 border rounded-xl px-3 py-2 transition-colors ${
+                pendingCount > 0
+                  ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-400/40 animate-pulse'
+                  : 'bg-white/5 hover:bg-white/10 border-white/10'
+              }`}
+              title={pendingCount > 0 ? 'Abrir mis cofres' : `Te faltan ${pointsLeft} puntos para tu próximo cofre`}
+            >
+              <span className="text-xl leading-none">📦</span>
+              {pendingCount > 0 ? (
+                <span className="text-xs font-black">{pendingCount}</span>
+              ) : (
+                <span className="text-xs font-black">
+                  {pointsLeft}
+                  <span className="text-[9px] font-bold text-slate-400 ml-0.5">pts</span>
+                </span>
+              )}
+            </Link>
+          );
+        })()}
 
         {/* TRADE MARKET — always visible (unlike chests/perks above, which
             hide when empty) since a student with zero spares of their own

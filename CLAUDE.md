@@ -844,6 +844,28 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
     an amber "🎉 ¡Colección completa!" panel with the reward's own
     image/label plus a link straight to `/mi-pasaporte`, right alongside the
     normal "¡Nuevo! {item}" reveal for the piece that was actually pulled.
+  - **"Points until next chest" indicator — built, Dec 2026.** Scott's own
+    ask: chests are new enough that "some might not even realize what's
+    going on" — a live countdown makes the mechanic visible without having
+    to explain it in class. Pure display derivation, nothing new written
+    anywhere: `chests.js`'s new `getPointsUntilNextChest(userData)` reads
+    the SAME `chestPoints`/`chestDayKey` pair `computeChestAward` already
+    writes (treating a stale/missing `chestDayKey` as 0 points today, same
+    day-boundary check `computeChestAward` itself does) and returns
+    `100 - (chestPoints % 100)` (or `100` flat on an exact multiple, i.e.
+    "a full chest away," never a confusing `0`). Correctly reflects a
+    roll-over the moment `userData` refreshes — 5 points left, earns 20,
+    lands on 115 → shows 85 for the next one, not a reset or a negative.
+    `Header.jsx`'s 📦 badge is now **always visible** (it used to hide
+    entirely with zero chests pending, which was itself part of the
+    visibility problem) — a pending chest still wins and shows the existing
+    pulsing "open me" treatment (count of how many waiting), but with none
+    pending it shows this number instead, in a calmer non-pulsing style so
+    it doesn't read as "chests you have." `MisCofresPage.jsx`'s own empty
+    state (shown whenever `pendingChests.length === 0`) states the same
+    number inline, so the one page that actually explains chests at all
+    also carries live progress instead of just the static "sigue ganando
+    puntos" line it had before.
   - **Teacher Alert Log** — new admin page/feed logging when a student opens
     an Epic or Legendary chest, for spotting unusual account activity
     (doesn't exist yet in any form — not the same as `SongTicketQueue.jsx`).
