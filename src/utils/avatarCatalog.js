@@ -420,13 +420,24 @@ function dicebearFieldName(feature, isV11) {
   return `${feature.dicebearBase || feature.key}Variant`;
 }
 
-function buildDicebearOptions(options, styleId) {
+function buildDicebearOptions(options, styleId, { forceTransparentBackground = false } = {}) {
   const style = styleOf(styleId);
   const features = style.features;
   const merged = { ...getDefaultOptionsForStyle(styleId), ...options };
   const out = {};
   for (const feature of features) {
-    const value = merged[feature.key];
+    // A reward background image (avatarConfig.backgroundImageUrl) renders as
+    // a plain CSS layer BEHIND the SVG (see StudentAvatar.jsx) — but the SVG
+    // itself still paints its own opaque backgroundColor swatch on top of
+    // that, hiding the reward image for any style whose current swatch isn't
+    // already 'transparent'. Forcing it here, before the swatch is read,
+    // means the reward image shows through regardless of what the student's
+    // own saved backgroundColor choice is, for every style that has this
+    // feature at all. The one style with no escape hatch: Marbles has no
+    // backgroundColor feature in its own definition at all (a single fixed
+    // background, nothing to pick) — nothing to force there, so a reward
+    // background silently stays hidden behind Marbles specifically.
+    const value = forceTransparentBackground && feature.key === 'backgroundColor' ? 'transparent' : merged[feature.key];
     const dicebearKey = dicebearFieldName(feature, style.v11);
     const probabilityBase = feature.dicebearBase || feature.key;
     if (feature.kind === 'toggle') {
@@ -491,10 +502,14 @@ function uniquifyIds(svg) {
 // shared parts consistent between re-renders of the same config). `styleId`
 // falls back to the default style for any student whose saved config
 // predates styles existing at all (no `style` field saved yet) or names an
-// unrecognized id.
-export function generateAvatarSvgMarkup(options, seed, styleId) {
+// unrecognized id. `forceTransparentBackground` is set by StudentAvatar.jsx
+// whenever a reward background image is active (see buildDicebearOptions'
+// own comment for why) — never read from `options` itself, since the
+// student's own saved backgroundColor choice is meant to keep applying the
+// moment the reward background is removed again.
+export function generateAvatarSvgMarkup(options, seed, styleId, { forceTransparentBackground = false } = {}) {
   const style = styleOf(styleId);
-  const dicebearOptions = { seed: seed || 'estudiante', ...buildDicebearOptions(options, styleId) };
+  const dicebearOptions = { seed: seed || 'estudiante', ...buildDicebearOptions(options, styleId, { forceTransparentBackground }) };
   const svg = style.v11
     ? new V11Avatar(new V11Style(style.styleDef), dicebearOptions).toString()
     : createAvatar(style.module, dicebearOptions).toString();

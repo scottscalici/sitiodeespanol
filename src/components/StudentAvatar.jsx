@@ -12,10 +12,19 @@ import { generateAvatarSvgMarkup } from '../utils/avatarCatalog';
 // existed has no `style` field at all, and falls back to the default style.
 export default function StudentAvatar({ avatarConfig, uid, size = 40, className = '' }) {
   const optionsKey = JSON.stringify(avatarConfig?.options || {});
+  // A reward background image needs the SVG's OWN backgroundColor swatch
+  // forced transparent, or it just paints over the image for any style
+  // whose current swatch isn't already 'transparent' (see
+  // buildDicebearOptions' own comment — this is what made it look like
+  // reward backgrounds only worked for Adventurer specifically, when really
+  // it was whichever style happened to default to a transparent swatch).
   const svgMarkup = useMemo(
-    () => generateAvatarSvgMarkup(avatarConfig?.options, uid, avatarConfig?.style),
+    () =>
+      generateAvatarSvgMarkup(avatarConfig?.options, uid, avatarConfig?.style, {
+        forceTransparentBackground: !!avatarConfig?.backgroundImageUrl,
+      }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [optionsKey, uid, avatarConfig?.style]
+    [optionsKey, uid, avatarConfig?.style, avatarConfig?.backgroundImageUrl]
   );
 
   // A completed collection's flag background renders behind the DiceBear

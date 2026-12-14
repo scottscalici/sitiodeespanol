@@ -285,37 +285,48 @@ export default function AvatarBuilderPage() {
               </div>
             </div>
             {styleFeatures.map((feature) => (
-              <div
-                key={feature.key}
-                className="flex items-center justify-between gap-3 bg-white/5 border border-white/10 rounded-xl px-4 py-2.5"
-              >
-                <span className="text-xs font-black uppercase tracking-widest text-slate-300">{feature.label}</span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => cycle(feature.key, -1)}
-                    className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 font-black transition-colors"
-                  >
-                    ‹
-                  </button>
-                  {feature.kind === 'color' ? (
-                    <span
-                      className="w-6 h-6 rounded-full border border-white/30 shrink-0"
-                      style={{ backgroundColor: `#${options[feature.key]}` }}
-                    />
-                  ) : (
-                    <span className="text-[10px] font-mono text-slate-400 w-16 text-center truncate">
-                      {options[feature.key] === 'none' ? 'Ninguno' : options[feature.key]}
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => cycle(feature.key, 1)}
-                    className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 font-black transition-colors"
-                  >
-                    ›
-                  </button>
+              <div key={feature.key}>
+                <div className="flex items-center justify-between gap-3 bg-white/5 border border-white/10 rounded-xl px-4 py-2.5">
+                  <span className="text-xs font-black uppercase tracking-widest text-slate-300">{feature.label}</span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => cycle(feature.key, -1)}
+                      className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 font-black transition-colors"
+                    >
+                      ‹
+                    </button>
+                    {feature.kind === 'color' ? (
+                      <span
+                        className="w-6 h-6 rounded-full border border-white/30 shrink-0"
+                        style={{ backgroundColor: `#${options[feature.key]}` }}
+                      />
+                    ) : (
+                      <span className="text-[10px] font-mono text-slate-400 w-16 text-center truncate">
+                        {options[feature.key] === 'none' ? 'Ninguno' : options[feature.key]}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => cycle(feature.key, 1)}
+                      className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 font-black transition-colors"
+                    >
+                      ›
+                    </button>
+                  </div>
                 </div>
+                {/* backgroundColor is forced transparent at render time
+                    whenever a reward background is active (see
+                    StudentAvatar.jsx/avatarCatalog.js) — the swatch above
+                    still shows whatever the student last picked (it keeps
+                    applying the moment the reward background is removed),
+                    so without this note it would look like cycling it does
+                    nothing while a Fondo item is selected. */}
+                {feature.key === 'backgroundColor' && background && (
+                  <p className="text-[10px] text-slate-500 italic px-1 mt-1">
+                    El fondo de tu cofre está activo, así que este color no se ve por ahora.
+                  </p>
+                )}
               </div>
             ))}
           </div>
