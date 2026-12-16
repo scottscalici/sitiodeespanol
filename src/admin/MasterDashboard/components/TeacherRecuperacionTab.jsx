@@ -12,19 +12,26 @@ import {
 import { resetRecuperacionForRetake } from '../../../utils/recuperacionData';
 import ReassessmentAnswersModal from './ReassessmentAnswersModal';
 
+// Section columns, left to right — Scott's explicit choice (Dec 2026). Any
+// student whose own `users.section` doesn't match one of these three falls
+// into the 'otra' bucket below rather than being silently dropped.
+const SECTION_ORDER = ['4A', '1B', '4B'];
+const SECTION_LABELS = { '4A': '4A (S4)', '1B': '1B (S2)', '4B': '4B (S4)', otra: 'Otra sección' };
+
 // Teacher-facing eligibility list: only who's PASSED the recuperación gate
-// for a given quiz, grouped by course and quiz, most recent quiz first —
-// never the reflection text itself, which is private to the student. Also
-// shows each passed student's reassessment status (finished/in progress),
-// since a finished reassessment is a one-shot the student can't retake on
-// their own — "🔄 Reiniciar" is the only way back in, and it resets the
-// FULL process (reflection + gate practice + reassessment), not just the
-// reassessment: a retake means doing all of it again, never a shortcut
-// straight back to the quiz (see resetRecuperacionForRetake and
-// clearReassessmentAttempt — both archive the prior record, never discard it).
+// for a given quiz, grouped by the student's own section (see SECTION_ORDER
+// above) and then by quiz, most recent quiz first — never the reflection
+// text itself, which is private to the student. Also shows each passed
+// student's reassessment status (finished/in progress), since a finished
+// reassessment is a one-shot the student can't retake on their own —
+// "🔄 Reiniciar" is the only way back in, and it resets the FULL process
+// (reflection + gate practice + reassessment), not just the reassessment: a
+// retake means doing all of it again, never a shortcut straight back to the
+// quiz (see resetRecuperacionForRetake and clearReassessmentAttempt — both
+// archive the prior record, never discard it).
 export default function TeacherRecuperacionTab() {
   const [isLoading, setIsLoading] = useState(true);
-  const [groupsByCourse, setGroupsByCourse] = useState({ s2: [], s4: [] });
+  const [groupsBySection, setGroupsBySection] = useState({});
   const [resettingKey, setResettingKey] = useState(null);
   const [viewingAnswers, setViewingAnswers] = useState(null); // { attempt, studentName, evalLabel }
 
@@ -35,16 +42,18 @@ export default function TeacherRecuperacionTab() {
   // effect below, which is the only caller that cares about that flag.
   const load = async () => {
     try {
-      const [podDocs, recupDocs, reassessmentDocs, s2Options, s4Options] = await Promise.all([
+      const [podDocs, recupDocs, reassessmentDocs, s2Options, s4Options, userDocs] = await Promise.all([
         getCachedCollection('practice_pods'),
         getCachedCollection('recuperaciones'),
         getCachedCollection('reassessment_attempts', { force: true }),
         fetchEvaluacionOptions('s2'),
         fetchEvaluacionOptions('s4'),
+        getCachedCollection('users', { force: true }),
       ]);
       const evalOptionsByCourse = { s2: s2Options, s4: s4Options };
       // doc id is already `${uid}__${circleId}` (see reassessmentData.js)
       const attemptsByKey = Object.fromEntries(reassessmentDocs.map((d) => [d.id, d]));
+      const usersByUid = Object.fromEntries(userDocs.map((u) => [u.id, u]));
 
       // circleId -> { course, evalDia (live-resolved), evalLabel }
       const circleMeta = {};
@@ -69,20 +78,30 @@ export default function TeacherRecuperacionTab() {
 
       const passedDocs = recupDocs.filter((d) => d.passed);
 
-      const byCourse = { s2: {}, s4: {} };
+      // Grouped by the STUDENT's own section (users.section), never the
+      // pod's own `course` field — that field is informational-only (see
+      // CLAUDE.md) and a shared path/circle can be assigned across courses,
+      // so it says nothing about which section an individual student is
+      // actually in. The pod's course is still used just above to resolve
+      // evalDia against the right evaluaciones_master list.
+      const bySection = {};
       passedDocs.forEach((d) => {
         const meta = circleMeta[d.circleId];
         if (!meta) return; // gate was since disabled/deleted — nothing to show
+        const rawSection = (usersByUid[d.uid]?.section || '').trim().toUpperCase();
+        const sectionKey = SECTION_ORDER.includes(rawSection) ? rawSection : 'otra';
+        if (!bySection[sectionKey]) bySection[sectionKey] = {};
         const key = `${meta.evalDia}__${meta.evalLabel}`;
-        if (!byCourse[meta.course][key]) {
-          byCourse[meta.course][key] = { evalDia: meta.evalDia, evalLabel: meta.evalLabel, students: [] };
+        if (!bySection[sectionKey][key]) {
+          bySection[sectionKey][key] = { evalDia: meta.evalDia, evalLabel: meta.evalLabel, students: [] };
         }
         const attempt = attemptsByKey[`${d.uid}__${d.circleId}`];
         const overrideActive = attempt?.override?.openUntil && new Date(attempt.override.openUntil) > new Date();
-        byCourse[meta.course][key].students.push({
+        bySection[sectionKey][key].students.push({
           uid: d.uid,
           circleId: d.circleId,
           studentName: d.studentName || d.uid,
+          lastName: usersByUid[d.uid]?.lastName || '',
           bestScore: d.bestScore,
           passedAt: d.passedAt,
           reassessment: attempt?.status
@@ -105,14 +124,16 @@ export default function TeacherRecuperacionTab() {
 
       // Finished-but-not-yet-entered-in-Schoology surfaces first within each
       // quiz group — that's the actual "am I caught up" question this tab
-      // exists to answer, not just a flat roster.
+      // exists to answer — then alphabetically by last name within that.
       const needsEntry = (s) => s.reassessment?.status === 'finished' && !s.reassessment.enteredInGradebook;
-      Object.values(byCourse.s2)
-        .concat(Object.values(byCourse.s4))
-        .forEach((g) => g.students.sort((a, b) => Number(needsEntry(b)) - Number(needsEntry(a))));
+      Object.values(bySection).forEach((groups) =>
+        Object.values(groups).forEach((g) =>
+          g.students.sort((a, b) => Number(needsEntry(b)) - Number(needsEntry(a)) || a.lastName.localeCompare(b.lastName))
+        )
+      );
 
       const sortGroups = (obj) => Object.values(obj).sort((a, b) => (b.evalDia || 0) - (a.evalDia || 0));
-      setGroupsByCourse({ s2: sortGroups(byCourse.s2), s4: sortGroups(byCourse.s4) });
+      setGroupsBySection(Object.fromEntries(Object.entries(bySection).map(([k, v]) => [k, sortGroups(v)])));
     } catch (err) {
       console.error('Error loading recuperación eligibility list:', err);
     }
@@ -200,8 +221,8 @@ export default function TeacherRecuperacionTab() {
   // the local state back and leaves the error logged rather than silently
   // losing the click.
   const handleToggleEntered = async (uid, circleId, nextValue) => {
-    setGroupsByCourse((prev) => {
-      const updateCourse = (groups) =>
+    setGroupsBySection((prev) => {
+      const updateSection = (groups) =>
         groups.map((g) => ({
           ...g,
           students: g.students.map((s) =>
@@ -210,7 +231,7 @@ export default function TeacherRecuperacionTab() {
               : s
           ),
         }));
-      return { s2: updateCourse(prev.s2), s4: updateCourse(prev.s4) };
+      return Object.fromEntries(Object.entries(prev).map(([k, v]) => [k, updateSection(v)]));
     });
     try {
       await setReassessmentEnteredInGradebook(uid, circleId, nextValue);
@@ -234,7 +255,10 @@ export default function TeacherRecuperacionTab() {
     }
   };
 
-  const renderCourseColumn = (label, groups) => (
+  const hasOtra = (groupsBySection.otra || []).length > 0;
+  const columnsToShow = hasOtra ? [...SECTION_ORDER, 'otra'] : SECTION_ORDER;
+
+  const renderSectionColumn = (label, groups) => (
     <div>
       <h3 className="text-sm font-black text-slate-300 uppercase tracking-widest mb-3 border-b border-slate-700 pb-2">{label}</h3>
       {groups.length === 0 && (
@@ -390,7 +414,7 @@ export default function TeacherRecuperacionTab() {
   }
 
   return (
-    <main className="max-w-6xl mx-auto bg-slate-800 rounded-2xl border border-slate-700 p-6 shadow-xl">
+    <main className="max-w-7xl mx-auto bg-slate-800 rounded-2xl border border-slate-700 p-6 shadow-xl">
       <div className="mb-6 pb-4 border-b border-slate-700 flex justify-between items-start gap-4">
         <div>
           <h2 className="text-lg font-black text-white uppercase tracking-wider">📋 Recuperación — Elegibles</h2>
@@ -405,9 +429,8 @@ export default function TeacherRecuperacionTab() {
           🎲 Reevaluaciones
         </Link>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-        {renderCourseColumn('Español II (S2)', groupsByCourse.s2)}
-        {renderCourseColumn('IB Español (S4)', groupsByCourse.s4)}
+      <div className={`grid grid-cols-1 ${hasOtra ? 'md:grid-cols-4' : 'md:grid-cols-3'} gap-8`}>
+        {columnsToShow.map((section) => renderSectionColumn(SECTION_LABELS[section], groupsBySection[section] || []))}
       </div>
       {viewingAnswers && (
         <ReassessmentAnswersModal
