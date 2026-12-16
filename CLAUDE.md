@@ -17,6 +17,12 @@ prune/update entries once they're stale rather than letting them pile up.
   previews. He's explicitly said he wants one preview location, not several,
   so don't create a separate feature branch for a change unless asked.
 - Push there when done; don't open a PR unless explicitly asked.
+- **Never merge `claude/theme-system-v2` into `main` unless Scott
+  specifically tells you to do it right then** — even if everything's
+  verified/shipped-looking, main is what actually deploys, and he merges
+  it himself on his own schedule (e.g. he's mentioned his deployments
+  reset on a cycle, so a merge that isn't time-sensitive can just sit on
+  the preview branch for a few days with no urgency).
 
 ## Before every commit
 
