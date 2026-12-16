@@ -5,7 +5,7 @@ import { auth } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { doc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
-import { getCachedCollection, getCachedDoc } from '../utils/firestoreCache';
+import { getCachedDoc } from '../utils/firestoreCache';
 import { getTitleForPoints, getAllEarnedBadges, isBadgeUpgrade, DEFAULT_TITLE_TIERS } from '../utils/gamification';
 import { getPointsUntilNextChest } from '../utils/chests';
 import BadgeIcon from './BadgeIcon';
@@ -87,16 +87,27 @@ const Header = ({
   useEffect(() => {
     const fetchGamificationData = async () => {
       try {
-        // Cached — Header remounts every time a student navigates back to
-        // the Dashboard, which was re-reading this config doc fresh every
-        // single time instead of reusing the same 5-minute cache the rest
-        // of the app relies on.
+        // Only the paths THIS student has actual progress on, not a full
+        // scan of every learning_paths doc ever built across both courses
+        // (getPodBadgeAwards only ever looks at userData.progress's own
+        // keys anyway, so a path with no progress entry contributes zero
+        // badges either way — omitting it changes nothing). Header mounts
+        // on nearly every page for every student, so the old blanket
+        // getCachedCollection('learning_paths') call was paying for the
+        // WHOLE collection, every 5-minute cache window, per student tab —
+        // a real driver of the site's overall read volume. A handful of
+        // per-doc getCachedDoc calls is both smaller (a student is rarely
+        // on more than a few paths at once) and shared across any other
+        // student who happens to be on the exact same path.
+        const pathIds = Object.keys(userData?.progress || {});
         const [configData, paths] = await Promise.all([
           getCachedDoc('config', 'gamification'),
-          getCachedCollection('learning_paths'),
+          Promise.all(pathIds.map((id) => getCachedDoc('learning_paths', id))),
         ]);
         if (configData) setGamConfig(configData);
-        setLearningPathsById(Object.fromEntries(paths.map((p) => [p.id, p])));
+        setLearningPathsById(
+          Object.fromEntries(paths.filter(Boolean).map((p) => [p.id, p]))
+        );
       } catch (error) {
         console.error('Error loading gamification data:', error);
       } finally {
@@ -104,7 +115,7 @@ const Header = ({
       }
     };
     fetchGamificationData();
-  }, []);
+  }, [userData?.progress]);
 
   const titleTiers = gamConfig?.titleTiers?.length ? gamConfig.titleTiers : DEFAULT_TITLE_TIERS;
   const currentTitle = getTitleForPoints(totalPoints, titleTiers);
