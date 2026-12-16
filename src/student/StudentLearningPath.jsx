@@ -54,7 +54,7 @@ const TrophyIcon = ({ className, size = 34 }) => (
 );
 
 export default function StudentLearningPath() {
-  const { userData } = useAuth();
+  const { userData, refreshUserData } = useAuth();
   const { targetDia } = useParams();
   const [searchParams] = useSearchParams();
   const isAdmin = userData?.role === 'admin';
@@ -314,6 +314,7 @@ export default function StudentLearningPath() {
         [selectedPathId]: legacyBranchKey ? { [legacyBranchKey]: newProgressNode } : newProgressNode,
       },
     }, { merge: true });
+    await refreshUserData();
 
     setLastFailedAttempt(null);
     setFeedbackModal({
@@ -350,6 +351,7 @@ export default function StudentLearningPath() {
         [selectedPathId]: legacyBranchKey ? { [legacyBranchKey]: newProgressNode } : newProgressNode,
       },
     }, { merge: true });
+    await refreshUserData();
   };
 
   // --- ZIGZAG PATH LAYOUT: flatten pods into one climbable list of segment
@@ -703,6 +705,13 @@ export default function StudentLearningPath() {
                     [selectedPathId]: legacyBranchKey ? { [legacyBranchKey]: newProgressNode } : newProgressNode,
                   }
                 }, { merge: true });
+
+                // Without this, the next node/pod only unlocks once the
+                // AuthContext poll ticks (up to 30s) — see userData/poll
+                // landmine in CLAUDE.md. The path's locked/current state
+                // above is derived straight from userData, so a student
+                // otherwise has to manually refresh to see they advanced.
+                await refreshUserData();
 
               } catch (error) {
                 console.error('Error saving to Firestore:', error);
