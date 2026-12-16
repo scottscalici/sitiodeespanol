@@ -616,6 +616,36 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
 
 ## Planned ideas — noted, not started (don't build without confirming first)
 
+- **Pasapalabra clue bank — more themes Scott wants eventually** (Dec 2026,
+  after building out `escritores`, the five continent/environment animal
+  themes, `navidad`, and `deportistas` in one session): he explicitly said
+  he likes all of these and wants them remembered, not just the one
+  (`deportistas`) built that session. Not scoped/confirmed beyond the name
+  — bring back a sample batch for his OK before writing, same as every
+  other theme pack in this collection.
+  - **personajes históricos** — historical/political figures (Bolívar, San
+    Martín, Che Guevara, etc.), parallel in spirit to `escritores`/
+    `artistas`/`músicos`/`deportistas`.
+  - **día de los muertos** — ofrenda, calavera, cempasúchil, papel picado,
+    catrina, etc. — a second seasonal/holiday pack alongside `navidad`.
+  - **semana santa** — Holy Week vocab/traditions, big across Spain and
+    Latin America.
+  - **halloween** — if wanted alongside the other two holiday packs.
+  - **geografía física** — volcán, catarata, desierto, cordillera, istmo,
+    península, etc. — landform vocab that currently just lives inside the
+    big general `naturaleza` bucket with no dedicated pack of its own.
+  - **instrumentos musicales** — guitarra, tambor, maracas, etc. Distinct
+    from `músicos` (which is artist/band names, not instrument vocab).
+  - **bailes** — salsa, flamenco, tango, merengue, cumbia, etc. (dance
+    styles — also distinct from `músicos`).
+  - **monumentos y lugares famosos** — Machu Picchu, la Alhambra, Chichén
+    Itzá, la Sagrada Familia, etc.
+  - **plantas y flores** — flora, possibly split by region the same way
+    the animal themes were (e.g. a flora-amazónica-style pack), mirroring
+    `animales amazónicos`/`animales de américa latina`/`animales de
+    áfrica`/`animales polares`/`animales de asia`.
+  - **insectos** — currently thin/folded into the generic `animales`
+    bucket with no dedicated pack.
 - **Resolved: "Bandera de la Hispanidad" as a background.** Scott confirmed
   (Dec 2026) he already self-serviced this via the existing `canUseAsBackground`
   checkbox in `ChestRewardsManager.jsx` — no code change needed, same path
