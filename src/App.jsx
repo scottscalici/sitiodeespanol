@@ -258,6 +258,10 @@ function App() {
             <Route path="/practice-hub" element={<PracticeHub />} />
             <Route path="/recuperacion" element={<Recuperacion />} />
             <Route path="/reevaluacion/:circleId" element={<ReassessmentEngine />} />
+            {/* The on-site quiz itself — same engine as the reassessment
+                retake above, just without the recuperación gate requirement
+                (see ReassessmentEngine.jsx's own top comment). */}
+            <Route path="/examen/:circleId" element={<ReassessmentEngine requireGatePass={false} />} />
             <Route path="/student-learning-path-questions" element={<WorkoutEngine />} />
             <Route path="/calentamiento/:courseId/:targetDia" element={<CalentamientoEngine />} />
             <Route path="/curiosidad-quiz/:curiosidadId" element={<CuriosidadQuizEngine />} />

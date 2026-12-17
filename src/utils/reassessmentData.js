@@ -165,8 +165,15 @@ export const fetchReassessmentAttempt = async (uid, circleId) => {
 // is visible app-wide (every open tab) the moment it lands, with no extra
 // listener needed. A student can write their own (existing users/{uid}
 // rules already allow it); an admin can write any student's.
-const setActiveReassessmentLock = async (uid, circleId, expiresAt) => {
-  await setDoc(doc(db, 'users', uid), { activeReassessment: { circleId, expiresAt } }, { merge: true });
+// `path` ('/reevaluacion' or '/examen') is what ReassessmentLockGuard.jsx
+// redirects back to while this lock is held — without it, a student locked
+// into the gate-free /examen quiz would get bounced to /reevaluacion
+// instead (which requires the recuperación gate they haven't necessarily
+// passed, since the quiz IS their first attempt) the moment they tried to
+// navigate anywhere else. Defaults to '/reevaluacion' for backward
+// compatibility with a lock written before this field existed.
+const setActiveReassessmentLock = async (uid, circleId, expiresAt, path = '/reevaluacion') => {
+  await setDoc(doc(db, 'users', uid), { activeReassessment: { circleId, expiresAt, path } }, { merge: true });
 };
 
 export const clearActiveReassessmentLock = async (uid) => {
@@ -177,7 +184,7 @@ export const clearActiveReassessmentLock = async (uid) => {
 // live-generated set for THIS attempt, saved verbatim so grading later
 // checks answers against the exact set the student actually saw — not a
 // fresh re-generation that could draw different verbs.
-export const startReassessmentAttempt = async (uid, meta, questions, timeLimitSeconds) => {
+export const startReassessmentAttempt = async (uid, meta, questions, timeLimitSeconds, path = '/reevaluacion') => {
   const now = new Date();
   const expiresAt = new Date(now.getTime() + timeLimitSeconds * 1000).toISOString();
   const payload = {
@@ -199,7 +206,7 @@ export const startReassessmentAttempt = async (uid, meta, questions, timeLimitSe
   // on this same doc (see clearReassessmentAttempt); a plain overwrite here
   // would silently wipe that past-attempts record the moment a new one starts.
   await setDoc(doc(db, 'reassessment_attempts', docId(uid, meta.circleId)), payload, { merge: true });
-  await setActiveReassessmentLock(uid, meta.circleId, expiresAt);
+  await setActiveReassessmentLock(uid, meta.circleId, expiresAt, path);
   return payload;
 };
 
@@ -207,8 +214,8 @@ export const startReassessmentAttempt = async (uid, meta, questions, timeLimitSe
 // attempt (e.g. a page refresh) — re-asserts the lock in case it was ever
 // lost (a genuine glitch, or a teacher's "Desbloquear" that didn't also
 // end the attempt). Harmless no-op if it's already set to the same value.
-export const reassertActiveReassessmentLock = async (uid, circleId, expiresAt) => {
-  await setActiveReassessmentLock(uid, circleId, expiresAt);
+export const reassertActiveReassessmentLock = async (uid, circleId, expiresAt, path = '/reevaluacion') => {
+  await setActiveReassessmentLock(uid, circleId, expiresAt, path);
 };
 
 // Debounced from the engine on every answer change — keeps an in-progress

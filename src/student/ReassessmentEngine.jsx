@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import AccentToolbar from '../components/AccentToolbar';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
@@ -26,13 +27,16 @@ import { getAllowedTextbooks } from '../utils/textbookAccess';
 // it would be a dead end anyway (ReassessmentLockGuard bounces any other
 // route straight back here while the lockout flag is set), so showing a
 // working-looking way to leave the exam is just confusing during lockout.
-const Shell = ({ children, hideNav = false }) => (
+// `title`/`backTo` differ between the two routes this engine serves — a
+// quiz taken cold via /examen never went through Recuperación, so "back"
+// means the Dashboard, not /recuperacion.
+const Shell = ({ children, hideNav = false, title = '🎯 Reevaluación', backTo = '/recuperacion' }) => (
   <div className="min-h-screen bg-slate-950 p-4 md:p-8 text-white">
     <div className="max-w-2xl mx-auto">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-xl font-black">🎯 Reevaluación</h1>
+        <h1 className="text-xl font-black">{title}</h1>
         {!hideNav && (
-          <Link to="/recuperacion" className="text-slate-400 hover:text-white font-bold text-xs bg-slate-800 px-4 py-2 rounded-xl border border-slate-700">
+          <Link to={backTo} className="text-slate-400 hover:text-white font-bold text-xs bg-slate-800 px-4 py-2 rounded-xl border border-slate-700">
             ← Volver
           </Link>
         )}
@@ -42,11 +46,26 @@ const Shell = ({ children, hideNav = false }) => (
   </div>
 );
 
-// Phase B of Reassessments: the actual timed, auto-graded quiz a student
-// reaches after passing the recuperación gate (see Recuperacion.jsx, which
-// links here once a circle is both `passed` and has a reassessment_configs
-// doc). Two real checks gate starting an attempt — has this student passed
-// THIS circle's gate, and is it currently their own class's A/B-day window
+// The single shared engine behind TWO routes, Dec 2026:
+// - `/reevaluacion/:circleId` (requireGatePass=true, the default) — the
+//   original retake flow, reached after passing the recuperación gate (see
+//   Recuperacion.jsx, which links here once a circle is both `passed` and
+//   has a reassessment_configs doc). Unchanged.
+// - `/examen/:circleId` (requireGatePass=false) — the on-site QUIZ itself,
+//   taken cold as a student's first attempt (no recuperación prerequisite).
+//   Everything else about the engine — config sourcing, question
+//   generation, the class-schedule window, the timer, the two-strike
+//   tab-switch lockout, grading — is identical either way; a quiz IS just a
+//   reassessment attempt with the gate check skipped, which is exactly why
+//   reusing this engine (rather than building a parallel one) was the
+//   right call. Once a circle has one finished attempt (quiz or reassess),
+//   this engine already refuses a second one on its own — see the
+//   `existingAttempt.status === 'finished'` branch below — a student
+//   needing a real retake still needs a teacher to reset it via
+//   TeacherRecuperacionTab.jsx's "🔄 Reiniciar" (unchanged, deliberately
+//   not self-service).
+// Besides `requireGatePass`, the rest of this component's behavior is
+// identical: is it currently their own class's A/B-day window
 // (config/class_schedule, see classSchedule.js), or a teacher-granted
 // override (schedule date override or a per-student "open now"). Once
 // started, userData.activeReassessment locks the student into this page
@@ -54,15 +73,29 @@ const Shell = ({ children, hideNav = false }) => (
 // or a teacher intervenes; tab-switch/blur events are logged for the
 // teacher to see next to the score. No points are awarded here, same as
 // the gate itself (see
-// recuperacionData.js's own top comment) — a reassessment replaces an
+// recuperacionData.js's own top comment) — a reassessment/quiz replaces an
 // official Schoology grade, it isn't a points-earning activity. By design
 // this is a single official attempt: once `finished`, it shows the result
 // and does not offer a retake.
-export default function ReassessmentEngine() {
+export default function ReassessmentEngine({ requireGatePass = true }) {
   const { circleId } = useParams();
   const { currentUser, userData } = useAuth();
   const uid = currentUser?.uid;
   const studentName = `${userData?.firstName || ''} ${userData?.lastName || ''}`.trim() || userData?.email || 'Estudiante';
+  // Which route this attempt's lock should bounce back to — see
+  // ReassessmentLockGuard.jsx, which reads this straight off the saved
+  // lock rather than hardcoding '/reevaluacion'.
+  const routePath = requireGatePass ? '/reevaluacion' : '/examen';
+  // User-facing copy differs between the two routes — a student taking the
+  // quiz cold via /examen never heard the word "reevaluación" (that's the
+  // RETAKE, reached only after recuperación); calling it that here would
+  // read as "wait, haven't I already failed something?".
+  const shellTitle = requireGatePass ? '🎯 Reevaluación' : '📝 Examen';
+  const shellBackTo = requireGatePass ? '/recuperacion' : '/';
+  const nounCap = requireGatePass ? 'Reevaluación' : 'Examen'; // bare noun, for titles/buttons (no article needed)
+  const elLaNoun = requireGatePass ? 'la reevaluación' : 'el examen'; // "cargar ___"
+  const estaEsteNoun = requireGatePass ? 'esta reevaluación' : 'este examen'; // "___ todavía no está configurada/o"
+  const tuNoun = requireGatePass ? 'tu reevaluación' : 'tu examen'; // "___ terminó automáticamente"
 
   const [phase, setPhase] = useState('loading'); // loading | gate_locked | no_config | window_closed | ready | in_progress | finished
   const [windowInfo, setWindowInfo] = useState(null);
@@ -81,6 +114,11 @@ export default function ReassessmentEngine() {
   const [showStrikeWarning, setShowStrikeWarning] = useState(false);
   const [autoEndedForIntegrity, setAutoEndedForIntegrity] = useState(false);
   const saveTimeoutRef = useRef(null);
+  // Whichever question input the student last focused — AccentToolbar has
+  // no idea which input is "active" on its own, it just calls back here
+  // with the clicked character. Plain ref (not state): updating it should
+  // never trigger a re-render, it's only ever read at click time.
+  const activeInputRef = useRef({ el: null, idx: null });
   // Two-strike lockout: a first tab-switch/blur shows a warning, a second
   // auto-submits with whatever's answered so far. `strikeCountRef` is
   // seeded from the PERSISTED tabSwitchLog on resume (see load() below),
@@ -171,7 +209,7 @@ export default function ReassessmentEngine() {
           // brought the student back here — a genuine glitch could have
           // dropped it, and re-setting it to the same value is a no-op
           // otherwise.
-          reassertActiveReassessmentLock(uid, circleId, existingAttempt.expiresAt).catch((err) =>
+          reassertActiveReassessmentLock(uid, circleId, existingAttempt.expiresAt, routePath).catch((err) =>
             console.error('Error reasserting reassessment lock:', err)
           );
           strikeCountRef.current = violationEpisodes;
@@ -185,7 +223,7 @@ export default function ReassessmentEngine() {
           return;
         }
 
-        if (!recupDoc?.passed) {
+        if (requireGatePass && !recupDoc?.passed) {
           setPhase('gate_locked');
           return;
         }
@@ -211,12 +249,12 @@ export default function ReassessmentEngine() {
         setPhase(windowResult.open || overrideOpen ? 'ready' : 'window_closed');
       } catch (err) {
         console.error('Error loading reassessment:', err);
-        setErrorMessage('Hubo un error al cargar la reevaluación.');
+        setErrorMessage(`Hubo un error al cargar ${elLaNoun}.`);
       }
     };
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [uid, circleId]);
+  }, [uid, circleId, requireGatePass]);
 
   const handleStart = async () => {
     setErrorMessage('');
@@ -257,14 +295,14 @@ export default function ReassessmentEngine() {
         return;
       }
       const meta = { course: config.course, studentName, circleId, evalLabel: config.evalLabel };
-      const newAttempt = await startReassessmentAttempt(uid, meta, generated, config.timeLimitSeconds);
+      const newAttempt = await startReassessmentAttempt(uid, meta, generated, config.timeLimitSeconds, routePath);
       setAttempt(newAttempt);
       setAnswers({});
       setRemainingSeconds(config.timeLimitSeconds);
       setPhase('in_progress');
     } catch (err) {
       console.error('Error starting reassessment:', err);
-      setErrorMessage('No se pudo empezar la reevaluación. Intenta de nuevo.');
+      setErrorMessage(`No se pudo empezar ${elLaNoun}. Intenta de nuevo.`);
     }
   };
 
@@ -276,6 +314,27 @@ export default function ReassessmentEngine() {
       saveTimeoutRef.current = null;
       saveReassessmentAnswers(uid, circleId, next).catch((err) => console.error('Error saving answers:', err));
     }, 800);
+  };
+
+  // AccentToolbar calls back with just the clicked character — it has no
+  // idea which question is active, so the splice-at-cursor math and the
+  // actual answer update both live here, same technique
+  // GramaticaSequencer.jsx's `applyFormat` already uses for its bold/
+  // italic toolbar (selectionStart/selectionEnd, splice, then
+  // requestAnimationFrame to refocus and restore the cursor one character
+  // past the insertion point). A no-op if nothing's focused yet.
+  const handleInsertAccent = (char) => {
+    const { el, idx } = activeInputRef.current;
+    if (!el || idx == null) return;
+    const start = el.selectionStart ?? el.value.length;
+    const end = el.selectionEnd ?? el.value.length;
+    const current = answers[idx] || '';
+    updateAnswer(idx, current.slice(0, start) + char + current.slice(end));
+    requestAnimationFrame(() => {
+      el.focus();
+      const pos = start + char.length;
+      el.setSelectionRange(pos, pos);
+    });
   };
 
   const handleSubmit = async () => {
@@ -385,7 +444,7 @@ export default function ReassessmentEngine() {
   const WINDOW_REASON_LABEL = {
     no_section: 'Tu cuenta no tiene una sección de clase asignada — avísale a tu profesor.',
     no_ciclo_today: 'Hoy no es un día de clase regular.',
-    wrong_day: 'Hoy no es el día de tu clase para esta reevaluación.',
+    wrong_day: `Hoy no es el día de tu clase para ${estaEsteNoun}.`,
     no_schedule: 'Tu profesor todavía no ha configurado el horario para tu sección.',
     outside_window: 'Fuera del horario de tu clase.',
   };
@@ -393,14 +452,14 @@ export default function ReassessmentEngine() {
   if (phase === 'loading') {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center">
-        <p className="text-slate-400 font-bold uppercase tracking-widest animate-pulse">Cargando reevaluación...</p>
+        <p className="text-slate-400 font-bold uppercase tracking-widest animate-pulse">Cargando {nounCap.toLowerCase()}...</p>
       </div>
     );
   }
 
   if (phase === 'gate_locked') {
     return (
-      <Shell>
+      <Shell title={shellTitle} backTo={shellBackTo}>
         <div className="bg-slate-900 border border-slate-700 rounded-2xl p-8 text-center">
           <p className="text-lg font-bold text-amber-400 mb-2">🔒 Primero debes aprobar la recuperación</p>
           <p className="text-sm text-slate-400">Completa la reflexión y práctica para esta evaluación antes de intentar la reevaluación.</p>
@@ -411,9 +470,11 @@ export default function ReassessmentEngine() {
 
   if (phase === 'no_config') {
     return (
-      <Shell>
+      <Shell title={shellTitle} backTo={shellBackTo}>
         <div className="bg-slate-900 border border-slate-700 rounded-2xl p-8 text-center">
-          <p className="text-lg font-bold text-slate-300">Esta reevaluación todavía no está configurada.</p>
+          <p className="text-lg font-bold text-slate-300">
+            {requireGatePass ? 'Esta reevaluación todavía no está configurada.' : 'Este examen todavía no está configurado.'}
+          </p>
         </div>
       </Shell>
     );
@@ -422,7 +483,7 @@ export default function ReassessmentEngine() {
   if (phase === 'window_closed') {
     const block = windowInfo?.block;
     return (
-      <Shell>
+      <Shell title={shellTitle} backTo={shellBackTo}>
         <div className="bg-slate-900 border border-slate-700 rounded-2xl p-8 text-center">
           <p className="text-lg font-bold text-amber-400 mb-2">⏰ No disponible en este momento</p>
           <p className="text-sm text-slate-400 mb-3">{WINDOW_REASON_LABEL[windowInfo?.reason] || 'No disponible ahora mismo.'}</p>
@@ -442,7 +503,7 @@ export default function ReassessmentEngine() {
       (config.sentenceBlocks || []).reduce((sum, r) => sum + (Number(r.count) || 0), 0) +
       (config.vocabBlocks || []).reduce((sum, r) => sum + (Number(r.count) || 0), 0);
     return (
-      <Shell>
+      <Shell title={shellTitle} backTo={shellBackTo}>
         <div className="bg-slate-900 border border-slate-700 rounded-2xl p-8 text-center space-y-4">
           <p className="text-lg font-bold text-emerald-400">✅ Disponible ahora</p>
           {overrideUntil && !windowInfo?.open && (
@@ -471,7 +532,7 @@ export default function ReassessmentEngine() {
             onClick={handleStart}
             className="w-full px-8 py-4 rounded-2xl font-black uppercase tracking-widest text-sm shadow-lg bg-violet-600 hover:bg-violet-700 text-white transition-all"
           >
-            Comenzar Reevaluación
+            Comenzar {nounCap}
           </button>
         </div>
       </Shell>
@@ -481,7 +542,7 @@ export default function ReassessmentEngine() {
   if (phase === 'in_progress') {
     const questions = attempt?.questions || [];
     return (
-      <Shell hideNav>
+      <Shell title={shellTitle} backTo={shellBackTo} hideNav>
         <div className="sticky top-0 z-10 bg-slate-900 border border-slate-700 rounded-2xl p-4 mb-4">
           <div className="flex justify-between items-center">
             <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">{config.evalLabel}</span>
@@ -493,6 +554,7 @@ export default function ReassessmentEngine() {
             ⚠️ Stay on this tab — a second time ends your reassessment automatically.
           </p>
         </div>
+        <AccentToolbar onInsert={handleInsertAccent} />
         {showStrikeWarning && (
           <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center z-[200] p-4">
             <div className="bg-white rounded-2xl shadow-2xl p-8 max-w-sm w-full text-center border-4 border-rose-500">
@@ -539,6 +601,7 @@ export default function ReassessmentEngine() {
                 type="text"
                 value={answers[idx] || ''}
                 onChange={(e) => updateAnswer(idx, e.target.value)}
+                onFocus={(e) => { activeInputRef.current = { el: e.target, idx }; }}
                 placeholder="Escribe la forma conjugada..."
                 className="w-full p-2.5 border-2 border-slate-300 rounded-lg text-sm font-bold outline-none focus:border-violet-500"
               />
@@ -549,7 +612,7 @@ export default function ReassessmentEngine() {
           onClick={handleSubmit}
           className="w-full mt-4 px-8 py-4 rounded-2xl font-black uppercase tracking-widest text-sm shadow-lg bg-violet-600 hover:bg-violet-700 text-white transition-all"
         >
-          Enviar Reevaluación
+          Enviar {nounCap}
         </button>
       </Shell>
     );
@@ -559,10 +622,10 @@ export default function ReassessmentEngine() {
   const questions = attempt?.questions || [];
   const finishedAnswers = result?.finishedAnswers || {};
   return (
-    <Shell>
+    <Shell title={shellTitle} backTo={shellBackTo}>
       {autoEndedForIntegrity && (
         <div className="bg-rose-950/40 border border-rose-800 rounded-xl p-4 mb-4 text-left">
-          <p className="text-rose-300 font-bold text-sm">⚠️ Tu reevaluación terminó automáticamente</p>
+          <p className="text-rose-300 font-bold text-sm">⚠️ {tuNoun.charAt(0).toUpperCase() + tuNoun.slice(1)} terminó automáticamente</p>
           <p className="text-rose-400/90 text-xs mt-1">
             Saliste de esta pestaña más de una vez durante el intento, así que se envió con lo que tenías
             respondido hasta ese momento.

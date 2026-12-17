@@ -4,7 +4,7 @@ import { doc, getDoc, updateDoc, arrayRemove } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { getCachedCollection } from '../utils/firestoreCache';
-import { fetchEvaluacionOptions, resolveCurrentEvalDia } from '../utils/evaluaciones';
+import { fetchGateCircles } from '../utils/evaluaciones';
 import { fetchRecuperacionDoc, submitReflection, recordGateAttempt } from '../utils/recuperacionData';
 import { applyGateBypass, describeGateReduction } from '../utils/perkRedemption';
 import WorkoutEngine from './WorkoutEngine';
@@ -82,37 +82,11 @@ export default function Recuperacion() {
           : 1;
         setLiveDia(currentDay);
 
-        const [podDocs, currentEvalOptions, reassessmentConfigs] = await Promise.all([
-          getCachedCollection('practice_pods'),
-          fetchEvaluacionOptions(course),
+        const [circles, reassessmentConfigs] = await Promise.all([
+          fetchGateCircles(course),
           getCachedCollection('reassessment_configs'),
         ]);
         setReassessableIds(new Set(reassessmentConfigs.map((cfg) => cfg.id)));
-
-        const circles = [];
-        podDocs
-          // A speaking-twin doc never gates a quiz on its own — only the
-          // typing circle does, so a student sees exactly one recuperación
-          // entry per quiz instead of a confusing typing+hablar pair. See
-          // the matching filter in ReassessmentConfigManager.jsx/
-          // TeacherRecuperacionTab.jsx, kept in sync by hand.
-          .filter((d) => d.course === course && Array.isArray(d.pods) && d.mode !== 'speaking')
-          .forEach((d) => {
-            d.pods.forEach((pod) => {
-              if (!pod.gateConfig || !pod.evalLink) return;
-              const segment = pod.segments?.[0];
-              if (!segment) return;
-              const currentDia = resolveCurrentEvalDia(currentEvalOptions, pod.evalLink);
-              circles.push({
-                id: `${d.path_id}__${pod.id}`,
-                title: pod.title,
-                evalDia: currentDia,
-                evalLabel: pod.evalLink.label,
-                gateConfig: pod.gateConfig,
-                segment,
-              });
-            });
-          });
         setGateCircles(circles);
 
         if (uid) {

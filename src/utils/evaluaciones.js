@@ -1,5 +1,6 @@
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase';
+import { getCachedCollection } from './firestoreCache';
 
 // The evaluación calendar a teacher edits in the Evaluaciones Sequencer
 // (curriculum_tracks/evaluaciones_master: { s2: [{dia,label}], s4: [{dia,label}] } ).
@@ -36,4 +37,41 @@ export const resolveCurrentEvalDia = (currentOptions, evalLink) => {
   if (!evalLink) return null;
   const match = currentOptions.find((o) => o.label === evalLink.label);
   return match ? match.dia : evalLink.dia;
+};
+
+// Every practice_pods circle that gates a reassessment for `course` —
+// extracted out of Recuperacion.jsx's own load() so the same scan can also
+// back a Dashboard "today's quiz" card and the Gradebook's evaluación
+// columns, instead of three separate copies drifting apart. A speaking-twin
+// doc never gates a quiz on its own (`mode !== 'speaking'` filter) — same
+// convention already kept in sync by hand across Recuperacion.jsx,
+// TeacherRecuperacionTab.jsx and ReassessmentConfigManager.jsx; this becomes
+// a fourth place that needs the same filter if it's ever changed.
+export const fetchGateCircles = async (course) => {
+  const [podDocs, currentEvalOptions] = await Promise.all([
+    getCachedCollection('practice_pods'),
+    fetchEvaluacionOptions(course),
+  ]);
+
+  const circles = [];
+  podDocs
+    .filter((d) => d.course === course && Array.isArray(d.pods) && d.mode !== 'speaking')
+    .forEach((d) => {
+      d.pods.forEach((pod) => {
+        if (!pod.gateConfig || !pod.evalLink) return;
+        const segment = pod.segments?.[0];
+        if (!segment) return;
+        const currentDia = resolveCurrentEvalDia(currentEvalOptions, pod.evalLink);
+        circles.push({
+          id: `${d.path_id}__${pod.id}`,
+          title: pod.title,
+          course,
+          evalDia: currentDia,
+          evalLabel: pod.evalLink.label,
+          gateConfig: pod.gateConfig,
+          segment,
+        });
+      });
+    });
+  return circles;
 };

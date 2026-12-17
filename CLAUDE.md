@@ -180,6 +180,78 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
 
 ## Shared systems
 
+- **On-site quizzes — the reassessment engine doubles as the real exam,
+  Dec 2026.** Scott runs real quizzes in Schoology today, with this site's
+  reassessment system only ever serving as the *retake*. Rather than build
+  a second engine, `src/student/ReassessmentEngine.jsx` now takes a
+  `requireGatePass` prop (default `true`) that makes its
+  `recupDoc.passed` check conditional — everything else (config sourcing
+  from `reassessment_configs`, question generation, the class-schedule
+  window, the timer, the two-strike tab-switch lockout, grading) is
+  identical either way, since a quiz really is just a reassessment attempt
+  with the gate check skipped. Two routes share the one component:
+  `/reevaluacion/:circleId` (unchanged, `requireGatePass` defaults `true`)
+  and the new `/examen/:circleId` (`requireGatePass={false}`) — the cold
+  first attempt, reached straight from a new "📝 Examen de Hoy" Dashboard
+  card (`src/components/ExamenDeHoyCard.jsx`), not through Recuperación at
+  all. User-facing copy (`Shell`'s title/back-link, "Comenzar/Enviar
+  ___", the loading/not-configured/auto-ended messages) is parameterized
+  off `requireGatePass` too — a student taking the quiz cold never heard
+  the word "reevaluación" (that's specifically the retake), so the UI
+  calls it "Examen" throughout on that route instead. Spanish gender
+  agreement matters here: "reevaluación" is feminine, "examen" is
+  masculine, so this is full conditional phrases/sentences
+  (`elLaNoun`/`estaEsteNoun`/`tuNoun`), never a bare noun spliced into one
+  fixed-gender template. A second real attempt (the actual retake, once recuperación's gate
+  is passed) still needs a **teacher** to manually reset via
+  `TeacherRecuperacionTab.jsx`'s existing "🔄 Reiniciar" — deliberately not
+  automated, matching that button's existing not-self-service design.
+  - **`fetchGateCircles(course)`** (`src/utils/evaluaciones.js`) — the
+    `practice_pods` scan (every pod with both `gateConfig` and `evalLink`,
+    skipping `mode === 'speaking'` twins) extracted out of
+    `Recuperacion.jsx`'s own `load()` so the same scan backs THREE
+    consumers now instead of silently drifting into three copies:
+    Recuperación's own list, `ExamenDeHoyCard`, and the Gradebook's
+    evaluación columns below.
+  - **Fixed a real regression this surfaced**: `ReassessmentLockGuard.jsx`
+    (the site-wide redirect-back-into-the-exam while
+    `userData.activeReassessment` is set) used to hardcode
+    `/reevaluacion/${circleId}` as the bounce-back target. A student locked
+    into the gate-free `/examen` quiz who tried to navigate away would have
+    been bounced to `/reevaluacion` instead — which requires the
+    recuperación gate they haven't necessarily passed, since the quiz IS
+    their first attempt — stranding them on a `gate_locked` screen instead
+    of back in their in-progress exam. Fixed by having the lock itself
+    remember which route it was opened under: `activeReassessment.path`
+    (`'/examen'` or `'/reevaluacion'`, set by `startReassessmentAttempt`/
+    `reassertActiveReassessmentLock` in `reassessmentData.js`, defaulting to
+    `'/reevaluacion'` for a lock written before this field existed), which
+    the guard now reads instead of a hardcoded path.
+  - **`AccentToolbar`** (`src/components/AccentToolbar.jsx`) — a row of
+    á/é/í/ó/ú/ñ/ü/¿/¡ buttons (Schoology's lockdown browser has the same
+    thing, for a student who forgot to switch keyboard layout mid-quiz),
+    plus a static hint line for the OS keyboard-layout-switch shortcut.
+    Purely presentational — it only knows the clicked character, not which
+    input is "active"; `ReassessmentEngine.jsx` owns an `activeInputRef`
+    (set by each question input's `onFocus`) and the actual
+    splice-at-cursor-and-restore logic (`handleInsertAccent`), the same
+    `selectionStart`/`selectionEnd` technique `GramaticaSequencer.jsx`'s
+    `applyFormat` toolbar already uses. `onMouseDown`'s `preventDefault()`
+    on every toolbar button is load-bearing — without it, clicking a button
+    steals focus from the text input first, making the cursor position
+    meaningless by the time the click handler runs. Scoped to the quiz/
+    reassessment engine only for now, not retrofitted onto
+    `WorkoutEngine.jsx`'s other typed-answer contexts.
+  - **Gradebook evaluación columns** (`TeacherGradebook.jsx`) —
+    reassessment/quiz scores never flowed into the automated Schoology CSV
+    export before this (only a manual `enteredInGradebook` checklist flag);
+    now one `[Evaluación] <label>` column per circle `fetchGateCircles`
+    returns, pulled from `reassessment_attempts` via a
+    `"${uid}__${circleId}"` lookup map — whichever attempt is currently
+    `finished` on that doc (the original quiz, or a later reassessment
+    retake after a teacher reset) is what exports, since both land in the
+    exact same `score` field.
+
 - **Dashboard daily-plan card redesigns — Tareas sticky note, Oraciones
   whiteboard, Video movie theatre, El Recreo arcade cabinet**
   (`src/student/Dashboard.jsx` for the first three; the fourth is the

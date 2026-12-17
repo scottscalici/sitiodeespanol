@@ -19,6 +19,7 @@ import Header from '../components/Header';
 import ThemeParticles from '../components/ThemeParticles';
 import ThemeHeroBanner from '../components/ThemeHeroBanner';
 import Evaluacion from '../components/Evaluacion';
+import ExamenDeHoyCard from '../components/ExamenDeHoyCard';
 import Countdown from '../components/Countdown';
 import GamesSidebar from '../components/GamesSidebar';
 import LearningPathTile from '../components/LearningPathTile';
@@ -640,6 +641,19 @@ const Dashboard = () => {
   
               {/* 🎯 EVALUACIÓN */}
               <Evaluacion evals={data?.evals?.[course] || []} liveDia={liveDia} course={course} cal={data?.cal} />
+
+              {/* 📝 EXAMEN DE HOY — the on-site quiz itself (/examen/:circleId),
+                  separate from the plain label Evaluacion shows above. Only
+                  viewing today's own day makes sense here — a quiz from an
+                  earlier día (via the Header's day-stepper) isn't "today's"
+                  anymore. */}
+              {isViewingToday && (
+                <ExamenDeHoyCard
+                  course={course}
+                  liveDia={liveDia}
+                  section={previewSection ? previewSection.id : userData?.section}
+                />
+              )}
   
               {/* ⏱️ CALENTAMIENTO CARD — WORKOUT-APP STYLE */}
               <div className="relative group">

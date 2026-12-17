@@ -29,7 +29,11 @@ export default function ReassessmentLockGuard() {
   useLayoutEffect(() => {
     const lock = userData?.activeReassessment;
     if (!lock?.circleId || userData?.role === 'admin') return;
-    const targetPath = `/reevaluacion/${lock.circleId}`;
+    // `path` distinguishes a quiz lock ('/examen', no gate requirement)
+    // from a reassessment-retake lock ('/reevaluacion', gate required) —
+    // see reassessmentData.js's setActiveReassessmentLock. Falls back to
+    // '/reevaluacion' for a lock written before this field existed.
+    const targetPath = `${lock.path || '/reevaluacion'}/${lock.circleId}`;
     if (location.pathname !== targetPath) {
       navigate(targetPath, { replace: true });
     }

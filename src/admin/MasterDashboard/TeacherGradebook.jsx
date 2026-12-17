@@ -19,6 +19,7 @@ import {
   buildWarmupBreakdown,
   weightedAverageFromBreakdown,
 } from '../../utils/warmupBreakdown';
+import { fetchGateCircles } from '../../utils/evaluaciones';
 
 // Below 50 = flag red, below 70 = flag yellow, otherwise no flag.
 const getFlagClasses = (percent) => {
@@ -49,6 +50,17 @@ export default function TeacherGradebook() {
   });
   const [unitColumns, setUnitColumns] = useState([]); // [{ path_id, titulo, day_due, courses: Set }]
   const [unitMeta, setUnitMeta] = useState({}); // { [path_id]: { isFlat, pods, totalPods } }
+
+  // One column per on-site quiz/reassessment circle (see
+  // src/student/ReassessmentEngine.jsx + the /examen and /reevaluacion
+  // routes) — [{ circleId, evalLabel, evalDia, course }]. Separate from
+  // unitColumns (Dominio) since these pull from reassessment_attempts, not
+  // users.progress.
+  const [evaluacionColumns, setEvaluacionColumns] = useState([]);
+  // "${uid}__${circleId}" -> that student's reassessment_attempts doc —
+  // same key shape the doc id itself uses, so a lookup never needs its own
+  // query, just this one map built once per load.
+  const [attemptsByKey, setAttemptsByKey] = useState({});
 
   // course -> today's assigned calentamiento docId (or null)
   const [todaysWarmupByCourse, setTodaysWarmupByCourse] = useState({});
@@ -237,7 +249,42 @@ export default function TeacherGradebook() {
       }
     };
 
-    await Promise.all([fetchStudents(), fetchQuarters(), fetchBadgeCatalog(), fetchLearningPaths(), fetchLearningPathColumns()]);
+    // One column per quiz/reassessment circle across both courses — same
+    // fetchGateCircles scan Recuperacion.jsx and the Dashboard's
+    // ExamenDeHoyCard use, so all three stay in sync with whatever actually
+    // gates a quiz. reassessment_attempts never flowed into this export
+    // before (only a manual enteredInGradebook checklist flag) — this is
+    // what finally lets a quiz OR reassessment score reach Schoology the
+    // same automated way Dominio/Práctica already do.
+    const fetchEvaluacionColumns = async () => {
+      try {
+        const [circlesS2, circlesS4, attempts] = await Promise.all([
+          fetchGateCircles('s2'),
+          fetchGateCircles('s4'),
+          getCachedCollection('reassessment_attempts', { force }),
+        ]);
+        setEvaluacionColumns(
+          [...circlesS2, ...circlesS4].map((c) => ({
+            circleId: c.id,
+            evalLabel: c.evalLabel,
+            evalDia: c.evalDia,
+            course: c.course,
+          }))
+        );
+        setAttemptsByKey(Object.fromEntries(attempts.map((a) => [`${a.uid}__${a.circleId}`, a])));
+      } catch (error) {
+        console.error('Error fetching evaluación columns:', error);
+      }
+    };
+
+    await Promise.all([
+      fetchStudents(),
+      fetchQuarters(),
+      fetchBadgeCatalog(),
+      fetchLearningPaths(),
+      fetchLearningPathColumns(),
+      fetchEvaluacionColumns(),
+    ]);
   };
 
   useEffect(() => {
@@ -254,6 +301,7 @@ export default function TeacherGradebook() {
     invalidateCollectionCache('users');
     invalidateCollectionCache('calentamientos');
     invalidateCollectionCache('practice_cards');
+    invalidateCollectionCache('reassessment_attempts');
     await loadGradebookData(true);
     setRefreshing(false);
   };
@@ -479,6 +527,24 @@ export default function TeacherGradebook() {
       .sort((a, b) => Number(a.day_due) - Number(b.day_due))
   ), [unitColumns, visibleStudents]);
 
+  // One column per quiz/reassessment circle relevant to a currently-visible
+  // student's course, oldest evalDia first — same shape/intent as
+  // visibleUnitColumns above.
+  const visibleEvaluacionColumns = useMemo(() => (
+    evaluacionColumns
+      .filter((col) => visibleStudents.some((s) => s.course === col.course))
+      .sort((a, b) => Number(a.evalDia || 0) - Number(b.evalDia || 0))
+  ), [evaluacionColumns, visibleStudents]);
+
+  // A student's current score for one circle — whichever attempt is the
+  // live `finished` one on their reassessment_attempts doc, be it their
+  // original quiz (/examen) or a later reassessment retake (/reevaluacion);
+  // both land in the exact same field, so this one lookup covers either.
+  const getEvaluacionScoreForStudent = (student, col) => {
+    const attempt = attemptsByKey[`${student.uid}__${col.circleId}`];
+    return attempt?.status === 'finished' ? attempt.score : null;
+  };
+
   const getStudentDisplayName = (student) => (
     student.firstName || student.lastName
       ? `${student.firstName || ''} ${student.lastName || ''}`.trim()
@@ -502,6 +568,7 @@ export default function TeacherGradebook() {
     const header = [
       'ID de Schoology', 'Nombre', 'Email', 'Curso', 'Sección',
       ...visibleUnitColumns.map((col) => `[Dominio] ${col.titulo}`),
+      ...visibleEvaluacionColumns.map((col) => `[Evaluación] ${col.evalLabel}`),
       '[Práctica] Promedio Calentamientos y Práctica',
     ];
     const rows = [header];
@@ -515,6 +582,10 @@ export default function TeacherGradebook() {
         const p = getUnitPercentForStudent(student, col);
         return p == null ? '' : Math.round(p);
       });
+      const evaluacionCells = visibleEvaluacionColumns.map((col) => {
+        const score = getEvaluacionScoreForStudent(student, col);
+        return score == null ? '' : Math.round(score);
+      });
       rows.push([
         student.schoologyId || '',
         displayName,
@@ -522,6 +593,7 @@ export default function TeacherGradebook() {
         student.course?.toUpperCase() || '',
         student.section || '',
         ...unitCells,
+        ...evaluacionCells,
         avgPercent == null ? '' : Math.round(avgPercent),
       ]);
     });
@@ -976,13 +1048,18 @@ const handleResetPassword = async () => {
                       {col.titulo}
                     </th>
                   ))}
+                  {visibleEvaluacionColumns.map((col) => (
+                    <th key={col.circleId} className="p-4">
+                      {col.evalLabel}
+                    </th>
+                  ))}
                   <th className="p-4 text-center">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-700/50">
                 {visibleStudents.length === 0 ? (
                   <tr>
-                    <td colSpan={7 + visibleUnitColumns.length} className="p-8 text-center text-slate-500 font-bold">
+                    <td colSpan={7 + visibleUnitColumns.length + visibleEvaluacionColumns.length} className="p-8 text-center text-slate-500 font-bold">
                       No hay estudiantes en este filtro.
                     </td>
                   </tr>
@@ -1133,6 +1210,21 @@ const handleResetPassword = async () => {
                                     ></div>
                                   </div>
                                 </div>
+                              )}
+                            </td>
+                          );
+                        })}
+
+                        {visibleEvaluacionColumns.map((col) => {
+                          const score = getEvaluacionScoreForStudent(student, col);
+                          return (
+                            <td key={col.circleId} className="p-4">
+                              {score == null ? (
+                                <span className="text-slate-600 font-bold">—</span>
+                              ) : (
+                                <span className={`inline-block border rounded-lg px-3 py-1.5 text-center min-w-[60px] font-black text-sm ${getFlagClasses(score)}`}>
+                                  {Math.round(score)}%
+                                </span>
                               )}
                             </td>
                           );
