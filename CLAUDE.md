@@ -944,9 +944,24 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
     number inline, so the one page that actually explains chests at all
     also carries live progress instead of just the static "sigue ganando
     puntos" line it had before.
-  - **Teacher Alert Log** — new admin page/feed logging when a student opens
-    an Epic or Legendary chest, for spotting unusual account activity
-    (doesn't exist yet in any form — not the same as `SongTicketQueue.jsx`).
+  - **Resolved: Teacher Alert Log — built, Dec 2026.** New collection
+    `chest_alerts` + `src/admin/managers/TeacherAlertLog.jsx`
+    (`/admin-alert-log`, linked from the admin hub next to Boletos de
+    Canción). Logged by a new `logChestAlertIfNeeded` helper in
+    `MisCofresPage.jsx`, called (never awaited — a logging failure must
+    never block or roll back the real reward grant) right before every one
+    of `handleOpen`'s 6 `setResult` branches (no-item bonus, pet, pass_card,
+    time_boost, perk, accessory), gated on `ALERT_RARITIES = new
+    Set(['epic','legendary'])` — keyed off the tier's stable `config/chests`
+    id, same convention as `song_ticket`'s legendary-only gating, so
+    relabeling/reordering tiers in UnlockablesManager never silently changes
+    what gets logged. Doc shape: `{ uid, studentName, course, section,
+    rarity, itemLabel, itemKind, reviewed: false, createdAt }`. The admin
+    page is a plain reverse-chronological feed (unreviewed on top, same
+    pending/decided-split convention as `SongTicketQueue.jsx`) with a
+    per-row "Marcar revisado" toggle — no auto-escalation, no email/push,
+    just a log a teacher checks when they want to. No pending-count badge
+    in `adminLinks.js`, same precedent as the song-ticket queue.
   - **Tiered Grade Bumps — built, Dec 2026.** The one piece that touches
     real grades, not just cosmetics/consumables — Learning Path segment
     `masteryThreshold` ONLY, never Recuperaciones' gate `passThreshold`
@@ -2447,6 +2462,14 @@ A starter set of 10 `avatar_accessory` docs (medalla, dos banderas, calabaza, lo
 ### `song_submissions`
 **Keyed by:** auto-id. New in the Chest Rewards Redesign (see `users.perkTokens` above) — the one perk that keeps a manual teacher review step rather than redeeming automatically.
 **Shape:** `{ uid, studentName, title, artist, link, status: 'pending'|'approved'|'rejected', submittedAt: ISO string }`. Written by a student from `/mis-recompensas` on submitting a `song_ticket` token (which is consumed immediately at submission, regardless of the later decision); read and decided from `/admin-song-tickets` (`SongTicketQueue.jsx`), which just flips `status`.
+
+### `chest_alerts`
+**Keyed by:** auto-id (`addDoc`). New Dec 2026 — the Teacher Alert Log (see `src/admin/managers/TeacherAlertLog.jsx`, `/admin-alert-log`, and the "Resolved: Teacher Alert Log" bullet under the Señor+ Master Plan section above). Written only by `MisCofresPage.jsx`'s `logChestAlertIfNeeded` (never awaited — a logging failure must never block or roll back a real chest reward), fired once per Epic/Legendary chest open regardless of what was inside (an accessory, pet, perk, pass_card, time_boost, or a no-item points-only bonus).
+**Shape:** `{ uid, studentName, course, section, rarity: 'epic'|'legendary', itemLabel: string|null, itemKind: 'accessory'|'pet'|'perk'|'pass_card'|'time_boost'|null, reviewed: bool, createdAt: ISO string }`. `reviewed` starts `false` and is flipped by a teacher from the admin page — purely a triage checkbox, no auto-escalation or notification of any kind.
+**Example:**
+```json
+{ "uid": "abc123uid", "studentName": "María González", "course": "s2", "section": "1B", "rarity": "legendary", "itemLabel": "Dragón", "itemKind": "accessory", "reviewed": false, "createdAt": "2026-12-17T14:05:00.000Z" }
+```
 
 ### `trade_listings`
 **Keyed by:** auto-id. New in Chest Rewards Redesign, Phase 2 (see `users.accessoryCounts` above) — one doc per still-open-or-resolved peer-to-peer trade offer, written only through `src/utils/tradeMarket.js`'s `listItemForTrade`/`cancelListing`/`buyListing` transactions (never ad hoc).

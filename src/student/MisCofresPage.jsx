@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { doc, updateDoc, arrayUnion, arrayRemove, increment } from 'firebase/firestore';
+import { doc, updateDoc, arrayUnion, arrayRemove, increment, addDoc, collection } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { useActiveTheme } from '../context/ThemeContext';
@@ -22,6 +22,32 @@ const RANK_STYLES = [
   { emoji: '💠📦', border: 'border-sky-400', bg: 'bg-sky-400/10 hover:bg-sky-400/20' },
 ];
 const DEFAULT_STYLE = { emoji: '📦', border: 'border-white/20', bg: 'bg-white/5 hover:bg-white/10' };
+
+// Teacher Alert Log (src/admin/managers/TeacherAlertLog.jsx) — a plain feed
+// for spotting unusual account activity, not a gameplay mechanic. Only the
+// two rarest tier IDs trigger it; like the song_ticket perk's own
+// legendary-only gating, this intentionally keys off the tier's stable ID
+// (config/chests' own id field), not its admin-editable label or rank, so
+// relabeling/reordering tiers in UnlockablesManager never silently changes
+// what gets logged.
+const ALERT_RARITIES = new Set(['epic', 'legendary']);
+
+// Fire-and-forget — a logging failure must never block or roll back the
+// real reward grant, so this is never awaited and only ever console.errors.
+function logChestAlertIfNeeded({ uid, studentName, course, section, rarity, itemLabel, itemKind }) {
+  if (!ALERT_RARITIES.has(rarity)) return;
+  addDoc(collection(db, 'chest_alerts'), {
+    uid,
+    studentName: studentName || uid,
+    course: course || '',
+    section: section || '',
+    rarity,
+    itemLabel: itemLabel || null,
+    itemKind: itemKind || null,
+    reviewed: false,
+    createdAt: new Date().toISOString(),
+  }).catch((err) => console.error('Error logging chest alert:', err));
+}
 
 export default function MisCofresPage() {
   const { currentUser, userData, refreshUserData } = useAuth();
@@ -83,6 +109,15 @@ export default function MisCofresPage() {
       // newly rolled while inactive.
       const pool = catalogItems.filter((a) => a.rarity === chest.rarity && isAccessoryActive(a));
       const userRef = doc(db, 'users', currentUser.uid);
+      // Shared context for logChestAlertIfNeeded — only itemLabel/itemKind
+      // differ per branch below.
+      const alertCtx = {
+        uid: currentUser.uid,
+        studentName: `${userData?.firstName || ''} ${userData?.lastName || ''}`.trim(),
+        course: userData?.course || '',
+        section: userData?.section || '',
+        rarity: chest.rarity,
+      };
 
       // Everything below is folded into ONE updateDoc call per branch —
       // the chest's removal from pendingChests included — instead of
@@ -105,6 +140,7 @@ export default function MisCofresPage() {
         // pointsHelper.js's awardPoints for why).
         await updateDoc(userRef, payload);
         await awardPoints(currentUser.uid, basePoints, { countsTowardChest: false });
+        logChestAlertIfNeeded(alertCtx);
         setResult({ rarity: chest.rarity, points: basePoints });
         return;
       }
@@ -153,6 +189,7 @@ export default function MisCofresPage() {
         }
         await updateDoc(userRef, payload);
         await awardPoints(currentUser.uid, basePoints, { countsTowardChest: false });
+        logChestAlertIfNeeded({ ...alertCtx, itemLabel: picked.label, itemKind: 'pet' });
         setResult({ rarity: chest.rarity, item: picked, kind: 'pet', isDupe: isDupePet, points: basePoints, collectionReward });
         return;
       }
@@ -166,6 +203,7 @@ export default function MisCofresPage() {
         payload.passCards = increment(qty);
         await updateDoc(userRef, payload);
         await awardPoints(currentUser.uid, basePoints, { countsTowardChest: false });
+        logChestAlertIfNeeded({ ...alertCtx, itemLabel: picked.label, itemKind: 'pass_card' });
         setResult({ rarity: chest.rarity, item: picked, kind: 'pass_card', passCardQty: qty, points: basePoints });
         return;
       }
@@ -179,6 +217,7 @@ export default function MisCofresPage() {
         payload.timeBoosts = increment(qty);
         await updateDoc(userRef, payload);
         await awardPoints(currentUser.uid, basePoints, { countsTowardChest: false });
+        logChestAlertIfNeeded({ ...alertCtx, itemLabel: picked.label, itemKind: 'time_boost' });
         setResult({ rarity: chest.rarity, item: picked, kind: 'time_boost', timeBoostQty: qty, points: basePoints });
         return;
       }
@@ -214,6 +253,7 @@ export default function MisCofresPage() {
         payload.perkTokens = arrayUnion(...newTokens);
         await updateDoc(userRef, payload);
         await awardPoints(currentUser.uid, basePoints, { countsTowardChest: false });
+        logChestAlertIfNeeded({ ...alertCtx, itemLabel: picked.label, itemKind: 'perk' });
         setResult({ rarity: chest.rarity, item: picked, kind: 'perk', points: basePoints });
         return;
       }
@@ -273,6 +313,7 @@ export default function MisCofresPage() {
       }
       await updateDoc(userRef, payload);
       await awardPoints(currentUser.uid, basePoints, { countsTowardChest: false });
+      logChestAlertIfNeeded({ ...alertCtx, itemLabel: picked.label, itemKind: 'accessory' });
       setResult({ rarity: chest.rarity, item: picked, isDupe, points: basePoints, collectionReward });
     } catch (error) {
       console.error('Error opening chest:', error);

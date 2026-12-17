@@ -82,6 +82,7 @@ import LecturasSequencer from './admin/MasterDashboard/components/LecturasSequen
 import ReadingCardsSequencer from './admin/MasterDashboard/components/ReadingCardsSequencer';
 import ReadingGradingQueue from './admin/MasterDashboard/components/ReadingGradingQueue';
 import SongTicketQueue from './admin/managers/SongTicketQueue';
+import TeacherAlertLog from './admin/managers/TeacherAlertLog';
 import ReassessmentConfigManager from './admin/MasterDashboard/components/ReassessmentConfigManager';
 import ClassScheduleManager from './admin/MasterDashboard/components/ClassScheduleManager';
 import ReassessmentEngine from './student/ReassessmentEngine';
@@ -871,6 +872,14 @@ function App() {
               element={
                 <AdminRoute user={user} role={role}>
                   <SongTicketQueue />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/admin-alert-log"
+              element={
+                <AdminRoute user={user} role={role}>
+                  <TeacherAlertLog />
                 </AdminRoute>
               }
             />
