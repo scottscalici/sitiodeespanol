@@ -238,6 +238,70 @@ export default function ReassessmentConfigManager() {
     setPreviewQuestions((prev) => prev.filter((_, i) => i !== idx));
   };
 
+  // Brings the already-SAVED curated set back into the editable preview
+  // panel — without this, the only way to change one bad question in an
+  // otherwise-good set was "Vista previa (nuevo sorteo)", which re-rolls
+  // EVERYTHING and throws away every question already liked.
+  const handleLoadCuratedForEditing = () => {
+    if (!curatedQuestions?.length) return;
+    setPreviewQuestions([...curatedQuestions]);
+    setCuratingStatus('');
+  };
+
+  // A question's own identity, for de-duping a reroll against the rest of
+  // the current set (so swapping in a "new" question never silently hands
+  // back one already sitting elsewhere in the list).
+  const previewQuestionKey = (q) => {
+    if (q.type === 'sentence_recall') return `sentence:${q.sentenceId}`;
+    if (q.type === 'vocab_recall') return `vocab:${q.vocabId}`;
+    return `verb:${q.palabra}:${q.tense}:${q.rawSubject}`;
+  };
+
+  // Regenerates ONE question's slot in place — e.g. swap the 1 bad
+  // question out of an otherwise-good set of 9, without re-rolling (and
+  // losing) the other 9. Reuses whatever fields the slot ALREADY carries
+  // (tense + allowedVerbs for a verb question, topic for sentence/vocab —
+  // `topic` is just the original block's own tag/section) rather than
+  // needing to remember which configured row produced it, so this also
+  // works on a previously-saved curated set loaded back in via
+  // handleLoadCuratedForEditing, not only a freshly-generated preview.
+  // Draws a small batch (not just 1) so there's a real chance of landing
+  // on something that isn't already elsewhere in the set.
+  const handleRerollPreviewQuestion = (idx) => {
+    const q = previewQuestions?.[idx];
+    if (!q) return;
+
+    let candidates;
+    if (q.type === 'sentence_recall') {
+      candidates = generateSentenceRecallQuestions(
+        [{ label: q.topic, tag: q.topic, count: 6 }],
+        sentenceBank,
+        { withoutReplacement: true }
+      );
+    } else if (q.type === 'vocab_recall') {
+      candidates = generateVocabRecallQuestions(
+        [{ label: q.topic, section: q.topic, count: 6, textbook: selectedCircle?.textbook || null, allowedTextbooks: allowedTextbooksForCircle }],
+        vocabulary,
+        { withoutReplacement: true }
+      );
+    } else {
+      candidates = generateVerbQuestions(
+        [{ tense: q.tense, allowedVerbs: q.allowedVerbs, count: 6, specificVerb: 'any', targetSubject: 'any' }],
+        masterVerbsMap,
+        { withoutReplacement: true }
+      );
+    }
+
+    if (candidates.length === 0) {
+      setCuratingStatus('⚠️ No se encontró otra opción para esa pregunta — agrega más al grupo/etiqueta de origen.');
+      return;
+    }
+    const existingKeys = new Set(previewQuestions.map(previewQuestionKey));
+    const replacement = candidates.find((c) => !existingKeys.has(previewQuestionKey(c))) || candidates[0];
+    setCuratingStatus('');
+    setPreviewQuestions((prev) => prev.map((item, i) => (i === idx ? replacement : item)));
+  };
+
   // One-click suggestion, not a live auto-recompute — so it never fights a
   // manual total a teacher typed in afterward. Rounds up so a partial
   // question's worth of time is never shaved off.
@@ -606,6 +670,16 @@ export default function ReassessmentConfigManager() {
             >
               🎲 Vista previa (nuevo sorteo)
             </button>
+            {curatedQuestions && (
+              <button
+                type="button"
+                onClick={handleLoadCuratedForEditing}
+                className="px-4 py-2 bg-violet-700 hover:bg-violet-600 text-white text-xs font-black uppercase tracking-widest rounded-lg"
+                title="Carga el conjunto curado ya guardado para editarlo — reemplaza o quita una pregunta sin perder las demás"
+              >
+                ✏️ Editar Conjunto Curado
+              </button>
+            )}
             <button
               type="button"
               onClick={handleSave}
@@ -649,8 +723,9 @@ export default function ReassessmentConfigManager() {
             </div>
           </div>
           <p className="text-xs text-slate-500 italic mb-3">
-            Quita cualquier pregunta con ✕ antes de guardar — el conjunto curado congela exactamente lo que quede
-            aquí; todos los estudiantes ven estas mismas preguntas, solo el orden se mezcla por estudiante.
+            Quita una pregunta con ✕, o reemplázala sola con 🔄 sin perder las demás — el conjunto curado congela
+            exactamente lo que quede aquí; todos los estudiantes ven estas mismas preguntas, solo el orden se mezcla
+            por estudiante.
           </p>
           {previewQuestions.length < totalQuestions && (
             <p className="text-amber-400 text-xs font-bold mb-3">
@@ -670,10 +745,21 @@ export default function ReassessmentConfigManager() {
                   ✕
                 </button>
               );
+              const rerollBtn = (
+                <button
+                  type="button"
+                  onClick={() => handleRerollPreviewQuestion(i)}
+                  className="float-right text-sky-400 hover:text-sky-300 text-xs font-black px-1 -mt-1"
+                  title="Reemplazar SOLO esta pregunta por otra al azar — las demás no cambian"
+                >
+                  🔄
+                </button>
+              );
               if (q.type === 'sentence_recall') {
                 return (
                   <div key={i} className="bg-slate-950 border border-slate-800 rounded-lg p-3 text-sm">
                     {removeBtn}
+                    {rerollBtn}
                     <span className="text-white">{q.subject}</span>
                     <span className="text-slate-500"> ({q.infinitive})</span>
                     <p className="text-emerald-400 font-black mt-1">{q.forma}</p>
@@ -684,6 +770,7 @@ export default function ReassessmentConfigManager() {
                 return (
                   <div key={i} className="bg-slate-950 border border-slate-800 rounded-lg p-3 text-sm">
                     {removeBtn}
+                    {rerollBtn}
                     <span className="text-slate-400">Traduce:</span> <span className="font-bold text-white">{q.prompt}</span>
                     <p className="text-emerald-400 font-black mt-1">{q.forma}</p>
                   </div>
@@ -692,6 +779,7 @@ export default function ReassessmentConfigManager() {
               return (
                 <div key={i} className="bg-slate-950 border border-slate-800 rounded-lg p-3 text-sm">
                   {removeBtn}
+                  {rerollBtn}
                   <span className="text-slate-400">{q.sujeto}</span> <span className="font-bold text-white">{q.palabra}</span>
                   <span className="text-slate-500"> ({q.tense})</span>
                   <p className="text-emerald-400 font-black mt-1">{q.forma}</p>
