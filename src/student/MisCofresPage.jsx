@@ -7,7 +7,7 @@ import { useActiveTheme } from '../context/ThemeContext';
 import { parseHeaderGradientStyle } from '../utils/parseHeaderGradient';
 import { getCachedCollection } from '../utils/firestoreCache';
 import { awardPoints } from '../utils/pointsHelper';
-import { getChestConfig, DEFAULT_CHEST_CONFIG, pickRandomItem, checkCollectionCompletion, makeTokenId, getPointsUntilNextChest } from '../utils/chests';
+import { getChestConfig, DEFAULT_CHEST_CONFIG, pickRandomItem, checkCollectionCompletion, makeTokenId, getPointsUntilNextChest, isDailyChestClaimedToday, buildDailyChest, getTodayDateKey } from '../utils/chests';
 import { isAccessoryActive } from '../utils/unlockableSeason';
 import { TIME_BOOST_SECONDS } from '../utils/timeBoost';
 
@@ -72,6 +72,7 @@ export default function MisCofresPage() {
   // locally-opened chest ids so the card disappears the instant it's
   // clicked, not whenever the next poll happens to land.
   const [openedIds, setOpenedIds] = useState(() => new Set());
+  const [claimingDaily, setClaimingDaily] = useState(false);
 
   useEffect(() => {
     getCachedCollection('unlockables')
@@ -87,8 +88,30 @@ export default function MisCofresPage() {
   const pendingChests = (userData?.pendingChests || []).filter((c) => !openedIds.has(c.id));
   const ownedAccessoryIds = userData?.ownedAccessoryIds || [];
   const ownedPetIds = userData?.ownedPetIds || [];
+  const dailyChestClaimedToday = isDailyChestClaimedToday(userData);
 
   const tierLabel = (rarityId) => chestConfig.tiers.find((t) => t.id === rarityId)?.label || rarityId;
+
+  // Free daily login chest — entirely independent of the points-earned
+  // chest system (chestPoints/chestDayKey are never touched here), so
+  // claiming one never consumes or resets progress toward the next
+  // points-earned chest. See buildDailyChest's own comment in chests.js.
+  const handleClaimDaily = async () => {
+    if (!currentUser?.uid || claimingDaily || dailyChestClaimedToday) return;
+    setClaimingDaily(true);
+    try {
+      const chest = buildDailyChest(chestConfig.tiers, userData?.streak_count || 0);
+      await updateDoc(doc(db, 'users', currentUser.uid), {
+        pendingChests: arrayUnion(chest),
+        dailyChestClaimKey: getTodayDateKey(),
+      });
+    } catch (error) {
+      console.error('Error claiming daily chest:', error);
+    } finally {
+      setClaimingDaily(false);
+      refreshUserData();
+    }
+  };
   const styleForTier = (rarityId) => {
     const idx = chestConfig.tiers.findIndex((t) => t.id === rarityId);
     if (idx === -1 || idx === chestConfig.tiers.length - 1) return DEFAULT_STYLE;
@@ -345,6 +368,31 @@ export default function MisCofresPage() {
           Gana un cofre por cada 100 puntos que consigas en un día. Entre más larga tu racha 🔥, mayor la probabilidad
           de que sea un cofre de nivel más raro.
         </p>
+
+        <div
+          className={`mb-8 rounded-2xl p-5 border-2 flex items-center justify-between gap-4 ${
+            dailyChestClaimedToday
+              ? 'border-white/10 bg-white/5'
+              : 'border-emerald-400 bg-emerald-400/10'
+          }`}
+        >
+          <div>
+            <p className="text-sm font-black uppercase tracking-widest">🎁 Cofre Diario Gratis</p>
+            <p className="text-xs text-slate-400">
+              {dailyChestClaimedToday
+                ? 'Ya reclamaste el de hoy — vuelve mañana por otro.'
+                : 'Un cofre gratis cada día, sin importar tus puntos — no afecta el progreso hacia tu próximo cofre ganado.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={dailyChestClaimedToday || claimingDaily}
+            onClick={handleClaimDaily}
+            className="shrink-0 bg-emerald-500 hover:bg-emerald-400 disabled:bg-white/10 disabled:text-slate-500 text-slate-900 font-black uppercase tracking-widest text-xs px-4 py-2.5 rounded-xl transition-colors"
+          >
+            {dailyChestClaimedToday ? 'Reclamado' : claimingDaily ? 'Reclamando...' : 'Reclamar'}
+          </button>
+        </div>
 
         {pendingChests.length === 0 ? (
           <p className="text-slate-500 italic">

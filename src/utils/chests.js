@@ -17,7 +17,10 @@ import { getCachedDoc, getCachedCollection } from './firestoreCache';
 // Duplicated from pointsHelper.js's own getTodayDateKey (not imported, to
 // avoid a circular import — pointsHelper.js itself calls into this file).
 // Same local-calendar-date logic, see pointsHelper.js for why not toISOString().
-const getTodayDateKey = (d = new Date()) => new Date(d).toLocaleDateString('en-CA');
+// Exported so other callers (the daily free chest below) share the exact
+// same day-boundary definition rather than risking a second, subtly
+// different one.
+export const getTodayDateKey = (d = new Date()) => new Date(d).toLocaleDateString('en-CA');
 
 export const CHEST_POINTS_THRESHOLD = 100;
 
@@ -117,6 +120,34 @@ export async function computeChestAward(existingData = {}, pointsEarned, streakC
     fields.pendingChests = arrayUnion(...newChests);
   }
   return fields;
+}
+
+// A free daily login chest — Scott's own ask: a student can claim one
+// chest per calendar day for free, entirely independent of the
+// points-earned chest system above. Deliberately tracked on its own field
+// (`dailyChestClaimKey`, parallel to `chestDayKey`) rather than touching
+// `chestPoints`/`chestDayKey` at all, so claiming a daily chest never
+// consumes or resets progress toward the next points-earned chest — his
+// own worked example: claim the free daily chest, then earn 105 points,
+// which still earns a SECOND (points-earned) chest at the usual 100-point
+// threshold, leaving 95 more points needed for a third, exactly as if the
+// daily chest had never happened. Rolled with the same `rollChestTier`
+// odds (keyed off the student's current streak) as any other chest, for
+// consistency — "free" means no points cost, not worse odds. Granted
+// straight into the normal `pendingChests` array, so opening it reuses
+// the exact same `handleOpen` flow (collection-completion checks, Trade
+// Market eligibility, `chest_alerts` logging if it happens to roll
+// Epic/Legendary) with nothing special-cased for it after this point.
+export function isDailyChestClaimedToday(userData) {
+  return userData?.dailyChestClaimKey === getTodayDateKey();
+}
+
+export function buildDailyChest(tiers, streakCount) {
+  return {
+    id: `chest_daily_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    rarity: rollChestTier(tiers, streakCount),
+    earnedAt: new Date().toISOString(),
+  };
 }
 
 // Pulled out to a plain top-level function (same pattern as
