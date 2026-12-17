@@ -1,6 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { collection, doc, addDoc, updateDoc, deleteDoc, deleteField, setDoc } from 'firebase/firestore';
+import {
+  collection,
+  doc,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  deleteField,
+  setDoc,
+  getDocs,
+  writeBatch,
+  arrayUnion,
+  arrayRemove,
+  increment,
+} from 'firebase/firestore';
 import { db } from '../../firebase';
 import { getCachedCollection, invalidateCollectionCache, invalidateDocCache } from '../../utils/firestoreCache';
 import ImageUploadField from '../shared/ImageUploadField';
@@ -93,6 +106,9 @@ export default function ChestRewardsManager() {
   // expanded — collapsed by default so the item list doesn't show a full
   // upload/pick/remove control on every row at once.
   const [editingImageId, setEditingImageId] = useState(null);
+  // id of the item currently mid-conversion to pet — disables its button
+  // for the (one-time, several-seconds) duration of the migration below.
+  const [convertingId, setConvertingId] = useState(null);
 
   const load = async () => {
     try {
@@ -269,6 +285,87 @@ export default function ChestRewardsManager() {
       setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, canUseAsBackground: checked } : i)));
     } catch (error) {
       console.error('Error updating background eligibility:', error);
+    }
+  };
+
+  // Self-service version of the Loro/Dragón/Grifo/Coquí migrations that
+  // CLAUDE.md documents as having needed a one-off admin-SDK script each
+  // time, run with Scott watching to approve it — this is that same
+  // migration, but as a button here instead, so it no longer needs a dev
+  // session: Scott clicking it himself in his own browser is the human in
+  // the loop the old script-based approach required.
+  //
+  // Flips `type` to 'pet' and, for every student who already owns this
+  // item as an accessory, moves that ownership over: ownedAccessoryIds →
+  // ownedPetIds, accessoryCounts → petCounts (spares carry over, not just
+  // the first copy), and — if it's currently equipped in the avatar's
+  // corner slot — unequips it from there, auto-equipping it as the
+  // student's pet only if they don't already have one chosen (never
+  // clobbers a pet they already picked). The item's own `collection` tag
+  // (if any) is left untouched, since a pet can already count toward a
+  // collection the same way an accessory can (see chests.js's
+  // checkCollectionCompletion) — only ownership/equip state moves.
+  //
+  // User-doc writes happen in batches BEFORE the catalog doc's own type
+  // flips, so a failure partway through never leaves the item already
+  // reading as a pet with some students' ownership still unmigrated.
+  const handleConvertToPet = async (item) => {
+    if (item.type !== 'avatar_accessory' || convertingId) return;
+    if (
+      !window.confirm(
+        `¿Convertir "${item.label}" en mascota?\n\nEsto migrará a cualquier estudiante que ya la tenga de Accesorios a Mascotas (incluyendo duplicados) y la quitará de cualquier avatar donde esté puesta en la esquina. Si la colección/rareza siguen aplicando, se mantienen igual.\n\nEsta acción revisa a TODOS los estudiantes y puede tardar unos segundos.`
+      )
+    ) {
+      return;
+    }
+    setConvertingId(item.id);
+    setStatus('');
+    try {
+      const usersSnap = await getDocs(collection(db, 'users'));
+      const affected = usersSnap.docs.filter((d) => {
+        const u = d.data();
+        return (u.ownedAccessoryIds || []).includes(item.id) || u.avatarConfig?.accessoryId === item.id;
+      });
+
+      // Firestore batches cap at 500 writes — chunked defensively, though a
+      // single classroom's roster is nowhere near that.
+      for (let i = 0; i < affected.length; i += 400) {
+        const batch = writeBatch(db);
+        affected.slice(i, i + 400).forEach((docSnap) => {
+          const u = docSnap.data();
+          const spareCount = u.accessoryCounts?.[item.id] || 0;
+          const payload = {
+            ownedAccessoryIds: arrayRemove(item.id),
+            ownedPetIds: arrayUnion(item.id),
+            [`accessoryCounts.${item.id}`]: deleteField(),
+          };
+          if (spareCount > 0) payload[`petCounts.${item.id}`] = increment(spareCount);
+          if (u.avatarConfig?.accessoryId === item.id) {
+            payload['avatarConfig.accessoryId'] = null;
+            payload['avatarConfig.accessoryImageUrl'] = null;
+            if (!u.avatarConfig?.petId) {
+              payload['avatarConfig.petId'] = item.id;
+              payload['avatarConfig.petImageUrl'] = item.imageUrl;
+            }
+          }
+          batch.update(docSnap.ref, payload);
+        });
+        await batch.commit();
+      }
+
+      await updateDoc(doc(db, 'unlockables', item.id), {
+        type: 'pet',
+        accessorySlot: deleteField(),
+        canUseAsBackground: deleteField(),
+      });
+      invalidateCollectionCache('unlockables');
+      await load();
+      setStatus(`✅ "${item.label}" ahora es una mascota — ${affected.length} estudiante(s) migrado(s).`);
+    } catch (error) {
+      console.error('Error converting item to pet:', error);
+      setStatus('❌ Error al convertir en mascota. Revisa la consola.');
+    } finally {
+      setConvertingId(null);
     }
   };
 
@@ -640,6 +737,15 @@ export default function ChestRewardsManager() {
             />
             Puede ser fondo
           </label>
+          <button
+            type="button"
+            onClick={() => handleConvertToPet(item)}
+            disabled={convertingId === item.id}
+            title="Convierte este accesorio en mascota — migra a cualquier estudiante que ya lo tenga"
+            className="text-emerald-400 hover:text-emerald-300 disabled:opacity-50 text-[10px] font-black uppercase tracking-widest px-2 shrink-0"
+          >
+            {convertingId === item.id ? 'Convirtiendo...' : '🐾 Convertir en Mascota'}
+          </button>
         </>
       )}
       {(item.type === 'avatar_accessory' || item.type === 'pet') && (
@@ -731,6 +837,11 @@ export default function ChestRewardsManager() {
             Cada ítem con una "Colección" se agrupa con sus compañeros de set más abajo; su recompensa de
             completar el set se muestra junto a ellos.
           </p>
+          {status && (
+            <p className={`text-xs font-bold ${status.includes('❌') ? 'text-rose-400' : 'text-emerald-400'}`}>
+              {status}
+            </p>
+          )}
         </div>
 
         {collectionSlugs.length > 0 && (
