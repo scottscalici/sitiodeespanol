@@ -769,8 +769,9 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
     plain ⭐ generic "Estrella" standalone item, so the two don't look
     identical in a chest reveal).
   - **Cultural Collections roster**: Spain, Mexico, Costa Rica, Argentina,
-    Puerto Rico, Guatemala, Honduras. **Puerto Rico and Spain now have their
-    full 3-1-1 droppable pools AND a working reward.** Puerto Rico's set:
+    Puerto Rico, Guatemala, Honduras, Colombia. **Puerto Rico, Spain, and
+    Colombia now have their full 3-1-1 droppable pools AND a working
+    reward.** Puerto Rico's set:
     commons El Morro, Piragua, Tostones; rare Máscara de Vejigante; **mega
     is `unlockable_pet_coqui` (Dec 2026) — a `type: pet` doc, not an
     `avatar_accessory` like every other piece in this collection** (see the
@@ -787,6 +788,26 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
     `unlockable_avatar_bandera_espana` (the item that used to be a
     standalone droppable common — retagged the same way as Santa Hat above:
     `rarity`/`weight` stripped, `rewardForCollection: 'espana'` added).
+    **Colombia built, Dec 2026 — the first collection to use a PET as its
+    reward**, confirming the pet-reward mechanism documented under
+    "Companion Pets" below. `collection: 'colombia'`: commons
+    `unlockable_avatar_colombia_cafe` (Café Colombiano ☕),
+    `unlockable_avatar_colombia_arepa` (Arepa 🫓),
+    `unlockable_avatar_colombia_acordeon` (Acordeón Vallenato 🪗); rare
+    `unlockable_avatar_colombia_esmeralda` (Esmeralda Colombiana 💎); mega
+    `unlockable_avatar_colombia_mascara_carnaval` (Máscara del Carnaval de
+    Barranquilla — the 🎭 performing-arts-masks emoji standing in for an
+    actual carnival mask, same "closest available emoji" convention as
+    Spain's bull-standing-in-for-ox). Reward: `unlockable_pet_mariposa`
+    (Mariposa 🦋, `type: 'pet'` tagged `rewardForCollection: 'colombia'`)
+    — Colombia's real-world butterfly biodiversity plus the "mariposas
+    amarillas" motif from *Cien años de soledad* made this an obvious fit
+    once Scott asked for a pet-shaped reward to be possible at all. All 6
+    pieces are full-color OpenMoji art (same convention as the other
+    collections' commons), uploaded directly to Storage
+    (`avatar_accessories/colombia_*.svg` / `pets/colombia_mariposa.svg`)
+    via firebase-admin, same manual-download-token technique as every
+    other directly-seeded icon in this file.
     Mexico, Costa Rica, Argentina, Guatemala, Honduras still need authoring
     from scratch — nothing built yet for any of them.
   - **New dedicated admin page: `src/admin/managers/ChestRewardsManager.jsx`**,
