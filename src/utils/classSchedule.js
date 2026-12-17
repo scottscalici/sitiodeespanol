@@ -81,3 +81,41 @@ export const isReassessmentWindowOpen = (section, blocks, todaysCiclo, now = new
   if (now < start || now > end) return { open: false, reason: 'outside_window', block };
   return { open: true, reason: null, block };
 };
+
+// The FORMAL QUIZ's own, much narrower start window — a specific start
+// time per section (e.g. 1B at 07:25) plus only a few minutes' grace to
+// actually click "start", not the whole class period `start`/`end` above
+// covers. Lives on the SAME per-section block (`quizStartTime`,
+// `quizGraceMinutes`) so it's set once per section and every quiz for that
+// section reuses it automatically — never re-entered per-quiz. Used only
+// by `/examen` (ReassessmentEngine's requireGatePass===false mode);
+// `/reevaluacion` keeps using isReassessmentWindowOpen above, unchanged.
+// Same section/ciclo matching and return shape as that function, so a
+// caller can reuse the same WINDOW_REASON_LABEL-style messaging — reasons
+// are 'no_section' | 'no_ciclo_today' | 'wrong_day' | 'no_schedule' (block
+// or its quizStartTime missing) | 'not_yet' (before quizStartTime) |
+// 'closed' (past quizStartTime + quizGraceMinutes).
+export const isQuizStartWindowOpen = (section, blocks, todaysCiclo, now = new Date()) => {
+  if (!section) return { open: false, reason: 'no_section', block: null };
+  if (!todaysCiclo) return { open: false, reason: 'no_ciclo_today', block: null };
+
+  const sectionCiclo = section.trim().slice(-1).toUpperCase();
+  if (sectionCiclo !== todaysCiclo.toUpperCase()) {
+    return { open: false, reason: 'wrong_day', block: null };
+  }
+
+  const block = (blocks || []).find((b) => (b.section || '').trim().toUpperCase() === section.trim().toUpperCase());
+  if (!block || !block.quizStartTime) {
+    return { open: false, reason: 'no_schedule', block: null };
+  }
+
+  const [startH, startM] = block.quizStartTime.split(':').map(Number);
+  const opensAt = new Date(now);
+  opensAt.setHours(startH, startM, 0, 0);
+  const graceMinutes = Number(block.quizGraceMinutes) || 0;
+  const closesAt = new Date(opensAt.getTime() + graceMinutes * 60 * 1000);
+
+  if (now < opensAt) return { open: false, reason: 'not_yet', block, opensAt, closesAt };
+  if (now > closesAt) return { open: false, reason: 'closed', block, opensAt, closesAt };
+  return { open: true, reason: null, block, opensAt, closesAt };
+};

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, deleteField } from 'firebase/firestore';
 import { db } from '../../../firebase';
 import { getCachedCollection, getCachedBucketedCollection } from '../../../utils/firestoreCache';
 import { fetchEvaluacionOptions, resolveCurrentEvalDia } from '../../../utils/evaluaciones';
@@ -32,9 +32,19 @@ export default function ReassessmentConfigManager() {
   const [sentenceRows, setSentenceRows] = useState([]); // { tag, count } — discernment questions drawn from tagged Sentence Bank [[forma|infinitivo]] entries
   const [vocabRows, setVocabRows] = useState([]); // { section, count } — "translate this word" questions drawn from vocabulary.metadata.secciones
   const [timeLimitMinutes, setTimeLimitMinutes] = useState(15);
+  const [secondsPerQuestion, setSecondsPerQuestion] = useState(30);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState('');
   const [previewQuestions, setPreviewQuestions] = useState(null);
+  // The quiz-only curated set (see ReassessmentEngine.jsx's handleStart) —
+  // null means "no curated set saved yet, /examen falls back to the same
+  // random draw /reevaluacion always uses". Loaded alongside the rest of
+  // the config in loadExistingConfig, saved/cleared independently of
+  // groups/sentenceBlocks/vocabBlocks (the pool definition, untouched
+  // either way — /reevaluacion always draws from that pool at random,
+  // curated or not).
+  const [curatedQuestions, setCuratedQuestions] = useState(null);
+  const [curatingStatus, setCuratingStatus] = useState('');
 
   useEffect(() => {
     const load = async () => {
@@ -107,10 +117,12 @@ export default function ReassessmentConfigManager() {
     setSelectedCircleId(circleId);
     setPreviewQuestions(null);
     setStatus('');
+    setCuratingStatus('');
     if (!circleId) {
       setGroupRows([]);
       setSentenceRows([]);
       setVocabRows([]);
+      setCuratedQuestions(null);
       return;
     }
     try {
@@ -121,11 +133,15 @@ export default function ReassessmentConfigManager() {
         setSentenceRows(data.sentenceBlocks || []);
         setVocabRows(data.vocabBlocks || []);
         setTimeLimitMinutes(Math.round((data.timeLimitSeconds || 900) / 60));
+        setSecondsPerQuestion(data.secondsPerQuestion || 30);
+        setCuratedQuestions(data.curatedQuestions && data.curatedQuestions.length ? data.curatedQuestions : null);
       } else {
         setGroupRows([]);
         setSentenceRows([]);
         setVocabRows([]);
         setTimeLimitMinutes(15);
+        setSecondsPerQuestion(30);
+        setCuratedQuestions(null);
       }
     } catch (err) {
       console.error('Error loading reassessment config:', err);
@@ -218,6 +234,63 @@ export default function ReassessmentConfigManager() {
     setPreviewQuestions([...verbQuestions, ...sentenceQuestions, ...vocabQuestions]);
   };
 
+  const handleRemovePreviewQuestion = (idx) => {
+    setPreviewQuestions((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  // One-click suggestion, not a live auto-recompute — so it never fights a
+  // manual total a teacher typed in afterward. Rounds up so a partial
+  // question's worth of time is never shaved off.
+  const handleCalculateTimeBudget = () => {
+    const seconds = Number(secondsPerQuestion) || 30;
+    setTimeLimitMinutes(Math.max(1, Math.ceil((totalQuestions * seconds) / 60)));
+  };
+
+  // Freezes the CURRENT previewQuestions (after any ✕ removals) as the
+  // fixed set /examen draws from — see ReassessmentEngine.jsx's
+  // handleStart, which shuffles ORDER only, never which questions appear.
+  // groups/sentenceBlocks/vocabBlocks (the pool definition) are untouched —
+  // /reevaluacion keeps drawing from them at random regardless of this.
+  const handleSaveCurated = async () => {
+    if (!selectedCircle || !previewQuestions?.length) return;
+    setSaving(true);
+    setCuratingStatus('');
+    try {
+      await setDoc(
+        doc(db, 'reassessment_configs', selectedCircle.id),
+        { curatedQuestions: previewQuestions, curatedQuestionsSavedAt: new Date().toISOString() },
+        { merge: true }
+      );
+      setCuratedQuestions(previewQuestions);
+      setCuratingStatus('✅ Conjunto curado guardado');
+    } catch (err) {
+      console.error('Error saving curated questions:', err);
+      setCuratingStatus('❌ Error al guardar');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleClearCurated = async () => {
+    if (!selectedCircle) return;
+    setSaving(true);
+    setCuratingStatus('');
+    try {
+      await setDoc(
+        doc(db, 'reassessment_configs', selectedCircle.id),
+        { curatedQuestions: deleteField(), curatedQuestionsSavedAt: deleteField() },
+        { merge: true }
+      );
+      setCuratedQuestions(null);
+      setCuratingStatus('✅ Curado borrado — el examen volverá a usar sorteo aleatorio');
+    } catch (err) {
+      console.error('Error clearing curated questions:', err);
+      setCuratingStatus('❌ Error al borrar');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleSave = async () => {
     if (!selectedCircle) return;
     setSaving(true);
@@ -235,6 +308,7 @@ export default function ReassessmentConfigManager() {
         // `Math.max(60, minutes) * 60`) silently forced anything under 60
         // MINUTES up to a full hour, since 5 < 60 triggered the clamp.
         timeLimitSeconds: Math.max(60, (Number(timeLimitMinutes) || 15) * 60),
+        secondsPerQuestion: Number(secondsPerQuestion) || 30,
         updatedAt: new Date().toISOString(),
       });
       setStatus('✅ Guardado');
@@ -478,7 +552,26 @@ export default function ReassessmentConfigManager() {
             </p>
           )}
 
-          <div className="flex items-center gap-4 pt-2 border-t border-slate-800">
+          <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-slate-800">
+            <label className="text-xs font-bold text-slate-400 uppercase tracking-widest">Segundos por pregunta</label>
+            <input
+              type="number"
+              min="1"
+              value={secondsPerQuestion}
+              onChange={(e) => setSecondsPerQuestion(e.target.value)}
+              className="w-20 bg-slate-800 border border-slate-700 rounded-md p-2 text-center text-sm font-bold"
+            />
+            <button
+              type="button"
+              onClick={handleCalculateTimeBudget}
+              className="text-[10px] font-black uppercase tracking-widest bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded-lg"
+              title="Calcula el límite de tiempo de abajo según preguntas × segundos por pregunta"
+            >
+              ⏱ Calcular según preguntas
+            </button>
+          </div>
+
+          <div className="flex items-center gap-4">
             <label className="text-xs font-bold text-slate-400 uppercase tracking-widest">Límite de tiempo (min)</label>
             <input
               type="number"
@@ -488,6 +581,20 @@ export default function ReassessmentConfigManager() {
               className="w-20 bg-slate-800 border border-slate-700 rounded-md p-2 text-center text-sm font-bold"
             />
             <span className="text-xs text-slate-500 font-bold ml-auto">{totalQuestions} preguntas totales</span>
+          </div>
+
+          <div className="pt-2 border-t border-slate-800">
+            {curatedQuestions ? (
+              <p className="text-xs font-bold text-emerald-400">
+                ✅ Conjunto curado guardado: {curatedQuestions.length} preguntas fijas — el examen (/examen) usa
+                exactamente este conjunto para todos, solo el orden se mezcla por estudiante.
+              </p>
+            ) : (
+              <p className="text-xs font-bold text-amber-400">
+                ⚠️ Sin curar todavía — el examen (/examen) usará un sorteo aleatorio (como la reevaluación) hasta que
+                guardes un conjunto curado abajo.
+              </p>
+            )}
           </div>
 
           <div className="flex gap-2 pt-2">
@@ -514,9 +621,37 @@ export default function ReassessmentConfigManager() {
 
       {previewQuestions && (
         <div className="mt-6 bg-slate-900 border border-slate-700 rounded-xl p-5">
-          <h3 className="font-bold text-white text-sm mb-3">
-            Vista previa — {previewQuestions.length} de {totalQuestions} preguntas generadas
-          </h3>
+          <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+            <h3 className="font-bold text-white text-sm">
+              Vista previa — {previewQuestions.length} de {totalQuestions} preguntas generadas
+            </h3>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={handleSaveCurated}
+                disabled={saving || previewQuestions.length === 0}
+                className="text-[10px] font-black uppercase tracking-widest bg-violet-600 hover:bg-violet-500 px-3 py-1.5 rounded-lg disabled:opacity-50"
+                title="Congela este conjunto exacto para /examen — quita preguntas con ✕ primero si quieres curarlo"
+              >
+                🔒 Guardar Conjunto Curado para el Examen
+              </button>
+              {curatedQuestions && (
+                <button
+                  type="button"
+                  onClick={handleClearCurated}
+                  disabled={saving}
+                  className="text-[10px] font-black uppercase tracking-widest bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded-lg disabled:opacity-50"
+                >
+                  🗑️ Borrar Curado
+                </button>
+              )}
+              {curatingStatus && <span className="text-xs font-bold text-slate-400 self-center">{curatingStatus}</span>}
+            </div>
+          </div>
+          <p className="text-xs text-slate-500 italic mb-3">
+            Quita cualquier pregunta con ✕ antes de guardar — el conjunto curado congela exactamente lo que quede
+            aquí; todos los estudiantes ven estas mismas preguntas, solo el orden se mezcla por estudiante.
+          </p>
           {previewQuestions.length < totalQuestions && (
             <p className="text-amber-400 text-xs font-bold mb-3">
               ⚠️ Algunos grupos/etiquetas no tienen suficientes verbos u oraciones con datos para esto — agrega más al
@@ -525,9 +660,20 @@ export default function ReassessmentConfigManager() {
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {previewQuestions.map((q, i) => {
+              const removeBtn = (
+                <button
+                  type="button"
+                  onClick={() => handleRemovePreviewQuestion(i)}
+                  className="float-right text-rose-400 hover:text-rose-300 text-xs font-black px-1 -mt-1"
+                  title="Quitar esta pregunta del conjunto"
+                >
+                  ✕
+                </button>
+              );
               if (q.type === 'sentence_recall') {
                 return (
                   <div key={i} className="bg-slate-950 border border-slate-800 rounded-lg p-3 text-sm">
+                    {removeBtn}
                     <span className="text-white">{q.subject}</span>
                     <span className="text-slate-500"> ({q.infinitive})</span>
                     <p className="text-emerald-400 font-black mt-1">{q.forma}</p>
@@ -537,6 +683,7 @@ export default function ReassessmentConfigManager() {
               if (q.type === 'vocab_recall') {
                 return (
                   <div key={i} className="bg-slate-950 border border-slate-800 rounded-lg p-3 text-sm">
+                    {removeBtn}
                     <span className="text-slate-400">Traduce:</span> <span className="font-bold text-white">{q.prompt}</span>
                     <p className="text-emerald-400 font-black mt-1">{q.forma}</p>
                   </div>
@@ -544,6 +691,7 @@ export default function ReassessmentConfigManager() {
               }
               return (
                 <div key={i} className="bg-slate-950 border border-slate-800 rounded-lg p-3 text-sm">
+                  {removeBtn}
                   <span className="text-slate-400">{q.sujeto}</span> <span className="font-bold text-white">{q.palabra}</span>
                   <span className="text-slate-500"> ({q.tense})</span>
                   <p className="text-emerald-400 font-black mt-1">{q.forma}</p>

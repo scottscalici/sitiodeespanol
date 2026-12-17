@@ -250,9 +250,9 @@ export default function TeacherGradebook() {
     };
 
     // One column per quiz/reassessment circle across both courses — same
-    // fetchGateCircles scan Recuperacion.jsx and the Dashboard's
-    // ExamenDeHoyCard use, so all three stay in sync with whatever actually
-    // gates a quiz. reassessment_attempts never flowed into this export
+    // fetchGateCircles scan Recuperacion.jsx and the Dashboard's Evaluación
+    // card use, so all three stay in sync with whatever actually gates a
+    // quiz. reassessment_attempts never flowed into this export
     // before (only a manual enteredInGradebook checklist flag) — this is
     // what finally lets a quiz OR reassessment score reach Schoology the
     // same automated way Dominio/Práctica already do.

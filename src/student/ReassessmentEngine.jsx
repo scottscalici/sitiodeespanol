@@ -113,6 +113,12 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
   const [result, setResult] = useState(null); // { score, finishedAnswers }
   const [showStrikeWarning, setShowStrikeWarning] = useState(false);
   const [autoEndedForIntegrity, setAutoEndedForIntegrity] = useState(false);
+  // One-at-a-time flow — quiz (/examen) only, per Scott's test-security
+  // request; /reevaluacion keeps the original all-questions-on-one-page
+  // layout untouched (see the `requireGatePass` branch in the in_progress
+  // render below).
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+  const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
   const saveTimeoutRef = useRef(null);
   // Whichever question input the student last focused — AccentToolbar has
   // no idea which input is "active" on its own, it just calls back here
@@ -283,13 +289,24 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
         textbook: r.textbook || null,
         allowedTextbooks,
       }));
-      const verbQuestions = generateVerbQuestions(blocks, masterVerbsMap, { withoutReplacement: true });
-      const sentenceQuestions = generateSentenceRecallQuestions(sentenceBlocks, sentenceBank, { withoutReplacement: true });
-      const vocabQuestions = generateVocabRecallQuestions(vocabBlocks, vocabulary, { withoutReplacement: true });
-      // Shuffled together so sentence-discernment/vocab items aren't always
-      // clustered at the end — same inline shuffle convention used
-      // elsewhere in the codebase (e.g. WorkoutEngine.jsx).
-      const generated = [...verbQuestions, ...sentenceQuestions, ...vocabQuestions].sort(() => Math.random() - 0.5);
+      // The quiz (/examen) uses a curated, fixed question SET when the
+      // teacher has saved one — every student gets the identical
+      // questions, just shuffled into a different order, so nobody's
+      // random draw is harder/easier than anyone else's. /reevaluacion
+      // always uses the random generators below regardless of whether a
+      // curated set exists for this circle — that's the retake's deal.
+      let generated;
+      if (!requireGatePass && config.curatedQuestions?.length) {
+        generated = [...config.curatedQuestions].sort(() => Math.random() - 0.5);
+      } else {
+        const verbQuestions = generateVerbQuestions(blocks, masterVerbsMap, { withoutReplacement: true });
+        const sentenceQuestions = generateSentenceRecallQuestions(sentenceBlocks, sentenceBank, { withoutReplacement: true });
+        const vocabQuestions = generateVocabRecallQuestions(vocabBlocks, vocabulary, { withoutReplacement: true });
+        // Shuffled together so sentence-discernment/vocab items aren't
+        // always clustered at the end — same inline shuffle convention
+        // used elsewhere in the codebase (e.g. WorkoutEngine.jsx).
+        generated = [...verbQuestions, ...sentenceQuestions, ...vocabQuestions].sort(() => Math.random() - 0.5);
+      }
       if (generated.length === 0) {
         setErrorMessage('No se pudieron generar preguntas — avísale a tu profesor.');
         return;
@@ -351,6 +368,30 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
     }
     setResult({ score: graded.score, finishedAnswers: answers });
     setPhase('finished');
+  };
+
+  // One-at-a-time (quiz-only) navigation. On any question before the last,
+  // Enter/"Siguiente" just advances the index — `answers[idx]` already
+  // persists whatever was typed, so going back and forth never loses it.
+  // On the LAST question, it does NOT submit directly — it opens the
+  // confirm-submit modal, which is the one dedicated extra click Scott
+  // asked for ("are you sure?") before a real handleSubmit() call.
+  const goNext = () => {
+    const total = (attempt?.questions || []).length;
+    if (currentQuestionIndex >= total - 1) {
+      setShowSubmitConfirm(true);
+    } else {
+      setCurrentQuestionIndex((i) => i + 1);
+    }
+  };
+
+  const goBack = () => {
+    setCurrentQuestionIndex((i) => Math.max(0, i - 1));
+  };
+
+  const handleConfirmSubmit = () => {
+    setShowSubmitConfirm(false);
+    handleSubmit();
   };
 
   // The strike-2 path — distinct from a plain handleSubmit() call (used by
@@ -440,6 +481,46 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
     const s = secs % 60;
     return `${m}:${s.toString().padStart(2, '0')}`;
   };
+
+  // Shared per-question card (prompt + translation + input), used by both
+  // the all-at-once layout (/reevaluacion) and the one-at-a-time layout
+  // (/examen) — the per-type display logic (verb/sentence_recall/
+  // vocab_recall) only needs to live once. `onInputKeyDown` is optional so
+  // the all-at-once layout (no Enter-to-advance) can omit it.
+  const renderQuestionCard = (q, idx, { onInputKeyDown } = {}) => (
+    <div key={idx} className="bg-white text-slate-900 p-4 rounded-xl">
+      <div className="flex justify-between items-center mb-2">
+        <span className="text-xs font-black uppercase text-slate-600">
+          {idx + 1}.{' '}
+          {q.type === 'sentence_recall' ? (
+            // The authored line already carries its own infinitive/subject
+            // hint (e.g. "hablar (yo) - todos los días ________") — unlike
+            // the verb-group format below, it needs no extra badge
+            // appended.
+            q.subject
+          ) : q.type === 'vocab_recall' ? (
+            <>
+              Traduce: <span className="text-sky-600 italic">{q.prompt}</span>
+            </>
+          ) : (
+            <>
+              {q.sujeto} ({q.palabra}) — <span className="text-sky-600 italic">{q.tense}</span>
+            </>
+          )}
+        </span>
+        <span className="text-xs text-slate-500 font-medium">{q.traducción}</span>
+      </div>
+      <input
+        type="text"
+        value={answers[idx] || ''}
+        onChange={(e) => updateAnswer(idx, e.target.value)}
+        onFocus={(e) => { activeInputRef.current = { el: e.target, idx }; }}
+        onKeyDown={onInputKeyDown}
+        placeholder="Escribe la forma conjugada..."
+        className="w-full p-2.5 border-2 border-slate-300 rounded-lg text-sm font-bold outline-none focus:border-violet-500"
+      />
+    </div>
+  );
 
   const WINDOW_REASON_LABEL = {
     no_section: 'Tu cuenta no tiene una sección de clase asignada — avísale a tu profesor.',
@@ -573,47 +654,71 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
             </div>
           </div>
         )}
-        <div className="space-y-3">
-          {questions.map((q, idx) => (
-            <div key={idx} className="bg-white text-slate-900 p-4 rounded-xl">
-              <div className="flex justify-between items-center mb-2">
-                <span className="text-xs font-black uppercase text-slate-600">
-                  {idx + 1}.{' '}
-                  {q.type === 'sentence_recall' ? (
-                    // The authored line already carries its own infinitive/
-                    // subject hint (e.g. "hablar (yo) - todos los días
-                    // ________") — unlike the verb-group format below, it
-                    // needs no extra badge appended.
-                    q.subject
-                  ) : q.type === 'vocab_recall' ? (
-                    <>
-                      Traduce: <span className="text-sky-600 italic">{q.prompt}</span>
-                    </>
-                  ) : (
-                    <>
-                      {q.sujeto} ({q.palabra}) — <span className="text-sky-600 italic">{q.tense}</span>
-                    </>
-                  )}
-                </span>
-                <span className="text-xs text-slate-500 font-medium">{q.traducción}</span>
-              </div>
-              <input
-                type="text"
-                value={answers[idx] || ''}
-                onChange={(e) => updateAnswer(idx, e.target.value)}
-                onFocus={(e) => { activeInputRef.current = { el: e.target, idx }; }}
-                placeholder="Escribe la forma conjugada..."
-                className="w-full p-2.5 border-2 border-slate-300 rounded-lg text-sm font-bold outline-none focus:border-violet-500"
-              />
+        {requireGatePass ? (
+          <>
+            <div className="space-y-3">{questions.map((q, idx) => renderQuestionCard(q, idx))}</div>
+            <button
+              onClick={handleSubmit}
+              className="w-full mt-4 px-8 py-4 rounded-2xl font-black uppercase tracking-widest text-sm shadow-lg bg-violet-600 hover:bg-violet-700 text-white transition-all"
+            >
+              Enviar {nounCap}
+            </button>
+          </>
+        ) : (
+          <>
+            <p className="text-center text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">
+              Pregunta {currentQuestionIndex + 1} de {questions.length}
+            </p>
+            {renderQuestionCard(questions[currentQuestionIndex], currentQuestionIndex, {
+              onInputKeyDown: (e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  goNext();
+                }
+              },
+            })}
+            <div className="flex gap-3 mt-4">
+              <button
+                onClick={goBack}
+                disabled={currentQuestionIndex === 0}
+                className="flex-1 px-6 py-4 rounded-2xl font-black uppercase tracking-widest text-sm bg-slate-800 text-slate-300 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+              >
+                ← Anterior
+              </button>
+              <button
+                onClick={goNext}
+                className="flex-1 px-6 py-4 rounded-2xl font-black uppercase tracking-widest text-sm shadow-lg bg-violet-600 hover:bg-violet-700 text-white transition-all"
+              >
+                {currentQuestionIndex >= questions.length - 1 ? 'Revisar y Enviar' : 'Siguiente →'}
+              </button>
             </div>
-          ))}
-        </div>
-        <button
-          onClick={handleSubmit}
-          className="w-full mt-4 px-8 py-4 rounded-2xl font-black uppercase tracking-widest text-sm shadow-lg bg-violet-600 hover:bg-violet-700 text-white transition-all"
-        >
-          Enviar {nounCap}
-        </button>
+            {showSubmitConfirm && (
+              <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center z-[200] p-4">
+                <div className="bg-white rounded-2xl shadow-2xl p-8 max-w-sm w-full text-center border-4 border-violet-500">
+                  <div className="text-5xl mb-3">📝</div>
+                  <h3 className="text-xl font-black text-slate-900 mb-2">¿Seguro que quieres enviar?</h3>
+                  <p className="text-sm text-slate-600 font-bold mb-6">
+                    No podrás cambiar tus respuestas después de enviar {tuNoun}.
+                  </p>
+                  <div className="flex gap-3">
+                    <button
+                      onClick={() => setShowSubmitConfirm(false)}
+                      className="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 font-black py-3 rounded-xl uppercase tracking-wide text-sm transition-colors"
+                    >
+                      Revisar de nuevo
+                    </button>
+                    <button
+                      onClick={handleConfirmSubmit}
+                      className="flex-1 bg-violet-600 hover:bg-violet-700 text-white font-black py-3 rounded-xl uppercase tracking-wide text-sm transition-colors"
+                    >
+                      Sí, enviar
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </>
+        )}
       </Shell>
     );
   }

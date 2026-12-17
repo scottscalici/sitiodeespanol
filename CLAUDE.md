@@ -192,9 +192,11 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   with the gate check skipped. Two routes share the one component:
   `/reevaluacion/:circleId` (unchanged, `requireGatePass` defaults `true`)
   and the new `/examen/:circleId` (`requireGatePass={false}`) — the cold
-  first attempt, reached straight from a new "📝 Examen de Hoy" Dashboard
-  card (`src/components/ExamenDeHoyCard.jsx`), not through Recuperación at
-  all. User-facing copy (`Shell`'s title/back-link, "Comenzar/Enviar
+  first attempt, reached straight from inside the existing Evaluación card
+  (`src/components/Evaluacion.jsx` — see Phase 2 below; an earlier,
+  short-lived standalone `ExamenDeHoyCard.jsx` was deleted once this was
+  folded in), not through Recuperación at all. User-facing copy (`Shell`'s
+  title/back-link, "Comenzar/Enviar
   ___", the loading/not-configured/auto-ended messages) is parameterized
   off `requireGatePass` too — a student taking the quiz cold never heard
   the word "reevaluación" (that's specifically the retake), so the UI
@@ -211,8 +213,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
     skipping `mode === 'speaking'` twins) extracted out of
     `Recuperacion.jsx`'s own `load()` so the same scan backs THREE
     consumers now instead of silently drifting into three copies:
-    Recuperación's own list, `ExamenDeHoyCard`, and the Gradebook's
-    evaluación columns below.
+    Recuperación's own list, `Evaluacion.jsx`'s quiz-discovery check (Phase
+    2 below), and the Gradebook's evaluación columns below.
   - **Fixed a real regression this surfaced**: `ReassessmentLockGuard.jsx`
     (the site-wide redirect-back-into-the-exam while
     `userData.activeReassessment` is set) used to hardcode
@@ -251,6 +253,93 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
     `finished` on that doc (the original quiz, or a later reassessment
     retake after a teacher reset) is what exports, since both land in the
     exact same `score` field.
+  - **Phase 2 — scheduled start, curated questions, one-at-a-time flow,
+    Dec 2026.** Scott's follow-up ask: the quiz should behave like a real
+    synchronized exam (a precise per-section start time with only a
+    couple minutes' grace), every student should see the identical
+    question SET (only shuffled into a different order — a quiz is
+    curated, unlike a reevaluación's genuinely random pool draw), the time
+    limit should derive from "~30 seconds per question," and the quiz
+    itself should show one question at a time (Enter to advance, a back
+    button, an explicit confirm step before the real submit) instead of
+    the all-at-once layout a reevaluación retake keeps using. Researched a
+    live Schoology API integration first (its
+    [REST API](https://developers.schoology.com/api-documentation/rest-api-v1/)
+    is OAuth 1.0a with a consumer secret, which can't live in this
+    client-side Firebase SPA, and whether a plain teacher account can even
+    self-generate a key isn't settled by Schoology's own docs) — decided
+    not to build it this round; the Gradebook's CSV export (above) stays
+    the delivery mechanism.
+    - **Narrow quiz start window**: two new fields per section row in
+      `config/class_schedule`'s `blocks` — `quizStartTime` (`"HH:MM"`) and
+      `quizGraceMinutes` — edited on the same Horario de Clases page
+      (`ClassScheduleManager.jsx`) right alongside the existing
+      `start`/`end`. New `isQuizStartWindowOpen(section, blocks,
+      todaysCiclo, now)` in `classSchedule.js`, parallel to
+      `isReassessmentWindowOpen` but computed from this pair instead —
+      used ONLY by the quiz check below; `/reevaluacion` keeps using the
+      wider `isReassessmentWindowOpen` untouched.
+    - **Quiz entry point lives inside the Evaluación card, not a separate
+      one** — Scott's steer was that students should find "start the
+      quiz" right where they already see today's eval label. The
+      short-lived `ExamenDeHoyCard.jsx` (Phase 1) was deleted;
+      `Evaluacion.jsx` now takes `section`/`uid` props and runs its own
+      15-second-interval check (`fetchGateCircles` + a
+      `reassessment_configs` existence check + the class schedule/override
+      + `isQuizStartWindowOpen`) to show, inside the "TODAY'S EVALUATION"
+      block: nothing before a circle's configured; "Examen empieza a las
+      ___" before the window opens; a live "📝 Comenzar Examen" button
+      once it does (no manual refresh needed — this is a synchronized,
+      whole-class moment); "Ya cerró la ventana..." after it closes with
+      no attempt started. The teacher's existing "🔓 Abrir Ahora" override
+      (`reassessment_attempts.override.openUntil`, the same mechanism
+      `ReassessmentEngine.jsx` already honors once a student reaches the
+      quiz) also bypasses this narrow window here — checked via one extra
+      `getDoc` on `reassessment_attempts/{uid}__{circleId}` inside the same
+      interval, never touching the schedule fields themselves.
+    - **Curated, same-set question pools** — `reassessment_configs` gained
+      `curatedQuestions` (a fixed, fully-resolved array, same shape
+      `reassessment_attempts.questions` already freezes per-attempt) and
+      `secondsPerQuestion` (default 30). `ReassessmentConfigManager.jsx`'s
+      existing "🎲 Vista previa" mechanism — which already rolls a real
+      candidate set via the three generators and displays it WITH correct
+      answers — was extended rather than replaced: each previewed question
+      gets a "✕" remove button to prune it, a "🔒 Guardar Conjunto Curado"
+      button writes the pruned set to `curatedQuestions`, and a "🗑️ Borrar
+      Curado" button (shown only when one exists) clears it via
+      `deleteField()` so the circle falls back to random draw. A
+      "⏱ Calcular según preguntas" button sets `timeLimitMinutes =
+      Math.ceil(totalQuestions * secondsPerQuestion / 60)` as a one-click
+      suggestion — not a live auto-recompute, so it never fights a
+      manually-typed override afterward. `groups`/`sentenceBlocks`/
+      `vocabBlocks` (the pool definition) are completely untouched and
+      still drive `/reevaluacion`'s random draw regardless of whether a
+      curated set exists — curation is a second, optional, **quiz-only**
+      field. `ReassessmentEngine.jsx`'s `handleStart`: when
+      `!requireGatePass && config.curatedQuestions?.length`, skip the
+      three generator calls entirely and use
+      `[...config.curatedQuestions].sort(() => Math.random() - 0.5)`
+      instead — every student gets the identical set, just shuffled.
+      `/reevaluacion` (`requireGatePass === true`) always uses the random
+      generators regardless of whether a curated set exists for that
+      circle.
+    - **One question at a time, quiz-only** — `ReassessmentEngine.jsx`'s
+      `in_progress` phase now branches on `requireGatePass`: `true`
+      (`/reevaluacion`) renders every question at once exactly as before;
+      `false` (`/examen`) shows only `questions[currentQuestionIndex]`
+      with a "Pregunta X de N" line, a "← Anterior" button (disabled at
+      index 0 — `answers[idx]` already persists whatever was typed, so
+      going back never loses it), and the input's `onKeyDown` advancing
+      via `goNext()` on Enter. `goNext()` on the last question does NOT
+      submit directly — it opens a confirm modal ("¿Seguro que quieres
+      enviar?" / "Revisar de nuevo" / "Sí, enviar") mirroring the existing
+      `showStrikeWarning` modal's visual pattern; "Sí, enviar" is the one
+      dedicated extra click before a real `handleSubmit()` call. The
+      per-question card rendering (prompt + translation + input, varying
+      by `q.type`) was factored into one shared `renderQuestionCard`
+      helper used by both the one-at-a-time and the unchanged all-at-once
+      branch, so the verb/`sentence_recall`/`vocab_recall` display logic
+      isn't duplicated.
 
 - **Dashboard daily-plan card redesigns — Tareas sticky note, Oraciones
   whiteboard, Video movie theatre, El Recreo arcade cabinet**

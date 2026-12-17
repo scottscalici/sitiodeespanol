@@ -10,10 +10,17 @@ import { db } from '../../../firebase';
 // had for times like "2:09". `section` must match a student's own
 // `section` field exactly (case-insensitive — see classSchedule.js), e.g.
 // "1B", "4A" — the trailing letter is that section's A/B day.
+// `quizStartTime`/`quizGraceMinutes` are the formal on-site QUIZ's own,
+// much narrower start window (see classSchedule.js's isQuizStartWindowOpen)
+// — a specific synchronized start time plus a few minutes' grace to
+// actually click start, separate from the whole-class-period `start`/`end`
+// above (which still gates the wider /reevaluacion retake window,
+// unchanged). Optional — a section with neither set just never shows a
+// quiz-start button (reason 'no_schedule'), same as before this existed.
 const SEED_BLOCKS = [
-  { section: '1B', start: '07:15', end: '08:45' },
-  { section: '4A', start: '12:38', end: '14:09' },
-  { section: '4B', start: '12:38', end: '14:09' },
+  { section: '1B', start: '07:15', end: '08:45', quizStartTime: '07:25', quizGraceMinutes: 3 },
+  { section: '4A', start: '12:38', end: '14:09', quizStartTime: '12:48', quizGraceMinutes: 3 },
+  { section: '4B', start: '12:38', end: '14:09', quizStartTime: '12:48', quizGraceMinutes: 3 },
 ];
 
 export default function ClassScheduleManager() {
@@ -102,7 +109,7 @@ export default function ClassScheduleManager() {
 
   const updateRow = (idx, patch) => setBlocks(blocks.map((b, i) => (i === idx ? { ...b, ...patch } : b)));
   const removeRow = (idx) => setBlocks(blocks.filter((_, i) => i !== idx));
-  const addRow = () => setBlocks([...blocks, { section: '', start: '08:00', end: '09:00' }]);
+  const addRow = () => setBlocks([...blocks, { section: '', start: '08:00', end: '09:00', quizStartTime: '', quizGraceMinutes: 3 }]);
 
   const handleSave = async () => {
     setSaving(true);
@@ -161,12 +168,34 @@ export default function ClassScheduleManager() {
               onChange={(e) => updateRow(idx, { end: e.target.value })}
               className="bg-slate-800 border border-slate-700 rounded-md p-2 text-sm"
             />
+            <span className="text-violet-400 text-xs font-black uppercase tracking-widest ml-3">📝 Examen</span>
+            <input
+              type="time"
+              value={b.quizStartTime || ''}
+              onChange={(e) => updateRow(idx, { quizStartTime: e.target.value })}
+              title="Hora exacta en que empieza el examen formal para esta sección"
+              className="bg-violet-950/40 border border-violet-800 rounded-md p-2 text-sm"
+            />
+            <span className="text-slate-500 text-xs font-bold">+</span>
+            <input
+              type="number"
+              min="1"
+              value={b.quizGraceMinutes ?? ''}
+              onChange={(e) => updateRow(idx, { quizGraceMinutes: e.target.value })}
+              title="Minutos de margen para empezar el examen después de la hora de inicio"
+              className="w-16 bg-violet-950/40 border border-violet-800 rounded-md p-2 text-center text-sm"
+            />
+            <span className="text-slate-500 text-xs font-bold">min</span>
             <button type="button" onClick={() => removeRow(idx)} className="text-rose-400 hover:text-rose-300 text-xs font-black px-2 ml-auto">
               ✕
             </button>
           </div>
         ))}
       </div>
+      <p className="text-xs text-violet-400/80 mb-4">
+        📝 Examen = la hora exacta en que empieza el examen formal (/examen) para esa sección, más los minutos de
+        margen para empezar — una ventana mucho más corta que el bloque de clase completo de arriba.
+      </p>
 
       <div className="flex gap-2">
         <button

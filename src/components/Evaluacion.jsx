@@ -1,9 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '../firebase';
 import { useActiveTheme } from '../context/ThemeContext';
 import { resolveCardTheme } from '../utils/resolveCardTheme';
 import { CardCornerDecoration, CardOverlay } from './CardDecorations';
 import { isImageUrl } from '../utils/isImageUrl';
+import { getCachedCollection } from '../utils/firestoreCache';
+import { fetchGateCircles } from '../utils/evaluaciones';
+import {
+  fetchClassSchedule,
+  fetchScheduleOverrideForDate,
+  mergeScheduleBlocks,
+  isQuizStartWindowOpen,
+} from '../utils/classSchedule';
 
 // Default Evaluación badge icon — an exam sheet with a graded checkmark
 // stamp, replacing the stock 📋 emoji fallback (which rendered
@@ -20,10 +30,84 @@ const EvaluacionIcon = () => (
   </svg>
 );
 
-const Evaluacion = ({ evals = [], liveDia, course, cal = [] }) => {
+const Evaluacion = ({ evals = [], liveDia, course, cal = [], section, uid }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [searchParams] = useSearchParams();
+
+  // The on-site quiz's own discovery point — merged into this card (not a
+  // separate one) per Scott's own steer. Only ever looks at TODAY's own
+  // eval (hasEvalToday below), never an archived/upcoming one. Re-checked
+  // on an interval while mounted (not just once) since this is a
+  // synchronized, whole-class start moment — a student shouldn't need to
+  // refresh the page right at the start time for the button to appear.
+  const [todaysQuizCircle, setTodaysQuizCircle] = useState(null);
+  const [quizWindowInfo, setQuizWindowInfo] = useState(null);
+  const [quizOverrideUntil, setQuizOverrideUntil] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const checkQuiz = async () => {
+      if (!course || !liveDia || !section) {
+        setTodaysQuizCircle(null);
+        setQuizWindowInfo(null);
+        setQuizOverrideUntil(null);
+        return;
+      }
+      try {
+        const [circles, configs] = await Promise.all([
+          fetchGateCircles(course),
+          getCachedCollection('reassessment_configs'),
+        ]);
+        const configuredIds = new Set(configs.map((c) => c.id));
+        const todaysCircle = circles.find(
+          (c) => Number(c.evalDia) === Number(liveDia) && configuredIds.has(c.id)
+        );
+        if (!todaysCircle) {
+          if (!cancelled) {
+            setTodaysQuizCircle(null);
+            setQuizWindowInfo(null);
+            setQuizOverrideUntil(null);
+          }
+          return;
+        }
+
+        const todayStr = new Date().toLocaleDateString('en-CA');
+        const [calSnap, scheduleBlocks, overrideBlocks, attemptSnap] = await Promise.all([
+          getDoc(doc(db, 'config', 'academic_year_2026_2027')),
+          fetchClassSchedule(),
+          fetchScheduleOverrideForDate(todayStr),
+          uid ? getDoc(doc(db, 'reassessment_attempts', `${uid}__${todaysCircle.id}`)) : Promise.resolve(null),
+        ]);
+        const calendarArray = calSnap.exists() ? calSnap.data().map || [] : [];
+        const todaysCiclo = calendarArray.find((c) => c.fecha === todayStr)?.ciclo || null;
+        const effectiveBlocks = mergeScheduleBlocks(scheduleBlocks, overrideBlocks);
+        const windowResult = isQuizStartWindowOpen(section, effectiveBlocks, todaysCiclo);
+
+        // A teacher's "🔓 Abrir Ahora" override (reassessment_attempts' own
+        // `override.openUntil`, the same mechanism ReassessmentEngine.jsx
+        // already honors once a student actually reaches the quiz) also
+        // bypasses this narrow start window — never the schedule fields
+        // themselves, so the window stays correct for everyone else.
+        const override = attemptSnap?.exists() ? attemptSnap.data()?.override : null;
+        const overrideOpen = !!override?.openUntil && new Date() < new Date(override.openUntil);
+
+        if (!cancelled) {
+          setTodaysQuizCircle(todaysCircle);
+          setQuizWindowInfo(overrideOpen ? { ...windowResult, open: true } : windowResult);
+          setQuizOverrideUntil(overrideOpen ? override.openUntil : null);
+        }
+      } catch (err) {
+        console.error('Error checking today\'s quiz window:', err);
+      }
+    };
+    checkQuiz();
+    const interval = setInterval(checkQuiz, 15000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [course, liveDia, section, uid]);
 
   // Lets an external link (e.g. from Schoology) deep-link straight to this
   // modal instead of landing on the dashboard and requiring a manual click —
@@ -128,9 +212,40 @@ const Evaluacion = ({ evals = [], liveDia, course, cal = [] }) => {
       <div className="mb-5">
         <span className="block text-xs font-black uppercase tracking-widest text-rose-200 mb-1">Hoy · Día {liveDia}</span>
         {hasEvalToday ? (
-          <p className="text-white text-lg font-bold leading-tight" style={{ color: cardTheme.textColor }}>
-            {todayEval.label}
-          </p>
+          <>
+            <p className="text-white text-lg font-bold leading-tight" style={{ color: cardTheme.textColor }}>
+              {todayEval.label}
+            </p>
+            {todaysQuizCircle && quizWindowInfo && (
+              <div className="mt-3">
+                {quizWindowInfo.open ? (
+                  <>
+                    <Link
+                      to={`/examen/${todaysQuizCircle.id}`}
+                      className="inline-block bg-white text-rose-700 hover:bg-rose-50 font-black uppercase tracking-widest text-xs px-4 py-2.5 rounded-xl transition-colors shadow"
+                    >
+                      📝 Comenzar Examen
+                    </Link>
+                    {quizOverrideUntil && (
+                      <p className="text-rose-100 text-[11px] font-bold mt-1.5">
+                        🔓 Tu profesor te abrió acceso especial hasta las{' '}
+                        {new Date(quizOverrideUntil).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}
+                      </p>
+                    )}
+                  </>
+                ) : quizWindowInfo.reason === 'not_yet' ? (
+                  <p className="text-rose-100 text-xs font-bold">
+                    📝 Examen empieza a las{' '}
+                    {quizWindowInfo.opensAt?.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}
+                  </p>
+                ) : quizWindowInfo.reason === 'closed' ? (
+                  <p className="text-rose-100/70 text-xs font-bold italic">
+                    📝 Ya cerró la ventana para empezar el examen — avísale a tu profesor.
+                  </p>
+                ) : null}
+              </div>
+            )}
+          </>
         ) : (
           <p className="text-rose-100/70 text-lg italic">
             Nada
