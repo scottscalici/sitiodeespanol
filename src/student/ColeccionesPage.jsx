@@ -115,10 +115,10 @@ export default function ColeccionesPage() {
       }
     });
     items.forEach((item) => {
-      if (item.type === 'avatar_accessory' && item.rewardForCollection) {
+      if ((item.type === 'avatar_accessory' || item.type === 'pet') && item.rewardForCollection) {
         const key = item.rewardForCollection;
         map[key] = map[key] || { pieces: [], reward: null };
-        map[key].reward = { ...item, rewardKind: 'accessory' };
+        map[key].reward = { ...item, rewardKind: item.type === 'pet' ? 'pet' : 'accessory' };
       }
       if (item.type === 'collection_reward') {
         map[item.targetId] = map[item.targetId] || { pieces: [], reward: null };
@@ -133,6 +133,8 @@ export default function ColeccionesPage() {
         const rewardOwned = reward
           ? reward.rewardKind === 'accessory'
             ? ownedAccessoryIds.includes(reward.id)
+            : reward.rewardKind === 'pet'
+            ? ownedPetIds.includes(reward.id)
             : ownedCollectionRewards.includes(reward.id)
           : false;
         return {

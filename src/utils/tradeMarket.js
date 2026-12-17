@@ -372,6 +372,17 @@ export async function buyListing(uid, buyerName, listingId, offeredItems, catalo
         collectionReward.id
       );
       buyerUpdates[`accessoryCounts.${collectionReward.id}`] = increment(1);
+    } else if (collectionReward?.__rewardKind === 'pet') {
+      // Same combine-vs-fresh-grant logic as the accessory branch above,
+      // mirrored onto ownedPetIds/petCounts — a collection reward CAN be a
+      // pet now (Scott's call, Dec 2026), granted exactly like a chest-won
+      // pet regardless of whether the piece that completed the set here
+      // was itself a pet or an accessory.
+      buyerUpdates.ownedPetIds = arrayUnion(
+        ...(kind === 'pet' && !alreadyOwned ? [listing.itemId] : []),
+        collectionReward.id
+      );
+      buyerUpdates[`petCounts.${collectionReward.id}`] = increment(1);
     } else if (collectionReward) {
       buyerUpdates.ownedCollectionRewards = arrayUnion(collectionReward.id);
     }

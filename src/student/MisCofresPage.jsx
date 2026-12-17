@@ -140,6 +140,12 @@ export default function MisCofresPage() {
           if (collectionReward?.__rewardKind === 'accessory') {
             payload.ownedAccessoryIds = arrayUnion(collectionReward.id);
             payload[`accessoryCounts.${collectionReward.id}`] = increment(1);
+          } else if (collectionReward?.__rewardKind === 'pet') {
+            // The just-dropped pet itself already set payload.ownedPetIds
+            // above — combine both ids into the SAME arrayUnion call so the
+            // earlier one isn't clobbered by this reassignment.
+            payload.ownedPetIds = arrayUnion(picked.id, collectionReward.id);
+            payload[`petCounts.${collectionReward.id}`] = increment(1);
           } else if (collectionReward) {
             payload.ownedCollectionRewards = arrayUnion(collectionReward.id);
           }
@@ -245,6 +251,13 @@ export default function MisCofresPage() {
           // shape exists alongside the older background-only one.
           payload.ownedAccessoryIds = arrayUnion(picked.id, collectionReward.id);
           payload[`accessoryCounts.${collectionReward.id}`] = increment(1);
+        } else if (collectionReward?.__rewardKind === 'pet') {
+          // The accessory that completed the set is unrelated to
+          // ownedPetIds, so this is a fresh grant, not a combine — see the
+          // pet-branch's own version of this same reward check above for
+          // why THAT one has to combine into a single arrayUnion call.
+          payload.ownedPetIds = arrayUnion(collectionReward.id);
+          payload[`petCounts.${collectionReward.id}`] = increment(1);
         } else if (collectionReward) {
           payload.ownedCollectionRewards = arrayUnion(collectionReward.id);
         }

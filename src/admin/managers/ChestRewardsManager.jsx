@@ -372,7 +372,7 @@ export default function ChestRewardsManager() {
         ...(draft.type === 'avatar_accessory'
           ? { accessorySlot: draft.accessorySlot, canUseAsBackground: draft.canUseAsBackground }
           : {}),
-        ...(draft.type === 'avatar_accessory' && draft.isCollectionReward
+        ...((draft.type === 'avatar_accessory' || draft.type === 'pet') && draft.isCollectionReward
           ? { rewardForCollection: draft.collection.trim(), collectionCategory: draft.collectionCategory }
           : {
               rarity: draft.rarity || chestConfig.tiers[chestConfig.tiers.length - 1]?.id,
@@ -458,10 +458,10 @@ export default function ChestRewardsManager() {
     }
   });
   items.forEach((item) => {
-    if (item.type === 'avatar_accessory' && item.rewardForCollection) {
+    if ((item.type === 'avatar_accessory' || item.type === 'pet') && item.rewardForCollection) {
       const key = item.rewardForCollection;
       collectionsMap[key] = collectionsMap[key] || { pieces: [], reward: null };
-      collectionsMap[key].reward = { ...item, __kind: 'accessory' };
+      collectionsMap[key].reward = { ...item, __kind: item.type === 'pet' ? 'pet' : 'accessory' };
     }
     if (item.type === 'collection_reward') {
       collectionsMap[item.targetId] = collectionsMap[item.targetId] || { pieces: [], reward: null };
@@ -755,7 +755,12 @@ export default function ChestRewardsManager() {
                         <div className="flex-1 min-w-[140px]">
                           <p className="text-emerald-300 font-bold text-sm">🏆 {reward.label}</p>
                           <p className="text-emerald-600 text-[10px] font-mono uppercase">
-                            recompensa al completar · {reward.__kind === 'background' ? 'fondo de avatar' : 'accesorio normal'}
+                            recompensa al completar ·{' '}
+                            {reward.__kind === 'background'
+                              ? 'fondo de avatar'
+                              : reward.__kind === 'pet'
+                              ? 'mascota'
+                              : 'accesorio normal'}
                             {reward.collectionCategory && ` · ${reward.collectionCategory === 'holiday' ? 'Festividades' : 'Pasaporte'}`}
                           </p>
                         </div>
@@ -776,7 +781,7 @@ export default function ChestRewardsManager() {
                           <ImageUploadField
                             value={reward.imageUrl}
                             onChange={(url) => handleUpdateImage(reward, url)}
-                            folder="avatar_accessories"
+                            folder={reward.__kind === 'pet' ? 'pets' : 'avatar_accessories'}
                             placeholder="https://... (imagen de la recompensa)"
                             inputClassName="flex-1 bg-slate-900 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"
                           />
@@ -785,8 +790,8 @@ export default function ChestRewardsManager() {
                       </div>
                     ) : (
                       <p className="text-amber-400 text-xs font-bold">
-                        ⚠️ Sin recompensa de completar — agrega un accesorio abajo marcado "Es la recompensa de esta
-                        colección".
+                        ⚠️ Sin recompensa de completar — agrega un accesorio o mascota abajo marcado "Es la
+                        recompensa de esta colección".
                       </p>
                     )}
                   </div>
@@ -859,7 +864,7 @@ export default function ChestRewardsManager() {
                 />
               </div>
             )}
-            {draft.type === 'avatar_accessory' && (
+            {(draft.type === 'avatar_accessory' || draft.type === 'pet') && (
               <label className="flex items-center gap-2 sm:col-span-2 text-xs font-bold uppercase text-amber-400 cursor-pointer select-none">
                 <input
                   type="checkbox"
@@ -868,12 +873,15 @@ export default function ChestRewardsManager() {
                     setDraft((d) => ({
                       ...d,
                       isCollectionReward: e.target.checked,
-                      // Scott's standing call: every collection reward should
-                      // be earnable as a background option, never auto-applied
-                      // — pre-check it here so a new reward starts right
-                      // rather than relying on the admin to remember the
-                      // separate "Puede usarse como fondo" box below. Still
-                      // freely uncheckable per item.
+                      // Scott's standing call for an avatar_accessory reward:
+                      // every one should be earnable as a background option,
+                      // never auto-applied — pre-check it here so a new
+                      // reward starts right rather than relying on the admin
+                      // to remember the separate "Puede usarse como fondo"
+                      // box below. Still freely uncheckable per item. A pet
+                      // reward has no background slot at all, so this is a
+                      // no-op for that type (canUseAsBackground is never
+                      // read/written for 'pet' elsewhere in this file).
                       canUseAsBackground: e.target.checked ? true : d.canUseAsBackground,
                     }))
                   }
@@ -882,7 +890,7 @@ export default function ChestRewardsManager() {
                 Es la recompensa de esta colección (no cae de cofres por su cuenta)
               </label>
             )}
-            {draft.type === 'avatar_accessory' && draft.isCollectionReward && (
+            {(draft.type === 'avatar_accessory' || draft.type === 'pet') && draft.isCollectionReward && (
               <select
                 value={draft.collectionCategory}
                 onChange={(e) => setDraft((d) => ({ ...d, collectionCategory: e.target.value }))}

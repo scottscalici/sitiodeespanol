@@ -842,6 +842,27 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
     explicitly open (see the resolved-for-now reward note above) — this
     round only builds the pet AS A CHEST-DROPPABLE, EQUIPPABLE THING on its
     own, not any deeper tie-in to collections or reward-granting.
+    **Resolved, Dec 2026 — a collection's reward CAN now be a pet.** Scott's
+    ask: "I'd like a pet to be able to be awarded [as a collection reward]."
+    A third reward shape alongside the existing accessory/background ones:
+    a `type: 'pet'` doc tagged `rewardForCollection` (same convention as an
+    `avatar_accessory` reward — no `rarity`/`weight`/`collection`, never
+    itself chest-droppable), granted into `ownedPetIds`/`petCounts` exactly
+    like a chest-won pet. `chests.js`'s `checkCollectionCompletion` checks
+    this shape third (after accessory, before the older background type)
+    and returns `__rewardKind: 'pet'`; `MisCofresPage.jsx`'s two grant
+    branches and `tradeMarket.js`'s `buyListing` all got a matching
+    `__rewardKind === 'pet'` case (mirroring the accessory branch's shape —
+    combine into the SAME `arrayUnion` call when the just-granted/just-
+    bought item is ALSO a pet, since reassigning the same payload key would
+    otherwise clobber the earlier grant). `ChestRewardsManager.jsx`'s "Es la
+    recompensa de esta colección" checkbox + the category select now show
+    for `draft.type === 'pet'` too (not just `avatar_accessory`) —
+    `accessorySlot`/`canUseAsBackground` stay accessory-only, since a pet
+    has no corner-badge slot or background use. `ColeccionesPage.jsx` (Mi
+    Pasaporte) checks `ownedPetIds` for a pet-shaped reward's completion
+    state the same way. No pet-shaped reward has actually been authored
+    yet — this is the mechanism, not new content.
   - **"Mi Pasaporte" built — a new student-facing page showing collection
     progress across ALL cultural/holiday sets in one place.** New
     `src/student/ColeccionesPage.jsx`, route `/mi-pasaporte`, linked from a

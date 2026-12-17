@@ -166,17 +166,18 @@ export function makeTokenId() {
 // where it's effectively a no-op unless a collection happens to include a
 // pet piece.
 //
-// Two reward shapes coexist: the original `collection_reward` type
+// Three reward shapes coexist: the original `collection_reward` type
 // (background-only, granted into `ownedCollectionRewards` — Puerto Rico's
-// flag) and a plain `avatar_accessory` tagged `rewardForCollection` instead
+// flag), a plain `avatar_accessory` tagged `rewardForCollection` instead
 // of `collection` (granted exactly like any other accessory pull, into
-// `ownedAccessoryIds` — used by Navidad/Reyes Magos/Spain, since the plan
-// for now is a reward a student just sees in their normal accessories, not
-// locked to the background slot; a real wearable/background/pet choice is
-// still an open design question). `__rewardKind` on the returned object
-// tells the caller which grant path to use. A reward item's own doc never
-// carries the `collection` tag its set's pieces share, so it's never
-// mistaken for one of the pieces required to complete the set.
+// `ownedAccessoryIds` — used by Navidad/Reyes Magos/Spain), and — Dec
+// 2026, Scott's call — a `pet` tagged `rewardForCollection` the same way
+// (granted into `ownedPetIds`/`petCounts` exactly like a chest-won pet,
+// for a collection whose prize should BE a pet rather than a wearable).
+// `__rewardKind` on the returned object tells the caller which grant path
+// to use. A reward item's own doc never carries the `collection` tag its
+// set's pieces share, so it's never mistaken for one of the pieces
+// required to complete the set.
 export async function checkCollectionCompletion(picked, ownedAccessoryIdsAfterGrant, ownedPetIdsAfterGrant = []) {
   if (!picked?.collection) return null;
   const allUnlockables = await getCachedCollection('unlockables');
@@ -191,6 +192,10 @@ export async function checkCollectionCompletion(picked, ownedAccessoryIdsAfterGr
     (u) => u.type === 'avatar_accessory' && u.rewardForCollection === picked.collection
   );
   if (accessoryReward) return { ...accessoryReward, __rewardKind: 'accessory' };
+  const petReward = allUnlockables.find(
+    (u) => u.type === 'pet' && u.rewardForCollection === picked.collection
+  );
+  if (petReward) return { ...petReward, __rewardKind: 'pet' };
   const backgroundReward = allUnlockables.find(
     (u) => u.type === 'collection_reward' && u.targetId === picked.collection
   );
