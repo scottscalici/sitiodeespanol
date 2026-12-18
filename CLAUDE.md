@@ -180,6 +180,91 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
 
 ## Shared systems
 
+- **Public Schoology parent page, Dec 2026.** Scott wanted one page,
+  embeddable per-course directly inside Schoology (where parents already
+  live), summarizing what happened in class — no login, nothing fancy.
+  This required a real architectural change first: **`App.jsx` used to
+  gate the ENTIRE app behind `if (!user) return <Login/>`, evaluated
+  BEFORE `BrowserRouter` even mounted** — there was no way for any route
+  to be unauthenticated at all. Fixed by moving that whole gated render
+  (the giant existing `<Routes>` tree, `ThemeProvider`,
+  `ReassessmentLockGuard`, the guest-session banner — everything) into a
+  new `AuthenticatedApp({ loading, user, role })` component, and giving
+  `App()` itself a tiny top-level `<Routes>` with exactly two entries: the
+  new public page, and `<Route path="/*" element={<AuthenticatedApp .../>} />`
+  for literally everything else. **Every existing route's behavior is
+  unchanged** — React Router v6 resolves an absolute (leading-`/`) path
+  against the FULL current URL regardless of nesting depth (only a
+  relative path gets prefixed by its parent's matched segment), and every
+  route in `AuthenticatedApp`'s own `<Routes>` was already written with
+  absolute paths, so nesting it under the wildcard `/*` changed nothing
+  about how any of them match. Verified via `eslint`+`vite build` (both
+  clean) and a careful manual read-through of the restructured file — a
+  real logged-in-vs-logged-out browser click-through could NOT be done
+  this round, since this sandbox has neither real Firebase credentials
+  nor network access to Google's APIs (confirmed via a real attempt: a
+  `Firebase: Error (auth/invalid-api-key)` crash before anything could
+  even render) — worth a real manual check in an environment with live
+  credentials before trusting this blind.
+  - **The new route**: `/plan-publico/:course` (`src/student/PublicPlanPage.jsx`,
+    `course` is `'s2'`|`'s4'`), one URL per course to embed in each
+    Schoology course separately. Shows today's día first, then earlier
+    days going backward, 5 at a time, with a "See more" button revealing 5
+    more (bounded at día 1) — pure client-side reveal over data already in
+    memory, not a new Firestore read per click (see below for why that's
+    fine here). Section headers are translated to English
+    (`SECTION_LABELS_EN`: Warm-up, Fun Fact, Grammar/Structures,
+    Activities, Today's Highlight, Announcements, Homework, Assessment);
+    the actual content inside each section stays in Spanish, per Scott's
+    own instruction. Deliberately plain styling — no theme system, no
+    particles/fonts/accent colors, just slate/white Tailwind defaults,
+    since this is meant to look like a simple announcement page, not the
+    themed student site.
+  - **A real security tradeoff, confirmed with Scott before touching
+    `firestore.rules`**: every collection the public page reads was,
+    before this, gated by the rules file's catch-all
+    (`allow read: if isLoggedIn();`). Firestore security rules can't scope
+    a collection's read access to "only documents from the last few
+    days" — there's no per-document date check practical here — so making
+    these collections readable by the public page necessarily means the
+    ENTIRE collection becomes directly queryable by anyone with the
+    site's Firebase config (itself unavoidably public in any Firebase web
+    app's JS bundle) via the Firestore SDK directly, not just through
+    whatever the page's own UI chooses to display. Confirmed this
+    tradeoff explicitly before making the change, since none of this
+    content is student-private (it's class material normally
+    said/projected out loud anyway) — new `allow read: if true;` blocks
+    added to `firestore.rules` for exactly: `musica`, `curiosidades`,
+    `destacado_diario`, `calentamientos`, `videos`, `conversaciones`,
+    `culture`, `lecturas`, `anuncios`, `curriculum_tracks`. **Deliberately
+    NOT extended to `practice_cards`, `dailyVocabWarmups`,
+    `sentence_sets`, `audio_clips`, or any `juego_*` game collection** —
+    those hold real question-and-answer content (and today's game-word
+    answers) nobody was asked about exposing, so the public page simply
+    has no Práctica/Oraciones/Audio section at all; it isn't fetched.
+  - **`src/utils/publicPlanData.js`** — deliberately NOT a reuse of
+    `useLessonPlanData.js`'s `useRawLessonPlanData` (the admin Lesson Plan
+    page's data source), specifically because that hook ALSO fetches the
+    collections just above that were intentionally excluded. A fresh,
+    narrower `fetchPublicPlanRaw()` fetches only the approved collections
+    in one batch (same shared Firestore cache, `getCachedCollection`/
+    `getCachedDoc`/`getCachedBucketedCollection`), and a pure
+    `computePublicPlanDay(raw, course, day)` mirrors
+    `computeLessonPlanDay`'s per-día filtering logic but trims every
+    section's OUTPUT to what's safe for an anonymous reader — titles,
+    counts, and labels only, never a question's prompt/answer, never
+    `curiosidades.teacher_notes` (explicitly teacher-only; `student_note`
+    is the field meant for this), never a calentamiento's actual word
+    list (just a count). **On "keeping Firestore reads low"**: because
+    `fetchPublicPlanRaw()` (like the admin hook it mirrors) fetches each
+    collection ONCE regardless of how many days get displayed or how many
+    times "See more" is clicked, the real per-visitor read cost is already
+    flat — one read of each of the ~9 approved collections per page load,
+    not a read-per-day. "See more" revealing additional days is client-side
+    filtering over data already in memory, never a second Firestore round
+    trip — this satisfies the spirit of "keep reads low" even though it
+    isn't literally server-side date-range pagination.
+
 - **Comida contra Cultura — tower-defense prototype, Dec 2026.** El
   Recreo's first Phaser-based game (see `docs/comida-contra-cultura.md`
   for the full brainstorm/premise — food defends culture against Latin

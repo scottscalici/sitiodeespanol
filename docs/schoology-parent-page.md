@@ -1,7 +1,14 @@
 # Schoology parent plan page
 
-Brainstorm notes — Dec 17, 2026. Not started. Check existing site code
-before building anything.
+Brainstorm notes — Dec 17, 2026. **Status as of Dec 18: built** — see
+CLAUDE.md's "Public Schoology parent page" bullet for the real
+implementation (`src/student/PublicPlanPage.jsx`,
+`src/utils/publicPlanData.js`, the `App.jsx` restructure, and the
+`firestore.rules` changes). One thing still needed before Scott trusts
+this fully: a real logged-in-vs-logged-out click-through in an
+environment with live Firebase credentials — the sandbox this was built
+in has neither, so only `eslint`/`vite build` plus a manual code
+read-through could verify the routing restructure this round.
 
 ## Context
 

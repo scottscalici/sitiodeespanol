@@ -9,6 +9,7 @@ import ReassessmentLockGuard from './components/ReassessmentLockGuard';
 
 // 🎓 STUDENT ECOSYSTEM & PAGES
 import Login from './student/Login';
+import PublicPlanPage from './student/PublicPlanPage';
 import Dashboard from './student/Dashboard';
 import MusicaEngine from './student/MusicaEngine';
 import AtandoCabosPage from './student/AtandoCabosPage';
@@ -158,42 +159,21 @@ const AdminRoute = ({ user, role, children }) => {
   return children;
 };
 
-function App() {
-  const [user, setUser] = useState(null);
-  const [role, setRole] = useState(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (authUser) => {
-      if (authUser) {
-        try {
-          const userRef = doc(db, 'users', authUser.uid);
-          const userSnap = await getDoc(userRef);
-
-          if (userSnap.exists()) {
-            const userData = userSnap.data();
-            setUser({ ...authUser, ...userData });
-            setRole(userData.role || null);
-          } else {
-            setUser(authUser);
-            setRole(null);
-          }
-        } catch (error) {
-          console.error('Error fetching Firestore profile:', error);
-          setUser(authUser);
-          setRole(null);
-        }
-      } else {
-        setUser(null);
-        setRole(null);
-      }
-
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, []);
-
+// The gated, login-required part of the app — everything App() used to
+// render directly once `loading`/`user` resolved. Pulled out into its own
+// component so App() can mount it behind a wildcard `/*` Route, as a
+// SIBLING of the new public PublicPlanPage route below, instead of behind
+// a hard `if (!user) return <Login/>` that used to run before any Router
+// even existed — that early return was what made it impossible to have
+// ANY unauthenticated route in this app at all (see
+// docs/schoology-parent-page.md). Every absolute path inside this
+// component's own <Routes> (e.g. path="/juegos/senordle") still matches
+// against the FULL current URL exactly as before — React Router v6
+// resolves an absolute (leading-slash) path from the root regardless of
+// nesting depth, it's only a RELATIVE path that would get prefixed by the
+// parent's own matched segment. Nothing about any existing route's
+// behavior changes.
+function AuthenticatedApp({ loading, user, role }) {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
@@ -210,8 +190,6 @@ function App() {
 
   return (
     <ThemeProvider>
-    <BrowserRouter>
-      <ScrollToTop />
       <ReassessmentLockGuard />
       <div className="min-h-screen bg-slate-50 flex flex-col">
         {user?.isAnonymous && (
@@ -958,8 +936,59 @@ function App() {
           </Routes>
         </main>
       </div>
-    </BrowserRouter>
     </ThemeProvider>
+  );
+}
+
+function App() {
+  const [user, setUser] = useState(null);
+  const [role, setRole] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (authUser) => {
+      if (authUser) {
+        try {
+          const userRef = doc(db, 'users', authUser.uid);
+          const userSnap = await getDoc(userRef);
+
+          if (userSnap.exists()) {
+            const userData = userSnap.data();
+            setUser({ ...authUser, ...userData });
+            setRole(userData.role || null);
+          } else {
+            setUser(authUser);
+            setRole(null);
+          }
+        } catch (error) {
+          console.error('Error fetching Firestore profile:', error);
+          setUser(authUser);
+          setRole(null);
+        }
+      } else {
+        setUser(null);
+        setRole(null);
+      }
+
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  return (
+    <BrowserRouter>
+      <ScrollToTop />
+      <Routes>
+        {/* The one public, no-login route in the entire app — a Schoology
+            parent/class-updates page, embedded per course (see
+            docs/schoology-parent-page.md). Everything else still goes
+            through AuthenticatedApp's own login gate below, completely
+            unchanged. */}
+        <Route path="/plan-publico/:course" element={<PublicPlanPage />} />
+        <Route path="/*" element={<AuthenticatedApp loading={loading} user={user} role={role} />} />
+      </Routes>
+    </BrowserRouter>
   );
 }
 

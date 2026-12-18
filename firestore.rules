@@ -19,6 +19,46 @@ service cloud.firestore {
       allow write: if true; // Allows calendar edits from the unauthenticated admin portal
     }
 
+    // --- PUBLIC SCHOOLOGY PARENT PAGE (Dec 2026) ---
+    // Exactly the collections the public, no-login daily-plan page reads —
+    // confirmed with Scott that making these fully public (not just the
+    // recent window the page itself displays) is fine, since none of it is
+    // student-private; it's class content normally said/shown out loud
+    // anyway. Deliberately NOT extended to practice_cards,
+    // dailyVocabWarmups, sentence_sets, audio_clips, or any juego_* game —
+    // those hold real question/answer content nobody signed off on
+    // exposing, so the public page simply omits those sections.
+    match /musica/{document=**} {
+      allow read: if true;
+    }
+    match /curiosidades/{document=**} {
+      allow read: if true;
+    }
+    match /destacado_diario/{document=**} {
+      allow read: if true;
+    }
+    match /calentamientos/{document=**} {
+      allow read: if true;
+    }
+    match /videos/{document=**} {
+      allow read: if true;
+    }
+    match /conversaciones/{document=**} {
+      allow read: if true;
+    }
+    match /culture/{document=**} {
+      allow read: if true;
+    }
+    match /lecturas/{document=**} {
+      allow read: if true;
+    }
+    match /anuncios/{document=**} {
+      allow read: if true;
+    }
+    match /curriculum_tracks/{document=**} {
+      allow read: if true;
+    }
+
     match /configNotes/{document=**} {
       allow read, write: if true;
     }
