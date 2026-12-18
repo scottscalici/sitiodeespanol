@@ -11,12 +11,15 @@ import {
   startReassessmentAttempt,
   saveReassessmentAnswers,
   finishReassessmentAttempt,
+  markQuizPointsAwarded,
   reassertActiveReassessmentLock,
   logReassessmentTabSwitch,
   gradeAnswers,
   gradeVocabRecallAnswer,
   countViolationEpisodes,
 } from '../utils/reassessmentData';
+import { awardPoints } from '../utils/pointsHelper';
+import { getQuizPointScale, computeQuizBonusPoints } from '../utils/quizPoints';
 import { fetchClassSchedule, fetchScheduleOverrideForDate, mergeScheduleBlocks, isReassessmentWindowOpen } from '../utils/classSchedule';
 import { generateVerbQuestions } from '../utils/verbQuestionGenerator';
 import { generateSentenceRecallQuestions } from '../utils/reassessmentSentenceGenerator';
@@ -363,6 +366,18 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
     const graded = gradeAnswers(questions, answers);
     try {
       await finishReassessmentAttempt(uid, circleId, { answers, score: graded.score });
+      // Quiz-only bonus ranking points (never /reevaluacion) — pays out
+      // once per circle, ever. `attempt.quizPointsAwarded` already reads
+      // `true` on a teacher-reset retake (clearReassessmentAttempt never
+      // touches that field), so this naturally never re-fires.
+      if (!requireGatePass && !attempt?.quizPointsAwarded) {
+        const scale = await getQuizPointScale();
+        const bonus = computeQuizBonusPoints(graded.score, scale);
+        if (bonus > 0) {
+          await awardPoints(uid, bonus);
+        }
+        await markQuizPointsAwarded(uid, circleId);
+      }
     } catch (err) {
       console.error('Error finishing reassessment:', err);
     }

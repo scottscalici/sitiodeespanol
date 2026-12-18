@@ -2,13 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { doc, getDoc, setDoc, deleteField } from 'firebase/firestore';
 import { db } from '../../../firebase';
-import { getCachedCollection, getCachedBucketedCollection } from '../../../utils/firestoreCache';
+import { getCachedCollection, getCachedBucketedCollection, getCachedDoc, invalidateDocCache } from '../../../utils/firestoreCache';
 import { fetchEvaluacionOptions, resolveCurrentEvalDia } from '../../../utils/evaluaciones';
 import { generateVerbQuestions } from '../../../utils/verbQuestionGenerator';
 import { generateSentenceRecallQuestions } from '../../../utils/reassessmentSentenceGenerator';
 import { generateVocabRecallQuestions } from '../../../utils/reassessmentVocabGenerator';
 import { VERB_TENSES } from '../../../utils/verbTenses';
 import { getAllowedTextbooks, textbookMatches } from '../../../utils/textbookAccess';
+import { DEFAULT_QUIZ_POINT_SCALE } from '../../../utils/quizPoints';
 
 // Phase A of Reassessments: define, per gate-enabled Practice Hub circle
 // (the same circleId `${path_id}__${pod.id}` the recuperación gate already
@@ -46,11 +47,19 @@ export default function ReassessmentConfigManager() {
   const [curatedQuestions, setCuratedQuestions] = useState(null);
   const [curatingStatus, setCuratingStatus] = useState('');
 
+  // Global (not per-circle) bonus-ranking-points scale for a finished QUIZ
+  // (/examen only — never /reevaluacion) — see src/utils/quizPoints.js and
+  // ReassessmentEngine.jsx's handleSubmit. Shown once at the top of the
+  // page since it applies to every quiz, not the circle picked below.
+  const [quizPointScale, setQuizPointScale] = useState(DEFAULT_QUIZ_POINT_SCALE);
+  const [savingQuizScale, setSavingQuizScale] = useState(false);
+  const [quizScaleStatus, setQuizScaleStatus] = useState('');
+
   useEffect(() => {
     const load = async () => {
       setLoading(true);
       try {
-        const [podDocs, groups, verbsArray, s2Options, s4Options, sentences, vocabItems] = await Promise.all([
+        const [podDocs, groups, verbsArray, s2Options, s4Options, sentences, vocabItems, quizPointsDoc] = await Promise.all([
           getCachedCollection('practice_pods'),
           getCachedCollection('verbGroups'),
           getCachedBucketedCollection('verbs'),
@@ -58,9 +67,11 @@ export default function ReassessmentConfigManager() {
           fetchEvaluacionOptions('s4'),
           getCachedCollection('sentence_bank'),
           getCachedCollection('vocabulary'),
+          getCachedDoc('config', 'quiz_points'),
         ]);
         setSentenceBank(sentences);
         setVocabulary(vocabItems);
+        setQuizPointScale(quizPointsDoc?.scale?.length ? quizPointsDoc.scale : DEFAULT_QUIZ_POINT_SCALE);
         const evalOptionsByCourse = { s2: s2Options, s4: s4Options };
 
         const allCircles = [];
@@ -302,6 +313,40 @@ export default function ReassessmentConfigManager() {
     setPreviewQuestions((prev) => prev.map((item, i) => (i === idx ? replacement : item)));
   };
 
+  // Global quiz-points scale (config/quiz_points) — applies to every quiz
+  // site-wide, not the one circle picked below, so it's edited/saved
+  // independently of everything else on this page.
+  const handleQuizScaleRowChange = (idx, field, value) => {
+    setQuizPointScale((prev) => prev.map((row, i) => (i === idx ? { ...row, [field]: value } : row)));
+  };
+
+  const handleAddQuizScaleRow = () => {
+    setQuizPointScale((prev) => [...prev, { minPercent: 0, points: 0 }]);
+  };
+
+  const handleRemoveQuizScaleRow = (idx) => {
+    setQuizPointScale((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const handleSaveQuizScale = async () => {
+    setSavingQuizScale(true);
+    setQuizScaleStatus('');
+    try {
+      const cleaned = quizPointScale
+        .map((row) => ({ minPercent: Number(row.minPercent) || 0, points: Number(row.points) || 0 }))
+        .sort((a, b) => a.minPercent - b.minPercent);
+      await setDoc(doc(db, 'config', 'quiz_points'), { scale: cleaned, updatedAt: new Date().toISOString() }, { merge: true });
+      setQuizPointScale(cleaned);
+      invalidateDocCache('config', 'quiz_points');
+      setQuizScaleStatus('✅ Guardado');
+    } catch (err) {
+      console.error('Error saving quiz point scale:', err);
+      setQuizScaleStatus('❌ Error al guardar');
+    } finally {
+      setSavingQuizScale(false);
+    }
+  };
+
   // One-click suggestion, not a live auto-recompute — so it never fights a
   // manual total a teacher typed in afterward. Rounds up so a partial
   // question's worth of time is never shaved off.
@@ -401,6 +446,65 @@ export default function ReassessmentConfigManager() {
           <Link to="/admin-secret-portal-master" className="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-700">
             ← Volver
           </Link>
+        </div>
+      </div>
+
+      <div className="bg-slate-900 border border-slate-700 rounded-xl p-5 mb-6">
+        <h3 className="font-bold text-white text-sm mb-1 flex items-center gap-2">
+          <span>⚙️</span> Puntos de Bono por Examen (ajuste global)
+        </h3>
+        <p className="text-xs text-slate-500 italic mb-3">
+          Puntos de ranking extra al terminar un examen (/examen) — separados de la nota real. Se otorgan UNA sola
+          vez por circuito, aunque el profesor reinicie el intento más tarde. No aplica a reevaluaciones.
+        </p>
+        <div className="space-y-2 mb-3">
+          {quizPointScale.map((row, idx) => (
+            <div key={idx} className="flex items-center gap-2">
+              <input
+                type="number"
+                min="0"
+                max="100"
+                value={row.minPercent}
+                onChange={(e) => handleQuizScaleRowChange(idx, 'minPercent', e.target.value)}
+                className="w-20 bg-slate-800 border border-slate-700 rounded-md p-2 text-center text-sm font-bold"
+              />
+              <span className="text-xs text-slate-500">% o más →</span>
+              <input
+                type="number"
+                min="0"
+                value={row.points}
+                onChange={(e) => handleQuizScaleRowChange(idx, 'points', e.target.value)}
+                className="w-20 bg-slate-800 border border-slate-700 rounded-md p-2 text-center text-sm font-bold"
+              />
+              <span className="text-xs text-slate-500">puntos</span>
+              <button
+                type="button"
+                onClick={() => handleRemoveQuizScaleRow(idx)}
+                className="ml-auto text-rose-400 hover:text-rose-300 text-xs font-black px-2"
+                title="Quitar este escalón"
+              >
+                ✕
+              </button>
+            </div>
+          ))}
+        </div>
+        <div className="flex gap-2 items-center">
+          <button
+            type="button"
+            onClick={handleAddQuizScaleRow}
+            className="text-[10px] font-black uppercase tracking-widest bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded-lg"
+          >
+            + Agregar escalón
+          </button>
+          <button
+            type="button"
+            onClick={handleSaveQuizScale}
+            disabled={savingQuizScale}
+            className="text-[10px] font-black uppercase tracking-widest bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 rounded-lg disabled:opacity-50"
+          >
+            {savingQuizScale ? '...' : 'Guardar Escala'}
+          </button>
+          {quizScaleStatus && <span className="text-xs font-bold text-slate-400">{quizScaleStatus}</span>}
         </div>
       </div>
 

@@ -293,6 +293,18 @@ export const finishReassessmentAttempt = async (uid, circleId, { answers, score 
   await clearActiveReassessmentLock(uid);
 };
 
+// Quiz-only bonus ranking points (see src/utils/quizPoints.js) pay out
+// ONCE per circle, ever — Scott's own call: a teacher-reset retake can
+// still improve the GRADE, but the ranking points were already paid the
+// first time, no re-grinding. `clearReassessmentAttempt`'s merge payload
+// deliberately never touches `quizPointsAwarded`, so this flag survives a
+// reset untouched and still reads `true` on a retaken attempt — nothing
+// else needs to check "has this student already finished this circle
+// before," the flag alone is the record.
+export const markQuizPointsAwarded = async (uid, circleId) => {
+  await setDoc(doc(db, 'reassessment_attempts', docId(uid, circleId)), { quizPointsAwarded: true }, { merge: true });
+};
+
 // Teacher-only: archives whatever's on the doc (finished OR a stuck
 // in_progress session) into `history` and clears the active fields back to
 // null, so ReassessmentEngine sees no current attempt and lets the student

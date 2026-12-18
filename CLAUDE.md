@@ -340,6 +340,62 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
       helper used by both the one-at-a-time and the unchanged all-at-once
       branch, so the verb/`sentence_recall`/`vocab_recall` display logic
       isn't duplicated.
+    - **Editing a saved curated set without losing it, Dec 2026** — the
+      preview panel's "✕ Quitar"/"🔒 Guardar Conjunto Curado" buttons were
+      the only edit path at first, meaning the only way to change ONE bad
+      question in an otherwise-good set was "🎲 Vista previa (nuevo
+      sorteo)", which re-rolls EVERYTHING. Fixed with two additions in
+      `ReassessmentConfigManager.jsx`: "✏️ Editar Conjunto Curado" (shown
+      only when a curated set already exists) loads the saved
+      `curatedQuestions` straight into the editable preview panel instead
+      of a fresh random draw; a per-question "🔄" button
+      (`handleRerollPreviewQuestion`) regenerates just that ONE slot,
+      reusing whatever the question itself already carries (`tense` +
+      `allowedVerbs` for a verb question, `topic` for sentence/vocab —
+      `topic` is just the original block's own tag/section) rather than
+      needing to remember which configured row produced it — this is also
+      why it works on a previously-saved set loaded back in, not only a
+      freshly-generated preview. Draws a small batch (6) and picks
+      whichever candidate doesn't already match another question's
+      identity (`palabra+tense+rawSubject` / `sentenceId` / `vocabId`) in
+      the current set, so a reroll doesn't just hand back a duplicate.
+    - **Quiz bonus ranking points, Dec 2026** — separate from the real
+      grade entirely, a small bonus to a student's ranking points for
+      taking the quiz ON THE SITE. New singleton `config/quiz_points`:
+      `{ scale: [{minPercent, points}], updatedAt }`, edited via a global
+      (not per-circle) "⚙️ Puntos de Bono por Examen" panel at the top of
+      `ReassessmentConfigManager.jsx` — Scott's own draft scale is the
+      fallback default (`src/utils/quizPoints.js`'s
+      `DEFAULT_QUIZ_POINT_SCALE`: 50%→1, 70%→15, 80%→25, 90%→40, 100%→50;
+      below the lowest tier → 0). `computeQuizBonusPoints(score, scale)`
+      picks the highest tier the score actually clears. Awarded in
+      `ReassessmentEngine.jsx`'s `handleSubmit`, through the real
+      `awardPoints()` chokepoint (not a hand-rolled increment — see the
+      "4 places, not 1" landmine elsewhere in this file for why that
+      matters: `awardPoints` is what wires into weekly/monthly/streak/
+      chest math for free), and **only for a quiz (`!requireGatePass`) —
+      never `/reevaluacion`**, which stays exactly as point-less as every
+      other reassessment-system mechanic always has been.
+      **Pays out once per circle, ever — confirmed with Scott**: a
+      teacher-reset retake (the existing "🔄 Reiniciar") can still improve
+      the real GRADE, but the ranking points were already paid the first
+      time, no re-grinding. Tracked by a new `quizPointsAwarded` bool on
+      `reassessment_attempts/{uid}__{circleId}`
+      (`reassessmentData.js`'s `markQuizPointsAwarded`) — `handleSubmit`
+      checks `attempt?.quizPointsAwarded` before awarding, and
+      `clearReassessmentAttempt`'s merge payload deliberately never
+      touches this field, so it survives a reset untouched and reads
+      `true` again on the retaken attempt with no separate "has this
+      student finished this circle before" lookup needed. **Known gap,
+      not yet addressed**: `TeacherRecuperacionTab.jsx`'s "🛠️ Reiniciar
+      Intento" glitch-recovery path (`endReassessmentNow`, forcing a stuck
+      `in_progress` attempt to finish) does NOT award this bonus — only
+      the student's own `handleSubmit`/`handleAutoSubmitForIntegrity` path
+      does, since that's the only place with access to the
+      `attempt?.quizPointsAwarded` check already loaded in state. A
+      student whose quiz gets force-finished this way currently never
+      gets the bonus points for that attempt at all, even though the quiz
+      genuinely finished — worth fixing if it ever comes up for real.
 
 - **Dashboard daily-plan card redesigns — Tareas sticky note, Oraciones
   whiteboard, Video movie theatre, El Recreo arcade cabinet**
