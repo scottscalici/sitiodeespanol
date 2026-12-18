@@ -24,6 +24,18 @@ const ComidaContraCultura = () => {
       height: GAME_HEIGHT,
       parent: containerRef.current,
       backgroundColor: '#1e293b',
+      // FIT scales the canvas to whatever size the parent div actually is
+      // (see the responsive container below) while keeping the 4:3
+      // aspect ratio and the same internal game coordinates — so a phone
+      // screen shrinks the whole game to fit instead of overflowing
+      // sideways or getting cropped. CENTER_BOTH keeps it centered inside
+      // the (now possibly letterboxed) parent.
+      scale: {
+        mode: Phaser.Scale.FIT,
+        autoCenter: Phaser.Scale.CENTER_BOTH,
+        width: GAME_WIDTH,
+        height: GAME_HEIGHT,
+      },
       physics: {
         default: 'arcade',
         arcade: { debug: false },
@@ -50,7 +62,12 @@ const ComidaContraCultura = () => {
         Prototipo — solo mecánica, sin arte todavía. El taco dispara solo; detén al Chupacabras antes de que llegue.
       </p>
 
-      <div ref={containerRef} className="rounded-xl overflow-hidden shadow-2xl border-2 border-slate-800" />
+      {/* w-full + max-w + a fixed 4:3 aspect-ratio is what actually makes
+          FIT scaling work on a phone — Phaser scales the canvas to match
+          WHATEVER SIZE THIS DIV IS, so without an explicit responsive
+          size here it would just stay at its native 800x600 regardless of
+          the scale config above. */}
+      <div ref={containerRef} className="w-full max-w-[800px] aspect-[4/3] rounded-xl overflow-hidden shadow-2xl border-2 border-slate-800" />
     </div>
   );
 };
