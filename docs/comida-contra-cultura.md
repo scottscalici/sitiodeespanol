@@ -1,7 +1,13 @@
 # Comida contra Cultura (tower defense, El Recreo)
 
-Brainstorm notes — Dec 17, 2026. Not started. Check existing site code
-before building anything.
+Brainstorm notes — Dec 17, 2026. **Status as of Dec 18: the first-step
+prototype below is built** — see CLAUDE.md's "Comida contra Cultura"
+bullet for the real implementation
+(`src/games/comidaContraCultura/MainScene.js`,
+`src/student/ComidaContraCultura.jsx`, routed at `/recreo/comida-cultura`).
+Everything else on this page (sprite art, per-country levels, the food
+roster, the points/chest unlock mechanics) is still just the original
+brainstorm — not started.
 
 ## Premise
 

@@ -23,6 +23,7 @@
     "dicebear-core-v11": "npm:@dicebear/core@^11.0.0",
     "firebase": "^10.8.1",
     "jszip": "^3.10.2",
+    "phaser": "^3.90.0",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
     "react-router-dom": "^7.14.2"

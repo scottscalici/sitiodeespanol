@@ -180,6 +180,43 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
 
 ## Shared systems
 
+- **Comida contra Cultura — tower-defense prototype, Dec 2026.** El
+  Recreo's first Phaser-based game (see `docs/comida-contra-cultura.md`
+  for the full brainstorm/premise — food defends culture against Latin
+  American folklore monsters, per-country levels, hybrid points+chest
+  unlocks). This round built ONLY the first-step mechanics prototype
+  Scott asked for: one lane, placeholder shapes, no art, no Firestore
+  content yet. `src/games/comidaContraCultura/MainScene.js` is a plain
+  Phaser 3 arcade-physics scene — a static square (the taco) auto-fires a
+  projectile every 800ms whenever a monster is on the lane, a circle (the
+  Chupacabras) spawns every 2.5s from the right edge and walks left,
+  losing HP per hit and dying at 0; the run ends (tap-to-restart) the
+  moment a monster reaches the taco. `src/student/ComidaContraCultura.jsx`
+  is a thin React wrapper — it only mounts `new Phaser.Game({...})` into a
+  ref'd div on mount and calls `game.destroy(true)` on unmount; Phaser
+  owns the canvas and its own render loop entirely from there, React never
+  re-renders into it. Routed at `/recreo/comida-cultura`, tiled in
+  `RecreoHub.jsx` (emoji 🌮 fallback, "Prototipo" badge, same pattern as
+  every other game tile there).
+  **The `phaser` npm dependency is lazy-loaded, not a plain static
+  import** — `App.jsx`'s route wraps `React.lazy(() =>
+  import('./student/ComidaContraCultura'))` in a `<Suspense>`, because
+  Phaser alone adds roughly 1.2MB (minified) to whatever chunk imports it;
+  without the lazy split, every single visitor to the ENTIRE SITE would
+  download that extra megabyte on every page load, for a game most of
+  them never open. Confirmed via a real before/after `vite build`: the
+  main bundle went from ~3.97MB back down to its original size once this
+  was lazy, with Phaser living in its own separate `ComidaContraCultura-*.js`
+  chunk fetched only on navigating to that route. **If a future game/
+  feature pulls in another sizeable third-party library, check the build
+  output size before and after — this is the pattern to reach for if it
+  grows the main bundle meaningfully, not just for Phaser specifically.**
+  **Explicitly NOT built this round** (all still open, per the brainstorm
+  doc): sprite art/animation (still bare colored shapes), per-country
+  levels, the food roster beyond "one taco," the points-unlock-a-country
+  mechanic, and chest-droppable rare foods. This is deliberately just
+  "does the core shoot/take-damage loop feel right," nothing past that.
+
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's
   reassessment system only ever serving as the *retake*. Rather than build

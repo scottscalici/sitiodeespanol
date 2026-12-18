@@ -287,6 +287,32 @@ const RecreoHub = () => {
             <p className="text-slate-500 text-sm font-medium mb-8">Elige la respuesta correcta entre cuatro opciones. ¡Muy pronto!</p>
           </div>
 
+          {/* 11. COMIDA CONTRA CULTURA — tower-defense prototype, mechanics
+              only, no art/levels yet (see docs/comida-contra-cultura.md).
+              Emoji fallback like La Silla Azul's, since there's no uploaded
+              tile image for this one yet. */}
+          <Link to="/recreo/comida-cultura" className="group relative bg-slate-800 border-2 border-slate-700 rounded-2xl p-6 hover:border-lime-500 transition-all duration-300 hover:shadow-[0_0_30px_rgba(132,204,22,0.3)] hover:-translate-y-2 overflow-hidden">
+            <div className="absolute top-4 right-4 z-20 bg-lime-500/20 text-lime-400 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border border-lime-500/50" style={monoLabelStyle}>
+              Prototipo
+            </div>
+            <div className="w-full h-48 mb-6 flex items-center justify-center overflow-hidden rounded-xl" style={archedTileStyle}>
+              {imageFor('comida_cultura') ? (
+                <img
+                  src={imageFor('comida_cultura')}
+                  alt="Comida contra Cultura"
+                  className="w-full h-full object-contain group-hover:scale-110 transition-transform duration-500"
+                />
+              ) : (
+                <span className="text-7xl group-hover:scale-110 transition-transform duration-500">🌮</span>
+              )}
+            </div>
+            <h2 className="text-3xl font-black uppercase tracking-tight mb-2 group-hover:text-lime-400 transition-colors">Comida contra Cultura</h2>
+            <p className="text-slate-400 text-sm font-medium mb-8">Defiende la cultura con comida. Un prototipo de torre de defensa — solo mecánica por ahora.</p>
+            <div className="text-lime-500 font-black uppercase text-xs tracking-widest flex items-center gap-2" style={monoLabelStyle}>
+              JUGAR <span className="group-hover:translate-x-2 transition-transform">→</span>
+            </div>
+          </Link>
+
         </div>
       </div>
     </div>

@@ -26,6 +26,11 @@ import KPracticePage from './student/KPracticePage';
 import PracticeHub from './student/PracticeHub';
 import Recuperacion from './student/Recuperacion';
 import TicoTalk from './student/TicoTalk';
+// Lazy — Phaser alone adds well over 1MB to the bundle, which every
+// visitor would otherwise download on every page load for a game most
+// never open. Code-split so it's only fetched the moment someone
+// actually navigates to /recreo/comida-cultura.
+const ComidaContraCultura = React.lazy(() => import('./student/ComidaContraCultura'));
 import WorkoutEngine from './student/WorkoutEngine';
 import GrammarNoteViewer from './student/GrammarNoteViewer';
 import VocabPage from './student/VocabPage';
@@ -238,6 +243,20 @@ function App() {
             <Route path="/mercado" element={<TradeMarketPage />} />
             <Route path="/preguntas-frecuentes" element={<FaqPage />} />
             <Route path="/recreo/ticotalk" element={<TicoTalk />} />
+            <Route
+              path="/recreo/comida-cultura"
+              element={
+                <React.Suspense
+                  fallback={
+                    <div className="min-h-screen bg-slate-950 flex items-center justify-center">
+                      <p className="text-slate-400 font-bold uppercase tracking-widest animate-pulse">Cargando...</p>
+                    </div>
+                  }
+                >
+                  <ComidaContraCultura />
+                </React.Suspense>
+              }
+            />
             <Route path="/juegos/atandocabos" element={<AtandoCabosPage />} />
             <Route path="/juegos/eslabones" element={<EslabonesFinales />} />
             <Route path="/juegos/impostor" element={<ImpostorLobbyPage />} />
