@@ -9,13 +9,29 @@ import Phaser from 'phaser';
 // economy, several food types) that comes later once this feels right.
 export const LANE_Y = 300;
 export const TACO_X = 80;
-const SPAWN_INTERVAL_MS = 2500;
 const FIRE_INTERVAL_MS = 800;
 const PROJECTILE_SPEED = 420;
-const MONSTER_SPEED = 55;
 const PROJECTILE_DAMAGE = 10;
-const MONSTER_MAX_HP = 30;
 const MONSTER_REACH_X = TACO_X + 45; // how close a monster gets before it "reaches" the taco
+
+// Wave escalation — a first pass at "this should get harder, not loop
+// identically forever." Every WAVE_DURATION_MS the wave number ticks up;
+// each wave recomputes monster HP/speed (up) and spawn interval (down),
+// each capped so it settles into a tough-but-survivable ceiling rather
+// than escalating to something absurd. Tune these in place — there's no
+// admin UI for this yet (deliberately: see docs/comida-contra-cultura.md
+// for why — the real wave "shape" isn't settled enough to be worth
+// externalizing into Firestore yet).
+const WAVE_DURATION_MS = 20000;
+const BASE_SPAWN_INTERVAL_MS = 2500;
+const SPAWN_DECREASE_PER_WAVE = 200;
+const MIN_SPAWN_INTERVAL_MS = 900;
+const BASE_MONSTER_HP = 30;
+const HP_INCREMENT_PER_WAVE = 15;
+const MAX_MONSTER_HP = 150;
+const BASE_MONSTER_SPEED = 55;
+const SPEED_INCREMENT_PER_WAVE = 8;
+const MAX_MONSTER_SPEED = 140;
 
 export default class MainScene extends Phaser.Scene {
   constructor() {
@@ -25,6 +41,7 @@ export default class MainScene extends Phaser.Scene {
   create() {
     this.gameOver = false;
     this.killCount = 0;
+    this.wave = 1;
 
     // Lane background — a plain strip, not art; just enough to read as
     // "the ground the action happens on."
@@ -42,11 +59,16 @@ export default class MainScene extends Phaser.Scene {
       fontStyle: 'bold',
       color: '#ffffff',
     });
+    this.waveText = this.add.text(16, 46, 'Oleada 1', {
+      fontSize: '16px',
+      fontStyle: 'bold',
+      color: '#fde047',
+    });
 
     this.physics.add.overlap(this.projectiles, this.monsters, this.handleHit, null, this);
 
     this.spawnTimer = this.time.addEvent({
-      delay: SPAWN_INTERVAL_MS,
+      delay: this.currentSpawnInterval(),
       loop: true,
       callback: this.spawnMonster,
       callbackScope: this,
@@ -57,19 +79,66 @@ export default class MainScene extends Phaser.Scene {
       callback: this.fireProjectile,
       callbackScope: this,
     });
+    this.waveTimer = this.time.addEvent({
+      delay: WAVE_DURATION_MS,
+      loop: true,
+      callback: this.advanceWave,
+      callbackScope: this,
+    });
+  }
+
+  // Each wave's numbers come from these three, so bumping `this.wave`
+  // is the only thing advanceWave() has to do — spawnMonster() always
+  // asks these for "what should a monster be right now."
+  currentSpawnInterval() {
+    return Math.max(MIN_SPAWN_INTERVAL_MS, BASE_SPAWN_INTERVAL_MS - (this.wave - 1) * SPAWN_DECREASE_PER_WAVE);
+  }
+
+  currentMonsterHp() {
+    return Math.min(MAX_MONSTER_HP, BASE_MONSTER_HP + (this.wave - 1) * HP_INCREMENT_PER_WAVE);
+  }
+
+  currentMonsterSpeed() {
+    return Math.min(MAX_MONSTER_SPEED, BASE_MONSTER_SPEED + (this.wave - 1) * SPEED_INCREMENT_PER_WAVE);
+  }
+
+  advanceWave() {
+    if (this.gameOver) return;
+    this.wave += 1;
+    this.waveText.setText(`Oleada ${this.wave}`);
+    // A repeating Phaser TimerEvent reschedules itself using its OWN
+    // `.delay` after every firing — setting it here doesn't cut short
+    // whatever spawn is already pending, but every spawn after this one
+    // uses the faster interval.
+    this.spawnTimer.delay = this.currentSpawnInterval();
+
+    // A brief center-screen banner so a harder wave actually reads as
+    // "something changed," not just a quietly faster game.
+    const banner = this.add.text(400, 100, `¡Oleada ${this.wave}!`, {
+      fontSize: '28px',
+      fontStyle: 'bold',
+      color: '#fde047',
+    }).setOrigin(0.5).setAlpha(1);
+    this.tweens.add({
+      targets: banner,
+      alpha: 0,
+      y: 70,
+      duration: 1500,
+      onComplete: () => banner.destroy(),
+    });
   }
 
   spawnMonster() {
     if (this.gameOver) return;
     const monster = this.add.circle(840, LANE_Y, 26, 0xdc2626);
     this.physics.add.existing(monster);
-    monster.hp = MONSTER_MAX_HP;
+    monster.hp = this.currentMonsterHp();
     // Add to the group BEFORE setting velocity — Arcade Physics Group.add()
     // resets a body's velocity back to 0 as part of hooking the child in,
     // so setting it beforehand gets silently wiped and the monster never
     // actually moves (it just sits frozen at its spawn point forever).
     this.monsters.add(monster);
-    monster.body.setVelocityX(-MONSTER_SPEED);
+    monster.body.setVelocityX(-this.currentMonsterSpeed());
   }
 
   // Only fires while something is actually on the lane, so the taco
@@ -114,19 +183,20 @@ export default class MainScene extends Phaser.Scene {
     this.gameOver = true;
     this.spawnTimer.remove();
     this.fireTimer.remove();
+    this.waveTimer.remove();
     this.physics.pause();
 
     this.add.rectangle(400, 300, 800, 600, 0x000000, 0.65);
-    this.add.text(400, 270, '¡Un Chupacabras llegó al taco!', {
+    this.add.text(400, 260, '¡Un Chupacabras llegó al taco!', {
       fontSize: '26px',
       fontStyle: 'bold',
       color: '#ffffff',
     }).setOrigin(0.5);
-    this.add.text(400, 310, `Derrotados: ${this.killCount}`, {
+    this.add.text(400, 300, `Derrotados: ${this.killCount} — llegaste a la oleada ${this.wave}`, {
       fontSize: '18px',
       color: '#f87171',
     }).setOrigin(0.5);
-    this.add.text(400, 345, 'Toca para reiniciar', {
+    this.add.text(400, 335, 'Toca para reiniciar', {
       fontSize: '16px',
       color: '#94a3b8',
     }).setOrigin(0.5);
