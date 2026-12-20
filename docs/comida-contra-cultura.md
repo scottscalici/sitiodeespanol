@@ -1,10 +1,19 @@
 # Comida contra Cultura (tower defense, El Recreo)
 
-Brainstorm notes — Dec 17, 2026. **Status as of Dec 18: the first-step
-prototype below is built** — see CLAUDE.md's "Comida contra Cultura"
-bullet for the real implementation
+Brainstorm notes — Dec 17, 2026. **Status as of Dec 20: the first-step
+prototype below is built, plus a first difficulty curve** — see
+CLAUDE.md's "Comida contra Cultura" bullet for the real implementation
 (`src/games/comidaContraCultura/MainScene.js`,
 `src/student/ComidaContraCultura.jsx`, routed at `/recreo/comida-cultura`).
+The original prototype shipped with a bug (Arcade Physics Group.add()
+resets velocity — fixed) and no escalation at all, so the taco trivially
+beat every monster forever with nothing changing. Fixed with a wave
+timer (every 20s, monster HP/speed up, spawn interval down, each capped)
+— see `MainScene.js`'s own constants/comments for the exact numbers.
+Deliberately still hardcoded, not a Firestore-backed config/admin
+editor — the real shape of "a wave" isn't settled yet, so there's
+nothing solid to build an editor around; revisit once per-country
+levels are real and each one plausibly wants its own curve.
 Everything else on this page (sprite art, per-country levels, the food
 roster, the points/chest unlock mechanics) is still just the original
 brainstorm — not started.

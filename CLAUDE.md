@@ -301,6 +301,41 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   levels, the food roster beyond "one taco," the points-unlock-a-country
   mechanic, and chest-droppable rare foods. This is deliberately just
   "does the core shoot/take-damage loop feel right," nothing past that.
+  **Fixed landmine, Dec 20: monsters and projectiles never actually
+  moved.** Both `spawnMonster()` and `fireProjectile()` called
+  `body.setVelocityX(...)` BEFORE adding the object to its Arcade Physics
+  Group (`this.monsters.add(monster)`/`this.projectiles.add(projectile)`)
+  — `Group.add()` resets a body's velocity back to 0 as part of hooking
+  the child in, so the velocity set beforehand was silently wiped
+  immediately after. Every monster froze at its off-screen spawn point
+  forever, and every projectile froze right next to the taco, stacking
+  invisibly on top of each other — reported as "I just see one small
+  circle next to the taco, nothing moves, no enemy ever shows up."
+  Verified by running the actual scene code in a real headless browser
+  (this sandbox can't log into the live site or the Netlify-protected
+  preview deploy, so a standalone Phaser test harness was built instead,
+  outside the app) — confirmed `monster.body.velocity.x` read back as 0
+  right after `group.add()` before the fix, and persisted + animated
+  correctly after. Fix: add to the group FIRST, then call
+  `setVelocityX(...)` — same ordering in both functions now.
+  **Added, Dec 20: escalating waves.** The fixed-difficulty monster (30
+  HP, spawning every 2.5s) made the taco trivially out-damage it forever
+  with no real challenge — reported as "too easy... just defeating the
+  chupacabras on repeat." A wave timer (`WAVE_DURATION_MS = 20000`) ramps
+  monster HP, monster speed, and spawn interval every 20s, each capped
+  (`MAX_MONSTER_HP`/`MAX_MONSTER_SPEED`/`MIN_SPAWN_INTERVAL_MS`) so it
+  settles into a tough-but-survivable ceiling rather than escalating
+  without bound — eventually multiple monsters queue up faster than the
+  taco can kill them, giving the run a real end state. A brief "¡Oleada
+  N!" banner (a tween fading out, no art) announces each step up; the
+  game-over screen now also shows which wave the run reached.
+  **Deliberately kept as hardcoded constants in `MainScene.js`, not a
+  Firestore-backed config + admin editor** — confirmed with Scott: the
+  real shape of "a wave" (which fields matter, whether a future
+  per-country level wants its own curve) isn't settled enough yet to be
+  worth externalizing; revisit once per-country levels are actually being
+  built, since that's when each one most plausibly wants its own tuned
+  curve.
 
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's
