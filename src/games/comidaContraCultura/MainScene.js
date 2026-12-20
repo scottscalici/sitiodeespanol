@@ -63,10 +63,27 @@ const ELOTE_X = TACO_X + 70;
 // there's no new food type yet, just more copies of the two that already
 // exist. Costs are a first guess, not tuned/confirmed with Scott — same
 // "hardcoded until the shape settles" posture as the wave-escalation
-// constants above.
-const SLOT_XS = [220, 290, 360, 430, 500];
+// constants above. 9 slots per row (Scott's own number) — still one row/
+// lane for now, nothing about a second row built yet.
+const SLOT_XS = [210, 275, 340, 405, 470, 535, 600, 665, 730];
 const TACO_COST = 50;
 const ELOTE_COST = 75;
+
+// Plants fight back, Dec 2026 — a Chupacabras doesn't just walk past a
+// planted defense on its way to the taco anymore; it stops and eats
+// through it first. Scoped to PLANTED defenses only (the ones in
+// SLOT_XS) — the original free taco/elote stay permanent, untouchable
+// fixtures, so the existing "a monster reaches the taco = game over"
+// loss condition is completely unchanged. This matches how Scott framed
+// the ask: plants get destroyed "along the way," before a monster
+// actually reaches the house — the planted row is a speed bump in front
+// of the real defender, not a replacement for it. Numbers below are a
+// first guess (a planted item has roughly as much HP as an early-wave
+// monster, dies in ~3 hits), not tuned/confirmed with Scott yet.
+const PLANT_MAX_HP = 30;
+const PLANT_ATTACK_DAMAGE = 10;
+const PLANT_ATTACK_INTERVAL_MS = 700;
+const PLANT_CONTACT_MARGIN = 45; // same margin MONSTER_REACH_X uses for the taco
 
 export default class MainScene extends Phaser.Scene {
   constructor() {
@@ -80,6 +97,7 @@ export default class MainScene extends Phaser.Scene {
     this.pesos = 0;
     this.extraTimers = []; // one fire/grow timer per planted taco/elote
     this.activePlantMenu = null;
+    this.plants = []; // planted (slot) tacos/elotes a monster can stop and eat
 
     // Lane background — a plain strip, not art; just enough to read as
     // "the ground the action happens on."
@@ -201,17 +219,25 @@ export default class MainScene extends Phaser.Scene {
 
   createPlantSlots() {
     this.plantSlots = SLOT_XS.map((x) => {
-      const placeholder = this.add.rectangle(x, LANE_Y, 44, 44)
-        .setStrokeStyle(2, 0x94a3b8, 0.7)
-        .setInteractive({ useHandCursor: true });
-      const plusSign = this.add.text(x, LANE_Y, '+', {
-        fontSize: '22px',
-        color: '#94a3b8',
-      }).setOrigin(0.5);
-      const slot = { x, placeholder, plusSign };
-      placeholder.on('pointerdown', () => this.openPlantMenu(slot));
+      const slot = { x };
+      this.buildSlotPlaceholder(slot);
       return slot;
     });
+  }
+
+  // Creates (or re-creates, once a planted defense there has been eaten)
+  // the empty "+" placeholder for one slot. Shared by createPlantSlots()
+  // (initial setup) and destroyPlant() (reopening a slot a monster just
+  // finished eating through).
+  buildSlotPlaceholder(slot) {
+    slot.placeholder = this.add.rectangle(slot.x, LANE_Y, 44, 44)
+      .setStrokeStyle(2, 0x94a3b8, 0.7)
+      .setInteractive({ useHandCursor: true });
+    slot.plusSign = this.add.text(slot.x, LANE_Y, '+', {
+      fontSize: '22px',
+      color: '#94a3b8',
+    }).setOrigin(0.5);
+    slot.placeholder.on('pointerdown', () => this.openPlantMenu(slot));
   }
 
   // One menu open at a time — tapping a different empty slot (or planting)
@@ -255,8 +281,8 @@ export default class MainScene extends Phaser.Scene {
     this.pesosText.setText(`💰 Pesos: ${this.pesos}`);
     slot.placeholder.destroy();
     slot.plusSign.destroy();
-    if (kind === 'taco') this.plantTaco(slot.x);
-    else this.plantElote(slot.x);
+    if (kind === 'taco') this.plantTaco(slot);
+    else this.plantElote(slot);
   }
 
   flashInsufficientFunds(x) {
@@ -275,31 +301,49 @@ export default class MainScene extends Phaser.Scene {
   }
 
   // A planted taco is a second, independent copy of the free one — its
-  // own fixture, its own fire timer at its own x. fireProjectile(x) already
-  // defaults to TACO_X, so this is the only new wiring needed.
-  plantTaco(x) {
-    this.add.rectangle(x, LANE_Y, 50, 50, 0xfbbf24);
+  // own fixture, its own fire timer at its own x (fireProjectile(x)
+  // already defaults to TACO_X, so that's the only existing wiring
+  // reused). Unlike the original free taco, a PLANTED one is registered
+  // into `this.plants` with its own HP — a Chupacabras that reaches it
+  // stops and eats through it (see update()/destroyPlant()) before it
+  // can continue toward the real, permanent taco.
+  plantTaco(slot) {
+    const rect = this.add.rectangle(slot.x, LANE_Y, 50, 50, 0xfbbf24);
     const timer = this.time.addEvent({
       delay: FIRE_INTERVAL_MS,
       loop: true,
-      callback: () => this.fireProjectile(x),
+      callback: () => this.fireProjectile(slot.x),
       callbackScope: this,
     });
     this.extraTimers.push(timer);
+    this.plants.push({ x: slot.x, hp: PLANT_MAX_HP, rect, label: null, productionTimer: timer, slot });
   }
 
   // Same idea for a planted elote — its own fixture, its own rising-peso
-  // timer at its own x.
-  plantElote(x) {
-    this.add.rectangle(x, LANE_Y, 40, 40, 0xeab308);
-    this.add.text(x, LANE_Y - 28, '🌽', { fontSize: '16px' }).setOrigin(0.5);
+  // timer at its own x, and the same combat registration as plantTaco().
+  plantElote(slot) {
+    const rect = this.add.rectangle(slot.x, LANE_Y, 40, 40, 0xeab308);
+    const label = this.add.text(slot.x, LANE_Y - 28, '🌽', { fontSize: '16px' }).setOrigin(0.5);
     const timer = this.time.addEvent({
       delay: ELOTE_GROW_INTERVAL_MS,
       loop: true,
-      callback: () => this.spawnPeso(x, { rising: true }),
+      callback: () => this.spawnPeso(slot.x, { rising: true }),
       callbackScope: this,
     });
     this.extraTimers.push(timer);
+    this.plants.push({ x: slot.x, hp: PLANT_MAX_HP, rect, label, productionTimer: timer, slot });
+  }
+
+  // A monster finished eating this one — remove its fixture/label/income
+  // timer, drop it from `this.plants`, and reopen its slot so the player
+  // can replant there (no refund, same as PvZ never refunding an eaten
+  // plant).
+  destroyPlant(plant) {
+    plant.productionTimer.remove();
+    plant.rect.destroy();
+    if (plant.label) plant.label.destroy();
+    this.plants = this.plants.filter((p) => p !== plant);
+    this.buildSlotPlaceholder(plant.slot);
   }
 
   // Shared by both peso sources (Abuela and the elote) — a coin appears
@@ -401,12 +445,19 @@ export default class MainScene extends Phaser.Scene {
     const monster = this.add.circle(840, LANE_Y, 26, 0xdc2626);
     this.physics.add.existing(monster);
     monster.hp = this.currentMonsterHp();
+    // Stored on the monster (not re-read from currentMonsterSpeed() later)
+    // so that resuming after it finishes eating a plant always restores
+    // THIS monster's own spawn-time speed, even if a later wave has since
+    // escalated the "current" speed for newly-spawned monsters.
+    monster.speed = this.currentMonsterSpeed();
+    monster.attackingPlant = null;
+    monster.attackCooldown = 0;
     // Add to the group BEFORE setting velocity — Arcade Physics Group.add()
     // resets a body's velocity back to 0 as part of hooking the child in,
     // so setting it beforehand gets silently wiped and the monster never
     // actually moves (it just sits frozen at its spawn point forever).
     this.monsters.add(monster);
-    monster.body.setVelocityX(-this.currentMonsterSpeed());
+    monster.body.setVelocityX(-monster.speed);
   }
 
   // Only fires while something is actually on the lane, so a taco reads
@@ -433,11 +484,44 @@ export default class MainScene extends Phaser.Scene {
     }
   }
 
-  update() {
+  update(time, delta) {
     if (this.gameOver) return;
 
     this.monsters.getChildren().forEach((monster) => {
-      if (monster.x <= MONSTER_REACH_X) {
+      if (monster.attackingPlant) {
+        // Already stopped, chewing through a planted defense — tick its
+        // attack cooldown down by real elapsed time rather than a Phaser
+        // TimerEvent, so there's nothing per-monster to clean up later.
+        monster.attackCooldown -= delta;
+        if (monster.attackCooldown <= 0) {
+          monster.attackCooldown = PLANT_ATTACK_INTERVAL_MS;
+          monster.attackingPlant.hp -= PLANT_ATTACK_DAMAGE;
+          if (monster.attackingPlant.hp <= 0) {
+            this.destroyPlant(monster.attackingPlant);
+            monster.attackingPlant = null;
+            monster.body.setVelocityX(-monster.speed);
+          }
+        }
+      } else {
+        // Not currently blocked — see if it has just reached a live
+        // planted defense (one at or just ahead of its current x, within
+        // contact range). Pick the closest (largest x) if more than one
+        // somehow qualifies.
+        const target = this.plants
+          .filter((p) => p.x <= monster.x && monster.x - p.x <= PLANT_CONTACT_MARGIN)
+          .sort((a, b) => b.x - a.x)[0];
+        if (target) {
+          monster.attackingPlant = target;
+          monster.attackCooldown = PLANT_ATTACK_INTERVAL_MS;
+          monster.body.setVelocityX(0);
+        }
+      }
+
+      // The original taco is never in `this.plants` (it's a permanent,
+      // untouchable fixture), so this loss check is unaffected by any of
+      // the planted-defense combat above — a monster can only ever reach
+      // it after every planted defense in its path has been destroyed.
+      if (!monster.attackingPlant && monster.x <= MONSTER_REACH_X) {
         this.endGame();
       }
     });

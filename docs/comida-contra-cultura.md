@@ -87,16 +87,17 @@ single lane** with a few fixed empty slots added to it, not a bigger
 multi-lane grid rework.
 
 **Status as of Dec 20: a first real shop/placement system is built.**
-Five fixed empty slots (outlined squares with a "+") sit along the same
-single lane, past the original free taco and elote. Tapping an empty
-slot opens a small two-button menu above it — "🌮 $50" to plant a taco,
-"🌽 $75" to plant an elote — either deducts the cost and replaces the
-slot with a real, independent copy of that food (its own fire timer if
-a taco, its own rising-peso timer if an elote, at that slot's own
-position), or, if you don't have enough pesos, flashes a brief "¡No
-alcanza!" message and leaves the slot empty to try again later. Costs
-are a first guess, not tuned with Scott — revisit once there's a feel
-for how fast pesos actually accumulate in a real play session.
+Nine fixed empty slots (outlined squares with a "+", Scott's own number —
+"9 slots per row," still one row/lane for now) sit along the same single
+lane, past the original free taco and elote. Tapping an empty slot opens
+a small two-button menu above it — "🌮 $50" to plant a taco, "🌽 $75" to
+plant an elote — either deducts the cost and replaces the slot with a
+real, independent copy of that food (its own fire timer if a taco, its
+own rising-peso timer if an elote, at that slot's own position), or, if
+you don't have enough pesos, flashes a brief "¡No alcanza!" message and
+leaves the slot empty to try again later. Costs are a first guess, not
+tuned with Scott — revisit once there's a feel for how fast pesos
+actually accumulate in a real play session.
 
 **Deliberately NOT built this round**: any new food beyond the two that
 already existed (so a "shop" selling only taco/elote variety isn't very
@@ -104,12 +105,56 @@ interesting yet — a real roster of foods is still open), the "pick
 which foods to bring into battle" pre-battle screen (still moot without
 more foods to choose from), per-slot cost scaling (every taco costs the
 same $50 regardless of how many you've already planted), and any limit
-on how many of each you can place (right now all 5 slots could become
+on how many of each you can place (right now all 9 slots could become
 tacos, or all elotes, or any mix). See CLAUDE.md's "Comida contra
 Cultura" bullet for the exact constants/mechanics as built
 (`SLOT_XS`, `TACO_COST`, `ELOTE_COST`, `PESO_VALUE`,
 `ABUELA_DROP_INTERVAL_MS`, `ELOTE_GROW_INTERVAL_MS`, etc., all in
 `MainScene.js`).
+
+## Plants fight back — monsters destroy planted defenses, Dec 20, 2026
+
+Scott's next ask, same day: "the chupacabra [should] destroy the plants
+along the way before it actually gets to Abuela's house." Read as a
+two-tier design, straight from that wording — the planted row (the shop
+items above) are speed bumps a monster has to chew through first; the
+original free taco/elote, and the existing "a monster reaches the taco =
+game over" loss condition, stay exactly as they were. No clarifying
+question asked this round — Scott's own phrasing ("along the way...
+before it... gets to the house") was specific enough to build directly.
+
+**Status as of Dec 20: built.** A monster that reaches a planted taco or
+elote (within a contact margin, same idea as how close it has to get to
+the original taco to end the game) stops, deals damage to it on a fixed
+interval, and destroys it after a few hits — then resumes walking at its
+own original speed. A destroyed plant's slot reopens immediately
+(no refund) so it can be replanted. The original taco/elote are never
+registered as destructible — only shop-planted items are — so a monster
+can only ever reach the real loss condition after clearing everything
+planted in its path. Numbers (`PLANT_MAX_HP`, `PLANT_ATTACK_DAMAGE`,
+`PLANT_ATTACK_INTERVAL_MS`, `PLANT_CONTACT_MARGIN`, all in
+`MainScene.js`) are a first guess — roughly 3 hits to destroy a planted
+item — not tuned/confirmed with Scott yet. Verified via a standalone
+Playwright harness (same approach as every other mechanic on this page,
+since neither the real app nor the Netlify preview can be driven from
+this sandbox): confirmed a monster stops (velocity 0) on contact, the
+plant's HP ticks down and it's destroyed on schedule, the slot reopens
+and is re-clickable, the monster resumes walking afterward, and a
+clear-path monster still correctly ends the game at the original taco.
+
+## Planned, not built this round — a PvZ-style loadout system
+
+Scott, same conversation: "I also would like to **eventually** get a
+column of choices of what we're buying, like in Plants vs. Zombies, on
+the left... where we select which plant we are purchasing," plus a
+follow-up detail: eventually a roster of 9 distinct plant types, a
+pre-battle screen to pick which ones show up that run, starting capped
+at 4-5 selectable plants with more unlockable as the player progresses.
+Explicitly logged as a future idea, not built — his own word "eventually"
+plus the fact that the content this depends on (9 distinct foods) doesn't
+exist yet (only taco + elote so far). Matches this project's own
+CLAUDE.md "Planned ideas — noted, not started" convention; see that file
+for the full note.
 
 ## Later
 

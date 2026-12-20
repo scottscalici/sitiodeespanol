@@ -416,7 +416,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   `AskUserQuestion` before building: he confirmed **both tacos and elotes
   should be plantable**, and the layout **stays a single lane** with a
   few fixed slots added to it, not a bigger multi-lane rework. Built:
-  `SLOT_XS` (`[220, 290, 360, 430, 500]`), five fixed positions along the
+  `SLOT_XS` (originally `[220, 290, 360, 430, 500]`, five fixed positions —
+  see below for the same-day change to nine), positions along the
   lane past the original free taco/elote. `createPlantSlots()` (called
   from `startBattle()`, not `create()`, so nothing is tappable underneath
   the start overlay) renders each as a hollow outlined square with a "+"
@@ -449,6 +450,62 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   have" for now), the pre-battle food-picker (still moot without a
   third food), per-slot cost scaling, and any cap on how many of each
   type can be planted. Lint and `vite build` both clean.
+  **Added, Dec 20, same day: 9 slots per row (Scott's correction mid-build)
+  and plants fight back.** Scott's follow-up in the same turn: "9 slots
+  per row" (still one row/lane for now — "per row" just acknowledges a
+  future multi-row possibility, not something built) — `SLOT_XS` became
+  `[210, 275, 340, 405, 470, 535, 600, 665, 730]` (9 entries, spacing
+  tightened from 70 to 65 to fit the 800px-wide canvas without the last
+  slot clipping off the right edge). Separately, Scott asked for "the
+  chupacabra [to] destroy the plants along the way before it actually
+  gets to Abuela's house" — read directly from that wording (no
+  `AskUserQuestion` this time, since the phrasing itself settled the
+  design) as a two-tier system: PLANTED defenses (the `SLOT_XS` items)
+  are destructible speed bumps; the original free taco/elote, and the
+  existing `MONSTER_REACH_X` "a monster reaches the taco = game over"
+  loss condition, stay completely untouched and permanent. New constants
+  `PLANT_MAX_HP` (30), `PLANT_ATTACK_DAMAGE` (10),
+  `PLANT_ATTACK_INTERVAL_MS` (700 — roughly 3 hits to destroy a planted
+  item), `PLANT_CONTACT_MARGIN` (45, the same margin `MONSTER_REACH_X`
+  uses for the taco) — a first guess, not tuned/confirmed with Scott,
+  same "hardcoded until the shape settles" posture as every other
+  economy/difficulty constant on this page. `this.plants` (new array,
+  reset in `create()`) is what a monster can actually stop and eat —
+  `plantTaco(slot)`/`plantElote(slot)` (reworked to take the `slot`
+  object, not just its `x`, so a destroyed plant can find its own slot
+  again) each push `{x, hp: PLANT_MAX_HP, rect, label, productionTimer,
+  slot}`. A new `buildSlotPlaceholder(slot)` helper (factored out of
+  `createPlantSlots()`) draws one slot's empty "+" square — reused by
+  the new `destroyPlant(plant)` to reopen a slot once its plant is eaten
+  (removes the fixture/label/income timer, drops it from `this.plants`,
+  no refund — same as PvZ never refunding an eaten plant). Combat itself
+  lives in `update(time, delta)`, run every frame: a monster with no
+  `attackingPlant` checks whether it's now within `PLANT_CONTACT_MARGIN`
+  of a live plant at or ahead of its own x (closest one wins if somehow
+  more than one qualifies) and, if so, stops (`setVelocityX(0)`) and
+  starts attacking; one already attacking ticks `monster.attackCooldown`
+  down by `delta` (plain per-monster number decremented in the update
+  loop, not a Phaser `TimerEvent` — avoids any per-monster-pair timer
+  object to create/track/clean up) and, each time it hits 0, deals
+  `PLANT_ATTACK_DAMAGE` and resets the cooldown; at 0 HP the plant is
+  destroyed and the monster resumes walking at `monster.speed` (now
+  stored ON the monster at spawn time, read back here rather than
+  re-asking `currentMonsterSpeed()`, so a monster resuming after a fight
+  always gets back ITS OWN spawn-time speed even if a later wave has
+  since escalated the speed newly-spawned monsters get). The loss check
+  (`monster.x <= MONSTER_REACH_X`) only ever runs for a monster with no
+  `attackingPlant`, so it's structurally unaffected by any of this —
+  a monster can only ever reach it after clearing every planted defense
+  in its path. Verified via a new Playwright harness: teleported a
+  (projectile-immune, to isolate the mechanic from the already-verified
+  shooting mechanic) test monster next to a freshly-planted taco,
+  confirmed it stopped (velocity 0) and `attackingPlant` was set;
+  waited ~2.5s (3× `PLANT_ATTACK_INTERVAL_MS`) and confirmed the plant
+  was destroyed, the monster resumed walking at its own stored speed,
+  and the slot's placeholder/plus-sign were restored and re-clickable;
+  separately confirmed a clear-path monster still correctly triggers
+  `endGame()` at the original, permanent taco. Lint and `vite build`
+  both clean.
 
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's
@@ -1114,6 +1171,18 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
 
 ## Planned ideas — noted, not started (don't build without confirming first)
 
+- **Comida contra Cultura — PvZ-style plant loadout/unlock system, Dec
+  2026.** Scott's own framing: "I also would like to **eventually** get a
+  column of choices of what we're buying, like in Plants vs. Zombies, on
+  the left... where we select which plant we are purchasing," plus a
+  follow-up elaborating it further: a roster of 9 distinct plant types
+  total, a pre-battle screen letting the player choose which ones show up
+  that run, starting capped at 4-5 selectable plants with more unlockable
+  via some in-game progression as the player advances. Logged, not built
+  — his own word "eventually," plus the fact that only 2 foods (taco,
+  elote) exist today, nowhere near the 9 this depends on. See
+  `docs/comida-contra-cultura.md`'s own "Planned, not built this round"
+  section for the same note in context.
 - **Pasapalabra clue bank — more themes Scott wants eventually** (Dec 2026,
   after building out `escritores`, the five continent/environment animal
   themes, `navidad`, and `deportistas` in one session): he explicitly said
