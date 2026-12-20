@@ -450,13 +450,26 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   have" for now), the pre-battle food-picker (still moot without a
   third food), per-slot cost scaling, and any cap on how many of each
   type can be planted. Lint and `vite build` both clean.
-  **Added, Dec 20, same day: 9 slots per row (Scott's correction mid-build)
-  and plants fight back.** Scott's follow-up in the same turn: "9 slots
-  per row" (still one row/lane for now — "per row" just acknowledges a
-  future multi-row possibility, not something built) — `SLOT_XS` became
-  `[210, 275, 340, 405, 470, 535, 600, 665, 730]` (9 entries, spacing
-  tightened from 70 to 65 to fit the 800px-wide canvas without the last
-  slot clipping off the right edge). Separately, Scott asked for "the
+  **Added, Dec 20, same day: 9 slots per row (Scott's correction mid-build,
+  itself corrected again right after) and plants fight back.** Scott's
+  follow-up in the same turn: "9 slots per row" (still one row/lane for
+  now — "per row" just acknowledges a future multi-row possibility, not
+  something built) — `SLOT_XS` first became `[210, 275, 340, 405, 470,
+  535, 600, 665, 730]` (9 entries, spacing tightened from 70 to 65 to fit
+  the 800px-wide canvas without the last slot clipping off the right
+  edge). **Corrected again right after**: "we're already starting with
+  2, so there's showing me 7 after that... those should take up 2 of the
+  9 slots" — the free taco and free elote aren't extra fixtures bolted on
+  top of 9 purchasable slots, they're the first 2 of 9 total lane
+  positions. New `LANE_SPACING` (65) constant ties the whole lane
+  together on one grid: `ELOTE_X = TACO_X + LANE_SPACING` (145, was
+  `TACO_X + 70`) and `SLOT_XS` shrank to 7 entries continuing the same
+  grid, `[210, 275, 340, 405, 470, 535, 600]` — taco (80) → elote (145) →
+  7 empty slots, all 65px apart, 9 positions total. Verified via the same
+  Playwright harness: confirmed `taco.x === 80`, `elote.x === 145`, and
+  `plantSlots` is exactly those 7 x's; a screenshot confirmed the visual
+  layout reads as one continuous row. Lint and `vite build` both clean.
+  Separately, Scott asked for "the
   chupacabra [to] destroy the plants along the way before it actually
   gets to Abuela's house" — read directly from that wording (no
   `AskUserQuestion` this time, since the phrasing itself settled the

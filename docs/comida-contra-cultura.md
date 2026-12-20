@@ -87,14 +87,17 @@ single lane** with a few fixed empty slots added to it, not a bigger
 multi-lane grid rework.
 
 **Status as of Dec 20: a first real shop/placement system is built.**
-Nine fixed empty slots (outlined squares with a "+", Scott's own number —
-"9 slots per row," still one row/lane for now) sit along the same single
-lane, past the original free taco and elote. Tapping an empty slot opens
-a small two-button menu above it — "🌮 $50" to plant a taco, "🌽 $75" to
-plant an elote — either deducts the cost and replaces the slot with a
-real, independent copy of that food (its own fire timer if a taco, its
-own rising-peso timer if an elote, at that slot's own position), or, if
-you don't have enough pesos, flashes a brief "¡No alcanza!" message and
+The whole lane is **9 positions total on one consistent grid**, 65px
+apart — Scott's correction: the free taco and free elote aren't extra
+fixtures on top of 9 purchasable slots, they occupy the first 2 of the
+9 ("we're already starting with 2, so there's showing me 7 after
+that"). So it's taco → elote → 7 empty slots (outlined squares with a
+"+"), all on the same spacing. Tapping an empty slot opens a small
+two-button menu above it — "🌮 $50" to plant a taco, "🌽 $75" to plant an
+elote — either deducts the cost and replaces the slot with a real,
+independent copy of that food (its own fire timer if a taco, its own
+rising-peso timer if an elote, at that slot's own position), or, if you
+don't have enough pesos, flashes a brief "¡No alcanza!" message and
 leaves the slot empty to try again later. Costs are a first guess, not
 tuned with Scott — revisit once there's a feel for how fast pesos
 actually accumulate in a real play session.
@@ -105,7 +108,7 @@ interesting yet — a real roster of foods is still open), the "pick
 which foods to bring into battle" pre-battle screen (still moot without
 more foods to choose from), per-slot cost scaling (every taco costs the
 same $50 regardless of how many you've already planted), and any limit
-on how many of each you can place (right now all 9 slots could become
+on how many of each you can place (right now all 7 slots could become
 tacos, or all elotes, or any mix). See CLAUDE.md's "Comida contra
 Cultura" bullet for the exact constants/mechanics as built
 (`SLOT_XS`, `TACO_COST`, `ELOTE_COST`, `PESO_VALUE`,

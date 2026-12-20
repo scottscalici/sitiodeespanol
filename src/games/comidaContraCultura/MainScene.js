@@ -53,19 +53,25 @@ const PESO_LIFETIME_MS = 6000;
 const ABUELA_DROP_INTERVAL_MS = 7000;
 const ELOTE_GROW_INTERVAL_MS = 9000;
 const ABUELA_X = 650;
-const ELOTE_X = TACO_X + 70;
+// The whole lane is 9 positions on one consistent grid (LANE_SPACING
+// apart) — the free taco and free elote take up the first 2 of those 9,
+// not 2 extra fixtures on top of 9 purchasable slots. SLOT_XS below
+// picks up the grid at position 3 and continues it for the remaining 7.
+const LANE_SPACING = 65;
+const ELOTE_X = TACO_X + LANE_SPACING;
 
-// Planting — a row of fixed empty slots along the same single lane where
-// pesos actually get spent: tap an empty slot to open a tiny two-button
-// menu (plant a taco for more firepower, or an elote for more passive
-// income), each with its own cost. A planted taco/elote behaves exactly
-// like the original free one (its own fire/grow timer at its own x) —
-// there's no new food type yet, just more copies of the two that already
-// exist. Costs are a first guess, not tuned/confirmed with Scott — same
-// "hardcoded until the shape settles" posture as the wave-escalation
-// constants above. 9 slots per row (Scott's own number) — still one row/
-// lane for now, nothing about a second row built yet.
-const SLOT_XS = [210, 275, 340, 405, 470, 535, 600, 665, 730];
+// Planting — the remaining 7 (of 9 total lane positions, see LANE_SPACING
+// above — Scott's correction: "we're already starting with 2, so there's
+// showing me 7 after that") fixed empty slots along the same single lane
+// where pesos actually get spent: tap an empty slot to open a tiny
+// two-button menu (plant a taco for more firepower, or an elote for more
+// passive income), each with its own cost. A planted taco/elote behaves
+// exactly like the original free one (its own fire/grow timer at its own
+// x) — there's no new food type yet, just more copies of the two that
+// already exist. Costs are a first guess, not tuned/confirmed with Scott
+// — same "hardcoded until the shape settles" posture as the
+// wave-escalation constants above.
+const SLOT_XS = [210, 275, 340, 405, 470, 535, 600];
 const TACO_COST = 50;
 const ELOTE_COST = 75;
 
