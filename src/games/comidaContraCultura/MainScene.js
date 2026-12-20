@@ -64,8 +64,12 @@ export default class MainScene extends Phaser.Scene {
     const monster = this.add.circle(840, LANE_Y, 26, 0xdc2626);
     this.physics.add.existing(monster);
     monster.hp = MONSTER_MAX_HP;
-    monster.body.setVelocityX(-MONSTER_SPEED);
+    // Add to the group BEFORE setting velocity — Arcade Physics Group.add()
+    // resets a body's velocity back to 0 as part of hooking the child in,
+    // so setting it beforehand gets silently wiped and the monster never
+    // actually moves (it just sits frozen at its spawn point forever).
     this.monsters.add(monster);
+    monster.body.setVelocityX(-MONSTER_SPEED);
   }
 
   // Only fires while something is actually on the lane, so the taco
@@ -75,8 +79,9 @@ export default class MainScene extends Phaser.Scene {
     if (this.monsters.getChildren().length === 0) return;
     const projectile = this.add.circle(TACO_X + 32, LANE_Y, 7, 0xfde047);
     this.physics.add.existing(projectile);
-    projectile.body.setVelocityX(PROJECTILE_SPEED);
+    // Same ordering fix as spawnMonster() above — group.add() resets velocity.
     this.projectiles.add(projectile);
+    projectile.body.setVelocityX(PROJECTILE_SPEED);
   }
 
   handleHit(projectile, monster) {
