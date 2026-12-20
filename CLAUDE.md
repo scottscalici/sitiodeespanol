@@ -582,12 +582,33 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   confirmed) after 2, and dies on hit 3 exactly as before; also
   reconfirmed the existing overlap/shooting mechanic and the
   plant-combat mechanic above both still work against the new Graphics-
-  based monster object. Lint and `vite build` both clean. **Not yet
-  built, pending Scott's answer**: an actual way to WIN a level — right
-  now a run only ever ends in defeat — he asked for one but gave no
-  signal on the mechanism (survive N waves? a kill-count target? a time
-  limit?), so this was put to him directly via `AskUserQuestion` rather
-  than guessed.
+  based monster object. Lint and `vite build` both clean.
+  **Added, Dec 20, same day: an actual way to WIN a level.** He'd asked
+  for an end to the level with no signal on the mechanism (survive N
+  waves? a kill-count target? a time limit?), so this was put to him
+  directly via `AskUserQuestion` rather than guessed — he chose **a
+  kill-count target**. New `KILL_TARGET` (50, a first guess, not tuned
+  with Scott — same "hardcoded until the shape settles" posture as every
+  other economy/difficulty constant on this page). `handleHit()`'s kill
+  branch now checks `this.killCount >= KILL_TARGET` and calls a new
+  `winGame()`. Both endings (`endGame()`/`winGame()`) now share one
+  `stopGameplay()` helper (the timer-teardown/`closePlantMenu()`/
+  `physics.pause()` block that used to live only in `endGame()`) —
+  `stopGameplay()` returns `false` and does nothing if `this.gameOver`
+  is already `true`, so whichever outcome reaches it FIRST is the one
+  that actually shows an overlay, guarding the edge case where a kill
+  crossing `KILL_TARGET` and a monster reaching the taco could otherwise
+  land in the same tick. `winGame()` mirrors `endGame()`'s layout exactly
+  (same kill/wave/pesos stats, same tap-to-restart) with its own copy
+  reading "¡Ganaste! Protegiste la casa de Abuela." in green rather than
+  the defeat message in white/red. Verified via a standalone Playwright
+  harness: forced `killCount` to 49 and let a single real kill (through
+  the actual `handleHit()` overlap path, not a direct `winGame()` call)
+  push it to 50, confirmed the victory overlay renders and every
+  gameplay timer is actually gone afterward (no further monster spawns
+  observed over several seconds); separately reconfirmed a clear-path
+  monster still independently triggers the unrelated DEFEAT ending. Lint
+  and `vite build` both clean.
 
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's

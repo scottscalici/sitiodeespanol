@@ -190,16 +190,32 @@ reconfirmed the existing shooting/overlap mechanic and the plant-combat
 mechanic above both still work unchanged against the new monster
 object shape. Lint and `vite build` both clean.
 
-## Open — an end to the level
+## An end to the level — victory by kill count, Dec 20, 2026
 
 Scott asked for the game to actually have a finish line: "we should have
 an end to the level, what it takes to finish the level." Right now a run
 only ever ends in defeat (escalating waves until a monster reaches the
-taco) — there's no way to WIN. This needs a real design decision (survive
-N waves? defeat a kill-count target? survive a fixed time limit?) that
-genuinely could go several reasonable ways with no clear signal yet from
-Scott on which — asked him directly rather than guessing; not built yet,
-pending his answer.
+taco) — there was no way to WIN. Asked him directly which mechanism he
+wanted (survive N waves, a kill-count target, or a fixed time limit),
+since his message gave no signal either way — he chose **a kill-count
+target**.
+
+**Status as of Dec 20: built.** `KILL_TARGET` (50, a first guess, not
+tuned with Scott) — the moment a kill brings `killCount` to 50 or past
+it, the level ends in victory regardless of which wave that happens to
+land on. A shared `stopGameplay()` (the exact same timer teardown/
+physics-pause both outcomes need) now backs both `endGame()` (defeat)
+and the new `winGame()` (victory, "¡Ganaste! Protegiste la casa de
+Abuela." in green, same kill/wave/pesos stats as the defeat screen,
+same tap-to-restart) — guarded so whichever outcome happens first wins
+if a kill that crosses the target and a monster reaching the taco
+somehow land the same tick. Verified via a standalone Playwright
+harness: forced `killCount` to 49 and let one real kill (through the
+actual `handleHit()` path, not by calling `winGame()` directly) push it
+to 50, confirmed the victory overlay renders and every gameplay timer
+stops (no further monsters spawn afterward); separately reconfirmed a
+clear-path monster still correctly triggers the unrelated DEFEAT ending.
+Lint and `vite build` both clean.
 
 ## Planned, not built this round — a PvZ-style loadout system
 

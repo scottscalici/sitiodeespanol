@@ -14,6 +14,18 @@ const PROJECTILE_SPEED = 420;
 const PROJECTILE_DAMAGE = 10;
 const MONSTER_REACH_X = TACO_X + 45; // how close a monster gets before it "reaches" the taco
 
+// Win condition, Dec 2026 — Scott's own ask was just "we should have an
+// end to the level"; asked him directly which mechanism he wanted
+// (survive N waves, a kill-count target, or a fixed time limit), since
+// his message gave no signal either way and this is exactly the kind of
+// pacing/difficulty call worth confirming rather than guessing. He chose
+// a kill-count target: defeat a fixed total number of monsters and the
+// level ends in VICTORY, regardless of which wave that happens to land
+// on. KILL_TARGET is a first guess, not tuned with Scott yet — same
+// "hardcoded until the shape settles" posture as every other
+// economy/difficulty constant on this page.
+const KILL_TARGET = 50;
+
 // Wave escalation — a first pass at "this should get harder, not loop
 // identically forever." Every WAVE_DURATION_MS the wave number ticks up;
 // each wave recomputes monster HP/speed (up) and spawn interval (down),
@@ -565,6 +577,9 @@ export default class MainScene extends Phaser.Scene {
       monster.destroy();
       this.killCount += 1;
       this.scoreText.setText(`Derrotados: ${this.killCount}`);
+      if (this.killCount >= KILL_TARGET) {
+        this.winGame();
+      }
     } else {
       this.drawMonsterDamage(monster);
     }
@@ -619,7 +634,13 @@ export default class MainScene extends Phaser.Scene {
     });
   }
 
-  endGame() {
+  // Shared teardown for both ways a run can end (defeat or victory) —
+  // stops every gameplay timer, closes any open plant menu, and freezes
+  // physics. The `gameOver` guard means whichever outcome gets here
+  // FIRST wins — a kill that both crosses KILL_TARGET and happens the
+  // same tick a monster reaches the taco can't show both overlays.
+  stopGameplay() {
+    if (this.gameOver) return false;
     this.gameOver = true;
     this.spawnTimer.remove();
     this.fireTimer.remove();
@@ -629,6 +650,11 @@ export default class MainScene extends Phaser.Scene {
     this.extraTimers.forEach((timer) => timer.remove());
     this.closePlantMenu();
     this.physics.pause();
+    return true;
+  }
+
+  endGame() {
+    if (!this.stopGameplay()) return;
 
     this.add.rectangle(400, 300, 800, 600, 0x000000, 0.65);
     this.add.text(400, 255, '¡Un Chupacabras llegó al taco!', {
@@ -639,6 +665,34 @@ export default class MainScene extends Phaser.Scene {
     this.add.text(400, 295, `Derrotados: ${this.killCount} — llegaste a la oleada ${this.wave}`, {
       fontSize: '18px',
       color: '#f87171',
+    }).setOrigin(0.5);
+    this.add.text(400, 325, `💰 Pesos reunidos: ${this.pesos}`, {
+      fontSize: '16px',
+      color: '#f59e0b',
+    }).setOrigin(0.5);
+    this.add.text(400, 360, 'Toca para reiniciar', {
+      fontSize: '16px',
+      color: '#94a3b8',
+    }).setOrigin(0.5);
+
+    this.input.once('pointerdown', () => this.scene.restart());
+  }
+
+  // Victory — KILL_TARGET total monsters defeated (see that constant's
+  // own comment for why this mechanism specifically, among the options
+  // Scott was given).
+  winGame() {
+    if (!this.stopGameplay()) return;
+
+    this.add.rectangle(400, 300, 800, 600, 0x000000, 0.65);
+    this.add.text(400, 255, '¡Ganaste! Protegiste la casa de Abuela.', {
+      fontSize: '26px',
+      fontStyle: 'bold',
+      color: '#4ade80',
+    }).setOrigin(0.5);
+    this.add.text(400, 295, `Derrotados: ${this.killCount} — llegaste a la oleada ${this.wave}`, {
+      fontSize: '18px',
+      color: '#86efac',
     }).setOrigin(0.5);
     this.add.text(400, 325, `💰 Pesos reunidos: ${this.pesos}`, {
       fontSize: '16px',
