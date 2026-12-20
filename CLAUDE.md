@@ -609,6 +609,43 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   observed over several seconds); separately reconfirmed a clear-path
   monster still independently triggers the unrelated DEFEAT ending. Lint
   and `vite build` both clean.
+  **Added, Dec 20, same day: the free taco/elote are gone — true empty
+  start.** Scott's correction: "I shouldn't have any plants to start the
+  game - 9 empty slots, but I have 50 pesos and Abuela will toss some
+  coin but I start with 0 foods planted." Up to this point `create()`
+  had always spawned a free, permanent, indestructible taco at
+  `LANE_START_X` (renamed from `TACO_X` — it's now purely a positional
+  anchor, not tied to any actual rendered fixture) and a free elote one
+  `LANE_SPACING` over, with only the remaining 7 of the 9 lane positions
+  ever purchasable. Both fixtures, and their own always-on
+  `fireTimer`/`eloteTimer` (the free taco auto-firing, the free elote
+  auto-growing pesos, both independent of anything the player actually
+  planted), are removed entirely from `create()`/`startBattle()`/
+  `stopGameplay()`. `SLOT_XS` is now `Array.from({length: 9}, (_, i) =>
+  LANE_START_X + i * LANE_SPACING)` — ALL 9 positions, not 2 fixtures +
+  7 slots — so `createPlantSlots()` (unchanged code, just a longer input
+  array) renders 9 empty "+" placeholders the instant the battle starts,
+  nothing pre-planted anywhere. **The loss condition needed zero code
+  changes** — `MONSTER_REACH_X` was always just "how close an
+  unobstructed monster gets to a fixed x," independent of whether a
+  fixture actually sat there; a monster that finds slot 1 (at
+  `LANE_START_X`) empty now just walks through it like any other
+  unoccupied slot, same as it already did for slots 2-9, rather than
+  being stopped by a now-nonexistent permanent fixture. `fireProjectile`
+  lost its `x = TACO_X` default (dead code now — every call site passes
+  a planted item's own `slot.x` explicitly; there's no free/default taco
+  position left to fall back to). The already-built starting 50 pesos is
+  what keeps this playable rather than a true cold start — enough to
+  plant one taco (or most of an elote) the instant the battle begins.
+  Verified via a standalone Playwright harness: confirmed all 9 slots
+  exist and are empty right after start (`plants.length === 0`, no
+  `this.taco`/`this.elote` at all, `pesos === 50`), confirmed an
+  unblocked monster still correctly triggers `endGame()` when NOTHING is
+  planted anywhere (not even slot 1), and confirmed planting a taco into
+  slot 1 (the former free-taco position) works identically to any other
+  slot — it fires on its own timer, and a monster correctly stops there
+  (`attackingPlant` set, velocity 0) instead of walking through. Lint and
+  `vite build` both clean.
 
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's

@@ -217,6 +217,41 @@ stops (no further monsters spawn afterward); separately reconfirmed a
 clear-path monster still correctly triggers the unrelated DEFEAT ending.
 Lint and `vite build` both clean.
 
+## Empty start — the free taco/elote are gone, Dec 20, 2026
+
+Scott's next ask, same day: "I shouldn't have any plants to start the
+game - 9 empty slots, but I have 50 pesos and Abuela will toss some
+coin but I start with 0 foods planted." Up to this point, slot 1 (at
+the leftmost lane position, right in front of Abuela's house) and
+slot 2 had always been a free, permanent, indestructible taco and elote
+— the player only ever planted into the remaining 7 slots. Scott's
+correction removes that distinction entirely.
+
+**Status as of Dec 20: built.** `create()` no longer spawns a taco or
+elote fixture at all — every one of the 9 lane positions (`SLOT_XS`,
+now computed as one consistent grid of 9 from `LANE_START_X`, not 2
+fixtures + 7 purchasable slots) starts as an empty "+" slot, exactly
+like the shop slots already did. The loss condition (a monster reaching
+near Abuela's house) didn't need to change at all — it was always just
+"how close an unobstructed monster gets to a fixed x," regardless of
+whether anything sat there; now a monster that finds slot 1 empty just
+keeps walking through it like any other unoccupied slot, instead of
+being stopped by a permanent fixture that no longer exists. The free
+taco's own always-on fire timer and the free elote's always-on grow
+timer are both gone too — every bit of income or firepower now comes
+exclusively from something the player actually planted. The starting
+50 pesos (already built) is what makes this playable rather than a true
+cold start — there's enough to plant one taco (or most of an elote)
+the instant the battle begins. Verified via a standalone Playwright
+harness: confirmed all 9 slots exist and are empty immediately after
+pressing start (`plants.length === 0`, no `this.taco`/`this.elote`
+objects at all), confirmed an unblocked monster still correctly loses
+the game when NOTHING is planted anywhere (not even slot 1), and
+confirmed planting a taco into slot 1 (the former free-taco position)
+works identically to any other slot — it fires, and a monster correctly
+stops there instead of walking through. Lint and `vite build` both
+clean.
+
 ## Planned, not built this round — a PvZ-style loadout system
 
 Scott, same conversation: "I also would like to **eventually** get a
