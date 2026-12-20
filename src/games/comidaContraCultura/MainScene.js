@@ -55,6 +55,19 @@ const ELOTE_GROW_INTERVAL_MS = 9000;
 const ABUELA_X = 650;
 const ELOTE_X = TACO_X + 70;
 
+// Planting — a row of fixed empty slots along the same single lane where
+// pesos actually get spent: tap an empty slot to open a tiny two-button
+// menu (plant a taco for more firepower, or an elote for more passive
+// income), each with its own cost. A planted taco/elote behaves exactly
+// like the original free one (its own fire/grow timer at its own x) —
+// there's no new food type yet, just more copies of the two that already
+// exist. Costs are a first guess, not tuned/confirmed with Scott — same
+// "hardcoded until the shape settles" posture as the wave-escalation
+// constants above.
+const SLOT_XS = [220, 290, 360, 430, 500];
+const TACO_COST = 50;
+const ELOTE_COST = 75;
+
 export default class MainScene extends Phaser.Scene {
   constructor() {
     super('MainScene');
@@ -65,6 +78,8 @@ export default class MainScene extends Phaser.Scene {
     this.killCount = 0;
     this.wave = 1;
     this.pesos = 0;
+    this.extraTimers = []; // one fire/grow timer per planted taco/elote
+    this.activePlantMenu = null;
 
     // Lane background — a plain strip, not art; just enough to read as
     // "the ground the action happens on."
@@ -178,6 +193,113 @@ export default class MainScene extends Phaser.Scene {
       callback: () => this.spawnPeso(ELOTE_X, { rising: true }),
       callbackScope: this,
     });
+    // Plant slots only become clickable once the battle actually starts —
+    // creating them here (not in create()) means there's nothing tappable
+    // underneath the start overlay for a player to accidentally plant on.
+    this.createPlantSlots();
+  }
+
+  createPlantSlots() {
+    this.plantSlots = SLOT_XS.map((x) => {
+      const placeholder = this.add.rectangle(x, LANE_Y, 44, 44)
+        .setStrokeStyle(2, 0x94a3b8, 0.7)
+        .setInteractive({ useHandCursor: true });
+      const plusSign = this.add.text(x, LANE_Y, '+', {
+        fontSize: '22px',
+        color: '#94a3b8',
+      }).setOrigin(0.5);
+      const slot = { x, placeholder, plusSign };
+      placeholder.on('pointerdown', () => this.openPlantMenu(slot));
+      return slot;
+    });
+  }
+
+  // One menu open at a time — tapping a different empty slot (or planting)
+  // always closes whatever was open first, so menus never stack up.
+  openPlantMenu(slot) {
+    if (this.gameOver) return;
+    this.closePlantMenu();
+    const x = slot.x;
+
+    const tacoBtn = this.add.rectangle(x, LANE_Y - 100, 90, 30, 0x16a34a).setInteractive({ useHandCursor: true });
+    const tacoLabel = this.add.text(x, LANE_Y - 100, `🌮 $${TACO_COST}`, {
+      fontSize: '13px',
+      fontStyle: 'bold',
+      color: '#ffffff',
+    }).setOrigin(0.5);
+    const eloteBtn = this.add.rectangle(x, LANE_Y - 65, 90, 30, 0xca8a04).setInteractive({ useHandCursor: true });
+    const eloteLabel = this.add.text(x, LANE_Y - 65, `🌽 $${ELOTE_COST}`, {
+      fontSize: '13px',
+      fontStyle: 'bold',
+      color: '#ffffff',
+    }).setOrigin(0.5);
+
+    this.activePlantMenu = [tacoBtn, tacoLabel, eloteBtn, eloteLabel];
+    tacoBtn.once('pointerdown', () => this.tryPlant(slot, 'taco', TACO_COST));
+    eloteBtn.once('pointerdown', () => this.tryPlant(slot, 'elote', ELOTE_COST));
+  }
+
+  closePlantMenu() {
+    if (!this.activePlantMenu) return;
+    this.activePlantMenu.forEach((item) => item.destroy());
+    this.activePlantMenu = null;
+  }
+
+  tryPlant(slot, kind, cost) {
+    this.closePlantMenu();
+    if (this.pesos < cost) {
+      this.flashInsufficientFunds(slot.x);
+      return;
+    }
+    this.pesos -= cost;
+    this.pesosText.setText(`💰 Pesos: ${this.pesos}`);
+    slot.placeholder.destroy();
+    slot.plusSign.destroy();
+    if (kind === 'taco') this.plantTaco(slot.x);
+    else this.plantElote(slot.x);
+  }
+
+  flashInsufficientFunds(x) {
+    const msg = this.add.text(x, LANE_Y - 100, '¡No alcanza!', {
+      fontSize: '13px',
+      fontStyle: 'bold',
+      color: '#f87171',
+    }).setOrigin(0.5);
+    this.tweens.add({
+      targets: msg,
+      alpha: 0,
+      y: msg.y - 20,
+      duration: 900,
+      onComplete: () => msg.destroy(),
+    });
+  }
+
+  // A planted taco is a second, independent copy of the free one — its
+  // own fixture, its own fire timer at its own x. fireProjectile(x) already
+  // defaults to TACO_X, so this is the only new wiring needed.
+  plantTaco(x) {
+    this.add.rectangle(x, LANE_Y, 50, 50, 0xfbbf24);
+    const timer = this.time.addEvent({
+      delay: FIRE_INTERVAL_MS,
+      loop: true,
+      callback: () => this.fireProjectile(x),
+      callbackScope: this,
+    });
+    this.extraTimers.push(timer);
+  }
+
+  // Same idea for a planted elote — its own fixture, its own rising-peso
+  // timer at its own x.
+  plantElote(x) {
+    this.add.rectangle(x, LANE_Y, 40, 40, 0xeab308);
+    this.add.text(x, LANE_Y - 28, '🌽', { fontSize: '16px' }).setOrigin(0.5);
+    const timer = this.time.addEvent({
+      delay: ELOTE_GROW_INTERVAL_MS,
+      loop: true,
+      callback: () => this.spawnPeso(x, { rising: true }),
+      callbackScope: this,
+    });
+    this.extraTimers.push(timer);
   }
 
   // Shared by both peso sources (Abuela and the elote) — a coin appears
@@ -287,12 +409,14 @@ export default class MainScene extends Phaser.Scene {
     monster.body.setVelocityX(-this.currentMonsterSpeed());
   }
 
-  // Only fires while something is actually on the lane, so the taco
-  // reads as "defending," not idly spraying projectiles at nothing.
-  fireProjectile() {
+  // Only fires while something is actually on the lane, so a taco reads
+  // as "defending," not idly spraying projectiles at nothing. `x` defaults
+  // to the original free taco's position; a planted taco's own timer
+  // passes its own x instead.
+  fireProjectile(x = TACO_X) {
     if (this.gameOver) return;
     if (this.monsters.getChildren().length === 0) return;
-    const projectile = this.add.circle(TACO_X + 32, LANE_Y, 7, 0xfde047);
+    const projectile = this.add.circle(x + 32, LANE_Y, 7, 0xfde047);
     this.physics.add.existing(projectile);
     // Same ordering fix as spawnMonster() above — group.add() resets velocity.
     this.projectiles.add(projectile);
@@ -332,6 +456,8 @@ export default class MainScene extends Phaser.Scene {
     this.waveTimer.remove();
     this.abuelaTimer.remove();
     this.eloteTimer.remove();
+    this.extraTimers.forEach((timer) => timer.remove());
+    this.closePlantMenu();
     this.physics.pause();
 
     this.add.rectangle(400, 300, 800, 600, 0x000000, 0.65);

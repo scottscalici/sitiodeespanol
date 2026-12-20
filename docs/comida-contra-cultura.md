@@ -76,12 +76,38 @@ yet with only one food to choose from. What's live now:
   falling, mirroring a PvZ sunflower's sun popping upward.
 - Pesos just accumulate; there's nothing to spend them on yet.
 
-**Deliberately NOT built this round** (the next phase, once a second
-food exists to make a menu real): the shop/menu UI, a cost to place a
-food, reworking the taco (and the elote) from "always there" into
-something bought and placed via that shop, and the "pick which foods to
-bring" pre-battle screen. See CLAUDE.md's "Comida contra Cultura" bullet
-for the exact constants/mechanics as built (`PESO_VALUE`,
+## Planting — a real shop, same day, Dec 20, 2026
+
+Scott's next ask: find a way to actually start planting additional
+plants, rather than only ever having the one free taco and one free
+elote. Asked him two scoping questions before building (what should be
+plantable, and whether this needs a multi-lane rework) — he confirmed
+**both tacos and elotes should be plantable, and the layout stays a
+single lane** with a few fixed empty slots added to it, not a bigger
+multi-lane grid rework.
+
+**Status as of Dec 20: a first real shop/placement system is built.**
+Five fixed empty slots (outlined squares with a "+") sit along the same
+single lane, past the original free taco and elote. Tapping an empty
+slot opens a small two-button menu above it — "🌮 $50" to plant a taco,
+"🌽 $75" to plant an elote — either deducts the cost and replaces the
+slot with a real, independent copy of that food (its own fire timer if
+a taco, its own rising-peso timer if an elote, at that slot's own
+position), or, if you don't have enough pesos, flashes a brief "¡No
+alcanza!" message and leaves the slot empty to try again later. Costs
+are a first guess, not tuned with Scott — revisit once there's a feel
+for how fast pesos actually accumulate in a real play session.
+
+**Deliberately NOT built this round**: any new food beyond the two that
+already existed (so a "shop" selling only taco/elote variety isn't very
+interesting yet — a real roster of foods is still open), the "pick
+which foods to bring into battle" pre-battle screen (still moot without
+more foods to choose from), per-slot cost scaling (every taco costs the
+same $50 regardless of how many you've already planted), and any limit
+on how many of each you can place (right now all 5 slots could become
+tacos, or all elotes, or any mix). See CLAUDE.md's "Comida contra
+Cultura" bullet for the exact constants/mechanics as built
+(`SLOT_XS`, `TACO_COST`, `ELOTE_COST`, `PESO_VALUE`,
 `ABUELA_DROP_INTERVAL_MS`, `ELOTE_GROW_INTERVAL_MS`, etc., all in
 `MainScene.js`).
 

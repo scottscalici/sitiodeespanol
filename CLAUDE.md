@@ -409,6 +409,46 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   motion from its `LANE_Y - 90` start), and confirmed the risen coin is
   still tappable and still pays into `pesos` correctly. Lint and
   `vite build` both clean.
+  **Added, Dec 20, same day: a first real planting/shop system.** Scott's
+  next ask was "find a way to start planting additional plants" — too
+  open-ended to just guess at (does this need a real multi-lane grid?
+  what's actually plantable with only two foods existing?), so asked via
+  `AskUserQuestion` before building: he confirmed **both tacos and elotes
+  should be plantable**, and the layout **stays a single lane** with a
+  few fixed slots added to it, not a bigger multi-lane rework. Built:
+  `SLOT_XS` (`[220, 290, 360, 430, 500]`), five fixed positions along the
+  lane past the original free taco/elote. `createPlantSlots()` (called
+  from `startBattle()`, not `create()`, so nothing is tappable underneath
+  the start overlay) renders each as a hollow outlined square with a "+"
+  — `setInteractive()` + `pointerdown` opens `openPlantMenu(slot)`, which
+  shows two small buttons above it ("🌮 $`TACO_COST`" / "🌽 $`ELOTE_COST`",
+  50/75 — a first guess, not tuned with Scott yet). Only one menu is ever
+  open at a time (`this.activePlantMenu`, cleared by `closePlantMenu()`
+  whenever a different slot opens, a purchase commits, or the game ends).
+  `tryPlant(slot, kind, cost)` either deducts the cost and calls
+  `plantTaco(x)`/`plantElote(x)` (each a straight copy of the free
+  fixture's own setup — a new rectangle + its own independent timer,
+  pushed onto a new `this.extraTimers` array so `endGame()` can tear them
+  all down) — or, if `this.pesos < cost`, calls `flashInsufficientFunds(x)`
+  (a brief fading "¡No alcanza!" text) and leaves the slot empty to retry.
+  `fireProjectile(x = TACO_X)` picked up an `x` parameter so a planted
+  taco's own timer can fire from its own position without touching the
+  original free taco's unchanged call site. Verified via the same
+  Playwright harness: confirmed slots don't exist before start, exist
+  (5, at the right x's) right after, tapping an empty slot opens a
+  4-item menu, attempting to buy with 0 pesos correctly flashes and
+  deducts nothing, and — after granting pesos directly in the test for
+  determinism rather than waiting out real coin timers — both a taco
+  purchase (100→50 pesos, 1 extra timer) and an elote purchase in a
+  second slot (50→0, blocked for real since 50 < 75, then re-verified
+  with 200 pesos: 200→75 after both, 2 extra timers) worked exactly as
+  designed; a screenshot confirmed both planted fixtures render
+  correctly alongside the original free ones and the remaining empty
+  slots. **Explicitly NOT built this round**: any food beyond the
+  existing two (so the "shop" is really just "more of what you already
+  have" for now), the pre-battle food-picker (still moot without a
+  third food), per-slot cost scaling, and any cap on how many of each
+  type can be planted. Lint and `vite build` both clean.
 
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's
