@@ -711,6 +711,25 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   staged monster-damage visuals, and the unrelated loss condition (an
   unobstructed monster reaching Abuela's house) all still work unaffected
   by this restructuring. Lint and `vite build` both clean.
+  **Tuned, Dec 20, same day, after a real playtest: wave spacing.** Scott's
+  feedback: "the first wave was a little too much it seemed like they all
+  spawned almost instantly - which might be okay with multiple rows." Root
+  cause: a labeled wave's `intervalMs` was short enough that consecutive
+  spawns landed closer together (in pixels) than one monster's own ~52px
+  diameter, given how slowly monsters walk — the original Oleada 1 (350ms
+  at ~63px/s by that wave) left only ~22px between spawns. Confirmed via a
+  Playwright harness sampling live monster x-positions mid-wave at real
+  intervals — a first doubling attempt still landed under one diameter
+  apart, so both intervals were pushed further: Oleada 1 350→850ms (~54px
+  apart), Oleada Final 280→650ms (~45-48px apart, still the tighter/more
+  intense of the two). Re-verified the full existing test suite (schedule
+  state, slow-start timing, both wave-counter bumps, the
+  schedule-exhausted-but-field-not-clear edge case, the real win trigger,
+  plant combat, staged damage, loss condition) all still pass unchanged.
+  Scott's own "might be okay with multiple rows" aside is logged, not
+  acted on — today's game is still single-lane; revisit this spacing once
+  multiple lanes actually exist (see `docs/comida-contra-cultura.md`'s own
+  note on this). Lint and `vite build` both clean.
 
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's

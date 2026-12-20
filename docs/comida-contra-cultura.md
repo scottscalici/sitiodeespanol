@@ -346,6 +346,37 @@ visuals, and the unrelated loss condition (an unobstructed monster
 reaching Abuela's house) all still work unaffected by this restructuring.
 Lint and `vite build` both clean.
 
+## Wave-spacing tuning pass, Dec 20, 2026 (same day, after a real playtest)
+
+Scott's first-hand feedback after trying the scripted pacing above: "it
+was pretty good — but the first wave was a little too much it seemed
+like they all spawned almost instantly - which might be okay with
+multiple rows." Root cause: a labeled wave's `intervalMs` was short
+enough that consecutive spawns landed CLOSER together, in pixels, than
+one monster's own ~52px diameter, given how slowly monsters actually
+walk — the original Oleada 1 (350ms at the ~63px/s a monster moves by
+that wave) left only ~22px between spawns, so they visibly stacked on
+top of each other right at the spawn point rather than reading as a
+stream. Confirmed via a Playwright harness that samples live monster
+x-positions mid-wave at real intervals (not just scanning state once)
+— a first attempt at doubling both intervals still only reached ~44px
+apart (still under one diameter), so both were pushed further: Oleada 1
+350→**850ms** (~54px apart, just over a full diameter), Oleada Final
+280→**650ms** (~45-48px apart — close enough behind Oleada 1's spacing
+to still read as the tighter, more intense of the two, while no longer
+a solid clump). Re-verified the full existing suite afterward (initial
+schedule state, the slow start's real spawn timing, both labeled-wave
+counter bumps, the schedule-exhausted-but-field-not-clear case, the real
+`handleHit()`-triggered win, plant combat, staged damage, and the loss
+condition) still all pass unchanged — only the two interval numbers
+moved, nothing structural. Scott's own aside ("might be okay with
+multiple rows") is logged here rather than acted on: today's game is
+still single-lane (see `docs/comida-contra-cultura.md`'s own intro and
+CLAUDE.md's "Planned ideas" for the still-unbuilt multi-row/loadout
+system) — revisit this spacing once multiple lanes actually exist to
+spread a wave's monsters across, since the tight-clump feel he described
+may genuinely read better there. Lint and `vite build` both clean.
+
 ## Later
 
 - Sprite sheets for animation.

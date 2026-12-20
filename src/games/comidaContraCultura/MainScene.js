@@ -49,12 +49,32 @@ const MONSTER_REACH_X = LANE_START_X + 45; // how close an unobstructed monster 
 // with Scott — same "hardcoded until the shape settles" posture as
 // every other economy/difficulty constant on this page; there's no
 // admin UI for this yet (see docs/comida-contra-cultura.md for why).
+//
+// Tuned, Dec 20: Scott's first playtest reported "the first wave... it
+// seemed like they all spawned almost instantly" — he figured this might
+// read fine once there are multiple lanes to spread a wave's monsters
+// across, but with today's single lane it doesn't. Root cause: a wave's
+// `intervalMs` was short enough that successive monsters spawned closer
+// together (in pixels) than one monster's own diameter, given how slowly
+// they actually walk — e.g. the original Oleada 1 (350ms at the ~63px/s
+// a monster walks by then) left only ~22px between spawns against a
+// 52px-wide monster, so they visibly stacked on top of each other right
+// at the spawn point instead of reading as a readable stream. Verified
+// via a Playwright harness sampling live monster x-positions mid-wave:
+// the first fix pass (a straight doubling, 350→700/280→560) still landed
+// under one monster-diameter apart (~44px), so both intervals were
+// pushed further — Oleada 1: 350→850ms (~53px apart, just over one
+// diameter), Oleada Final: 280→650ms (~46px apart) — close enough behind
+// Oleada 1 to still read as the tighter, more intense of the two, but
+// with real daylight between each monster instead of a solid clump.
+// Revisit this once multiple lanes actually exist, per Scott's own
+// "might be okay with multiple rows" read on the original pacing.
 const LEVEL_SCHEDULE = [
   { kind: 'steady', count: 5, intervalMs: 3200 },
   { kind: 'build', count: 8, startIntervalMs: 3000, endIntervalMs: 1200 },
-  { kind: 'steady', count: 10, intervalMs: 350, label: '¡Oleada 1!' },
+  { kind: 'steady', count: 10, intervalMs: 850, label: '¡Oleada 1!' },
   { kind: 'steady', count: 10, intervalMs: 1600 },
-  { kind: 'steady', count: 15, intervalMs: 280, label: '¡Oleada Final!', final: true },
+  { kind: 'steady', count: 15, intervalMs: 650, label: '¡Oleada Final!', final: true },
 ];
 
 // Monster difficulty still scales with `this.wave` (unchanged formulas
