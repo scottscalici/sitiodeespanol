@@ -19,30 +19,50 @@ const PROJECTILE_SPEED = 420;
 const PROJECTILE_DAMAGE = 10;
 const MONSTER_REACH_X = LANE_START_X + 45; // how close an unobstructed monster gets to Abuela's house before it's game over
 
-// Win condition, Dec 2026 — Scott's own ask was just "we should have an
-// end to the level"; asked him directly which mechanism he wanted
-// (survive N waves, a kill-count target, or a fixed time limit), since
-// his message gave no signal either way and this is exactly the kind of
-// pacing/difficulty call worth confirming rather than guessing. He chose
-// a kill-count target: defeat a fixed total number of monsters and the
-// level ends in VICTORY, regardless of which wave that happens to land
-// on. KILL_TARGET is a first guess, not tuned with Scott yet — same
-// "hardcoded until the shape settles" posture as every other
-// economy/difficulty constant on this page.
-const KILL_TARGET = 50;
+// Level pacing + win condition, Dec 2026 — replaces the earlier
+// endless-escalation + flat-kill-count design entirely, per Scott's own
+// PvZ-style framing: "it's supposed to be hard to get started... very
+// slow start... keeps building... you start getting like 2 at a time,
+// then 3... the wave comes... maybe 15 at a time... typically 2 waves,
+// in the middle and at the end... in between it's just a steady
+// stream... once the field is cleared, you pass the level." This is now
+// a finite, SCRIPTED level, not a survive-forever mode: a fixed sequence
+// of stages, each spawning a fixed count of monsters, ending in a big
+// "flag" wave whose clearing wins the level.
+//
+// Each stage is `{ kind: 'steady'|'build', count, ...interval, label?,
+// final? }`. `'steady'` spawns its `count` monsters at one constant
+// `intervalMs` apart — used for the slow start, the "in between it's
+// just a steady stream" stretch, AND the two big waves themselves (a
+// wave is just a 'steady' stage with a short interval and a bigger
+// count). `'build'` linearly ramps the interval from `startIntervalMs`
+// down to `endIntervalMs` across its own `count` — used once, for "it
+// keeps building" toward the first big wave; Scott's own wording implies
+// only ONE ramp-up period (the stretch between the two waves is
+// "steady," not a second ramp). `label` (shown as a banner, see
+// showWaveBanner()) and bumping the player-facing wave number only ever
+// happen on the two labeled ("flag") stages. `final: true` marks the
+// level's last stage — see checkLevelCleared(): the level is won once
+// every stage's monsters have been spawned AND the battlefield is
+// actually empty, i.e. the field is cleared after that final wave, not
+// a moment before. Counts/intervals below are a first guess, not tuned
+// with Scott — same "hardcoded until the shape settles" posture as
+// every other economy/difficulty constant on this page; there's no
+// admin UI for this yet (see docs/comida-contra-cultura.md for why).
+const LEVEL_SCHEDULE = [
+  { kind: 'steady', count: 5, intervalMs: 3200 },
+  { kind: 'build', count: 8, startIntervalMs: 3000, endIntervalMs: 1200 },
+  { kind: 'steady', count: 10, intervalMs: 350, label: '¡Oleada 1!' },
+  { kind: 'steady', count: 10, intervalMs: 1600 },
+  { kind: 'steady', count: 15, intervalMs: 280, label: '¡Oleada Final!', final: true },
+];
 
-// Wave escalation — a first pass at "this should get harder, not loop
-// identically forever." Every WAVE_DURATION_MS the wave number ticks up;
-// each wave recomputes monster HP/speed (up) and spawn interval (down),
-// each capped so it settles into a tough-but-survivable ceiling rather
-// than escalating to something absurd. Tune these in place — there's no
-// admin UI for this yet (deliberately: see docs/comida-contra-cultura.md
-// for why — the real wave "shape" isn't settled enough to be worth
-// externalizing into Firestore yet).
-const WAVE_DURATION_MS = 20000;
-const BASE_SPAWN_INTERVAL_MS = 2500;
-const SPAWN_DECREASE_PER_WAVE = 200;
-const MIN_SPAWN_INTERVAL_MS = 900;
+// Monster difficulty still scales with `this.wave` (unchanged formulas
+// below) — but `this.wave` now only ticks up twice, right as each of the
+// two LABELED stages above begins (see scheduleNextSpawn()), instead of
+// on a repeating clock. Three difficulty tiers total: baseline through
+// the slow start/build-up, a step up for the first big wave (and the
+// steady stretch after it), a final step up for the last big wave.
 const BASE_MONSTER_HP = 30;
 const HP_INCREMENT_PER_WAVE = 15;
 const MAX_MONSTER_HP = 150;
@@ -150,7 +170,11 @@ export default class MainScene extends Phaser.Scene {
   create() {
     this.gameOver = false;
     this.killCount = 0;
-    this.wave = 1;
+    this.wave = 1; // difficulty tier — see LEVEL_SCHEDULE's own comment
+    this.bigWaveNumber = 0; // player-facing wave count — only the 2 labeled "flag" stages bump this
+    this.scheduleIndex = 0; // which LEVEL_SCHEDULE stage we're currently spawning from
+    this.stageSpawnIndex = 0; // how many monsters this stage has spawned so far
+    this.allMonstersSpawned = false; // true once every stage's monsters have been queued
     this.pesos = 0;
     this.extraTimers = []; // one fire/grow timer per planted taco/elote
     this.activePlantMenu = null;
@@ -173,7 +197,7 @@ export default class MainScene extends Phaser.Scene {
       fontStyle: 'bold',
       color: '#ffffff',
     });
-    this.waveText = this.add.text(16, 46, 'Oleada 1', {
+    this.waveText = this.add.text(16, 46, 'Preparando la defensa...', {
       fontSize: '16px',
       fontStyle: 'bold',
       color: '#fde047',
@@ -225,18 +249,6 @@ export default class MainScene extends Phaser.Scene {
   startBattle() {
     this.pesos = STARTING_PESOS;
     this.pesosText.setText(`💰 Pesos: ${this.pesos}`);
-    this.spawnTimer = this.time.addEvent({
-      delay: this.currentSpawnInterval(),
-      loop: true,
-      callback: this.spawnMonster,
-      callbackScope: this,
-    });
-    this.waveTimer = this.time.addEvent({
-      delay: WAVE_DURATION_MS,
-      loop: true,
-      callback: this.advanceWave,
-      callbackScope: this,
-    });
     this.abuelaTimer = this.time.addEvent({
       delay: ABUELA_DROP_INTERVAL_MS,
       loop: true,
@@ -250,6 +262,78 @@ export default class MainScene extends Phaser.Scene {
     // creating them here (not in create()) means there's nothing tappable
     // underneath the start overlay for a player to accidentally plant on.
     this.createPlantSlots();
+    // Kicks off the finite, scripted LEVEL_SCHEDULE — see
+    // scheduleNextSpawn()'s own comment for how it works.
+    this.scheduleNextSpawn();
+  }
+
+  // Walks through LEVEL_SCHEDULE one monster at a time, re-scheduling
+  // itself after every spawn with whatever delay the CURRENT stage calls
+  // for — rather than one repeating Phaser TimerEvent with a fixed
+  // interval, since a 'build' stage's delay changes on every single
+  // spawn (ramping), not just at stage boundaries. `this.spawnTimer` is
+  // reassigned to each new one-shot delayedCall so stopGameplay() always
+  // has a live handle to cancel.
+  scheduleNextSpawn() {
+    if (this.gameOver) return;
+    const stage = LEVEL_SCHEDULE[this.scheduleIndex];
+    if (!stage) {
+      // Every stage's monsters have been queued — the level is only
+      // actually WON once the battlefield itself is also empty (checked
+      // after every kill in handleHit(), and once more right here in
+      // case the field already happened to be clear at this exact
+      // instant).
+      this.allMonstersSpawned = true;
+      this.checkLevelCleared();
+      return;
+    }
+
+    // The first time we touch a LABELED stage (one of the two "flag"
+    // waves), announce it and step up both the player-facing wave count
+    // and the internal difficulty tier — right as the stage BEGINS, not
+    // after its last monster spawns.
+    if (this.stageSpawnIndex === 0 && stage.label) {
+      this.bigWaveNumber += 1;
+      this.wave += 1;
+      this.waveText.setText(stage.final ? `¡Oleada Final! (${this.bigWaveNumber})` : `¡Oleada ${this.bigWaveNumber}!`);
+      this.showWaveBanner(stage.label);
+    }
+
+    const delay = stage.kind === 'build'
+      ? Phaser.Math.Linear(
+        stage.startIntervalMs,
+        stage.endIntervalMs,
+        stage.count <= 1 ? 0 : this.stageSpawnIndex / (stage.count - 1)
+      )
+      : stage.intervalMs;
+
+    this.spawnTimer = this.time.delayedCall(delay, () => {
+      this.spawnMonster();
+      this.stageSpawnIndex += 1;
+      if (this.stageSpawnIndex >= stage.count) {
+        this.scheduleIndex += 1;
+        this.stageSpawnIndex = 0;
+      }
+      this.scheduleNextSpawn();
+    });
+  }
+
+  // A brief center-screen banner — used only for the two labeled "flag"
+  // waves now, so a harder spike actually reads as "something changed,"
+  // not just a quietly faster game.
+  showWaveBanner(text) {
+    const banner = this.add.text(400, 100, text, {
+      fontSize: '28px',
+      fontStyle: 'bold',
+      color: '#fde047',
+    }).setOrigin(0.5).setAlpha(1);
+    this.tweens.add({
+      targets: banner,
+      alpha: 0,
+      y: 70,
+      duration: 1500,
+      onComplete: () => banner.destroy(),
+    });
   }
 
   createPlantSlots() {
@@ -434,45 +518,16 @@ export default class MainScene extends Phaser.Scene {
     });
   }
 
-  // Each wave's numbers come from these three, so bumping `this.wave`
-  // is the only thing advanceWave() has to do — spawnMonster() always
-  // asks these for "what should a monster be right now."
-  currentSpawnInterval() {
-    return Math.max(MIN_SPAWN_INTERVAL_MS, BASE_SPAWN_INTERVAL_MS - (this.wave - 1) * SPAWN_DECREASE_PER_WAVE);
-  }
-
+  // Each wave's numbers come from these two — scheduleNextSpawn() is the
+  // only thing that bumps `this.wave`, right as a labeled stage begins;
+  // spawnMonster() just asks these for "what should a monster be right
+  // now."
   currentMonsterHp() {
     return Math.min(MAX_MONSTER_HP, BASE_MONSTER_HP + (this.wave - 1) * HP_INCREMENT_PER_WAVE);
   }
 
   currentMonsterSpeed() {
     return Math.min(MAX_MONSTER_SPEED, BASE_MONSTER_SPEED + (this.wave - 1) * SPEED_INCREMENT_PER_WAVE);
-  }
-
-  advanceWave() {
-    if (this.gameOver) return;
-    this.wave += 1;
-    this.waveText.setText(`Oleada ${this.wave}`);
-    // A repeating Phaser TimerEvent reschedules itself using its OWN
-    // `.delay` after every firing — setting it here doesn't cut short
-    // whatever spawn is already pending, but every spawn after this one
-    // uses the faster interval.
-    this.spawnTimer.delay = this.currentSpawnInterval();
-
-    // A brief center-screen banner so a harder wave actually reads as
-    // "something changed," not just a quietly faster game.
-    const banner = this.add.text(400, 100, `¡Oleada ${this.wave}!`, {
-      fontSize: '28px',
-      fontStyle: 'bold',
-      color: '#fde047',
-    }).setOrigin(0.5).setAlpha(1);
-    this.tweens.add({
-      targets: banner,
-      alpha: 0,
-      y: 70,
-      duration: 1500,
-      onComplete: () => banner.destroy(),
-    });
   }
 
   spawnMonster() {
@@ -552,11 +607,23 @@ export default class MainScene extends Phaser.Scene {
       monster.destroy();
       this.killCount += 1;
       this.scoreText.setText(`Derrotados: ${this.killCount}`);
-      if (this.killCount >= KILL_TARGET) {
-        this.winGame();
-      }
+      this.checkLevelCleared();
     } else {
       this.drawMonsterDamage(monster);
+    }
+  }
+
+  // Win condition, Dec 2026 (replaces the old flat KILL_TARGET) — Scott's
+  // own framing: "once the field is cleared, you pass the level," meaning
+  // specifically the field after the FINAL big wave, not just any fixed
+  // kill count. Checked after every kill (handleHit()) and once more right
+  // when the schedule itself runs out (scheduleNextSpawn()), in case the
+  // field already happened to be clear at that exact instant — the level
+  // is only actually won once every stage's monsters have been spawned
+  // AND none remain alive.
+  checkLevelCleared() {
+    if (this.allMonstersSpawned && this.monsters.getChildren().length === 0) {
+      this.winGame();
     }
   }
 
@@ -612,13 +679,12 @@ export default class MainScene extends Phaser.Scene {
   // Shared teardown for both ways a run can end (defeat or victory) —
   // stops every gameplay timer, closes any open plant menu, and freezes
   // physics. The `gameOver` guard means whichever outcome gets here
-  // FIRST wins — a kill that both crosses KILL_TARGET and happens the
-  // same tick a monster reaches Abuela's house can't show both overlays.
+  // FIRST wins — a kill that both clears the level and happens the same
+  // tick a monster reaches Abuela's house can't show both overlays.
   stopGameplay() {
     if (this.gameOver) return false;
     this.gameOver = true;
-    this.spawnTimer.remove();
-    this.waveTimer.remove();
+    if (this.spawnTimer) this.spawnTimer.remove();
     this.abuelaTimer.remove();
     this.extraTimers.forEach((timer) => timer.remove());
     this.closePlantMenu();
@@ -635,7 +701,7 @@ export default class MainScene extends Phaser.Scene {
       fontStyle: 'bold',
       color: '#ffffff',
     }).setOrigin(0.5);
-    this.add.text(400, 295, `Derrotados: ${this.killCount} — llegaste a la oleada ${this.wave}`, {
+    this.add.text(400, 295, `Derrotados: ${this.killCount} — llegaste a la oleada ${this.bigWaveNumber}`, {
       fontSize: '18px',
       color: '#f87171',
     }).setOrigin(0.5);
@@ -651,9 +717,10 @@ export default class MainScene extends Phaser.Scene {
     this.input.once('pointerdown', () => this.scene.restart());
   }
 
-  // Victory — KILL_TARGET total monsters defeated (see that constant's
-  // own comment for why this mechanism specifically, among the options
-  // Scott was given).
+  // Victory — see checkLevelCleared()'s own comment for the mechanism
+  // (every scheduled monster spawned AND the field is empty), replacing
+  // the earlier flat KILL_TARGET per Scott's "once the field is cleared,
+  // you pass the level" framing.
   winGame() {
     if (!this.stopGameplay()) return;
 
@@ -663,7 +730,7 @@ export default class MainScene extends Phaser.Scene {
       fontStyle: 'bold',
       color: '#4ade80',
     }).setOrigin(0.5);
-    this.add.text(400, 295, `Derrotados: ${this.killCount} — llegaste a la oleada ${this.wave}`, {
+    this.add.text(400, 295, `Derrotados: ${this.killCount} — llegaste a la oleada ${this.bigWaveNumber}`, {
       fontSize: '18px',
       color: '#86efac',
     }).setOrigin(0.5);

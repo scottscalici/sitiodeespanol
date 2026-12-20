@@ -266,6 +266,86 @@ exist yet (only taco + elote so far). Matches this project's own
 CLAUDE.md "Planned ideas — noted, not started" convention; see that file
 for the full note.
 
+## Scripted level pacing + "clear the field" win condition, Dec 20, 2026
+
+Scott's feedback after the empty-start round, same day: the level was
+beatable in principle but had no real win condition worth reaching, and
+the difficulty curve didn't feel like a real level — it just got
+endlessly faster forever on a fixed clock. His own framing for what it
+should feel like instead, in his words: "it's not normally like just a
+steady stream and things get faster and stay that way. It's usually the
+wave... a very slow start with the monsters coming... slow, and then one
+at a time, and then another one, and then just keeps building... you
+start getting like 2 at a time, and then 3 at a time, and then the wave
+comes... maybe 15 at a time... typically 2 waves, in the middle and at
+the end of the game. And in between, it's just a steady stream... once
+the field is cleared, you pass the level." He explicitly said the old
+50-kill target's exact number never mattered — the model (slow start →
+build-up → big wave → steady stretch → bigger final wave → win once the
+field is clear) is what he wanted replicated.
+
+**Status: built.** This replaces the old endless-escalation `advanceWave`
+(a repeating 20-second timer that sped up spawns and monster HP/speed
+forever with no end) and the flat `KILL_TARGET = 50` win condition
+entirely, with a finite, scripted `LEVEL_SCHEDULE` — an ordered array of
+stages, each either `'steady'` (a fixed spawn interval, used for the slow
+start, the calm stretch between the two waves, AND the waves themselves —
+a wave is just a steady stage with a short interval and a big count) or
+`'build'` (linearly ramps the interval down across its own count, used
+once, for the "it keeps building" stretch toward the first wave — Scott's
+wording implied only one ramp-up period, not a second ramp between the
+waves). The current schedule: 5 monsters trickling in slowly → 8 more
+with the interval ramping from 3s down to 1.2s → a 10-monster "¡Oleada
+1!" wave at a brisk 350ms apart → a 10-monster calm stretch back at a
+slower steady pace → a 15-monster "¡Oleada Final!" wave at 280ms apart.
+Monster HP/speed still scale off the same `this.wave` difficulty tier as
+before, but that tier now only steps up twice — right as each of the two
+labeled waves begins — instead of ticking on a repeating clock; a
+separate `this.bigWaveNumber` (also only bumped at the two labeled
+stages) drives the player-facing "¡Oleada N!" banner/HUD text, kept
+deliberately distinct from the internal difficulty tier so the displayed
+wave count always matches what the banner actually said. The old single
+repeating `this.time.addEvent({loop:true, delay})` spawn timer couldn't
+represent a continuously-ramping `'build'` stage's per-spawn-varying
+delay, so spawning is now a self-rescheduling chain of one-shot
+`this.time.delayedCall()` calls (`scheduleNextSpawn()`), each spawn
+re-invoking the next one with whatever delay the current stage calls for
+at that moment.
+
+**Win condition**: the level is won once every stage's monsters have
+been spawned AND the battlefield is actually empty — not a kill-count
+threshold — matching "once the field is cleared, you pass the level"
+directly. Checked both after every kill (`handleHit()`, the normal case)
+and once more right when the schedule itself runs dry
+(`scheduleNextSpawn()`'s own fallback), covering the edge case where the
+field already happened to be clear at that exact instant. Numbers
+(monster counts, intervals, HP/speed tiers) are a first guess, not tuned
+with Scott yet — same "hardcoded until the shape settles" posture as
+every other economy/difficulty constant in `MainScene.js`; there's still
+no admin UI for any of this, same as the wave-escalation system it
+replaces.
+
+Verified via a standalone Playwright harness (same approach as every
+other round in this file — neither the real app, which has no Firebase
+credentials here, nor the Netlify branch-deploy preview, whose
+visitor-access login wall can't be reached from this sandbox, can be
+driven directly): confirmed the schedule's initial state right after
+pressing start (`wave: 1`, `bigWaveNumber: 0`, nothing yet spawned),
+confirmed a real spawn actually lands within the slow start's ~3.2s
+window (proving the self-rescheduling timer chain runs off Phaser's real
+clock, not just when called directly), confirmed jumping straight to
+each of the two labeled stages correctly bumps `wave`/`bigWaveNumber` and
+updates the HUD text/banner right as that stage begins, confirmed the
+level does NOT end when the schedule runs dry while a monster is still
+alive, and confirmed defeating that last monster through the real
+`handleHit()` path (not a direct `winGame()` call) is what actually
+triggers the victory screen — reading "¡Ganaste! Protegiste la casa de
+Abuela... llegaste a la oleada 2" exactly as expected. Separately
+reconfirmed the existing plant-combat mechanic, the staged monster-damage
+visuals, and the unrelated loss condition (an unobstructed monster
+reaching Abuela's house) all still work unaffected by this restructuring.
+Lint and `vite build` both clean.
+
 ## Later
 
 - Sprite sheets for animation.
