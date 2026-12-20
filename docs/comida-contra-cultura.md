@@ -62,19 +62,34 @@ rebuilding the taco into something "bought and placed" doesn't mean much
 yet with only one food to choose from. What's live now:
 - A start screen (title + "▶ Comenzar Batalla" button) — nothing spawns,
   fires, or drops pesos until it's pressed.
-- A 💰 Pesos counter in the HUD.
+- A 💰 Pesos counter in the HUD. **Starts at 50, not 0** — Scott's own
+  ask, same day the shop/placement system below shipped: "we should
+  start with the 50 pesos for free, and then we can plant whatever we
+  need to" — a head start so there's something to spend on arrival,
+  granted the instant "▶ Comenzar Batalla" is pressed (`STARTING_PESOS`
+  in `MainScene.js`).
 - Abuela (a static label fixture for now, no art/animation) tosses a
   peso coin onto the field periodically; tap it to collect before it
-  despawns, same "ignore it and lose it" pressure as PvZ's sun. Her coin
-  falls (she's tossing it in from above).
+  despawns, same "ignore it and lose it" pressure as PvZ's sun. **Her
+  coin now throws FROM her own house at the far left, landing at a
+  random spot across the board** — Scott's own correction, same day:
+  "we are protecting her house... Abuela [should be] flinging them from
+  the far left side of the game board, and they might land...all
+  over...the main part of the game board," the same unpredictable
+  landing PvZ's falling sun has, just reoriented to travel in from the
+  side instead of always dropping at one fixed spot. Her label moved to
+  the far left to match (`ABUELA_HOUSE_X`); the coin itself still falls
+  (same `Bounce.Out` ease as before), it just ALSO now travels
+  horizontally from her house to a random landing x each throw.
 - **The economy generator is the elote (corn), not a piggy bank** —
   Scott's correction: corn is a big enough part of the economy that it
   made sense as the sunflower-equivalent, not an alcancía. The elote is
   a static always-present fixture this round, not yet something
   bought/placed — it grows its own peso on its own timer, independent of
   Abuela's. Its coin **rises** (it grows up out of the plant) rather than
-  falling, mirroring a PvZ sunflower's sun popping upward.
-- Pesos just accumulate; there's nothing to spend them on yet.
+  falling, mirroring a PvZ sunflower's sun popping upward — and travels
+  straight up in place, no horizontal motion (only Abuela's throw does).
+- Pesos otherwise just accumulate; the shop below is what you spend them on.
 
 ## Planting — a real shop, same day, Dec 20, 2026
 
@@ -144,6 +159,47 @@ this sandbox): confirmed a monster stops (velocity 0) on contact, the
 plant's HP ticks down and it's destroyed on schedule, the slot reopens
 and is re-clickable, the monster resumes walking afterward, and a
 clear-path monster still correctly ends the game at the original taco.
+
+## Staged monster damage visuals, Dec 20, 2026
+
+Scott's next ask, same day: PvZ zombies visibly show damage as they're
+hit (the basic zombie's arms fall off one at a time; the cone-head
+zombie loses its cone first, becomes a normal zombie, then loses an
+arm) — "we need to have that with these two. So right now we can
+practice it with the circle." Read as: we only have ONE enemy type to
+actually try this on right now (no tougher/cone-equivalent variant built
+yet — logged as a planned idea, see CLAUDE.md), so build the CONCEPT on
+the single Chupacabras circle, to be split across real enemy types later.
+
+**Status as of Dec 20: built.** The monster's circle is now a redrawable
+pie slice, proportional to its own remaining HP fraction (not a fixed
+hit count, since HP itself scales up with later waves): above ~67% HP it
+reads as a full circle; between ~33% and ~67% it's roughly a half
+circle (darker red); below that, a small sliver (darker still) right up
+until it dies. A base-wave monster (3 hits to kill) stays full after its
+first hit and turns into the half-circle stage on its second, matching
+how Scott described it — "after it gets hit twice, it turns into a half
+circle." The monster's actual hit-detection circle (its Arcade Physics
+body) is set once at spawn and never resized — only the VISUAL stage
+changes, so contact distance/collision never shifts depending on how
+damaged a monster currently looks. Verified via a standalone Playwright
+harness: confirmed a monster held in place through 3 scripted hits
+stays full after hit 1, shows the half-circle stage (with screenshot
+confirmation) after hit 2, and dies on hit 3 exactly as before; also
+reconfirmed the existing shooting/overlap mechanic and the plant-combat
+mechanic above both still work unchanged against the new monster
+object shape. Lint and `vite build` both clean.
+
+## Open — an end to the level
+
+Scott asked for the game to actually have a finish line: "we should have
+an end to the level, what it takes to finish the level." Right now a run
+only ever ends in defeat (escalating waves until a monster reaches the
+taco) — there's no way to WIN. This needs a real design decision (survive
+N waves? defeat a kill-count target? survive a fixed time limit?) that
+genuinely could go several reasonable ways with no clear signal yet from
+Scott on which — asked him directly rather than guessing; not built yet,
+pending his answer.
 
 ## Planned, not built this round — a PvZ-style loadout system
 

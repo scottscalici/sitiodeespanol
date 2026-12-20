@@ -519,6 +519,75 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   separately confirmed a clear-path monster still correctly triggers
   `endGame()` at the original, permanent taco. Lint and `vite build`
   both clean.
+  **Added, Dec 20, same day: a starting peso cushion, Abuela throws from
+  her own house, and staged monster damage.** Three more of Scott's asks
+  from the same conversation. (1) New `STARTING_PESOS` (50) constant —
+  `startBattle()` now sets `this.pesos = STARTING_PESOS` (and updates the
+  HUD text) the instant the battle starts, so there's something to plant
+  immediately rather than waiting out the first real Abuela/elote drop —
+  Scott's own framing: "we should start with the 50 pesos for free, and
+  then we can plant whatever we need to." (2) Abuela's peso throw — read
+  his own framing directly ("we are protecting her house... Abuela
+  [should be] flinging them from the far left side of the game board,
+  and they might land...all over...the main part of the game board,"
+  the same unpredictable landing PvZ's own falling sun has) as: her peso
+  should travel in from her own position at the far left rather than
+  always dropping from directly above one fixed spot. `ABUELA_X` (650)
+  became `ABUELA_HOUSE_X` (46, her own position, label moved there too,
+  left-aligned via `setOrigin(0, 0.5)` so it doesn't clip the canvas
+  edge) plus `ABUELA_TOSS_LANDING_MIN_X`/`MAX_X` (170/740). `spawnPeso`
+  grew a `startX` option (defaults to the landing `x`, so the elote's own
+  rising coin is completely unaffected — no horizontal travel at all) —
+  Abuela's own timer now calls `spawnPeso(Phaser.Math.Between(MIN_X,
+  MAX_X), { startX: ABUELA_HOUSE_X })`, and the coin's existing fall
+  tween (`Bounce.Out`) grew an `x` target alongside its `y` one, so it
+  now travels horizontally AND falls at the same time. (3) Staged
+  monster damage, PvZ-zombie-style ("their arm falls off, then the
+  other... stronger ones lose a cone first... we need to have that with
+  these two. So right now we can practice it with the circle") — read as
+  "there's only one enemy type to actually try this on right now, so
+  build the concept on it" (the 2nd "stronger, cone-head" enemy type is
+  explicitly future work, logged under "Planned ideas" below). The
+  monster switched from a plain `this.add.circle(...)` to
+  `this.add.graphics()` with an EXPLICIT Arcade circle body
+  (`monster.body.setCircle(MONSTER_RADIUS, -MONSTER_RADIUS,
+  -MONSTER_RADIUS)`, set once at spawn and never touched again — Graphics
+  objects have no inherent bounding box the way a Shape/Sprite does, so
+  without this the body would default to 0×0 and every hit/contact check
+  would silently stop working) — collision/contact distance stay fixed
+  throughout the fight regardless of which damage stage is showing, only
+  the VISUAL changes. New `drawMonsterDamage(monster)` redraws a pie
+  slice (`beginPath()`/`moveTo(0,0)`/`arc(...)`/`closePath()`/
+  `fillPath()`) sized off `MONSTER_DAMAGE_STAGES` (an ordered array of
+  `{minFraction, arcDegrees, color}` — full circle/red above ~2/3 of the
+  monster's own max HP, a half circle/darker red between ~1/3 and ~2/3, a
+  small sliver/near-black red below that), keyed off FRACTION of the
+  monster's own `maxHp` (captured at spawn) rather than a fixed hit
+  count, since HP itself scales up with later waves — "roughly a third
+  of my health gone" looks the same at any wave. Uses `>=`, not `>`, at
+  each threshold — a base-wave 3-hit-kill monster's HP lands EXACTLY on
+  the 2/3 and 1/3 boundaries after its 1st/2nd hits (10 damage out of 30
+  HP, even thirds), and `>=` is what keeps that first hit still reading
+  as "full," matching Scott's own description ("after it gets hit twice,
+  it turns into a half circle") instead of flipping a hit early on the
+  tie. Called once at spawn (full circle) and again from `handleHit()`
+  every time a hit doesn't kill it. Verified via a standalone Playwright
+  harness: confirmed the starting-pesos value, confirmed Abuela's coin
+  lands at a different random x on different runs (not a fixed 650) and
+  that it travels from the far left, and — holding a test monster still
+  so only hit-count mattered, since the earlier plant-combat test run
+  had already shown a moving, unblocked monster can reach the taco and
+  end the game before scripted hits land — confirmed it stays a full
+  circle after 1 hit, becomes a visibly half circle (screenshot
+  confirmed) after 2, and dies on hit 3 exactly as before; also
+  reconfirmed the existing overlap/shooting mechanic and the
+  plant-combat mechanic above both still work against the new Graphics-
+  based monster object. Lint and `vite build` both clean. **Not yet
+  built, pending Scott's answer**: an actual way to WIN a level — right
+  now a run only ever ends in defeat — he asked for one but gave no
+  signal on the mechanism (survive N waves? a kill-count target? a time
+  limit?), so this was put to him directly via `AskUserQuestion` rather
+  than guessed.
 
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's

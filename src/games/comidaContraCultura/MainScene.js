@@ -35,24 +35,38 @@ const MAX_MONSTER_SPEED = 140;
 
 // Currency economy — "Pesos" is this game's version of Plants vs.
 // Zombies' sun. Two sources this round: Abuela tosses one in
-// periodically (a fixed fixture for now, not yet a placed/bought plant),
-// and the elote (corn — Scott's call: corn is a big enough part of the
-// economy that it made sense as the sunflower-equivalent generator, not
-// a piggy bank) grows its own on its own timer. The two sources animate
-// differently on purpose: Abuela's peso falls (she's tossing it in from
-// above), the elote's peso rises (it grows up out of the plant, same as
-// a PvZ sunflower's sun popping upward before it's collected) — see
-// spawnPeso()'s `rising` option. A peso isn't collected automatically;
-// it has to be tapped before its lifetime runs out, same as PvZ's sun
-// despawning if ignored. There is no shop yet — pesos just accumulate.
-// Spending them (a menu of foods to place, each with its own cost) is
-// the deliberately-deferred next phase, once the taco isn't the only
-// food in the game — see docs/comida-contra-cultura.md.
+// periodically, and the elote (corn — Scott's call: corn is a big enough
+// part of the economy that it made sense as the sunflower-equivalent
+// generator, not a piggy bank) grows its own on its own timer. The two
+// sources animate differently on purpose: Abuela's peso falls (she's
+// tossing it in), the elote's peso rises (it grows up out of the plant,
+// same as a PvZ sunflower's sun popping upward before it's collected) —
+// see spawnPeso()'s `rising` option. A peso isn't collected
+// automatically; it has to be tapped before its lifetime runs out, same
+// as PvZ's sun despawning if ignored.
+// Abuela throws FROM her own house (the far left, the same side as the
+// taco/elote she's defending), not from one fixed spot above the lane —
+// Scott's own framing, Dec 2026: "we are protecting her house... Abuela
+// [should be] flinging them from the far left side of the game board,
+// and they might land...all over...the main part of the game board,"
+// same unpredictable landing spot PvZ's falling sun has. spawnPeso()'s
+// `startX` option lets a coin travel horizontally (in from
+// ABUELA_HOUSE_X) as well as vertically, landing at a random x each
+// time — the elote's own rising coin keeps `startX` defaulted to `x`
+// (no horizontal travel at all), so only Abuela's throw uses this.
 const PESO_VALUE = 10;
 const PESO_LIFETIME_MS = 6000;
 const ABUELA_DROP_INTERVAL_MS = 7000;
 const ELOTE_GROW_INTERVAL_MS = 9000;
-const ABUELA_X = 650;
+const ABUELA_HOUSE_X = 46;
+const ABUELA_TOSS_LANDING_MIN_X = 170;
+const ABUELA_TOSS_LANDING_MAX_X = 740;
+// Granted free the instant the battle starts (see startBattle()) —
+// Scott's own ask, Dec 2026: "we should start with the 50 pesos for
+// free, and then we can plant whatever we need to" — a head start, not
+// a true blank slate, so there's something to spend on arrival rather
+// than waiting out the first real Abuela/elote drop.
+const STARTING_PESOS = 50;
 // The whole lane is 9 positions on one consistent grid (LANE_SPACING
 // apart) — the free taco and free elote take up the first 2 of those 9,
 // not 2 extra fixtures on top of 9 purchasable slots. SLOT_XS below
@@ -91,6 +105,26 @@ const PLANT_ATTACK_DAMAGE = 10;
 const PLANT_ATTACK_INTERVAL_MS = 700;
 const PLANT_CONTACT_MARGIN = 45; // same margin MONSTER_REACH_X uses for the taco
 
+// Staged damage visuals, Dec 2026 — a monster's appearance now changes as
+// it takes damage, PvZ-zombie style ("their arm falls off, then the
+// other... the stronger ones lose a cone first, then it's a normal
+// zombie, then an arm"). Scott's own framing: there's only ONE enemy
+// type to actually "practice" this on right now (no cone-head-style
+// tougher variant built yet — logged under CLAUDE.md's "Planned ideas"),
+// so this builds the CONCEPT on the single Chupacabras circle: a visible
+// pie slice shrinks as its HP drops, so a full circle reads as roughly a
+// half circle partway through the fight, then a sliver, before it dies.
+// Staged on FRACTION of the monster's own max HP (captured at spawn),
+// not a fixed hit count — hit count to kill varies by wave (HP scales up
+// over time), but "roughly a third of my health gone" always looks the
+// same regardless of what wave spawned this particular monster.
+const MONSTER_RADIUS = 26;
+const MONSTER_DAMAGE_STAGES = [
+  { minFraction: 2 / 3, arcDegrees: 360, color: 0xdc2626 },
+  { minFraction: 1 / 3, arcDegrees: 180, color: 0x991b1b },
+  { minFraction: 0, arcDegrees: 90, color: 0x450a0a },
+];
+
 export default class MainScene extends Phaser.Scene {
   constructor() {
     super('MainScene');
@@ -124,10 +158,10 @@ export default class MainScene extends Phaser.Scene {
       fontSize: '14px',
       color: '#fef08a',
     }).setOrigin(0.5);
-    this.add.text(ABUELA_X, 160, '👵 Abuela', {
+    this.add.text(ABUELA_HOUSE_X, 160, '👵 Abuela', {
       fontSize: '14px',
       color: '#fbcfe8',
-    }).setOrigin(0.5);
+    }).setOrigin(0, 0.5); // left-aligned so the label doesn't clip off the left edge of the canvas
 
     this.projectiles = this.physics.add.group();
     this.monsters = this.physics.add.group();
@@ -187,6 +221,8 @@ export default class MainScene extends Phaser.Scene {
   }
 
   startBattle() {
+    this.pesos = STARTING_PESOS;
+    this.pesosText.setText(`💰 Pesos: ${this.pesos}`);
     this.spawnTimer = this.time.addEvent({
       delay: this.currentSpawnInterval(),
       loop: true,
@@ -208,7 +244,10 @@ export default class MainScene extends Phaser.Scene {
     this.abuelaTimer = this.time.addEvent({
       delay: ABUELA_DROP_INTERVAL_MS,
       loop: true,
-      callback: () => this.spawnPeso(ABUELA_X),
+      callback: () => this.spawnPeso(
+        Phaser.Math.Between(ABUELA_TOSS_LANDING_MIN_X, ABUELA_TOSS_LANDING_MAX_X),
+        { startX: ABUELA_HOUSE_X }
+      ),
       callbackScope: this,
     });
     this.eloteTimer = this.time.addEvent({
@@ -352,15 +391,17 @@ export default class MainScene extends Phaser.Scene {
     this.buildSlotPlaceholder(plant.slot);
   }
 
-  // Shared by both peso sources (Abuela and the elote) — a coin appears
-  // near `x`, can be tapped once to collect before it despawns. Abuela's
-  // falls (she's tossing it in from above); the elote's rises (it grows
-  // up out of the plant) — `rising` picks which.
-  spawnPeso(x, { rising = false } = {}) {
+  // Shared by both peso sources (Abuela and the elote) — a coin appears,
+  // can be tapped once to collect before it despawns. The elote's rises
+  // straight up in place (`rising: true`, `startX` left to default to
+  // `x` — no horizontal travel at all). Abuela's falls AND travels in
+  // from her own house at the far left (`startX: ABUELA_HOUSE_X`),
+  // landing at whatever random `x` the caller already rolled.
+  spawnPeso(x, { rising = false, startX = x } = {}) {
     if (this.gameOver) return;
     const startY = rising ? LANE_Y + 4 : LANE_Y - 90;
     const endY = rising ? LANE_Y - 70 : LANE_Y - 40;
-    const peso = this.add.circle(x, startY, 14, 0xf59e0b).setInteractive({ useHandCursor: true });
+    const peso = this.add.circle(startX, startY, 14, 0xf59e0b).setInteractive({ useHandCursor: true });
     peso.setStrokeStyle(2, 0xfffbeb);
     let collected = false;
 
@@ -399,6 +440,7 @@ export default class MainScene extends Phaser.Scene {
 
     this.tweens.add({
       targets: peso,
+      x,
       y: endY,
       duration: 500,
       ease: rising ? 'Sine.Out' : 'Bounce.Out',
@@ -448,9 +490,21 @@ export default class MainScene extends Phaser.Scene {
 
   spawnMonster() {
     if (this.gameOver) return;
-    const monster = this.add.circle(840, LANE_Y, 26, 0xdc2626);
+    // A Graphics object, not a plain Circle — needed so the pie-slice
+    // damage visual (drawMonsterDamage()) can be redrawn as HP changes.
+    // Arcade Physics bodies on a Graphics object default to 0×0 (Graphics
+    // has no inherent bounding box the way a Shape/Sprite does), so the
+    // circular body has to be set explicitly, once, offset to center on
+    // the object's own local origin (0,0) — the same point every damage
+    // stage's arc is drawn around below — and never touched again:
+    // collision/contact distance stay exactly the same throughout the
+    // fight no matter which damage stage is currently showing.
+    const monster = this.add.graphics();
+    monster.setPosition(840, LANE_Y);
     this.physics.add.existing(monster);
+    monster.body.setCircle(MONSTER_RADIUS, -MONSTER_RADIUS, -MONSTER_RADIUS);
     monster.hp = this.currentMonsterHp();
+    monster.maxHp = monster.hp;
     // Stored on the monster (not re-read from currentMonsterSpeed() later)
     // so that resuming after it finishes eating a plant always restores
     // THIS monster's own spawn-time speed, even if a later wave has since
@@ -458,12 +512,36 @@ export default class MainScene extends Phaser.Scene {
     monster.speed = this.currentMonsterSpeed();
     monster.attackingPlant = null;
     monster.attackCooldown = 0;
+    this.drawMonsterDamage(monster);
     // Add to the group BEFORE setting velocity — Arcade Physics Group.add()
     // resets a body's velocity back to 0 as part of hooking the child in,
     // so setting it beforehand gets silently wiped and the monster never
     // actually moves (it just sits frozen at its spawn point forever).
     this.monsters.add(monster);
     monster.body.setVelocityX(-monster.speed);
+  }
+
+  // Redraws a monster's pie-slice silhouette for its current HP fraction
+  // (see MONSTER_DAMAGE_STAGES above). Purely cosmetic — called right
+  // after spawn (full circle) and again from handleHit() every time it
+  // survives a hit.
+  drawMonsterDamage(monster) {
+    const fraction = Phaser.Math.Clamp(monster.hp / monster.maxHp, 0, 1);
+    // >= (not >): a base-wave 3-hit-kill monster's HP lands EXACTLY on
+    // the 2/3 and 1/3 boundaries after its 1st/2nd hits (10 damage out of
+    // 30 HP, in even thirds) — >= keeps that first hit reading as still
+    // "full," matching Scott's own description ("after it gets hit
+    // twice, it turns into a half circle") rather than flipping to the
+    // next stage a hit early on a boundary tie.
+    const stage = MONSTER_DAMAGE_STAGES.find((s) => fraction >= s.minFraction)
+      || MONSTER_DAMAGE_STAGES[MONSTER_DAMAGE_STAGES.length - 1];
+    monster.clear();
+    monster.fillStyle(stage.color, 1);
+    monster.beginPath();
+    monster.moveTo(0, 0);
+    monster.arc(0, 0, MONSTER_RADIUS, Phaser.Math.DegToRad(-90), Phaser.Math.DegToRad(-90 + stage.arcDegrees), false);
+    monster.closePath();
+    monster.fillPath();
   }
 
   // Only fires while something is actually on the lane, so a taco reads
@@ -487,6 +565,8 @@ export default class MainScene extends Phaser.Scene {
       monster.destroy();
       this.killCount += 1;
       this.scoreText.setText(`Derrotados: ${this.killCount}`);
+    } else {
+      this.drawMonsterDamage(monster);
     }
   }
 
