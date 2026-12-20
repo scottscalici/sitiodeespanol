@@ -5,8 +5,8 @@ import Phaser from 'phaser';
 // a colored square stands in for the taco (the defender), a circle for
 // the Chupacabras (the enemy). Deliberately a single lane — the point of
 // this pass is proving "the taco shoots and the monster takes damage"
-// works, not the full tower-defense layout (multiple lanes, a resource
-// economy, several food types) that comes later once this feels right.
+// works, not the full tower-defense layout (multiple lanes, several food
+// types) that comes later once this feels right.
 export const LANE_Y = 300;
 export const TACO_X = 80;
 const FIRE_INTERVAL_MS = 800;
@@ -33,6 +33,23 @@ const BASE_MONSTER_SPEED = 55;
 const SPEED_INCREMENT_PER_WAVE = 8;
 const MAX_MONSTER_SPEED = 140;
 
+// Currency economy — "Pesos" is this game's version of Plants vs.
+// Zombies' sun. Two sources this round: Abuela tosses one in
+// periodically (a fixed fixture for now, not yet a placed/bought plant),
+// and the piggy bank (a second always-present fixture, same reasoning)
+// drops its own on its own timer — mirroring the sunflower. A peso isn't
+// collected automatically; it has to be tapped before its lifetime runs
+// out, same as PvZ's sun despawning if ignored. There is no shop yet —
+// pesos just accumulate. Spending them (a menu of foods to place, each
+// with its own cost) is the deliberately-deferred next phase, once the
+// taco isn't the only food in the game — see docs/comida-contra-cultura.md.
+const PESO_VALUE = 10;
+const PESO_LIFETIME_MS = 6000;
+const ABUELA_DROP_INTERVAL_MS = 7000;
+const PIGGY_BANK_INTERVAL_MS = 9000;
+const ABUELA_X = 650;
+const PIGGY_BANK_X = TACO_X + 70;
+
 export default class MainScene extends Phaser.Scene {
   constructor() {
     super('MainScene');
@@ -42,6 +59,7 @@ export default class MainScene extends Phaser.Scene {
     this.gameOver = false;
     this.killCount = 0;
     this.wave = 1;
+    this.pesos = 0;
 
     // Lane background — a plain strip, not art; just enough to read as
     // "the ground the action happens on."
@@ -50,6 +68,18 @@ export default class MainScene extends Phaser.Scene {
     // The taco: a defender that never moves (a static arcade body).
     this.taco = this.add.rectangle(TACO_X, LANE_Y, 50, 50, 0xfbbf24);
     this.physics.add.existing(this.taco, true);
+
+    // The piggy bank (alcancía) — a second always-present fixture for
+    // now, not something bought/placed yet (there's no shop to buy it
+    // from until a second food exists to make a menu meaningful). Purely
+    // decorative/a peso source; it has no physics body, so a monster
+    // visually passes over it with no collision — acceptable at this
+    // placeholder-shapes stage.
+    this.piggyBank = this.add.rectangle(PIGGY_BANK_X, LANE_Y, 40, 40, 0xf472b6);
+    this.add.text(ABUELA_X, 160, '👵 Abuela', {
+      fontSize: '14px',
+      color: '#fbcfe8',
+    }).setOrigin(0.5);
 
     this.projectiles = this.physics.add.group();
     this.monsters = this.physics.add.group();
@@ -64,9 +94,51 @@ export default class MainScene extends Phaser.Scene {
       fontStyle: 'bold',
       color: '#fde047',
     });
+    this.pesosText = this.add.text(16, 72, '💰 Pesos: 0', {
+      fontSize: '18px',
+      fontStyle: 'bold',
+      color: '#f59e0b',
+    });
 
     this.physics.add.overlap(this.projectiles, this.monsters, this.handleHit, null, this);
 
+    // Nothing spawns/fires/drops until the player actually presses start —
+    // the battlefield is visible underneath so there's something to look
+    // at while deciding, but every gameplay timer waits for startBattle().
+    this.createStartOverlay();
+  }
+
+  createStartOverlay() {
+    const overlayItems = [];
+    overlayItems.push(this.add.rectangle(400, 300, 800, 600, 0x000000, 0.75));
+    overlayItems.push(
+      this.add.text(400, 220, 'Comida contra Cultura', {
+        fontSize: '32px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+      }).setOrigin(0.5)
+    );
+    overlayItems.push(
+      this.add.text(400, 265, 'Defiende el taco del Chupacabras', {
+        fontSize: '16px',
+        color: '#cbd5e1',
+      }).setOrigin(0.5)
+    );
+    const button = this.add.rectangle(400, 330, 260, 60, 0x16a34a).setInteractive({ useHandCursor: true });
+    const buttonLabel = this.add.text(400, 330, '▶ Comenzar Batalla', {
+      fontSize: '20px',
+      fontStyle: 'bold',
+      color: '#ffffff',
+    }).setOrigin(0.5);
+    overlayItems.push(button, buttonLabel);
+
+    button.once('pointerdown', () => {
+      overlayItems.forEach((item) => item.destroy());
+      this.startBattle();
+    });
+  }
+
+  startBattle() {
     this.spawnTimer = this.time.addEvent({
       delay: this.currentSpawnInterval(),
       loop: true,
@@ -85,6 +157,61 @@ export default class MainScene extends Phaser.Scene {
       callback: this.advanceWave,
       callbackScope: this,
     });
+    this.abuelaTimer = this.time.addEvent({
+      delay: ABUELA_DROP_INTERVAL_MS,
+      loop: true,
+      callback: () => this.spawnPeso(ABUELA_X),
+      callbackScope: this,
+    });
+    this.piggyBankTimer = this.time.addEvent({
+      delay: PIGGY_BANK_INTERVAL_MS,
+      loop: true,
+      callback: () => this.spawnPeso(PIGGY_BANK_X),
+      callbackScope: this,
+    });
+  }
+
+  // Shared by both peso sources (Abuela and the piggy bank) — a coin
+  // appears above `x`, can be tapped once to collect before it despawns.
+  spawnPeso(x) {
+    if (this.gameOver) return;
+    const peso = this.add.circle(x, LANE_Y - 90, 14, 0xf59e0b).setInteractive({ useHandCursor: true });
+    peso.setStrokeStyle(2, 0xfffbeb);
+    let collected = false;
+
+    const despawnTimer = this.time.delayedCall(PESO_LIFETIME_MS, () => {
+      if (collected) return;
+      this.tweens.add({
+        targets: peso,
+        alpha: 0,
+        duration: 400,
+        onComplete: () => peso.destroy(),
+      });
+    });
+
+    peso.once('pointerdown', () => {
+      if (collected) return;
+      collected = true;
+      despawnTimer.remove();
+      this.pesos += PESO_VALUE;
+      this.pesosText.setText(`💰 Pesos: ${this.pesos}`);
+      peso.destroy();
+
+      const popup = this.add.text(x, LANE_Y - 90, `+${PESO_VALUE}`, {
+        fontSize: '16px',
+        fontStyle: 'bold',
+        color: '#fde047',
+      }).setOrigin(0.5);
+      this.tweens.add({
+        targets: popup,
+        y: popup.y - 30,
+        alpha: 0,
+        duration: 600,
+        onComplete: () => popup.destroy(),
+      });
+    });
+
+    this.tweens.add({ targets: peso, y: LANE_Y - 40, duration: 500, ease: 'Bounce.Out' });
   }
 
   // Each wave's numbers come from these three, so bumping `this.wave`
@@ -184,19 +311,25 @@ export default class MainScene extends Phaser.Scene {
     this.spawnTimer.remove();
     this.fireTimer.remove();
     this.waveTimer.remove();
+    this.abuelaTimer.remove();
+    this.piggyBankTimer.remove();
     this.physics.pause();
 
     this.add.rectangle(400, 300, 800, 600, 0x000000, 0.65);
-    this.add.text(400, 260, '¡Un Chupacabras llegó al taco!', {
+    this.add.text(400, 255, '¡Un Chupacabras llegó al taco!', {
       fontSize: '26px',
       fontStyle: 'bold',
       color: '#ffffff',
     }).setOrigin(0.5);
-    this.add.text(400, 300, `Derrotados: ${this.killCount} — llegaste a la oleada ${this.wave}`, {
+    this.add.text(400, 295, `Derrotados: ${this.killCount} — llegaste a la oleada ${this.wave}`, {
       fontSize: '18px',
       color: '#f87171',
     }).setOrigin(0.5);
-    this.add.text(400, 335, 'Toca para reiniciar', {
+    this.add.text(400, 325, `💰 Pesos reunidos: ${this.pesos}`, {
+      fontSize: '16px',
+      color: '#f59e0b',
+    }).setOrigin(0.5);
+    this.add.text(400, 360, 'Toca para reiniciar', {
       fontSize: '16px',
       color: '#94a3b8',
     }).setOrigin(0.5);

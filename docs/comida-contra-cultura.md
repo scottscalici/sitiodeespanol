@@ -44,6 +44,42 @@ brainstorm — not started.
   circle = Chupacabras). The taco shoots and the monster takes damage. No
   art yet. Focus on mechanics.
 
+## Currency economy ("Pesos") — Dec 20, 2026 brainstorm, first slice built
+
+Scott's fuller picture, as described: a start button so the battle
+doesn't auto-begin; eventually a menu/shop where you pick which foods to
+bring into battle (moot right now with only the taco); a currency
+("Pesos," this game's version of Plants vs. Zombies' sun) that Abuela
+periodically throws onto the field as something you tap to collect
+before it despawns; a shop of plantable foods, each with its own cost and
+its own "how often does it drop currency" if it's an economy plant; and a
+piggy bank (alcancía) plant that, like the sunflower, generates pesos
+passively once placed — on top of Abuela's own drops.
+
+**Status as of Dec 20: the currency LOOP is built, the shop/placement
+system is not** — confirmed with Scott to sequence it this way, since
+rebuilding the taco into something "bought and placed" doesn't mean much
+yet with only one food to choose from. What's live now:
+- A start screen (title + "▶ Comenzar Batalla" button) — nothing spawns,
+  fires, or drops pesos until it's pressed.
+- A 💰 Pesos counter in the HUD.
+- Abuela (a static label fixture for now, no art/animation) tosses a
+  peso coin onto the field periodically; tap it to collect before it
+  despawns, same "ignore it and lose it" pressure as PvZ's sun.
+- The piggy bank — ALSO a static always-present fixture this round, not
+  yet something bought/placed — drops its own peso on its own timer,
+  independent of Abuela's.
+- Pesos just accumulate; there's nothing to spend them on yet.
+
+**Deliberately NOT built this round** (the next phase, once a second
+food exists to make a menu real): the shop/menu UI, a cost to place a
+food, reworking the taco (and the piggy bank) from "always there" into
+something bought and placed via that shop, and the "pick which foods to
+bring" pre-battle screen. See CLAUDE.md's "Comida contra Cultura" bullet
+for the exact constants/mechanics as built (`PESO_VALUE`,
+`ABUELA_DROP_INTERVAL_MS`, `PIGGY_BANK_INTERVAL_MS`, etc., all in
+`MainScene.js`).
+
 ## Later
 
 - Sprite sheets for animation.

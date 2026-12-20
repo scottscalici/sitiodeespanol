@@ -336,6 +336,50 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   worth externalizing; revisit once per-country levels are actually being
   built, since that's when each one most plausibly wants its own tuned
   curve.
+  **Added, Dec 20: start button + Pesos currency loop (first slice of a
+  larger brainstorm).** Scott's full ask was much bigger — a start button,
+  an eventual pre-battle food-picker (moot right now, only the taco
+  exists), a "Pesos" currency mirroring Plants vs. Zombies' sun (Abuela
+  periodically throwing pesos onto the field as collectibles), a shop/menu
+  of plantable foods priced in pesos with a per-plant currency-spawn-rate
+  knob, and a "piggy bank" plant that passively generates extra pesos
+  (mirroring PvZ's sunflower). Given the scope jump, asked Scott to pick a
+  build order via `AskUserQuestion` rather than guessing — he chose
+  **"Currency loop first"**: ship the start button + Pesos collectible
+  loop with the taco staying exactly as-is (always present, free,
+  auto-firing, nothing bought/placed yet), and hold the actual shop/
+  placement rework for a later round. Built this round: `create()` no
+  longer starts `spawnTimer`/`fireTimer`/`waveTimer` directly — it instead
+  renders a start overlay (title, subtitle, "▶ Comenzar Batalla" button)
+  via `createStartOverlay()`; nothing spawns, fires, or drops a peso until
+  that button is clicked, which destroys the overlay and calls
+  `startBattle()` (now the thing that creates those three timers, plus two
+  new ones). `this.piggyBank` is a static pink square fixture at
+  `TACO_X + 70` (no physics body — purely a peso source for now, not yet
+  bought/placed) and a static "👵 Abuela" text label sits at `ABUELA_X`
+  (650) — both are permanent fixtures this round, since there's no shop to
+  buy them from yet. `this.abuelaTimer` (every `ABUELA_DROP_INTERVAL_MS`,
+  7000) and `this.piggyBankTimer` (every `PIGGY_BANK_INTERVAL_MS`, 9000)
+  each call a shared `spawnPeso(x)` — a tweened, interactive gold coin
+  that bounces in from above, pays `PESO_VALUE` (10) into `this.pesos` on
+  tap (tracked via a `collected` flag so a double-tap can't double-pay),
+  shows a floating "+10" popup, and despawns via a `PESO_LIFETIME_MS`
+  (6000) delayed call if never collected. A `this.pesosText` HUD line
+  ("💰 Pesos: N") sits under the existing Derrotados/Oleada lines;
+  `endGame()` now also tears down both new timers and shows a final
+  "💰 Pesos reunidos: N" line. Verified the same way as the physics fix and
+  wave escalation above (a standalone Playwright harness, since neither the
+  real app — no Firebase credentials here — nor the Netlify preview — its
+  branch-deploy visitor-access login wall can't be reached from this
+  sandbox — can be driven directly): confirmed zero gameplay timers exist
+  before the start click, all five timers exist right after, pesos stay at
+  0 until a coin is actually tapped, and tapping the piggy bank's coin then
+  Abuela's coin correctly compounds to 20. **Explicitly NOT built this
+  round, per the chosen build order**: the shop/menu UI, any real cost to
+  place a food, reworking the taco or piggy bank into something bought and
+  placed rather than a free fixture, and the pre-battle food-picker screen
+  — all still open, pick up once this slice is confirmed working on the
+  Netlify preview.
 
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's
