@@ -380,6 +380,35 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   placed rather than a free fixture, and the pre-battle food-picker screen
   — all still open, pick up once this slice is confirmed working on the
   Netlify preview.
+  **Corrected, Dec 20, same day: the economy generator is the elote
+  (corn), not a piggy bank.** Scott remembered the original brainstorm
+  correctly on reflection — corn is a big enough part of the economy
+  that it made sense as the sunflower-equivalent, not an alcancía. Renamed
+  `this.piggyBank`/`PIGGY_BANK_X`/`PIGGY_BANK_INTERVAL_MS`/
+  `piggyBankTimer` to their `elote`/`ELOTE_X`/`ELOTE_GROW_INTERVAL_MS`/
+  `eloteTimer` equivalents, recolored the fixture from pink to a
+  corn-yellow (`0xeab308`), and added a "🌽 Elote" text label above it
+  (matching the "👵 Abuela" label's own treatment — previously only
+  Abuela had one). Also fixed the peso animation direction per Scott's
+  note that it read wrong: a peso was always tweening in from above and
+  settling downward (`Bounce.Out`), which fit Abuela (she's tossing it
+  in) but not a plant that should visibly grow its currency upward.
+  `spawnPeso(x, { rising })` now takes an options object — `rising: true`
+  (used only by the elote's timer callback) starts the coin near the
+  plant's own position and tweens it upward with `Sine.Out`; the default
+  (`rising: false`, still what Abuela's callback uses) keeps the original
+  fall-from-above/`Bounce.Out` behavior unchanged. The "+10" collection
+  popup, previously hardcoded to spawn at the falling coin's start
+  position, now reads the coin's actual position at collection time
+  (captured just before `destroy()`, since reading `.y` after destroying
+  a Phaser game object is unsafe) so it lands in the right place for a
+  risen coin too. Verified via the same standalone Playwright harness —
+  confirmed both timers exist after start, sampled the elote's coin
+  settling at `LANE_Y - 70` (above the plant, net upward motion from its
+  `LANE_Y + 4` start) versus Abuela's at `LANE_Y - 40` (net downward
+  motion from its `LANE_Y - 90` start), and confirmed the risen coin is
+  still tappable and still pays into `pesos` correctly. Lint and
+  `vite build` both clean.
 
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's

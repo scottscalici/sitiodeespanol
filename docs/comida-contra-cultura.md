@@ -65,19 +65,24 @@ yet with only one food to choose from. What's live now:
 - A 💰 Pesos counter in the HUD.
 - Abuela (a static label fixture for now, no art/animation) tosses a
   peso coin onto the field periodically; tap it to collect before it
-  despawns, same "ignore it and lose it" pressure as PvZ's sun.
-- The piggy bank — ALSO a static always-present fixture this round, not
-  yet something bought/placed — drops its own peso on its own timer,
-  independent of Abuela's.
+  despawns, same "ignore it and lose it" pressure as PvZ's sun. Her coin
+  falls (she's tossing it in from above).
+- **The economy generator is the elote (corn), not a piggy bank** —
+  Scott's correction: corn is a big enough part of the economy that it
+  made sense as the sunflower-equivalent, not an alcancía. The elote is
+  a static always-present fixture this round, not yet something
+  bought/placed — it grows its own peso on its own timer, independent of
+  Abuela's. Its coin **rises** (it grows up out of the plant) rather than
+  falling, mirroring a PvZ sunflower's sun popping upward.
 - Pesos just accumulate; there's nothing to spend them on yet.
 
 **Deliberately NOT built this round** (the next phase, once a second
 food exists to make a menu real): the shop/menu UI, a cost to place a
-food, reworking the taco (and the piggy bank) from "always there" into
+food, reworking the taco (and the elote) from "always there" into
 something bought and placed via that shop, and the "pick which foods to
 bring" pre-battle screen. See CLAUDE.md's "Comida contra Cultura" bullet
 for the exact constants/mechanics as built (`PESO_VALUE`,
-`ABUELA_DROP_INTERVAL_MS`, `PIGGY_BANK_INTERVAL_MS`, etc., all in
+`ABUELA_DROP_INTERVAL_MS`, `ELOTE_GROW_INTERVAL_MS`, etc., all in
 `MainScene.js`).
 
 ## Later
