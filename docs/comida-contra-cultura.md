@@ -802,6 +802,53 @@ fast") is logged as open/unconfirmed-in-detail — revisit once he says
 specifically which stretch should slow down, rather than guessing at
 new numbers against another round of imprecise verbal timing.
 
+## Opening re-spec'd to an exact timing, Dec 21, 2026 (same conversation)
+
+Rather than guess at another retune from a verbal description, Scott gave an
+exact spec this round: "let's slow down the opening section some more -
+maybe 20 seconds before they start to spawn - then one every 10 seconds?
+until after maybe 5 chupacabras, then every 5 seconds, first wave has 5
+right away (just while there is only one row)." Read literally and built
+exactly as described:
+
+- A genuine upfront PAUSE — 20 seconds where nothing spawns at all —
+  before the very first monster. This needed a small code change, not
+  just new numbers: `LEVEL_SCHEDULE` stages previously only had one flat
+  `intervalMs` applied to every gap in the stage, with no way to make the
+  FIRST gap different from the rest. New `initialDelayMs` field, read
+  only for a stage's own first spawn (`stageSpawnIndex === 0`) in
+  `scheduleNextSpawn()` — every later spawn in that same stage still
+  uses its normal `intervalMs`.
+- Then 5 monsters, 10 seconds apart (the "slow start").
+- Then a stage simplified from the old 8-monster ramp into a flat 5-second
+  interval (count carried over unchanged, since Scott didn't give one —
+  same "hardcoded until it settles" posture as everything else on this
+  page).
+- Oleada 1 itself is now explicitly "5 right away" — a real, deliberate
+  CLUSTER, the opposite of every earlier anti-clumping fix on this page.
+  Count dropped from 10 to 5 to match "5" literally; interval dropped to
+  200ms (not literally 0, so they're 5 distinct spawn events rather than
+  one monster spawned on top of itself 5 times). At wave-1's 13px/s this
+  puts consecutive spawns only ~2-3px apart — since same-wave monsters
+  share a speed, that gap never changes as they walk, so they DO overlap
+  visually for their whole trip down the lane. Scott explicitly called
+  this acceptable "just while there is only one row" — the read is that a
+  future multi-lane layout would spread a wave's monsters one per lane
+  instead of stacking them into one, so this is a deliberate, temporary,
+  single-lane-only tradeoff, not a bug to chase down.
+
+The post-Oleada-1 steady stretch and Oleada Final are UNCHANGED — the
+spec only covered the opening through the first wave.
+
+Verified via Playwright (lane kept artificially clear so nothing ends the
+run early) against real elapsed time through the end of Oleada 1: first
+spawn at 20.18s, then 30.11/40.16/50.09/60.24s (10s apart, 5 total);
+8 more at ~5s apart from 60.24s to 95.28s; then Oleada 1's own banner/wave
+counter correctly firing at the instant that stage begins, with its 5
+monsters landing at 100.39/100.61/100.83/101.05/101.26s (~0.2s apart) —
+an exact match to the spec. Lint (stash-diff, zero new errors) and
+`vite build` both clean.
+
 ## PvZ-style Loadout sidebar, Dec 21, 2026 (same conversation)
 
 Scott's ask, after the pacing feedback above: "I would rather start

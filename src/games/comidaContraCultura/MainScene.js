@@ -176,10 +176,45 @@ const PROJECTILE_DAMAGE = 3;
 // hand-off into the wave instead of overshooting well past it).
 // Oleada 1/the post-Oleada-1 steady stretch/Oleada Final are UNCHANGED —
 // Scott's report was specifically about the opening, not these three.
+//
+// Re-spec'd again, Dec 21, same conversation — a follow-up playtest
+// report of the fix just above ("18 zombies in 3:20... 3 minutes between
+// waves") turned out not to match the actual schedule at all (see
+// docs/comida-contra-cultura.md's own note on this — verified against
+// the live engine, the real numbers were 13 monsters by ~66s and a ~50s
+// gap, not what was reported), so rather than guess at another round of
+// numbers from imprecise verbal timing, Scott gave an exact spec this
+// time: "slow down the opening section some more - maybe 20 seconds
+// before they start to spawn - then one every 10 seconds? until after
+// maybe 5 chupacabras, then every 5 seconds, first wave has 5 right away
+// (just while there is only one row)". Read literally:
+// - A genuine upfront PAUSE (20s, nothing spawns at all) before the very
+//   first monster — new `initialDelayMs` field on a stage, used only for
+//   that stage's own first spawn (see scheduleNextSpawn()'s own comment
+//   for why this needed a small code change, not just new numbers).
+// - Then 5 monsters, 10s apart (the "slow start").
+// - Then a "build-up" stage simplified from the old ramp into a flat 5s
+//   interval — Scott gave no count for this stretch, so 8 is carried
+//   over from the old build-up's own count as a reasonable guess, same
+//   "hardcoded until it settles" posture as every other number here.
+// - Oleada 1 itself is now explicitly "5 right away" — a real, deliberate
+//   CLUSTER rather than a spread-out wave (the opposite of every earlier
+//   anti-clumping fix on this page), confirmed acceptable specifically
+//   "while there is only one row" — a future multi-lane layout would
+//   presumably spread a wave's monsters one per lane instead of stacking
+//   them in one. Count dropped from 10 to 5 to match "5 right away"
+//   literally. 200ms between each (not literally 0ms) so they're 5
+//   distinct spawns rather than one single monster hit 5x as hard — at
+//   wave-1's 13px/s they land only ~2-3px apart, which DOES overlap
+//   visually for their whole walk down the lane (same speed → the gap
+//   at spawn never changes) — that overlap is the intended effect this
+//   time, not a bug.
+// The post-Oleada-1 steady stretch and Oleada Final are UNCHANGED again —
+// Scott's spec only covered the opening through the first wave.
 const LEVEL_SCHEDULE = [
-  { kind: 'steady', count: 5, intervalMs: 5000 },
-  { kind: 'build', count: 8, startIntervalMs: 6000, endIntervalMs: 4150 },
-  { kind: 'steady', count: 10, intervalMs: 3600, label: '¡Oleada 1!' },
+  { kind: 'steady', count: 5, initialDelayMs: 20000, intervalMs: 10000 },
+  { kind: 'steady', count: 8, intervalMs: 5000 },
+  { kind: 'steady', count: 5, intervalMs: 200, label: '¡Oleada 1!' },
   { kind: 'steady', count: 10, intervalMs: 5000 },
   { kind: 'steady', count: 15, intervalMs: 2700, label: '¡Oleada Final!', final: true },
 ];
@@ -667,6 +702,16 @@ export default class MainScene extends Phaser.Scene {
   // spawn (ramping), not just at stage boundaries. `this.spawnTimer` is
   // reassigned to each new one-shot delayedCall so stopGameplay() always
   // has a live handle to cancel.
+  //
+  // `initialDelayMs` (added Dec 21, same conversation, for the opening
+  // stage's own explicit "20 seconds before they start to spawn" spec) is
+  // a ONE-TIME delay used only for a stage's very first spawn
+  // (stageSpawnIndex === 0) — every spawn after that in the same stage
+  // still uses its normal `intervalMs`. Without this, there'd be no way
+  // to express "wait 20s, THEN start a 10s-apart trickle" as one stage —
+  // a flat `intervalMs: 20000` would make EVERY gap in that stage 20s,
+  // and a separate zero-count "pause" stage has nothing to re-use the
+  // real stage's own spawn/count bookkeeping for.
   scheduleNextSpawn() {
     if (this.gameOver) return;
     const stage = LEVEL_SCHEDULE[this.scheduleIndex];
@@ -692,13 +737,18 @@ export default class MainScene extends Phaser.Scene {
       this.showWaveBanner(stage.label);
     }
 
-    const delay = stage.kind === 'build'
-      ? Phaser.Math.Linear(
+    let delay;
+    if (stage.kind === 'build') {
+      delay = Phaser.Math.Linear(
         stage.startIntervalMs,
         stage.endIntervalMs,
         stage.count <= 1 ? 0 : this.stageSpawnIndex / (stage.count - 1)
-      )
-      : stage.intervalMs;
+      );
+    } else if (this.stageSpawnIndex === 0 && stage.initialDelayMs != null) {
+      delay = stage.initialDelayMs;
+    } else {
+      delay = stage.intervalMs;
+    }
 
     this.spawnTimer = this.time.delayedCall(delay, () => {
       this.spawnMonster();

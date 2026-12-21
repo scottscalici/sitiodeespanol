@@ -1014,6 +1014,30 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   NOT built this round: any mechanism that actually unlocks slots 6-9,
   a "levels" concept for that to hook into, or any roster bigger than
   the existing 4 plant kinds.
+  **Re-spec'd, Dec 21, same conversation: the opening pacing, to an
+  exact spec this time rather than another guess from a verbal
+  description.** Scott: "let's slow down the opening section some more -
+  maybe 20 seconds before they start to spawn - then one every 10
+  seconds? until after maybe 5 chupacabras, then every 5 seconds, first
+  wave has 5 right away (just while there is only one row)." Built
+  literally: a genuine 20s upfront pause (new `initialDelayMs` field on a
+  `LEVEL_SCHEDULE` stage, used only for that stage's own first spawn —
+  needed a small code change in `scheduleNextSpawn()`, since a stage
+  previously only had one flat `intervalMs` for every gap), then 5
+  monsters 10s apart, then 8 at a flat 5s (count carried over unchanged,
+  since none was given), then Oleada 1 itself redefined as "5 right
+  away" — count dropped from 10 to 5, interval dropped to 200ms, a real
+  deliberate CLUSTER (the opposite of every earlier anti-clumping fix
+  here) that Scott explicitly called acceptable "just while there is
+  only one row" — read as: a future multi-lane layout would spread a
+  wave across lanes instead of stacking it in one. The post-Oleada-1
+  steady stretch and Oleada Final are unchanged — the spec only covered
+  the opening through the first wave. Verified via Playwright (lane kept
+  clear so nothing ends the run early) through the end of Oleada 1:
+  first spawn at 20.18s, then 30.11/40.16/50.09/60.24s; 8 more ~5s apart
+  through 95.28s; Oleada 1's banner/wave-counter firing right as it
+  begins, with its 5 monsters landing at 100.39-101.26s (~0.2s apart) —
+  an exact match. Lint and `vite build` both clean.
 
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's
