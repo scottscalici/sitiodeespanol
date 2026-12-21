@@ -457,11 +457,10 @@ const MONSTER_DAMAGE_STAGES = [
 ];
 
 // Single source of truth for every plant/trap TYPE that exists in the
-// game today — both the in-battle plant menu (openPlantMenu() /
-// getAvailablePlantOptions(), which also needs cooldown-aware labels for
-// mine/smasher) and the new Loadout sidebar (which only ever needs the
-// icon/name) read from this one table, so a future 5th+ item is a
-// one-place edit rather than two tables that can drift apart.
+// game today — the Loadout sidebar reads from this one table both for
+// its pre-match name labels AND its in-battle cost/cooldown labels (see
+// renderLoadoutSidebar()), so a future 5th+ item is a one-place edit
+// rather than two tables that can drift apart.
 const PLANT_CATALOG = {
   burrito: { icon: '🌯', name: 'Burrito', cost: BURRITO_COST, color: 0x16a34a },
   elote: { icon: '🌽', name: 'Elote', cost: ELOTE_COST, color: 0xca8a04 },
@@ -498,7 +497,7 @@ export default class MainScene extends Phaser.Scene {
     this.allMonstersSpawned = false; // true once every stage's monsters have been queued
     this.pesos = 0;
     this.extraTimers = []; // one fire/grow timer per planted burrito/elote
-    this.activePlantMenu = null;
+    this.selectedPlantKind = null; // which Loadout box is "armed" for placement — see onLoadoutBoxClick()/onSlotClick()
     this.activeLoadoutPicker = null;
     this.plants = []; // planted (slot) burritos/elotes a monster can stop and eat
     this.traps = []; // planted mines/smashers — single-use, see their own comment above
@@ -602,7 +601,17 @@ export default class MainScene extends Phaser.Scene {
     this.renderLoadoutSidebar();
   }
 
+  // Pre-match, a box just shows what's assigned (name label, plain blue
+  // ring when filled). Mid-battle it doubles as the seed-packet-style
+  // placement selector — the currently armed kind (see
+  // onLoadoutBoxClick()) gets a gold ring and darker fill, its label
+  // swaps from the plant's name to its live cost (or a ticking cooldown
+  // countdown for mine/smasher, dimmed, same as the old per-slot menu's
+  // cooldown labels used to show) — called every frame while
+  // `battleStarted` (see update()) so that countdown actually ticks.
   renderLoadoutSidebar() {
+    const mineOnCooldown = this.time.now < this.mineRechargeUntil;
+    const smasherOnCooldown = this.time.now < this.smasherRechargeUntil;
     this.loadoutBoxes.forEach((box) => {
       const locked = box.index >= this.unlockedSlots;
       if (locked) {
@@ -613,29 +622,53 @@ export default class MainScene extends Phaser.Scene {
       }
       const kind = this.loadout[box.index];
       const item = kind ? PLANT_CATALOG[kind] : null;
-      box.frame.setFillStyle(0x1e293b, 1).setStrokeStyle(2, item ? 0x38bdf8 : 0x475569, 0.9);
-      box.icon.setText(item ? item.icon : '+').setColor(item ? '#ffffff' : '#94a3b8');
-      box.label.setText(item ? item.name : 'Vacío');
+      const onCooldown = kind === 'mine' ? mineOnCooldown : kind === 'smasher' ? smasherOnCooldown : false;
+      const selected = this.battleStarted && kind && kind === this.selectedPlantKind;
+
+      box.frame.setFillStyle(selected ? 0x1e3a8a : 0x1e293b, 1)
+        .setStrokeStyle(selected ? 3 : 2, selected ? 0xfde047 : (item ? 0x38bdf8 : 0x475569), 0.9);
+      box.icon.setText(item ? item.icon : '+').setColor(item && onCooldown ? '#64748b' : item ? '#ffffff' : '#94a3b8');
+
+      if (!item) {
+        box.label.setText('Vacío');
+      } else if (!this.battleStarted) {
+        box.label.setText(item.name);
+      } else if (onCooldown) {
+        const until = kind === 'mine' ? this.mineRechargeUntil : this.smasherRechargeUntil;
+        box.label.setText(`${Math.ceil((until - this.time.now) / 1000)}s`);
+      } else {
+        box.label.setText(`$${item.cost}`);
+      }
     });
   }
 
   onLoadoutBoxClick(box) {
-    if (this.battleStarted) return; // the arsenal is locked in once the fight is underway — no mid-battle swaps
     if (box.index >= this.unlockedSlots) return; // locked — nothing to do until "further into the game" ships
-    this.openLoadoutPicker(box);
+    if (!this.battleStarted) {
+      this.openLoadoutPicker(box);
+      return;
+    }
+    // Mid-battle, a box no longer edits the arsenal (see
+    // openLoadoutPicker()'s own guard above) — it ARMS its assigned kind
+    // for placement instead, PvZ-seed-packet style: tap a box, then tap
+    // an empty slot (onSlotClick()) to plant it there. Tapping the
+    // already-armed box again disarms it; tapping a different filled box
+    // switches the armed kind outright. An empty box has nothing to arm.
+    const kind = this.loadout[box.index];
+    if (!kind) return;
+    this.selectedPlantKind = this.selectedPlantKind === kind ? null : kind;
+    this.renderLoadoutSidebar();
+    this.updateSlotHighlights();
   }
 
   // A small popup just to the right of the sidebar (inside the game
   // field, so it's never clipped against the canvas's own left edge),
   // listing every known plant/trap NOT already assigned to a different
-  // box — a given kind can only occupy one box at a time, so the
-  // in-battle plant menu (getAvailablePlantOptions()) never has to
-  // de-duplicate identical buttons. Includes a "✕ Vaciar" option when
-  // this box already holds something. Opening this closes any open
-  // in-lane plant menu (and vice versa — see openPlantMenu()), so the
-  // two never visually collide near slot 1.
+  // box — a given kind can only occupy one box at a time. Includes a
+  // "✕ Vaciar" option when this box already holds something. Only ever
+  // reachable pre-match (onLoadoutBoxClick()'s own `!this.battleStarted`
+  // guard) — mid-battle, a box click arms it for placement instead.
   openLoadoutPicker(box) {
-    this.closePlantMenu();
     this.closeLoadoutPicker();
     const usedElsewhere = new Set(this.loadout.filter((kind, i) => kind && i !== box.index));
     const availableKinds = Object.keys(PLANT_CATALOG).filter((kind) => !usedElsewhere.has(kind));
@@ -729,11 +762,10 @@ export default class MainScene extends Phaser.Scene {
 
   startBattle() {
     this.battleStarted = true;
-    // Locks in whatever arsenal was picked pre-match — disables each
-    // box's own interactivity (no more hand cursor, no more click) rather
-    // than relying solely on onLoadoutBoxClick()'s own guard, so a box
-    // doesn't visually invite a tap it's about to ignore.
-    this.loadoutBoxes.forEach((box) => box.frame.disableInteractive());
+    // Boxes stay interactive — onLoadoutBoxClick() itself switches from
+    // "edit the arsenal" to "arm this kind for placement" the instant
+    // this flag flips, so a box is never dead to the touch, just
+    // repurposed.
     this.pesos = STARTING_PESOS;
     this.pesosText.setText(`💰 Pesos: ${this.pesos}`);
     this.abuelaTimer = this.time.addEvent({
@@ -856,101 +888,48 @@ export default class MainScene extends Phaser.Scene {
   // Creates (or re-creates, once a planted defense there has been eaten)
   // the empty "+" placeholder for one slot. Shared by createPlantSlots()
   // (initial setup) and destroyPlant() (reopening a slot a monster just
-  // finished eating through).
+  // finished eating through) — either way, its stroke picks up whatever
+  // kind is CURRENTLY armed (see updateSlotHighlights()), so a slot that
+  // reopens mid-selection still reads as a valid target right away.
   buildSlotPlaceholder(slot) {
+    const color = this.selectedPlantKind ? PLANT_CATALOG[this.selectedPlantKind].color : 0x94a3b8;
     slot.placeholder = this.add.rectangle(slot.x, slot.y, 44, 44)
-      .setStrokeStyle(2, 0x94a3b8, 0.7)
+      .setStrokeStyle(2, color, this.selectedPlantKind ? 1 : 0.7)
       .setInteractive({ useHandCursor: true });
     slot.plusSign = this.add.text(slot.x, slot.y, '+', {
       fontSize: '22px',
       color: '#94a3b8',
     }).setOrigin(0.5);
-    slot.placeholder.on('pointerdown', () => this.openPlantMenu(slot));
+    slot.placeholder.on('pointerdown', () => this.onSlotClick(slot));
   }
 
-  // One menu open at a time — tapping a different empty slot (or planting)
-  // always closes whatever was open first, so menus never stack up.
-  // Options come from getAvailablePlantOptions() — only whatever's
-  // currently assigned in the player's own Loadout sidebar
-  // (createLoadoutSidebar() above), not every plant/trap that exists in
-  // the game (see PLANT_CATALOG). Also closes any open loadout picker,
-  // since the two can otherwise visually collide near slot 1.
-  openPlantMenu(slot) {
+  // Select-then-place, PvZ-seed-packet style: a Loadout box arms a kind
+  // (onLoadoutBoxClick()), then tapping an empty slot plants it there.
+  // Nothing armed yet just hints at the sidebar instead of silently
+  // doing nothing.
+  onSlotClick(slot) {
     if (this.gameOver) return;
-    this.closePlantMenu();
-    this.closeLoadoutPicker();
-    const x = slot.x;
-    const options = this.getAvailablePlantOptions();
-
-    if (options.length === 0) {
-      this.flashMessage(x, slot.y, 'Elige tu arsenal primero', '#94a3b8');
+    if (!this.selectedPlantKind) {
+      this.flashMessage(slot.x, slot.y, 'Elige un alimento en tu Arsenal', '#94a3b8');
       return;
     }
+    this.tryPlant(slot, this.selectedPlantKind, PLANT_CATALOG[this.selectedPlantKind].cost);
+  }
 
-    this.activePlantMenu = [];
-    options.forEach((opt, i) => {
-      // Clamped so a slot in the topmost/bottommost lane's menu still
-      // stays fully on-screen instead of climbing off the canvas edge.
-      const y = Phaser.Math.Clamp(slot.y - 135 + i * 35, 20, 580);
-      const btn = this.add.rectangle(x, y, 90, 30, opt.color).setInteractive({ useHandCursor: true });
-      const label = this.add.text(x, y, opt.label, {
-        fontSize: '13px',
-        fontStyle: 'bold',
-        color: '#ffffff',
-      }).setOrigin(0.5);
-      this.activePlantMenu.push(btn, label);
-      btn.once('pointerdown', () => this.tryPlant(slot, opt.kind, opt.cost));
+  // Recolors every still-empty slot's placeholder stroke to the
+  // currently armed kind's own catalog color (so the whole grid visibly
+  // shows where a plant CAN land), or back to the neutral default once
+  // nothing's armed. Only touches slots that still have a live
+  // placeholder — an already-planted slot has none.
+  updateSlotHighlights() {
+    if (!this.plantSlots) return;
+    const color = this.selectedPlantKind ? PLANT_CATALOG[this.selectedPlantKind].color : 0x94a3b8;
+    this.plantSlots.forEach((slot) => {
+      if (slot.placeholder) slot.placeholder.setStrokeStyle(2, color, this.selectedPlantKind ? 1 : 0.7);
     });
   }
 
-  closePlantMenu() {
-    if (!this.activePlantMenu) return;
-    this.activePlantMenu.forEach((item) => item.destroy());
-    this.activePlantMenu = null;
-  }
-
-  // PLANT_CATALOG filtered down to whatever's currently in the player's
-  // Loadout sidebar — cooldown-aware labels/colors for mine/smasher are
-  // computed the same way they always were, just read from the shared
-  // catalog now instead of a hardcoded 4-entry array, so the sidebar and
-  // this menu can't drift apart. Deduped defensively (a kind can only
-  // ever occupy one loadout box by construction — see
-  // openLoadoutPicker()'s own exclusion — but a stray duplicate in saved
-  // data would otherwise show the same button twice).
-  getAvailablePlantOptions() {
-    const mineOnCooldown = this.time.now < this.mineRechargeUntil;
-    const smasherOnCooldown = this.time.now < this.smasherRechargeUntil;
-    const seen = new Set();
-    return this.loadout
-      .filter((kind) => kind && PLANT_CATALOG[kind] && !seen.has(kind) && seen.add(kind))
-      .map((kind) => {
-        const item = PLANT_CATALOG[kind];
-        if (kind === 'mine') {
-          return {
-            kind,
-            cost: item.cost,
-            label: mineOnCooldown
-              ? `${item.icon} ${Math.ceil((this.mineRechargeUntil - this.time.now) / 1000)}s`
-              : `${item.icon} $${item.cost}`,
-            color: mineOnCooldown ? 0x4b5563 : item.color,
-          };
-        }
-        if (kind === 'smasher') {
-          return {
-            kind,
-            cost: item.cost,
-            label: smasherOnCooldown
-              ? `${item.icon} ${Math.ceil((this.smasherRechargeUntil - this.time.now) / 1000)}s`
-              : `${item.icon} $${item.cost}`,
-            color: smasherOnCooldown ? 0x4b5563 : item.color,
-          };
-        }
-        return { kind, cost: item.cost, label: `${item.icon} $${item.cost}`, color: item.color };
-      });
-  }
-
   tryPlant(slot, kind, cost) {
-    this.closePlantMenu();
     // Checked before the normal funds check — a student holding plenty
     // of pesos still can't plant a 2nd mine/Molcajete early, same as PvZ
     // greying out a plant's seed packet while its own recharge bar fills.
@@ -974,6 +953,12 @@ export default class MainScene extends Phaser.Scene {
     else if (kind === 'elote') this.plantElote(slot);
     else if (kind === 'mine') this.plantMine(slot);
     else this.plantSmasher(slot);
+    // A successful plant disarms the selection — same as PvZ's seed
+    // packet clearing once used; place another of the same kind by
+    // tapping its Loadout box again.
+    this.selectedPlantKind = null;
+    this.renderLoadoutSidebar();
+    this.updateSlotHighlights();
   }
 
   // Shared by the insufficient-funds message and the Molcajete's
@@ -1047,8 +1032,8 @@ export default class MainScene extends Phaser.Scene {
   // red and full-opacity. See update()'s trap-contact check for what
   // "trigger" means (triggerMine()) — this method only ever builds the
   // fixture and schedules the arming. Buying one also starts
-  // mineRechargeUntil (see openPlantMenu()/tryPlant()), same "recharge
-  // starts on purchase" convention as the Molcajete.
+  // mineRechargeUntil (see tryPlant()/renderLoadoutSidebar()), same
+  // "recharge starts on purchase" convention as the Molcajete.
   plantMine(slot) {
     const rect = this.add.rectangle(slot.x, slot.y, 40, 40, 0x7f1d1d);
     const label = this.add.text(slot.x, slot.y - 28, '🌶️', { fontSize: '16px' }).setOrigin(0.5).setAlpha(0.4);
@@ -1065,8 +1050,8 @@ export default class MainScene extends Phaser.Scene {
 
   // Molcajete — no arm delay (ready to smash the instant it's planted);
   // the cost instead lands on the NEXT one: starts the shared
-  // smasherRechargeUntil cooldown (see openPlantMenu()/tryPlant()) that
-  // blocks planting another Molcajete anywhere on the lane for a while.
+  // smasherRechargeUntil cooldown (see tryPlant()/renderLoadoutSidebar())
+  // that blocks planting another Molcajete anywhere on the lane for a while.
   plantSmasher(slot) {
     const rect = this.add.rectangle(slot.x, slot.y, 40, 40, 0x4d7c0f);
     const label = this.add.text(slot.x, slot.y - 28, '🥣', { fontSize: '16px' }).setOrigin(0.5);
@@ -1354,6 +1339,11 @@ export default class MainScene extends Phaser.Scene {
   update(time, delta) {
     if (this.gameOver) return;
 
+    // Re-rendered every frame once the battle's underway so a greyed-out
+    // mine/smasher box's cooldown countdown actually ticks down live,
+    // same as it used to show in the old per-slot menu.
+    if (this.battleStarted) this.renderLoadoutSidebar();
+
     // Snapshotted before iterating — triggerMine()'s splash can destroy
     // several monsters in one pass (not just the one that stepped on
     // it), which would otherwise mutate the live Arcade Physics group
@@ -1436,7 +1426,7 @@ export default class MainScene extends Phaser.Scene {
     if (this.spawnTimer) this.spawnTimer.remove();
     this.abuelaTimer.remove();
     this.extraTimers.forEach((timer) => timer.remove());
-    this.closePlantMenu();
+    this.selectedPlantKind = null;
     this.closeLoadoutPicker();
     this.physics.pause();
     return true;

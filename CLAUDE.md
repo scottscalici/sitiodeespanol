@@ -1119,6 +1119,36 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   scaleY stays flat, settling to 1 after landing; the elote's own rising
   peso reconfirmed completely unaffected. Lint and `vite build` both
   clean.
+  **Select-then-place planting, PvZ-seed-packet style, same
+  conversation.** Scott: "I click on the sidebar to add an item... I
+  select what item I'm putting... and then which spot on my grid." The
+  old flow was backwards from real PvZ — tapping an empty grid slot
+  opened a popup listing every assigned kind, and only then did you pick
+  one. Reworked: tap a Loadout sidebar box to ARM its kind
+  (`this.selectedPlantKind`), then tap an empty slot to plant it there.
+  `onLoadoutBoxClick()` branches on `this.battleStarted` — pre-match it
+  still opens the arsenal-EDIT picker (Vaciar included, unchanged);
+  mid-battle it arms that box's kind instead (tapping the same box again
+  disarms, a different filled box switches cleanly, an empty box no-ops).
+  The whole `openPlantMenu()`/`closePlantMenu()`/`getAvailablePlantOptions()`
+  popup machinery was deleted outright — a new `onSlotClick(slot)` either
+  flashes a hint ("Elige un alimento en tu Arsenal") with nothing armed,
+  or calls the existing `tryPlant()` straight through, which now
+  auto-disarms the selection on a SUCCESSFUL plant (PvZ's "seed packet
+  clears once used"). `renderLoadoutSidebar()` (now ticking every frame
+  while `battleStarted`) swaps a box's label from its plant name
+  (pre-match) to its live cost or a dimmed recharge countdown
+  (mid-battle) — the price/cooldown info the old popup used to show,
+  relocated to the sidebar — and gives the armed box a gold ring. A new
+  `updateSlotHighlights()` recolors every empty slot's outline to the
+  armed kind's own color so the board shows where it can land.
+  Verified via Playwright: no-selection slot clicks are inert; arming/
+  disarming/switching between sidebar boxes all behave correctly with no
+  stacking; arming then clicking an empty slot plants, deducts cost, and
+  auto-disarms; a mine's real recharge cooldown correctly blocks a 2nd
+  attempt with the sidebar showing a live ticking countdown; pre-match
+  arsenal editing (picker + Vaciar) reconfirmed unaffected. Lint and
+  `vite build` both clean.
 
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's

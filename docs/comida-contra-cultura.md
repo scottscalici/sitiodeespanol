@@ -1152,6 +1152,65 @@ resampled the elote's own rising peso (`rising: true`) and confirmed it's
 completely unaffected — constant `x`, no pop, no wobble, same smooth rise
 as before. Lint (zero new errors) and `vite build` both clean.
 
+**Select-then-place planting, PvZ-seed-packet style, Dec 21, 2026, same
+conversation.** Scott's ask right after the two fixes above: "I also want
+to make it so I click on the sidebar to add an item. So I select what
+item I'm putting... and then which spot on my grid I'm going to put it."
+Up to this point, planting worked backwards from real PvZ — tapping an
+EMPTY GRID SLOT opened a popup listing every assigned plant kind
+(`openPlantMenu()`/`getAvailablePlantOptions()`), and only THEN did you
+pick which one to plant there. Reworked into the real select-then-place
+flow: tap a Loadout sidebar box first to ARM its kind
+(`this.selectedPlantKind`), then tap any empty slot to plant it there.
+This repurposes the exact same sidebar click the "lock the arsenal"
+fix above already uses, rather than adding a third click-meaning:
+`onLoadoutBoxClick()` branches on `this.battleStarted` — pre-match, a
+click still opens the arsenal-EDIT picker (assign/clear a box's kind,
+Vaciar included, untouched from the prior round); mid-battle, the same
+click now ARMS that box's kind instead. Tapping the already-armed box
+again disarms it; tapping a different filled box switches the armed
+kind outright (never stacks); an empty box is a no-op either way. The
+whole `openPlantMenu()`/`closePlantMenu()`/`getAvailablePlantOptions()`/
+`activePlantMenu` per-slot-popup machinery was deleted outright rather
+than left dead — a new, much smaller `onSlotClick(slot)` replaces
+it: with nothing armed, tapping an empty slot just flashes "Elige un
+alimento en tu Arsenal" (same hint-message pattern as the old "Elige tu
+arsenal primero"); with something armed, it calls the existing
+`tryPlant()` straight through (same cost/cooldown checks, same plant/
+trap creation) — a SUCCESSFUL plant auto-disarms the selection (PvZ's
+own "seed packet clears once used" convention — placing a 2nd one of
+the same kind means tapping its sidebar box again). Two small pieces of
+visual feedback were added since there's no longer a popup listing
+prices/cooldowns at the planting moment itself: `renderLoadoutSidebar()`
+(now called every frame once `battleStarted`, not just on state changes,
+so a ticking cooldown countdown actually ticks) swaps a box's label from
+its plant NAME (pre-match) to its live COST (mid-battle, e.g. "$100"),
+or a dimmed "Ns" countdown while mine/smasher is recharging — the exact
+cost/cooldown text the old popup used to show, just relocated to the
+sidebar itself — and gives the currently-armed box a gold ring + darker
+fill so it's obvious which kind is "in your hand." A new
+`updateSlotHighlights()` recolors every still-empty grid slot's "+"
+outline to the armed kind's own catalog color (so the whole board
+visibly shows where it can land), reverting to the neutral grey the
+instant nothing's armed; `buildSlotPlaceholder()` (used both for initial
+setup and for reopening a slot a monster just finished eating through)
+reads the current selection at build time too, so a slot that reopens
+mid-selection immediately shows the right highlight rather than lagging
+a tick behind. Verified via the standalone Playwright harness: clicking
+an empty slot with nothing armed does nothing but flash the hint;
+clicking a sidebar box arms its kind and gives the box a gold ring;
+clicking that same box again disarms it; arming a kind then clicking an
+empty slot correctly plants there, deducts the right cost, and
+auto-disarms; switching the armed kind between two different boxes
+mid-selection swaps cleanly with no stacking; clicking an empty (no
+kind assigned) box is a confirmed no-op; planting a mine starts its
+real recharge cooldown, a 2nd attempt while re-armed during that window
+is correctly blocked (no 2nd trap created) with the sidebar box showing
+a live ticking "Ns" countdown instead of a price; and the whole
+pre-match arsenal-EDIT flow (picker opens, Vaciar still offered) was
+separately reconfirmed completely unaffected. Lint (zero new errors) and
+`vite build` both clean.
+
 ## Later
 
 - Sprite sheets for animation.
