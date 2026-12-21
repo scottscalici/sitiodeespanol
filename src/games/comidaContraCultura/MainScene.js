@@ -4,12 +4,38 @@ import { fetchLoadout, saveLoadout, TOTAL_LOADOUT_SLOTS, DEFAULT_UNLOCKED_SLOTS 
 // Comida contra Cultura — first-step mechanics prototype (see
 // docs/comida-contra-cultura.md). Placeholder shapes only, no art yet:
 // a colored square stands in for a planted burrito/elote (a defender you
-// buy and place), a circle for the Chupacabras (the enemy). Deliberately
-// a single lane — the point of this pass is proving "a planted burrito
-// shoots and the monster takes damage" works, not the full tower-defense
-// layout (multiple lanes, several food types) that comes later once this
-// feels right.
-export const LANE_Y = 300;
+// buy and place), a circle for the Chupacabras (the enemy).
+//
+// Multi-lane, Dec 21, 2026 — Scott, after a playtest, reasoned through why
+// the pacing felt harder than intended even after several retunes: "in the
+// other game, you have to actually worry about 5 rows. It's harder to fill
+// up your rows and protect each row" — a single lane funnels every
+// monster the schedule spawns into one track, where PvZ's 5 lanes spread
+// that same pressure out. Confirmed via AskUserQuestion: 5 lanes (matching
+// the original), built as one full pass rather than incrementally.
+//
+// The existing 9-position-per-lane grid (SLOT_XS below) already matches
+// PvZ's 9-column layout, so lanes are just that same x-grid repeated at
+// 5 different y's — `LANE_YS[lane]` replaces the old single `LANE_Y`
+// everywhere a y-position was hardcoded. A monster is assigned ONE lane at
+// spawn (`monster.lane`, fixed for its whole life — monsters never change
+// lanes) and only ever interacts with plants/traps/projectiles tagged with
+// that SAME lane (see update()'s plant/trap filter and triggerMine()'s
+// splash check, both of which gained a `.lane ===` match this round).
+// Projectile-vs-monster hits need no explicit lane check at all — Arcade
+// Physics overlap only fires when two bodies' bounding boxes actually
+// touch, and lanes are 100px apart vertically (monster radius 26,
+// projectile radius 7), so a lane-0 projectile physically cannot reach a
+// lane-3 monster regardless of x. The loss condition (`MONSTER_REACH_X`)
+// stayed a pure x-threshold, unchanged — a monster reaching it in ANY
+// lane still ends the run, matching "a zombie reaching your house on any
+// row" in the original.
+export const LANE_COUNT = 5;
+const LANE_AREA_TOP = 140;
+const LANE_SPACING_Y = 100;
+export const LANE_YS = Array.from({ length: LANE_COUNT }, (_, i) => LANE_AREA_TOP + i * LANE_SPACING_Y);
+const LANE_STRIP_HEIGHT = 90; // visual band thickness — leaves a visible gap between rows at the 100px spacing above
+const MIDDLE_LANE = Math.floor(LANE_COUNT / 2); // default lane for anything not tied to a specific planted slot (Abuela's own label, a peso with no lane given)
 // Plant Loadout sidebar, Dec 21, 2026 — Scott's ask: "a screen that has
 // 9 boxes... to fill in with plant options that we can use during the
 // game... even as we build up [to], say, 50 different options, we're
@@ -491,11 +517,14 @@ export default class MainScene extends Phaser.Scene {
     this.createLoadoutSidebar();
     this.loadLoadout();
 
-    // Lane background — a plain strip, not art; just enough to read as
-    // "the ground the action happens on."
-    this.add.rectangle(SIDEBAR_WIDTH + 400, LANE_Y, 800, 140, 0x365314);
+    // Lane backgrounds — a plain strip per lane, not art; just enough to
+    // read as "the ground the action happens on," with a visible gap
+    // between rows (LANE_STRIP_HEIGHT < LANE_SPACING_Y).
+    LANE_YS.forEach((y) => {
+      this.add.rectangle(SIDEBAR_WIDTH + 400, y, 800, LANE_STRIP_HEIGHT, 0x365314);
+    });
 
-    this.add.text(ABUELA_HOUSE_X, 160, '👵 Abuela', {
+    this.add.text(ABUELA_HOUSE_X, LANE_YS[MIDDLE_LANE], '👵 Abuela', {
       fontSize: '14px',
       color: '#fbcfe8',
     }).setOrigin(0, 0.5); // left-aligned so the label doesn't clip off the sidebar
@@ -704,7 +733,7 @@ export default class MainScene extends Phaser.Scene {
       loop: true,
       callback: () => this.spawnPeso(
         Phaser.Math.Between(ABUELA_TOSS_LANDING_MIN_X, ABUELA_TOSS_LANDING_MAX_X),
-        { startX: ABUELA_HOUSE_X }
+        { startX: ABUELA_HOUSE_X, lane: Phaser.Math.Between(0, LANE_COUNT - 1) }
       ),
       callbackScope: this,
     });
@@ -801,12 +830,19 @@ export default class MainScene extends Phaser.Scene {
     });
   }
 
+  // 9 x-positions × 5 lanes = 45 total slots, each remembering its own
+  // lane so a planted item/monster contact check can tell which row
+  // it's actually in (see update()'s plant/trap filter and
+  // triggerMine()'s splash check).
   createPlantSlots() {
-    this.plantSlots = SLOT_XS.map((x) => {
-      const slot = { x };
-      this.buildSlotPlaceholder(slot);
-      return slot;
-    });
+    this.plantSlots = [];
+    for (let lane = 0; lane < LANE_COUNT; lane++) {
+      SLOT_XS.forEach((x) => {
+        const slot = { x, y: LANE_YS[lane], lane };
+        this.buildSlotPlaceholder(slot);
+        this.plantSlots.push(slot);
+      });
+    }
   }
 
   // Creates (or re-creates, once a planted defense there has been eaten)
@@ -814,10 +850,10 @@ export default class MainScene extends Phaser.Scene {
   // (initial setup) and destroyPlant() (reopening a slot a monster just
   // finished eating through).
   buildSlotPlaceholder(slot) {
-    slot.placeholder = this.add.rectangle(slot.x, LANE_Y, 44, 44)
+    slot.placeholder = this.add.rectangle(slot.x, slot.y, 44, 44)
       .setStrokeStyle(2, 0x94a3b8, 0.7)
       .setInteractive({ useHandCursor: true });
-    slot.plusSign = this.add.text(slot.x, LANE_Y, '+', {
+    slot.plusSign = this.add.text(slot.x, slot.y, '+', {
       fontSize: '22px',
       color: '#94a3b8',
     }).setOrigin(0.5);
@@ -839,13 +875,15 @@ export default class MainScene extends Phaser.Scene {
     const options = this.getAvailablePlantOptions();
 
     if (options.length === 0) {
-      this.flashMessage(x, 'Elige tu arsenal primero', '#94a3b8');
+      this.flashMessage(x, slot.y, 'Elige tu arsenal primero', '#94a3b8');
       return;
     }
 
     this.activePlantMenu = [];
     options.forEach((opt, i) => {
-      const y = LANE_Y - 135 + i * 35;
+      // Clamped so a slot in the topmost/bottommost lane's menu still
+      // stays fully on-screen instead of climbing off the canvas edge.
+      const y = Phaser.Math.Clamp(slot.y - 135 + i * 35, 20, 580);
       const btn = this.add.rectangle(x, y, 90, 30, opt.color).setInteractive({ useHandCursor: true });
       const label = this.add.text(x, y, opt.label, {
         fontSize: '13px',
@@ -909,15 +947,15 @@ export default class MainScene extends Phaser.Scene {
     // of pesos still can't plant a 2nd mine/Molcajete early, same as PvZ
     // greying out a plant's seed packet while its own recharge bar fills.
     if (kind === 'mine' && this.time.now < this.mineRechargeUntil) {
-      this.flashMessage(slot.x, '¡Recargando!');
+      this.flashMessage(slot.x, slot.y, '¡Recargando!');
       return;
     }
     if (kind === 'smasher' && this.time.now < this.smasherRechargeUntil) {
-      this.flashMessage(slot.x, '¡Recargando!');
+      this.flashMessage(slot.x, slot.y, '¡Recargando!');
       return;
     }
     if (this.pesos < cost) {
-      this.flashInsufficientFunds(slot.x);
+      this.flashInsufficientFunds(slot.x, slot.y);
       return;
     }
     this.pesos -= cost;
@@ -933,8 +971,8 @@ export default class MainScene extends Phaser.Scene {
   // Shared by the insufficient-funds message and the Molcajete's
   // on-cooldown message — same little "pop up and fade" treatment, just
   // different text/color.
-  flashMessage(x, text, color = '#f87171') {
-    const msg = this.add.text(x, LANE_Y - 100, text, {
+  flashMessage(x, y, text, color = '#f87171') {
+    const msg = this.add.text(x, y - 100, text, {
       fontSize: '13px',
       fontStyle: 'bold',
       color,
@@ -948,8 +986,8 @@ export default class MainScene extends Phaser.Scene {
     });
   }
 
-  flashInsufficientFunds(x) {
-    this.flashMessage(x, '¡No alcanza!');
+  flashInsufficientFunds(x, y) {
+    this.flashMessage(x, y, '¡No alcanza!');
   }
 
   // A planted burrito is its own fixture with its own fire timer at its
@@ -957,31 +995,31 @@ export default class MainScene extends Phaser.Scene {
   // that reaches it stops and eats through it (see update()/
   // destroyPlant()) before it can continue toward Abuela's house.
   plantBurrito(slot) {
-    const rect = this.add.rectangle(slot.x, LANE_Y, 50, 50, 0xfbbf24);
-    const label = this.add.text(slot.x, LANE_Y - 28, '🌯', { fontSize: '16px' }).setOrigin(0.5);
+    const rect = this.add.rectangle(slot.x, slot.y, 50, 50, 0xfbbf24);
+    const label = this.add.text(slot.x, slot.y - 28, '🌯', { fontSize: '16px' }).setOrigin(0.5);
     const timer = this.time.addEvent({
       delay: FIRE_INTERVAL_MS,
       loop: true,
-      callback: () => this.fireProjectile(slot.x),
+      callback: () => this.fireProjectile(slot.x, slot.lane),
       callbackScope: this,
     });
     this.extraTimers.push(timer);
-    this.plants.push({ x: slot.x, hp: PLANT_MAX_HP, rect, label, productionTimer: timer, slot });
+    this.plants.push({ x: slot.x, lane: slot.lane, hp: PLANT_MAX_HP, rect, label, productionTimer: timer, slot });
   }
 
   // Same idea for a planted elote — its own fixture, its own rising-peso
   // timer at its own x, and the same combat registration as plantBurrito().
   plantElote(slot) {
-    const rect = this.add.rectangle(slot.x, LANE_Y, 40, 40, 0xeab308);
-    const label = this.add.text(slot.x, LANE_Y - 28, '🌽', { fontSize: '16px' }).setOrigin(0.5);
+    const rect = this.add.rectangle(slot.x, slot.y, 40, 40, 0xeab308);
+    const label = this.add.text(slot.x, slot.y - 28, '🌽', { fontSize: '16px' }).setOrigin(0.5);
     const timer = this.time.addEvent({
       delay: ELOTE_GROW_INTERVAL_MS,
       loop: true,
-      callback: () => this.spawnPeso(slot.x, { rising: true }),
+      callback: () => this.spawnPeso(slot.x, { rising: true, lane: slot.lane }),
       callbackScope: this,
     });
     this.extraTimers.push(timer);
-    this.plants.push({ x: slot.x, hp: PLANT_MAX_HP, rect, label, productionTimer: timer, slot });
+    this.plants.push({ x: slot.x, lane: slot.lane, hp: PLANT_MAX_HP, rect, label, productionTimer: timer, slot });
   }
 
   // A monster finished eating this one — remove its fixture/label/income
@@ -1004,9 +1042,9 @@ export default class MainScene extends Phaser.Scene {
   // mineRechargeUntil (see openPlantMenu()/tryPlant()), same "recharge
   // starts on purchase" convention as the Molcajete.
   plantMine(slot) {
-    const rect = this.add.rectangle(slot.x, LANE_Y, 40, 40, 0x7f1d1d);
-    const label = this.add.text(slot.x, LANE_Y - 28, '🌶️', { fontSize: '16px' }).setOrigin(0.5).setAlpha(0.4);
-    const mine = { x: slot.x, rect, label, slot, kind: 'mine', armed: false };
+    const rect = this.add.rectangle(slot.x, slot.y, 40, 40, 0x7f1d1d);
+    const label = this.add.text(slot.x, slot.y - 28, '🌶️', { fontSize: '16px' }).setOrigin(0.5).setAlpha(0.4);
+    const mine = { x: slot.x, lane: slot.lane, rect, label, slot, kind: 'mine', armed: false };
     this.time.delayedCall(MINE_ARM_DELAY_MS, () => {
       if (!this.traps.includes(mine)) return; // already triggered, or the run ended, before it finished arming
       mine.armed = true;
@@ -1022,9 +1060,9 @@ export default class MainScene extends Phaser.Scene {
   // smasherRechargeUntil cooldown (see openPlantMenu()/tryPlant()) that
   // blocks planting another Molcajete anywhere on the lane for a while.
   plantSmasher(slot) {
-    const rect = this.add.rectangle(slot.x, LANE_Y, 40, 40, 0x4d7c0f);
-    const label = this.add.text(slot.x, LANE_Y - 28, '🥣', { fontSize: '16px' }).setOrigin(0.5);
-    this.traps.push({ x: slot.x, rect, label, slot, kind: 'smasher' });
+    const rect = this.add.rectangle(slot.x, slot.y, 40, 40, 0x4d7c0f);
+    const label = this.add.text(slot.x, slot.y - 28, '🥣', { fontSize: '16px' }).setOrigin(0.5);
+    this.traps.push({ x: slot.x, lane: slot.lane, rect, label, slot, kind: 'smasher' });
     this.smasherRechargeUntil = this.time.now + SMASHER_RECHARGE_MS;
   }
 
@@ -1044,11 +1082,14 @@ export default class MainScene extends Phaser.Scene {
   // since damageMonster() below can destroy several of them in this one
   // pass, which would otherwise mutate the live Arcade Physics group
   // array out from under this same loop.
+  // `monster.lane === mine.lane` is a real correctness requirement, not
+  // cosmetic — without it a mine would splash monsters in every lane
+  // within x-radius, when a trap should only ever affect its own row.
   triggerMine(mine) {
     this.removeTrap(mine);
-    this.showExplosion(mine.x);
+    this.showExplosion(mine.x, mine.lane);
     this.monsters.getChildren().slice().forEach((monster) => {
-      if (monster.active && Math.abs(monster.x - mine.x) <= MINE_EXPLOSION_RADIUS) {
+      if (monster.active && monster.lane === mine.lane && Math.abs(monster.x - mine.x) <= MINE_EXPLOSION_RADIUS) {
         this.damageMonster(monster, MINE_DAMAGE);
       }
     });
@@ -1058,14 +1099,14 @@ export default class MainScene extends Phaser.Scene {
   // no splash, unlike the mine.
   triggerSmasher(smasher, monster) {
     this.removeTrap(smasher);
-    this.showSmash(smasher.x);
+    this.showSmash(smasher.x, smasher.lane);
     this.damageMonster(monster, SMASHER_DAMAGE);
   }
 
   // Brief placeholder VFX for the two trap kinds — no art yet, same
   // "plain shape + tween" posture as everything else on this page.
-  showExplosion(x) {
-    const burst = this.add.circle(x, LANE_Y, 10, 0xf97316, 0.85);
+  showExplosion(x, lane) {
+    const burst = this.add.circle(x, LANE_YS[lane], 10, 0xf97316, 0.85);
     this.tweens.add({
       targets: burst,
       radius: MINE_EXPLOSION_RADIUS,
@@ -1075,8 +1116,8 @@ export default class MainScene extends Phaser.Scene {
     });
   }
 
-  showSmash(x) {
-    const label = this.add.text(x, LANE_Y - 10, '💥', { fontSize: '26px' }).setOrigin(0.5).setScale(0.4);
+  showSmash(x, lane) {
+    const label = this.add.text(x, LANE_YS[lane] - 10, '💥', { fontSize: '26px' }).setOrigin(0.5).setScale(0.4);
     this.tweens.add({
       targets: label,
       scale: 1.3,
@@ -1092,10 +1133,11 @@ export default class MainScene extends Phaser.Scene {
   // `x` — no horizontal travel at all). Abuela's falls AND travels in
   // from her own house at the far left (`startX: ABUELA_HOUSE_X`),
   // landing at whatever random `x` the caller already rolled.
-  spawnPeso(x, { rising = false, startX = x } = {}) {
+  spawnPeso(x, { rising = false, startX = x, lane = MIDDLE_LANE } = {}) {
     if (this.gameOver) return;
-    const startY = rising ? LANE_Y + 4 : LANE_Y - 90;
-    const endY = rising ? LANE_Y - 70 : LANE_Y - 40;
+    const centerY = LANE_YS[lane];
+    const startY = rising ? centerY + 4 : centerY - 90;
+    const endY = rising ? centerY - 70 : centerY - 40;
     const peso = this.add.circle(startX, startY, 14, 0xf59e0b).setInteractive({ useHandCursor: true });
     peso.setStrokeStyle(2, 0xfffbeb);
     let collected = false;
@@ -1165,8 +1207,10 @@ export default class MainScene extends Phaser.Scene {
     // stage's arc is drawn around below — and never touched again:
     // collision/contact distance stay exactly the same throughout the
     // fight no matter which damage stage is currently showing.
+    const lane = Phaser.Math.Between(0, LANE_COUNT - 1);
     const monster = this.add.graphics();
-    monster.setPosition(SIDEBAR_WIDTH + 840, LANE_Y);
+    monster.setPosition(SIDEBAR_WIDTH + 840, LANE_YS[lane]);
+    monster.lane = lane;
     this.physics.add.existing(monster);
     monster.body.setCircle(MONSTER_RADIUS, -MONSTER_RADIUS, -MONSTER_RADIUS);
     monster.hp = this.currentMonsterHp();
@@ -1217,10 +1261,10 @@ export default class MainScene extends Phaser.Scene {
   // projectile itself is a bean now (a small brown circle), not the
   // earlier plain yellow dot — see PROJECTILE_DAMAGE's own comment for
   // why it's deliberately weak.
-  fireProjectile(x) {
+  fireProjectile(x, lane) {
     if (this.gameOver) return;
-    if (this.monsters.getChildren().length === 0) return;
-    const projectile = this.add.circle(x + 32, LANE_Y, 7, 0x78350f);
+    if (!this.monsters.getChildren().some((m) => m.lane === lane)) return;
+    const projectile = this.add.circle(x + 32, LANE_YS[lane], 7, 0x78350f);
     this.physics.add.existing(projectile);
     // Same ordering fix as spawnMonster() above — group.add() resets velocity.
     this.projectiles.add(projectile);
@@ -1297,7 +1341,7 @@ export default class MainScene extends Phaser.Scene {
         // potato mine — a monster just walks straight over it with zero
         // effect until it's had its moment to prime.
         const trap = this.traps
-          .filter((t) => t.x <= monster.x && monster.x - t.x <= PLANT_CONTACT_MARGIN && (t.kind !== 'mine' || t.armed))
+          .filter((t) => t.lane === monster.lane && t.x <= monster.x && monster.x - t.x <= PLANT_CONTACT_MARGIN && (t.kind !== 'mine' || t.armed))
           .sort((a, b) => b.x - a.x)[0];
         if (trap) {
           if (trap.kind === 'mine') this.triggerMine(trap);
@@ -1310,7 +1354,7 @@ export default class MainScene extends Phaser.Scene {
         // contact range). Pick the closest (largest x) if more than one
         // somehow qualifies.
         const target = this.plants
-          .filter((p) => p.x <= monster.x && monster.x - p.x <= PLANT_CONTACT_MARGIN)
+          .filter((p) => p.lane === monster.lane && p.x <= monster.x && monster.x - p.x <= PLANT_CONTACT_MARGIN)
           .sort((a, b) => b.x - a.x)[0];
         if (target) {
           monster.attackingPlant = target;

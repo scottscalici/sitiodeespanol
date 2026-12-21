@@ -1056,6 +1056,44 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   reverted `STARTING_PESOS` 250→50 (`PESO_VALUE`'s 10→50 raise stays).
   A run now opens with one peso collection's worth of head start, not
   five. Verified via Playwright; lint and `vite build` both clean.
+  **5-lane multi-lane rework, Dec 21, 2026.** After a playtest, Scott
+  reasoned through why pacing still felt too fast even after two prior
+  retunes: "it's also being on one row... in the other game, you have to
+  actually worry about 5 rows. It's harder to fill up your rows and
+  protect each row" — a single lane funnels every spawn into one track,
+  where PvZ's 5 lanes spread that pressure out. Confirmed via
+  `AskUserQuestion` before building anything this size: 5 lanes matching
+  the original, one full pass rather than a smallest-slice increment. The
+  existing 9-position `SLOT_XS` grid is reused as columns, repeated at 5
+  new row y's (`LANE_COUNT = 5`, `LANE_YS = [140, 240, 340, 440, 540]`,
+  fitting the existing 600px canvas with no resize). `createPlantSlots()`
+  now builds all 45 slots (9×5), each remembering its own `lane`; a
+  monster gets one random lane at spawn (`monster.lane`, fixed for life).
+  Two real correctness fixes were required beyond a mechanical
+  `LANE_Y`→`LANE_YS[lane]` substitution: `update()`'s plant/trap
+  contact-check filter and `triggerMine()`'s splash-damage loop both
+  gained a `.lane ===` match — without it a monster could fight/be
+  splashed by something in a different lane whenever the x happened to
+  coincide. Projectile-vs-monster collision needed no lane check at all —
+  Arcade Physics' own overlap naturally lane-isolates, since lanes are
+  100px apart and both bodies are far too small to bridge that gap. The
+  loss condition (`MONSTER_REACH_X`) stayed a pure x-threshold, unchanged
+  and correct as-is — lane-agnostic by nature, matching "reaching the
+  house on any row." Abuela's toss now also lands in a random lane
+  alongside its existing random x; an elote's own rising peso ties to its
+  own planted lane. Verified via the standalone Playwright harness: 45
+  slots across 5 distinct y-rows; 20 spawned monsters landed across all 5
+  lanes with y always matching lane; a planted burrito in lane 0 engaged
+  only a same-lane test monster, not an identical one in lane 1 at the
+  same x; an armed mine's splash killed only a same-lane monster, leaving
+  a same-x different-lane monster untouched; a monster reaching the house
+  in the bottom lane (not the original single lane) still correctly
+  ends the run; Loadout sidebar/`getAvailablePlantOptions()` reconfirmed
+  unaffected. Lint (zero new errors) and `vite build` both clean.
+  **Not built this round**: further pacing-number retuning (the lane
+  spread itself was meant to address "too fast" — revisit only if Scott
+  raises it again after trying 5 lanes) and any per-lane visual
+  distinction beyond the plain background strips.
 
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's

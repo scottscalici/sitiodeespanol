@@ -1030,6 +1030,86 @@ today) — revisit once more plant types actually exist, since a 4-slot
 loadout against a 4-item catalog doesn't yet show off the real value of
 curating a smaller set.
 
+**5-lane multi-lane rework, Dec 21, 2026.** After a playtest, Scott raised
+the pacing-too-fast complaint again, then reasoned through the real cause
+himself: "it's probably too fast, but it's also being on one row. You
+know, in the other game, you have to actually worry about 5 rows. It's
+harder to fill up your rows and protect each row." A single lane funnels
+every monster the `LEVEL_SCHEDULE` spawns into one track, where PvZ's 5
+lanes spread that same pressure across 5 separate ones — no amount of
+further interval retuning (already tried twice this session) fixes a
+structural single-lane-vs-5-lane mismatch. Confirmed via `AskUserQuestion`
+rather than guessing on something this size: 5 lanes, matching the
+original (not 3 or 2), built as one full pass rather than a smallest-slice
+increment.
+
+The existing 9-position x-grid (`SLOT_XS`) already matched PvZ's 9-column
+layout, so lanes are just that same grid repeated at 5 different y's —
+`LANE_COUNT = 5`, `LANE_YS = [140, 240, 340, 440, 540]` (a plain
+`LANE_AREA_TOP`/`LANE_SPACING_Y` computation), fitting entirely inside the
+existing 600px canvas with no resize needed (the Loadout sidebar's own 9
+boxes live in a separate x-region and don't overlap). `createPlantSlots()`
+now builds all 45 slots (9 x-positions × 5 lanes) instead of 9, each
+remembering its own `lane`. A monster is assigned one random lane at spawn
+(`monster.lane`, fixed for its whole life — monsters never change lanes)
+and only ever fights plants/traps tagged with that same lane.
+
+Two real correctness fixes were required, not just a mechanical
+`LANE_Y` → `LANE_YS[lane]` substitution: `update()`'s plant/trap
+contact-check filter (previously pure x-distance) gained a
+`.lane === monster.lane` condition, and `triggerMine()`'s splash-damage
+loop gained the same — without both, a monster in one lane could
+"see"/fight a plant in a different lane, or a mine could splash across
+lanes, purely because the x happened to coincide. Projectile-vs-monster
+collision needed NO explicit lane check at all — Arcade Physics' own
+bounding-box overlap naturally lane-isolates, since lanes are 100px apart
+vertically and both a monster's (radius 26) and a projectile's (radius 7)
+bodies are far too small to bridge that gap. The loss condition
+(`MONSTER_REACH_X`) stayed a pure x-threshold, unchanged — correct
+already, since "a monster reaching the house on ANY row" is lane-agnostic
+by nature, matching the original. Abuela's peso toss now also lands in a
+random lane (`lane: Phaser.Math.Between(0, LANE_COUNT - 1)` added to her
+existing random-x roll) alongside the existing random-x landing spot; an
+elote's own rising peso stays tied to its own planted lane
+(`spawnPeso`'s new `lane` option, defaulting to the middle lane for
+anything with no specific lane of its own, like the "Elige tu arsenal
+primero" message). `openPlantMenu`'s button y-positions are now clamped
+(`Phaser.Math.Clamp(slot.y - 135 + i * 35, 20, 580)`) so a slot in the
+topmost/bottommost lane's menu still renders fully on-screen rather than
+climbing off the canvas edge. The Loadout sidebar is entirely unaffected
+by any of this — it's about plant TYPES, not lanes, and
+`getAvailablePlantOptions()` needed no changes.
+
+Verified via the standalone Playwright harness (same approach as every
+other round — neither the real app, with no Firebase credentials here,
+nor the Netlify branch-deploy preview, whose visitor-access login wall
+can't be reached from this sandbox, can be driven directly): confirmed 45
+slots exist across exactly 5 distinct y-rows matching `LANE_YS`; spawned
+20 monsters and confirmed they landed across all 5 lanes with their `y`
+always matching their assigned `lane`; planted a burrito in lane 0 and
+placed two otherwise-identical stationary test monsters at the same x, one
+in lane 0 and one in lane 1 — confirmed only the lane-0 monster actually
+engaged the plant (`attackingPlant` set, velocity 0), the lane-1 one
+completely unaffected; planted an armed mine in lane 2 and placed two
+test monsters at the same x in lanes 2 and 3 — confirmed the mine's splash
+killed only the same-lane monster, leaving the other lane's monster
+untouched; and confirmed a monster reaching `MONSTER_REACH_X` in the
+BOTTOM lane (lane 4, not the original single lane) still correctly
+triggers `endGame()` — the loss condition remains lane-agnostic as
+designed. Separately reconfirmed the Loadout sidebar/`getAvailablePlantOptions()`
+are unaffected. Lint (stash-diff, zero new errors) and `vite build`
+(clean, same pre-existing chunk-size warning) both clean.
+
+**Explicitly NOT built this round**: any further pacing-number retuning —
+Scott's own reasoning was that the multi-lane spread itself addresses the
+"too fast" complaint, so no interval changes were made; revisit only if he
+raises pacing again after trying the 5-lane version. Also not built: any
+visual distinction between lanes beyond the plain background strips (no
+per-lane labels, no lane-select affordance beyond tapping an empty slot in
+that row), and no change to how Abuela's single house label reads across
+5 lanes (it's repositioned to the vertical center of the lane block, but
+still just one label, not per-lane).
+
 ## Later
 
 - Sprite sheets for animation.
