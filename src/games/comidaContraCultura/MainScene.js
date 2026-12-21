@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { fetchLoadout, saveLoadout, TOTAL_LOADOUT_SLOTS, DEFAULT_UNLOCKED_SLOTS } from '../../utils/comidaCulturaLoadout';
+import burritoArtUrl from './assets/burrito.png';
 
 // Comida contra Cultura — first-step mechanics prototype (see
 // docs/comida-contra-cultura.md). Placeholder shapes only, no art yet:
@@ -547,6 +548,16 @@ export default class MainScene extends Phaser.Scene {
     this.uid = data?.uid || null;
   }
 
+  // First real art in the game, Dec 21 — just the burrito for now (see
+  // plantBurrito()'s own comment below for the sprite swap + the
+  // squash-and-stretch fire animation this unlocks). Every other plant/
+  // trap/the monster itself are still plain shapes/emoji until their own
+  // art is ready — this is deliberately a one-character slice, not a
+  // full art pass.
+  preload() {
+    this.load.image('burrito', burritoArtUrl);
+  }
+
   create() {
     this.gameOver = false;
     this.battleStarted = false; // flips true in startBattle() — the Loadout sidebar is only editable before this
@@ -1062,17 +1073,32 @@ export default class MainScene extends Phaser.Scene {
   // renderLoadoutSidebar()), same "recharge starts on purchase"
   // convention as the mine/Molcajete — one shared cooldown for the whole
   // lane, not per-slot.
+  //
+  // First real art, Dec 21 — a real sprite (the 'burrito' texture loaded
+  // in preload()) instead of the old placeholder rectangle, with no
+  // separate emoji label above it (the art itself already reads as a
+  // burrito, unlike the plain colored square it replaces). `destroyPlant()`
+  // still works unchanged — it only ever calls `.destroy()` on `rect` and
+  // guards `label` as optional, both of which this satisfies (`rect` is
+  // now the sprite, `label` is `null`). `baseScaleX`/`baseScaleY`/`baseX`
+  // are stashed on the sprite right after sizing it so `playFireAnim()`
+  // (see fireProjectile()) always has a real rest-state to animate
+  // around and spring back to, regardless of what `setDisplaySize` scaled
+  // it down to.
   plantBurrito(slot) {
-    const rect = this.add.rectangle(slot.x, slot.y, 50, 50, 0xfbbf24);
-    const label = this.add.text(slot.x, slot.y - 28, '🌯', { fontSize: '16px' }).setOrigin(0.5);
+    const sprite = this.add.sprite(slot.x, slot.y, 'burrito');
+    sprite.setDisplaySize(50, 50);
+    sprite.baseScaleX = sprite.scaleX;
+    sprite.baseScaleY = sprite.scaleY;
+    sprite.baseX = sprite.x;
     const timer = this.time.addEvent({
       delay: FIRE_INTERVAL_MS,
       loop: true,
-      callback: () => this.fireProjectile(slot.x, slot.lane),
+      callback: () => this.fireProjectile(slot.x, slot.lane, sprite),
       callbackScope: this,
     });
     this.extraTimers.push(timer);
-    this.plants.push({ x: slot.x, lane: slot.lane, hp: PLANT_MAX_HP, rect, label, productionTimer: timer, slot });
+    this.plants.push({ x: slot.x, lane: slot.lane, hp: PLANT_MAX_HP, rect: sprite, label: null, productionTimer: timer, slot });
     this.burritoRechargeUntil = this.time.now + BURRITO_RECHARGE_MS;
   }
 
@@ -1412,8 +1438,12 @@ export default class MainScene extends Phaser.Scene {
   // free/default burrito position to fall back to anymore. The
   // projectile itself is a bean now (a small brown circle), not the
   // earlier plain yellow dot — see PROJECTILE_DAMAGE's own comment for
-  // why it's deliberately weak.
-  fireProjectile(x, lane) {
+  // why it's deliberately weak. `sourceSprite` (new, Dec 21) is the real
+  // burrito art sprite that fired, passed only by plantBurrito()'s own
+  // timer callback — plays its fire animation alongside spawning the
+  // actual projectile. Optional so this still works with no art at all
+  // once other plant kinds get their own fire animations later.
+  fireProjectile(x, lane, sourceSprite) {
     if (this.gameOver) return;
     if (!this.monsters.getChildren().some((m) => m.lane === lane)) return;
     const projectile = this.add.circle(x + 32, LANE_YS[lane], 7, 0x78350f);
@@ -1421,6 +1451,28 @@ export default class MainScene extends Phaser.Scene {
     // Same ordering fix as spawnMonster() above — group.add() resets velocity.
     this.projectiles.add(projectile);
     projectile.body.setVelocityX(PROJECTILE_SPEED);
+    if (sourceSprite) this.playFireAnim(sourceSprite);
+  }
+
+  // A quick squash-and-stretch "fire" pulse for a planted sprite — no
+  // sprite sheet, no extra art, just a tween on the single static image:
+  // an anticipation squash, a forward punch/stretch (the "release"), then
+  // a springy recover back to rest. Works off whatever base scale/position
+  // the sprite stashed on itself right after `setDisplaySize()` (see
+  // plantBurrito()), so it always has a real rest-state to spring back
+  // to regardless of how that sprite was sized. A real multi-frame
+  // throwing-arm animation is future work, once there's a consistent
+  // frame set to animate from — this is the cheap, art-free first pass.
+  playFireAnim(sprite) {
+    if (!sprite?.active) return;
+    this.tweens.chain({
+      targets: sprite,
+      tweens: [
+        { scaleX: sprite.baseScaleX * 0.85, scaleY: sprite.baseScaleY * 1.15, x: sprite.baseX - 3, duration: 120, ease: 'Sine.In' },
+        { scaleX: sprite.baseScaleX * 1.2, scaleY: sprite.baseScaleY * 0.85, x: sprite.baseX + 6, duration: 90, ease: 'Sine.Out' },
+        { scaleX: sprite.baseScaleX, scaleY: sprite.baseScaleY, x: sprite.baseX, duration: 180, ease: 'Back.Out' },
+      ],
+    });
   }
 
   handleHit(projectile, monster) {

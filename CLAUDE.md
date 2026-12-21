@@ -1201,6 +1201,51 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   on the horned monster and are absent on the plain one, and Mesa renders
   as a gray blocker tile alongside the other fixtures. Lint and
   `vite build` both clean.
+  **First real art + tween-only fire animation (burrito), Dec 21, 2026.**
+  Scott iterated through several AI-generated burrito-character concepts
+  in chat, asking for feedback on legibility at real in-game size each
+  round (verified by actually downscaling each candidate to the real 50×50
+  sprite footprint rather than eyeballing the full-size image, and, once
+  he asked whether a blocky test render was "what it would actually look
+  like in the game," by loading the art into a real isolated Phaser
+  instance matching the real game's config and screenshotting it — the
+  blockiness was an artifact of that diagnostic's own nearest-neighbor
+  upscaling, not of Phaser's real antialiased rendering). Once he approved
+  a final candidate he asked what it'd take to get it on the site, then
+  said **"start with the tween-only version on the burrito"** — squash-
+  and-stretch via tweens on one static image, the cheap option vs. true
+  multi-frame sprite-sheet animation (blocked on Scott producing several
+  consistent drawn poses). The approved art was cropped to its real
+  alpha-transparent content bbox (confirmed genuine per-pixel transparency
+  first) and saved as `src/games/comidaContraCultura/assets/burrito.png` —
+  **the first bundled static image asset anywhere in this codebase**
+  (every other image on the site is a Firebase Storage URL in Firestore,
+  not a Vite-bundled file), imported the standard way
+  (`import burritoArtUrl from './assets/burrito.png'`). `MainScene.js`
+  gained its first-ever `preload()` (`this.load.image('burrito',
+  burritoArtUrl)`) — every other visual in the game is still a plain
+  shape/emoji and loads nothing. `plantBurrito(slot)` swapped its
+  placeholder rectangle+emoji-label for a real
+  `this.add.sprite(...).setDisplaySize(50, 50)`, stashing
+  `baseScaleX`/`baseScaleY`/`baseX` for the animation to reference.
+  `fireProjectile(x, lane, sourceSprite)` picked up an optional 3rd
+  param — when passed, it calls a new `playFireAnim(sprite)`: a 3-tween
+  `this.tweens.chain()` (anticipation squash → release punch/stretch →
+  springy `Back.Out` recover), achieved on the one static image with zero
+  extra art frames. Verified via Playwright: the texture loaded as the
+  real asset (237×256, not a missing-texture placeholder); the planted
+  object is now a genuine `Sprite` (not `Rectangle`) at the correct 50×50
+  display size; and, forcing a monster "present" to isolate the
+  sprite/animation from the already-verified targeting logic, sampled the
+  sprite's scale/x across the real tween-chain timeline in real wall-clock
+  time — confirmed the full squash→stretch→recover arc plays and lands
+  back at the exact original scale/position once it finishes. Screenshots
+  confirmed smooth, legible rendering at real in-game size in the actual
+  battle scene. Lint and `vite build` both clean — the new PNG resolves
+  as its own separate hashed asset (83.01 kB) with no main-bundle bloat.
+  Explicitly not built this round: art/animation for anything else (every
+  other plant/trap/the monster itself stay plain shapes/emoji), true
+  sprite-sheet animation, or any timing/feel tuning beyond a first guess.
 
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's

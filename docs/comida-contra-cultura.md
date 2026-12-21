@@ -1338,7 +1338,77 @@ the Mesa, any wave-scaling of `CUCUY_CHANCE_PERCENT` (e.g. more common at
 higher waves), and any further enemy variants beyond this one horned
 reskin.
 
+## First real art + tween-only fire animation (burrito), Dec 21, 2026
+
+The first non-placeholder art in the game. Scott iterated through several
+AI-generated burrito-character concepts in chat (progressively flatter/
+simpler on each pass, at his own request, to check legibility at real
+in-game size — confirmed each round by actually downscaling the candidate
+to the real 50×50 sprite footprint and inspecting it, and, once he asked
+whether a blocky test render was "what it would actually look like in the
+game," by loading the art into a real isolated Phaser instance configured
+identically to the real game and screenshotting it — the blockiness was an
+artifact of *that diagnostic's* nearest-neighbor upscaling, not of Phaser's
+real antialiased rendering). Once he approved a final candidate and asked
+"what will it take to get these on the actual site," then explicitly said
+**"start with the tween-only version on the burrito"** (the cheap option —
+squash-and-stretch animation purely via tweens on one static image, vs. the
+much costlier true multi-frame sprite-sheet animation, which needs Scott to
+produce several consistent drawn poses) — this is that first slice.
+
+The approved art was cropped to its real alpha-transparent content bbox
+(confirmed genuine per-pixel transparency first, not just a white
+background, via a direct alpha-channel inspection) and downscaled to a
+reasonable shipped-asset size, saved as
+`src/games/comidaContraCultura/assets/burrito.png` — the first bundled
+static image asset anywhere in this codebase (every other image on the
+site is a Firebase Storage URL stored in Firestore, not a Vite-bundled
+file) imported the standard Vite way
+(`import burritoArtUrl from './assets/burrito.png'`, resolving at build
+time to its own hashed URL). `MainScene.js` gained its first-ever
+`preload()` method (`this.load.image('burrito', burritoArtUrl)`) —
+every other visual in the game is still a plain shape/emoji and loads
+nothing. `plantBurrito(slot)` swapped its placeholder rectangle+emoji-label
+pair for a real `this.add.sprite(...).setDisplaySize(50, 50)`, stashing its
+base scale/x (`baseScaleX`/`baseScaleY`/`baseX`) for the animation to
+reference. `fireProjectile(x, lane, sourceSprite)` picked up an optional
+3rd parameter — when passed (only the burrito's own fire timer passes it
+for now), it calls a new `playFireAnim(sprite)`: a 3-tween
+`this.tweens.chain()` (anticipation squash → release punch/stretch →
+springy recover via `Back.Out`) — classic squash-and-stretch, achieved
+entirely on the one static image with zero extra art frames.
+
+Verified via the standalone Playwright harness (same approach as every
+other round — neither the real app, no Firebase credentials here, nor the
+Netlify branch-deploy preview, whose visitor-access wall can't be reached
+from this sandbox, can be driven directly): confirmed the texture actually
+loaded as the real asset (237×256, matching the committed file, not a
+missing-texture placeholder); confirmed `plantBurrito`'s planted object is
+now a genuine `Sprite` (not the old `Rectangle`) at the correct 50×50
+display size with no stray label object; and, forcing a monster to be
+"present" on the lane (to isolate the sprite/animation from the
+already-verified targeting logic) and firing, sampled the sprite's
+scale/x across the real tween-chain timeline in real wall-clock time —
+confirmed the full anticipation→punch→recover arc plays out and the
+sprite lands back at its exact original scale/position once the chain
+finishes. Screenshots confirmed the art renders smoothly and legibly at
+real in-game size inside the actual battle scene, matching the earlier
+isolated render test. Lint (stash-diff, zero new errors) and `vite build`
+both clean — confirmed the new PNG resolves as its own separate hashed
+asset (`burrito-CmnKrZO1.png`, 83.01 kB) with no bloat to the main bundle.
+
+Explicitly not built this round: art/animation for anything else (elote,
+mine, Molcajete, Mesa, the monster itself all stay plain shapes/emoji for
+now — this was deliberately a one-character slice); true frame-by-frame
+sprite-sheet animation (still blocked on Scott producing multiple
+consistent drawn poses, a much higher art-production cost than one hero
+image); any fine-tuning of the squash-and-stretch timing/feel beyond a
+first reasonable guess — revisit once Scott's actually seen it play on the
+preview.
+
 ## Later
 
-- Sprite sheets for animation.
+- Sprite sheets for true frame-by-frame animation (once more consistent
+  multi-pose art exists) — the tween-only squash-and-stretch approach
+  above is the cheap stopgap for now, not a replacement for this.
 - Keep dish/level settings adjustable (Firestore or settings).
