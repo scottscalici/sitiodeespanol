@@ -1462,6 +1462,21 @@ this list rather than replacing it.
   (pie-shaped, citrus-fresh) fits the "star-shaped fruit" visual well.
   Not yet scoped: cost, exact targeting (all 5 lanes vs. a fan/arc), and
   what happens when fewer than 5 lanes have a monster present.
+- **Open-Face Quesadilla → Chomper.** PvZ's Chomper eats one zombie
+  whole in a single bite (an instant kill regardless of its HP), then
+  has to "chew" through a long cooldown before it can bite again — during
+  that cooldown it can't attack at all, visually shown as a full/bulging
+  mouth. Scott's own framing: the quesadilla's hinge (it folds open/shut
+  like a mouth) makes the two states — "ready to bite" (open) vs.
+  "stuffed and chewing" (closed/full) — instantly unmistakable on a lane
+  tile, no extra UI needed to tell the two states apart. Not yet scoped:
+  cost, chew/cooldown duration, and whether it's a true instant-kill (like
+  the mine/Molcajete's `damageMonster()` 999-damage path) or scaled
+  damage — an instant-kill-on-touch plant is a new mechanic shape neither
+  `this.plants` nor `this.traps` currently models (it's not a one-shot
+  trigger-and-consume like a trap, and it's not a steady attack-every-tick
+  fixture like a normal plant — it's "grab one target, hold it, then go
+  idle for a long cooldown").
 - **Bean projectile art + spin animation.** Scott's planning to get
   custom bean art made for the burrito's existing projectile (today a
   plain flat brown circle that already travels/fires correctly — see
