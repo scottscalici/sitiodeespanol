@@ -1437,6 +1437,15 @@ this list rather than replacing it.
   single-lane) whether "clears the row" distinguishes from "clears the
   field" the same way La Chancla de Abuela's own open question does —
   see that entry above.
+- **Nopal → Spikeweed.** PvZ's Spikeweed is a passive, no-HP ground
+  plant that repeatedly damages any zombie walking over it (not a
+  one-time trap like the mine/Molcajete/Jalapeño above — it just keeps
+  hurting whatever's standing on it, on a damage-over-time tick). A
+  nopal (prickly pear cactus paddle) is a natural fit — thorny,
+  ground-level, always-on. Not yet scoped: per-tick damage/interval,
+  cost, and whether it needs its own new plant shape (neither a
+  `this.plants` HP-pool fixture nor a `this.traps` one-shot — more like a
+  damage-dealing floor tile) or can reuse one of those with tweaks.
 - **Bean projectile art + spin animation.** Scott's planning to get
   custom bean art made for the burrito's existing projectile (today a
   plain flat brown circle that already travels/fires correctly — see
