@@ -1455,6 +1455,13 @@ this list rather than replacing it.
   passes through a specific plant's position" gets checked (today's
   `fireProjectile`/`projectiles` group has no concept of a projectile
   being modified mid-flight by another plant it passes).
+- **Sliced Lime Wedge → Starfruit.** PvZ's Starfruit fires 5 projectiles
+  at once, radiating outward in a star pattern — in the 5-lane board, a
+  natural reading is one shot per lane rather than a literal 5-direction
+  fan, but that's a design call, not settled yet. A sliced lime wedge
+  (pie-shaped, citrus-fresh) fits the "star-shaped fruit" visual well.
+  Not yet scoped: cost, exact targeting (all 5 lanes vs. a fan/arc), and
+  what happens when fewer than 5 lanes have a monster present.
 - **Bean projectile art + spin animation.** Scott's planning to get
   custom bean art made for the burrito's existing projectile (today a
   plain flat brown circle that already travels/fires correctly — see
