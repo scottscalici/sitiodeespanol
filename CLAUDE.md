@@ -753,6 +753,55 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   state, wave-counter bumps, the schedule-exhausted-but-field-not-clear
   edge case, the real win trigger, plant combat, staged damage, loss
   condition) — all still pass unchanged. Lint and `vite build` both clean.
+  **Added, Dec 21, same conversation: first two "stolen" PvZ plant types
+  — Chile Explosivo + Molcajete.** Scott, weighing whether the next step
+  should be multiple lanes or more food items: "there's those little
+  mines that explode once a zombie lands on it after it's charged...
+  and then there's also that one little slime blob that smashes the
+  other zombies. But it takes a while for you to be able to plant
+  another one... I'd kind of like to steal those ideas." Confirmed via
+  `AskUserQuestion`: food items first (the single lane already has real
+  depth; multi-lane is a bigger rework better justified once there's more
+  content), and the two reskins — Chile Explosivo for the Potato Mine,
+  Molcajete for the Squash — approved as proposed. Both are a NEW shape
+  of plant, tracked in a new `this.traps` array separate from
+  `this.plants`: a taco/elote is a permanent fixture with an HP pool a
+  monster eats through; a trap instead triggers ONCE on contact and is
+  immediately consumed, no HP pool at all. **Chile Explosivo** ($25):
+  plants unarmed (dim, faded label, a monster walks straight over it with
+  zero effect), arms after `MINE_ARM_DELAY_MS` (3.5s, turns bright red),
+  then detonates on the next contact for splash damage
+  (`MINE_DAMAGE`=999, a guaranteed kill) to every monster within
+  `MINE_EXPLOSION_RADIUS` (70px) of its own position, not just whichever
+  one triggered it. **Molcajete** ($50): no arm delay, one-shot kills
+  (same 999-damage logic) the single monster that reaches it, no splash
+  — but planting one starts a shared `SMASHER_RECHARGE_MS` (25s) cooldown
+  blocking another Molcajete ANYWHERE on the lane (not per-slot), matching
+  his own framing and PvZ's own Squash (recharge starts on planting, not
+  on the smash). The plant menu's Molcajete button shows a live greyed-out
+  countdown instead of its price while on cooldown. A real correctness
+  issue was caught and fixed before shipping: `triggerMine()`'s splash can
+  destroy several monsters in one `update()` pass, which would otherwise
+  mutate the live Arcade Physics group array mid-iteration — fixed via
+  `.slice()` snapshots (both in `update()`'s own monster loop and inside
+  `triggerMine()`'s splash loop) plus an `!monster.active` guard so an
+  already-destroyed monster is never processed twice in the same pass.
+  `handleHit()`'s kill/survive logic was factored into a shared
+  `damageMonster()` so both traps deal damage through the same path a
+  projectile hit already used. Verified via Playwright: an unarmed mine
+  does nothing even with a monster sitting right on it; it arms exactly
+  on schedule and detonates the instant something is in contact; an
+  isolated 3-monster splash-radius test confirmed on-mine and
+  within-radius monsters both die in one tick while an out-of-radius one
+  survives; the Molcajete's cost/cooldown/no-splash/single-kill behavior
+  all confirmed independently. Re-ran the full regression suite (schedule
+  state, both wave-counter bumps, the real win trigger, plant combat,
+  staged damage, loss condition) — all still pass; one pre-existing
+  Playwright test needed its own hardcoded taco-button click coordinate
+  updated after the 4-button plant menu shifted every button's position
+  (a stale test coordinate, not a game bug). Lint and `vite build` both
+  clean. Explicitly not built this round: multiple lanes, any further
+  plant types, or any visual polish beyond a colored square + emoji label.
 
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's

@@ -191,6 +191,35 @@ const PLANT_ATTACK_DAMAGE = 10;
 const PLANT_ATTACK_INTERVAL_MS = 700;
 const PLANT_CONTACT_MARGIN = 45; // same margin MONSTER_REACH_X uses near Abuela's house
 
+// Chile Explosivo + Molcajete, Dec 21 — Scott's ask to "steal" two Plants
+// vs. Zombies ideas: the Potato Mine (plant it, it arms itself after a
+// delay, then explodes big on the first thing that steps on it — single
+// use) and the Squash (no arm delay, instantly smashes the next monster
+// that reaches it — also single use, but a very long recharge before
+// another one can be planted anywhere). Both are a NEW shape of plant,
+// tracked in `this.traps` rather than `this.plants`: a taco/elote is a
+// permanent fixture that sits there taking hits until a monster destroys
+// it; a trap instead triggers ONCE on contact and is immediately gone —
+// there's no HP pool to whittle down, since the whole point is it goes
+// off before a monster ever gets the chance to attack it the normal way.
+// Costs/timings are a first guess, not tuned/confirmed with Scott yet —
+// same "hardcoded until the shape settles" posture as every other
+// economy constant on this page.
+const MINE_COST = 25;
+const MINE_ARM_DELAY_MS = 3500; // can't trigger until it's had a moment to "heat up," same as a real potato mine
+const MINE_EXPLOSION_RADIUS = 70; // splash damage to every monster within this many px, not just whichever one triggered it
+const MINE_DAMAGE = 999; // comfortably more than any monster's HP at any wave — a guaranteed kill, mine or smasher alike
+const SMASHER_COST = 50;
+const SMASHER_DAMAGE = 999;
+// The recharge is on PLANTING a new Molcajete, not on the smash itself —
+// matches Scott's own framing ("it takes quite a while for you to be
+// able to plant another one") and PvZ's own Squash, whose long recharge
+// starts the instant you pick a new one to plant, not after it's used.
+// One shared cooldown for the whole lane (not per-slot) — there's only
+// ever one Molcajete "in reserve" at a time regardless of how many
+// slots are open.
+const SMASHER_RECHARGE_MS = 25000;
+
 // Staged damage visuals, Dec 2026 — a monster's appearance now changes as
 // it takes damage, PvZ-zombie style ("their arm falls off, then the
 // other... the stronger ones lose a cone first, then it's a normal
@@ -228,6 +257,8 @@ export default class MainScene extends Phaser.Scene {
     this.extraTimers = []; // one fire/grow timer per planted taco/elote
     this.activePlantMenu = null;
     this.plants = []; // planted (slot) tacos/elotes a monster can stop and eat
+    this.traps = []; // planted mines/smashers — single-use, see their own comment above
+    this.smasherRechargeUntil = 0; // this.time.now value before which a new Molcajete can't be planted
 
     // Lane background — a plain strip, not art; just enough to read as
     // "the ground the action happens on."
@@ -410,27 +441,42 @@ export default class MainScene extends Phaser.Scene {
 
   // One menu open at a time — tapping a different empty slot (or planting)
   // always closes whatever was open first, so menus never stack up.
+  // Four options now (taco/elote/mine/smasher) built from one small table
+  // instead of four hand-written button pairs, since the Molcajete's own
+  // button also needs to reflect the shared recharge cooldown (greyed out
+  // with a countdown instead of its price while on cooldown).
   openPlantMenu(slot) {
     if (this.gameOver) return;
     this.closePlantMenu();
     const x = slot.x;
+    const onCooldown = this.time.now < this.smasherRechargeUntil;
 
-    const tacoBtn = this.add.rectangle(x, LANE_Y - 100, 90, 30, 0x16a34a).setInteractive({ useHandCursor: true });
-    const tacoLabel = this.add.text(x, LANE_Y - 100, `🌮 $${TACO_COST}`, {
-      fontSize: '13px',
-      fontStyle: 'bold',
-      color: '#ffffff',
-    }).setOrigin(0.5);
-    const eloteBtn = this.add.rectangle(x, LANE_Y - 65, 90, 30, 0xca8a04).setInteractive({ useHandCursor: true });
-    const eloteLabel = this.add.text(x, LANE_Y - 65, `🌽 $${ELOTE_COST}`, {
-      fontSize: '13px',
-      fontStyle: 'bold',
-      color: '#ffffff',
-    }).setOrigin(0.5);
+    const options = [
+      { kind: 'taco', cost: TACO_COST, label: `🌮 $${TACO_COST}`, color: 0x16a34a },
+      { kind: 'elote', cost: ELOTE_COST, label: `🌽 $${ELOTE_COST}`, color: 0xca8a04 },
+      { kind: 'mine', cost: MINE_COST, label: `🌶️ $${MINE_COST}`, color: 0xb91c1c },
+      {
+        kind: 'smasher',
+        cost: SMASHER_COST,
+        label: onCooldown
+          ? `🥣 ${Math.ceil((this.smasherRechargeUntil - this.time.now) / 1000)}s`
+          : `🥣 $${SMASHER_COST}`,
+        color: onCooldown ? 0x4b5563 : 0x4d7c0f,
+      },
+    ];
 
-    this.activePlantMenu = [tacoBtn, tacoLabel, eloteBtn, eloteLabel];
-    tacoBtn.once('pointerdown', () => this.tryPlant(slot, 'taco', TACO_COST));
-    eloteBtn.once('pointerdown', () => this.tryPlant(slot, 'elote', ELOTE_COST));
+    this.activePlantMenu = [];
+    options.forEach((opt, i) => {
+      const y = LANE_Y - 135 + i * 35;
+      const btn = this.add.rectangle(x, y, 90, 30, opt.color).setInteractive({ useHandCursor: true });
+      const label = this.add.text(x, y, opt.label, {
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+      }).setOrigin(0.5);
+      this.activePlantMenu.push(btn, label);
+      btn.once('pointerdown', () => this.tryPlant(slot, opt.kind, opt.cost));
+    });
   }
 
   closePlantMenu() {
@@ -441,6 +487,13 @@ export default class MainScene extends Phaser.Scene {
 
   tryPlant(slot, kind, cost) {
     this.closePlantMenu();
+    // Checked before the normal funds check — a student holding plenty
+    // of pesos still can't plant a 2nd Molcajete early, same as PvZ
+    // greying out a plant's seed packet while its own recharge bar fills.
+    if (kind === 'smasher' && this.time.now < this.smasherRechargeUntil) {
+      this.flashMessage(slot.x, '¡Recargando!');
+      return;
+    }
     if (this.pesos < cost) {
       this.flashInsufficientFunds(slot.x);
       return;
@@ -450,14 +503,19 @@ export default class MainScene extends Phaser.Scene {
     slot.placeholder.destroy();
     slot.plusSign.destroy();
     if (kind === 'taco') this.plantTaco(slot);
-    else this.plantElote(slot);
+    else if (kind === 'elote') this.plantElote(slot);
+    else if (kind === 'mine') this.plantMine(slot);
+    else this.plantSmasher(slot);
   }
 
-  flashInsufficientFunds(x) {
-    const msg = this.add.text(x, LANE_Y - 100, '¡No alcanza!', {
+  // Shared by the insufficient-funds message and the Molcajete's
+  // on-cooldown message — same little "pop up and fade" treatment, just
+  // different text/color.
+  flashMessage(x, text, color = '#f87171') {
+    const msg = this.add.text(x, LANE_Y - 100, text, {
       fontSize: '13px',
       fontStyle: 'bold',
-      color: '#f87171',
+      color,
     }).setOrigin(0.5);
     this.tweens.add({
       targets: msg,
@@ -466,6 +524,10 @@ export default class MainScene extends Phaser.Scene {
       duration: 900,
       onComplete: () => msg.destroy(),
     });
+  }
+
+  flashInsufficientFunds(x) {
+    this.flashMessage(x, '¡No alcanza!');
   }
 
   // A planted taco is its own fixture with its own fire timer at its own
@@ -509,6 +571,93 @@ export default class MainScene extends Phaser.Scene {
     if (plant.label) plant.label.destroy();
     this.plants = this.plants.filter((p) => p !== plant);
     this.buildSlotPlaceholder(plant.slot);
+  }
+
+  // Chile Explosivo — plants unarmed (dim fixture, faded label), can't
+  // trigger at all until MINE_ARM_DELAY_MS later, when it turns bright
+  // red and full-opacity. See update()'s trap-contact check for what
+  // "trigger" means (triggerMine()) — this method only ever builds the
+  // fixture and schedules the arming.
+  plantMine(slot) {
+    const rect = this.add.rectangle(slot.x, LANE_Y, 40, 40, 0x7f1d1d);
+    const label = this.add.text(slot.x, LANE_Y - 28, '🌶️', { fontSize: '16px' }).setOrigin(0.5).setAlpha(0.4);
+    const mine = { x: slot.x, rect, label, slot, kind: 'mine', armed: false };
+    this.time.delayedCall(MINE_ARM_DELAY_MS, () => {
+      if (!this.traps.includes(mine)) return; // already triggered, or the run ended, before it finished arming
+      mine.armed = true;
+      rect.setFillStyle(0xdc2626);
+      label.setAlpha(1);
+    });
+    this.traps.push(mine);
+  }
+
+  // Molcajete — no arm delay (ready to smash the instant it's planted);
+  // the cost instead lands on the NEXT one: starts the shared
+  // smasherRechargeUntil cooldown (see openPlantMenu()/tryPlant()) that
+  // blocks planting another Molcajete anywhere on the lane for a while.
+  plantSmasher(slot) {
+    const rect = this.add.rectangle(slot.x, LANE_Y, 40, 40, 0x4d7c0f);
+    const label = this.add.text(slot.x, LANE_Y - 28, '🥣', { fontSize: '16px' }).setOrigin(0.5);
+    this.traps.push({ x: slot.x, rect, label, slot, kind: 'smasher' });
+    this.smasherRechargeUntil = this.time.now + SMASHER_RECHARGE_MS;
+  }
+
+  // Shared by both trap kinds once they've gone off — tears down the
+  // fixture/label and reopens the slot, same idea as destroyPlant() but
+  // for the single-use traps array instead of the persistent plants one.
+  removeTrap(trap) {
+    this.traps = this.traps.filter((t) => t !== trap);
+    trap.rect.destroy();
+    trap.label.destroy();
+    this.buildSlotPlaceholder(trap.slot);
+  }
+
+  // An armed mine detonates against EVERY monster within
+  // MINE_EXPLOSION_RADIUS of its own position, not just whichever one
+  // walked into it — snapshotting the monster list first (`.slice()`)
+  // since damageMonster() below can destroy several of them in this one
+  // pass, which would otherwise mutate the live Arcade Physics group
+  // array out from under this same loop.
+  triggerMine(mine) {
+    this.removeTrap(mine);
+    this.showExplosion(mine.x);
+    this.monsters.getChildren().slice().forEach((monster) => {
+      if (monster.active && Math.abs(monster.x - mine.x) <= MINE_EXPLOSION_RADIUS) {
+        this.damageMonster(monster, MINE_DAMAGE);
+      }
+    });
+  }
+
+  // A Molcajete only ever smashes the single monster that reached it —
+  // no splash, unlike the mine.
+  triggerSmasher(smasher, monster) {
+    this.removeTrap(smasher);
+    this.showSmash(smasher.x);
+    this.damageMonster(monster, SMASHER_DAMAGE);
+  }
+
+  // Brief placeholder VFX for the two trap kinds — no art yet, same
+  // "plain shape + tween" posture as everything else on this page.
+  showExplosion(x) {
+    const burst = this.add.circle(x, LANE_Y, 10, 0xf97316, 0.85);
+    this.tweens.add({
+      targets: burst,
+      radius: MINE_EXPLOSION_RADIUS,
+      alpha: 0,
+      duration: 350,
+      onComplete: () => burst.destroy(),
+    });
+  }
+
+  showSmash(x) {
+    const label = this.add.text(x, LANE_Y - 10, '💥', { fontSize: '26px' }).setOrigin(0.5).setScale(0.4);
+    this.tweens.add({
+      targets: label,
+      scale: 1.3,
+      alpha: 0,
+      duration: 300,
+      onComplete: () => label.destroy(),
+    });
   }
 
   // Shared by both peso sources (Abuela and the elote) — a coin appears,
@@ -651,7 +800,15 @@ export default class MainScene extends Phaser.Scene {
 
   handleHit(projectile, monster) {
     projectile.destroy();
-    monster.hp -= PROJECTILE_DAMAGE;
+    this.damageMonster(monster, PROJECTILE_DAMAGE);
+  }
+
+  // Shared kill/survive logic, factored out of handleHit() so the two
+  // traps (triggerMine()/triggerSmasher()) can deal their own one-shot
+  // damage through the exact same path a projectile hit already uses,
+  // rather than a second copy of the kill-check/score/damage-redraw.
+  damageMonster(monster, amount) {
+    monster.hp -= amount;
     if (monster.hp <= 0) {
       monster.destroy();
       this.killCount += 1;
@@ -679,7 +836,15 @@ export default class MainScene extends Phaser.Scene {
   update(time, delta) {
     if (this.gameOver) return;
 
-    this.monsters.getChildren().forEach((monster) => {
+    // Snapshotted before iterating — triggerMine()'s splash can destroy
+    // several monsters in one pass (not just the one that stepped on
+    // it), which would otherwise mutate the live Arcade Physics group
+    // array out from under this very loop.
+    const activeMonsters = this.monsters.getChildren().slice();
+
+    activeMonsters.forEach((monster) => {
+      if (!monster.active) return; // destroyed earlier in this same pass, e.g. by another mine's splash
+
       if (monster.attackingPlant) {
         // Already stopped, chewing through a planted defense — tick its
         // attack cooldown down by real elapsed time rather than a Phaser
@@ -695,6 +860,22 @@ export default class MainScene extends Phaser.Scene {
           }
         }
       } else {
+        // Traps (an armed Chile Explosivo or a Molcajete) take priority
+        // over a normal plant at the same spot — a monster that steps on
+        // one never gets the chance to start eating a plant there
+        // instead, since the whole point is it goes off first. An
+        // unarmed mine is excluded here, same as PvZ's own unarmed
+        // potato mine — a monster just walks straight over it with zero
+        // effect until it's had its moment to prime.
+        const trap = this.traps
+          .filter((t) => t.x <= monster.x && monster.x - t.x <= PLANT_CONTACT_MARGIN && (t.kind !== 'mine' || t.armed))
+          .sort((a, b) => b.x - a.x)[0];
+        if (trap) {
+          if (trap.kind === 'mine') this.triggerMine(trap);
+          else this.triggerSmasher(trap, monster);
+          return;
+        }
+
         // Not currently blocked — see if it has just reached a live
         // planted defense (one at or just ahead of its current x, within
         // contact range). Pick the closest (largest x) if more than one

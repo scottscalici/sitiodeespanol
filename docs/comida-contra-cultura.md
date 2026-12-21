@@ -415,6 +415,112 @@ the schedule-exhausted-but-field-not-clear edge case, the real
 `handleHit()`-triggered win, plant combat, staged damage, loss condition)
 — all still pass unchanged. Lint and `vite build` both clean.
 
+## First two "stolen" PvZ plant types — Chile Explosivo + Molcajete, Dec 21, 2026
+
+Scott, same conversation as the speed tuning above, while discussing
+whether the next step should be multiple lanes or more food items: "I
+don't know if the next step is to expand to the rows or if it is to add
+different food items... there's those little mines that explode once a
+zombie lands on it after it's charged. That takes some time... and then
+there's also that one little slime blob that smashes the other zombies.
+But it takes a while for you to be able to plant another one... I'd kind
+of like to steal those ideas." Recommended food items first (the single
+lane already has real depth — plant combat, staged damage, waves — and
+"limited selection" was his actual stated pain; multiple lanes is a
+bigger architectural rework better justified once there's more to put in
+each lane). Confirmed via `AskUserQuestion`: new items first, and two
+proposed reskins — **Chile Explosivo** (a chili with a fuse standing in
+for the Potato Mine) and **Molcajete** (the stone mortar/pestle standing
+in for the Squash) — both approved as-is.
+
+This is a genuinely new SHAPE of plant, not just new art/stats on the
+existing taco/elote mold: every plant until now is a permanent fixture
+that sits there taking hits until a monster eats through its HP
+(`this.plants`, `PLANT_MAX_HP`/`PLANT_ATTACK_DAMAGE`/etc., see "Plants
+fight back" above). A trap instead triggers ONCE on contact and is
+immediately consumed — there's no HP pool to whittle down, since the
+whole point is it goes off before a monster gets the chance to attack it
+the normal way. Tracked in a new `this.traps` array, separate from
+`this.plants` entirely.
+
+- **Chile Explosivo** ($25): plants unarmed — dim fixture, faded 🌶️ label
+  — and can't do anything for `MINE_ARM_DELAY_MS` (3.5s), same as a real
+  potato mine needing a moment to "heat up." A monster that reaches it
+  while unarmed just walks straight over with zero effect, same as PvZ's
+  own unarmed mine. Once armed (turns bright red, full opacity), the
+  instant ANY monster's contact margin overlaps its position it detonates
+  — big splash damage (`MINE_DAMAGE`, 999 — comfortably more than any
+  monster's HP at any wave, a guaranteed kill) to EVERY monster within
+  `MINE_EXPLOSION_RADIUS` (70px) of the mine's own position, not just
+  whichever one walked into it. Single use — the fixture is destroyed and
+  the slot reopens the instant it goes off, same "no refund" posture as a
+  plant eaten by a monster.
+- **Molcajete** ($50): no arm delay at all — ready to smash the instant
+  it's planted. The next monster to reach it is one-shot killed (same
+  999-damage guaranteed-kill logic as the mine), no splash — just the one
+  monster that actually touched it. The cost instead lands on the NEXT
+  one: planting a Molcajete starts a shared `SMASHER_RECHARGE_MS` (25s)
+  cooldown that blocks planting ANOTHER Molcajete anywhere on the lane
+  until it expires — not a per-slot cooldown, since there's only ever one
+  Molcajete "in reserve" for the whole lane at a time. Matches Scott's own
+  framing ("it takes quite a while for you to be able to plant another
+  one") and PvZ's own Squash, whose long recharge starts the moment you
+  pick a new one to plant, not after the smash itself happens. The plant
+  menu's Molcajete button reflects this directly — greyed out with a live
+  countdown instead of its price while on cooldown, and tapping it during
+  cooldown flashes "¡Recargando!" rather than silently failing or
+  charging pesos for nothing.
+
+Both costs/timings are a first guess, not tuned/confirmed with Scott yet
+— same "hardcoded until the shape settles" posture as every other economy
+constant on this page.
+
+**A real correctness issue caught by the splash mechanic, fixed before
+shipping**: `triggerMine()`'s splash can destroy several monsters in one
+pass (not just the one that stepped on it), and the existing `update()`
+loop iterated `this.monsters.getChildren()` directly — the live Arcade
+Physics group array. Destroying group members mid-iteration over that
+same live array risks skipped or doubly-processed entries. Fixed by
+snapshotting with `.slice()` at the top of `update()`'s monster loop (and
+again inside `triggerMine()`'s own splash loop), plus an `!monster.active`
+guard at the top of each outer iteration so a monster already destroyed
+earlier in the same pass (by another mine's splash, or its own) is
+skipped rather than acted on twice. `handleHit()`'s own kill/survive logic
+was also factored out into a new shared `damageMonster(monster, amount)`,
+so the two traps deal their one-shot damage through the exact same
+path a projectile hit already used, rather than a second copy of the
+kill-check/score/damage-redraw.
+
+Verified via a standalone Playwright harness (same approach as every
+other round — neither the real app, with no Firebase credentials here,
+nor the Netlify branch-deploy preview, whose visitor-access login wall
+can't be reached from this sandbox, can be driven directly): confirmed an
+unarmed mine does nothing to a monster sitting directly on it even after
+a full update tick; confirmed it arms after exactly `MINE_ARM_DELAY_MS`
+and detonates the instant something is in contact at that moment;
+confirmed, in an isolated splash-radius test (three monsters placed
+on/near/far from an already-armed mine), that the on-mine and
+within-radius monsters both died in one tick while the out-of-radius one
+survived untouched, and the mine itself was consumed (slot reopened);
+confirmed the Molcajete's cost deducts correctly, a second one can't be
+planted while its button reads the greyed-out cooldown state (no pesos
+charged, no second trap created), and a monster placed directly on it is
+one-shot killed with no splash to a distant, high-HP monster placed
+nearby for isolation. Re-ran the full existing regression suite (schedule
+state, both wave-counter bumps, the real win trigger, plant combat,
+staged damage, the loss condition) — all still pass. One pre-existing
+Playwright test (`check15.js`) needed its own hardcoded taco-button click
+coordinate updated, since the plant menu's four-button layout shifted
+every button's y-position from the old two-button layout — not a game
+bug, just the test harness pointing at a stale screen coordinate. Lint
+and `vite build` both clean.
+
+**Explicitly NOT built this round**: multiple lanes (deferred per the
+build-order decision above), any further plant types beyond these two,
+and any visual polish on the trap fixtures beyond a colored square + emoji
+label (same "bare shapes, no art yet" posture as everything else on this
+prototype).
+
 ## Later
 
 - Sprite sheets for animation.
