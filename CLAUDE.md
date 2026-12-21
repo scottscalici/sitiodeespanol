@@ -1173,6 +1173,34 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   lets a 2nd burrito succeed (confirming a blocked attempt leaves the
   selection still armed, no re-tap needed); elote reconfirmed to have no
   recharge gate at all. Lint and `vite build` both clean.
+  **Mesa (table) + El Cucuy, Dec 21, 2026.** Scott: "a table to serve as
+  a rock that temporarily blocks the path; costs same as in pvz ; also a
+  new enemy el cucuy that will have horns? same as chupacabra but with
+  horns that gives it an extra 5 hp." Mesa is a 5th `PLANT_CATALOG` item
+  (Wall-nut reskinned, cost 50 to match PvZ exactly) — no attack/income
+  of its own, just `TABLE_MAX_HP` (300, ~10x `PLANT_MAX_HP`) so it soaks
+  up far more hits before a monster eats through it; `plantTable()` pushes
+  into `this.plants` with `productionTimer: null`, which required
+  `destroyPlant()`'s `plant.productionTimer.remove()` to become guarded
+  (`if (plant.productionTimer)`) since a Mesa has none. No buy-cooldown —
+  Scott's ask only named a cost. El Cucuy is a per-spawn variant of the
+  same Chupacabras (not a new monster shape) — `CUCUY_CHANCE_PERCENT`
+  (30, a guess) independently rolled on every spawn grants `+5` HP
+  (`CUCUY_HP_BONUS`) and a pair of drawn-on horns via a new
+  `drawHorn(monster, centerAngleDeg)` helper (small filled triangles,
+  `HORN_COLOR` near-black, called from `drawMonsterDamage()` after the
+  body's own pie-slice fill so they stay visible through every damage
+  stage) at ±125°/-55° off the top of the head. This also gives the
+  staged-damage-visuals system (previously noted as having only one
+  enemy type to "practice" on) a second type to actually show variety on.
+  Verified via Playwright: Mesa costs 50/has 300 HP, registers with no
+  production timer, and took only 30 of 300 HP across 3 real attack
+  cycles (confirmed outlasting a normal 30-HP plant by far); 200 forced
+  spawns all got exactly `baseHp` or `baseHp + 5` correctly by variant,
+  split close to the configured 30%; a screenshot confirmed horns render
+  on the horned monster and are absent on the plain one, and Mesa renders
+  as a gray blocker tile alongside the other fixtures. Lint and
+  `vite build` both clean.
 
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's

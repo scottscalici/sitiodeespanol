@@ -461,6 +461,25 @@ const SMASHER_DAMAGE = 999;
 // now applies to MINE_RECHARGE_MS above too.
 const SMASHER_RECHARGE_MS = 25000;
 
+// Mesa (table), Dec 21 — Scott's ask: "a table to serve as a rock that
+// temporarily blocks the path; costs same as in PvZ." Fits the kitchen-
+// themed reskin pattern every other item already follows (burrito =
+// Peashooter, elote = Sunflower, Chile Explosivo = Potato Mine, Molcajete
+// = Squash) — this one is the Wall-nut: no attack of its own, no income,
+// just a much bigger HP pool than a burrito/elote so it soaks up far more
+// hits before a monster eats through it. TABLE_COST (50) matches the real
+// PvZ Wall-nut's cost exactly. TABLE_MAX_HP (~10x PLANT_MAX_HP) is a first
+// guess at "noticeably tankier," not pinned to a real PvZ HP ratio the way
+// the mine/smasher costs above cite one — not tuned/confirmed with Scott
+// yet. "Temporarily" blocks the path the same way every other plant
+// already does (it's destructible, just slowly) — no separate despawn
+// timer, same combat loop as burrito/elote (see update()'s plant-contact
+// check), and deliberately left with NO buy-cooldown for now (unlike
+// burrito/mine/smasher) since Scott's ask only mentioned cost, not a
+// recharge — revisit if a lane gets walled off too easily by spamming it.
+const TABLE_COST = 50;
+const TABLE_MAX_HP = 300;
+
 // Staged damage visuals, Dec 2026 — a monster's appearance now changes as
 // it takes damage, PvZ-zombie style ("their arm falls off, then the
 // other... the stronger ones lose a cone first, then it's a normal
@@ -481,6 +500,22 @@ const MONSTER_DAMAGE_STAGES = [
   { minFraction: 0, arcDegrees: 90, color: 0x450a0a },
 ];
 
+// El Cucuy, Dec 21 — Scott's ask: a second enemy type, "same as chupacabra
+// but with horns that gives it an extra 5 hp." Finally gives the staged-
+// damage visuals above a second enemy to actually show variety on (that
+// section's own comment flagged there was only ever one enemy type to
+// "practice" it on so far). Rather than a separate monster shape/kind,
+// El Cucuy is a per-spawn variant of the same Chupacabras — same body,
+// same combat/contact logic, same drawMonsterDamage() pie-slice staging —
+// plus a flat HP bonus and a pair of drawn-on horns (drawHorn() below) so
+// it's visually distinct at a glance. CUCUY_CHANCE_PERCENT is a first
+// guess at how often one should show up (not confirmed with Scott) —
+// every spawn independently rolls against it, so it can appear from the
+// very first monster through the final wave, not gated to later waves.
+const CUCUY_CHANCE_PERCENT = 30;
+const CUCUY_HP_BONUS = 5;
+const HORN_COLOR = 0x1c1917;
+
 // Single source of truth for every plant/trap TYPE that exists in the
 // game today — the Loadout sidebar reads from this one table both for
 // its pre-match name labels AND its in-battle cost/cooldown labels (see
@@ -491,6 +526,7 @@ const PLANT_CATALOG = {
   elote: { icon: '🌽', name: 'Elote', cost: ELOTE_COST, color: 0xca8a04 },
   mine: { icon: '🌶️', name: 'Chile Explosivo', cost: MINE_COST, color: 0xb91c1c },
   smasher: { icon: '🥣', name: 'Molcajete', cost: SMASHER_COST, color: 0x4d7c0f },
+  table: { icon: '🪑', name: 'Mesa', cost: TABLE_COST, color: 0x78716c },
 };
 
 // Sidebar layout — 9 boxes stacked vertically in the SIDEBAR_WIDTH-wide
@@ -986,7 +1022,8 @@ export default class MainScene extends Phaser.Scene {
     if (kind === 'burrito') this.plantBurrito(slot);
     else if (kind === 'elote') this.plantElote(slot);
     else if (kind === 'mine') this.plantMine(slot);
-    else this.plantSmasher(slot);
+    else if (kind === 'smasher') this.plantSmasher(slot);
+    else this.plantTable(slot);
     // A successful plant disarms the selection — same as PvZ's seed
     // packet clearing once used; place another of the same kind by
     // tapping its Loadout box again.
@@ -1054,12 +1091,26 @@ export default class MainScene extends Phaser.Scene {
     this.plants.push({ x: slot.x, lane: slot.lane, hp: PLANT_MAX_HP, rect, label, productionTimer: timer, slot });
   }
 
+  // Mesa (table) — a pure blocker, no attack and no income of its own:
+  // no productionTimer at all (see destroyPlant()'s own guard just below
+  // for why that field is now optional), just a much bigger hp than a
+  // burrito/elote so it takes far longer for a monster to eat through.
+  // Same this.plants registration and combat loop as every other plant —
+  // "temporarily blocks the path" falls straight out of that, the same
+  // way it does for the Wall-nut it's reskinning.
+  plantTable(slot) {
+    const rect = this.add.rectangle(slot.x, slot.y, 50, 50, 0x78716c);
+    const label = this.add.text(slot.x, slot.y - 28, '🪑', { fontSize: '16px' }).setOrigin(0.5);
+    this.plants.push({ x: slot.x, lane: slot.lane, hp: TABLE_MAX_HP, rect, label, productionTimer: null, slot });
+  }
+
   // A monster finished eating this one — remove its fixture/label/income
   // timer, drop it from `this.plants`, and reopen its slot so the player
   // can replant there (no refund, same as PvZ never refunding an eaten
-  // plant).
+  // plant). `productionTimer` is optional now — a planted Mesa has none
+  // (see plantTable() above), since it doesn't shoot or grow pesos.
   destroyPlant(plant) {
-    plant.productionTimer.remove();
+    if (plant.productionTimer) plant.productionTimer.remove();
     plant.rect.destroy();
     if (plant.label) plant.label.destroy();
     this.plants = this.plants.filter((p) => p !== plant);
@@ -1282,7 +1333,12 @@ export default class MainScene extends Phaser.Scene {
     monster.lane = lane;
     this.physics.add.existing(monster);
     monster.body.setCircle(MONSTER_RADIUS, -MONSTER_RADIUS, -MONSTER_RADIUS);
-    monster.hp = this.currentMonsterHp();
+    // El Cucuy — a per-spawn variant, not a separate monster shape: same
+    // body/combat/damage-staging as a plain Chupacabras, just a flat HP
+    // bonus and a pair of drawn-on horns (see drawMonsterDamage()/
+    // drawHorn() below) so it reads as tougher at a glance.
+    monster.hasHorns = Phaser.Math.Between(1, 100) <= CUCUY_CHANCE_PERCENT;
+    monster.hp = this.currentMonsterHp() + (monster.hasHorns ? CUCUY_HP_BONUS : 0);
     monster.maxHp = monster.hp;
     // Stored on the monster (not re-read from currentMonsterSpeed() later)
     // so that resuming after it finishes eating a plant always restores
@@ -1319,6 +1375,33 @@ export default class MainScene extends Phaser.Scene {
     monster.beginPath();
     monster.moveTo(0, 0);
     monster.arc(0, 0, MONSTER_RADIUS, Phaser.Math.DegToRad(-90), Phaser.Math.DegToRad(-90 + stage.arcDegrees), false);
+    monster.closePath();
+    monster.fillPath();
+    // El Cucuy's horns — drawn on top of the body every time, regardless
+    // of damage stage, so they stay visible all the way through the fight.
+    if (monster.hasHorns) {
+      this.drawHorn(monster, -125);
+      this.drawHorn(monster, -55);
+    }
+  }
+
+  // One small triangular horn, its base sitting on the monster's own rim
+  // and its tip poking out past MONSTER_RADIUS — `centerAngleDeg` is
+  // measured the same way the body's own pie-slice arc is (0deg = top),
+  // so -125/-55 (see drawMonsterDamage() above) land as a symmetric pair
+  // just off the top of the head.
+  drawHorn(monster, centerAngleDeg) {
+    const spreadDeg = 8;
+    const hornLength = 14;
+    const a0 = Phaser.Math.DegToRad(centerAngleDeg - spreadDeg);
+    const a1 = Phaser.Math.DegToRad(centerAngleDeg + spreadDeg);
+    const aTip = Phaser.Math.DegToRad(centerAngleDeg);
+    const tipR = MONSTER_RADIUS + hornLength;
+    monster.fillStyle(HORN_COLOR, 1);
+    monster.beginPath();
+    monster.moveTo(MONSTER_RADIUS * Math.cos(a0), MONSTER_RADIUS * Math.sin(a0));
+    monster.lineTo(tipR * Math.cos(aTip), tipR * Math.sin(aTip));
+    monster.lineTo(MONSTER_RADIUS * Math.cos(a1), MONSTER_RADIUS * Math.sin(a1));
     monster.closePath();
     monster.fillPath();
   }

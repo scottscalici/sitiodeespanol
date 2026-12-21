@@ -1262,6 +1262,82 @@ same seed stays "in hand"); and the elote was reconfirmed to have zero
 recharge gate at all, planting two back-to-back with no blocking. Lint
 (zero new errors) and `vite build` both clean.
 
+## Mesa (table) + El Cucuy, Dec 21, 2026
+
+Scott's ask, verbatim: "how about a table to serve as a rock that
+temporarily blocks the path; costs same as in pvz ; also a new enemy el
+cucuy that will have horns? same as chupacabra but with horns that gives
+it an extra 5 hp - what do you think?" Two independent additions, both
+built and shipped in the same round.
+
+**Mesa (table)** is the 5th item in `PLANT_CATALOG`, reskinning PvZ's
+Wall-nut to fit the kitchen-item theme every other item already follows
+(burrito = Peashooter, elote = Sunflower, Chile Explosivo = Potato Mine,
+Molcajete = Squash). `TABLE_COST` (50) matches the real PvZ Wall-nut's
+cost exactly, per Scott's own ask. It has no attack and no income of its
+own — just a much bigger HP pool (`TABLE_MAX_HP`, 300 — ~10x
+`PLANT_MAX_HP`'s 30) so it soaks up far more hits before a monster eats
+through it. New `plantTable(slot)` pushes into `this.plants` with
+`productionTimer: null` (it doesn't shoot or grow pesos), which required
+one small generalization: `destroyPlant()` used to call
+`plant.productionTimer.remove()` unconditionally, assuming every plant
+had one — now guarded (`if (plant.productionTimer) ...`) since a Mesa has
+none. Everything else about it is the exact same combat loop every other
+plant already uses (`update()`'s plant-contact engage/attack/destroy
+logic) — "temporarily blocks the path" falls straight out of that for
+free, the same way it does for the real Wall-nut. Deliberately shipped
+with **no buy-cooldown** (unlike burrito/mine/smasher) since Scott's ask
+only named a cost, not a recharge — revisit if a lane turns out to be
+too easy to wall off by spamming Mesas back to back.
+
+**El Cucuy** is a per-spawn variant of the same Chupacabras, not a
+separate monster shape — same body, same combat/contact logic, same
+`drawMonsterDamage()` pie-slice staging, just a flat `+5` HP bonus
+(`CUCUY_HP_BONUS`) and a pair of drawn-on horns so it reads as tougher at
+a glance. This also closes a gap the staged-damage-visuals feature
+flagged back when it was built ("there's only ONE enemy type to actually
+practice this on right now") — El Cucuy is the first second enemy type to
+actually show that system some variety. Every spawn independently rolls
+against `CUCUY_CHANCE_PERCENT` (30, a first guess not confirmed with
+Scott) via `Phaser.Math.Between(1, 100) <= CUCUY_CHANCE_PERCENT` — so it
+can appear from the very first monster of a run through the final wave,
+not gated to later waves specifically. The horns themselves are a new
+`drawHorn(monster, centerAngleDeg)` helper, called from
+`drawMonsterDamage()` right after the body's own pie-slice fill (so they
+stay drawn on top through every damage stage, not just the full-HP one)
+— each horn is a small filled triangle in `HORN_COLOR` (a near-black
+`0x1c1917`, for contrast against the monster's red damage-stage colors),
+base sitting on the monster's own rim at ±8° either side of a center
+angle, tip poking `MONSTER_RADIUS + 14` out from center. Horns are
+positioned at -125°/-55° (a symmetric pair just off the top of the head,
+using the same "0° = +x axis, -90° = top" angle convention the damage-
+stage arc itself already uses).
+
+Verified via the standalone Playwright harness: confirmed `PLANT_CATALOG.table`
+reads cost 50/`TABLE_MAX_HP` 300 (10x `PLANT_MAX_HP`'s 30); planting a Mesa
+deducts the right cost and registers in `this.plants` with `hp: 300` and
+no `productionTimer`; a frozen test monster attacking a planted Mesa for
+~2.6s (3 full `PLANT_ATTACK_INTERVAL_MS` cycles) brought it down to
+exactly 270/300 (3 hits × `PLANT_ATTACK_DAMAGE` 10) and left it still
+alive — confirming it survives far longer than a normal 30-HP plant
+(which a normal monster kills in the same 3 hits); and 200 forced
+`spawnMonster()` calls came back with every horned monster reading
+exactly `baseHp + 5` for both `hp` and `maxHp`, every plain one reading
+exactly `baseHp`, and a horned/plain split landing close to the
+configured 30% (45/200 sampled, within normal variance for 200 Bernoulli
+trials). A screenshot with two frozen monsters side by side (one forced
+horned, one forced plain) visually confirmed the horns render as two
+small black triangles on the horned one and are completely absent on the
+plain one, and that a planted Mesa renders as a gray blocker tile
+alongside the existing burrito/elote fixtures. Lint (zero new errors,
+stash-diff confirmed) and `vite build` both clean.
+
+Not built this round, same "hardcoded until the shape settles" posture as
+every other economy/difficulty constant on this page: a buy-cooldown for
+the Mesa, any wave-scaling of `CUCUY_CHANCE_PERCENT` (e.g. more common at
+higher waves), and any further enemy variants beyond this one horned
+reskin.
+
 ## Later
 
 - Sprite sheets for animation.
