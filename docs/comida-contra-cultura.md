@@ -779,6 +779,179 @@ minimum gap sampled anywhere was still a clean 65px, comfortably above
 the 52px monster diameter, so the earlier clumping bug stays fixed.
 Lint and `vite build` both clean.
 
+A real playtest right after this shipped produced a very different-
+sounding timeline from what the schedule actually configures ("18
+zombies in 3:20 before the first wave," "3 minutes between the two
+waves"). Verified against the live engine with the lane kept
+artificially clear (so nothing ever reaches the house and ends the run
+early) rather than guessing further: the real, current schedule produces
+13 monsters by ~66s (not 18 by 200s), a ~36s first wave, only a ~50s gap
+between the two waves (not ~3 minutes), and the whole level — all 48
+monsters, through to the last spawn of Oleada Final — finishes at
+~193s (~3:13). The reported monster COUNTS tracked the design closely
+(Oleada Final specifically: "about 15, all at once" vs. the real 15 at
+2.7s apart), but the reported elapsed TIME for the quieter stretches ran
+roughly 3x longer than the clock actually shows — read as ordinary
+time-perception bias (slow/uneventful stretches feel longer while
+playing than a burst of action does), not a code bug, since there's
+nothing in `scheduleNextSpawn()` that could produce an actual 3x
+slowdown and the Playwright numbers matched LEVEL_SCHEDULE's own
+configured intervals exactly. Reported back to Scott with the hard
+numbers rather than another speculative retune; his reply ("pace is too
+fast") is logged as open/unconfirmed-in-detail — revisit once he says
+specifically which stretch should slow down, rather than guessing at
+new numbers against another round of imprecise verbal timing.
+
+## PvZ-style Loadout sidebar, Dec 21, 2026 (same conversation)
+
+Scott's ask, after the pacing feedback above: "I would rather start
+working on the left side of the window to be a screen that has 9 boxes
+in there for us to fill in with plant options that we can use during the
+game. Because even as we build up, and if we have, say, 50 different
+options, we're still can only play 9 at a time... we'll start off with
+like 5 options, but those 5 options, or the 4 options that are below it
+that we can't use, we'll just have like a lock over it because they're
+not unlocked yet... you get those slots by getting further into the
+game." This is the "PvZ-style plant loadout/unlock system" idea logged
+under "Planned, not built this round" further up this doc — Scott
+explicitly greenlit building it now. Three architectural decisions were
+confirmed via `AskUserQuestion` before writing any code (this was a real
+cross-cutting layout change, not a one-off tweak): the 9-box screen is
+**an always-visible left sidebar** (not a one-time pre-battle picker, so
+a student can review/swap their loadout before, during, or after a run);
+it persists on **the student's own Firestore account** (not browser
+localStorage, so it follows them across devices — Scott's explicit
+choice); and what actually unlocks slots 6-9 ("beating certain levels")
+is **explicitly deferred, "tbd later"** — this round only builds the
+persisted `unlockedSlots` count (defaulting to 5 of 9) and the UI that
+reads it, with no mechanism yet that ever increments it.
+
+**A real layout change, not just a new UI element.** The canvas widened
+from 800×600 to 970×600 (`SIDEBAR_WIDTH = 170`, exported from
+`MainScene.js`) — every x position in the file that assumed the game
+field started at the canvas's own left edge got offset by that same
+constant (the lane background, HUD text, Abuela's house/toss-landing
+range, `LANE_START_X`/the 9 lane slots, the loss-condition threshold,
+monster spawn x, the projectile despawn boundary, the start/win/lose
+overlays, the wave banner) — the field itself is completely unchanged,
+same 800px width and relative geometry, just shifted right to make room.
+The start/win/lose overlay rectangles deliberately KEPT their original
+800px width (re-centered at `SIDEBAR_WIDTH + 400` instead of `400`)
+rather than widening to cover the sidebar too — covering only the field
+region is what keeps the sidebar visible and clickable through every
+phase of a run, including before the battle starts and after it ends,
+matching "always-visible."
+
+**A real bug this surfaced and fixed as part of the same change**:
+`endGame()`/`winGame()` used to register their "tap to restart" handler
+on the GLOBAL input manager (`this.input.once('pointerdown', () =>
+this.scene.restart())`) — harmless while nothing else on screen was ever
+clickable after a loss, but the sidebar is always-interactive now,
+including on the game-over screen itself, so a student clicking a
+loadout box while looking at the end-of-run overlay would have
+accidentally restarted the whole run. Fixed by scoping the restart
+listener to the overlay's own background rectangle
+(`overlay.setInteractive(); overlay.once('pointerdown', ...)`) instead of
+the scene-wide input manager, in both methods — verified directly via
+Playwright: forced a loss, then emitted a `pointerdown` on a sidebar box
+and confirmed the scene did NOT restart (no fresh `create()` call fired),
+while the picker it opened still worked normally on that same screen.
+
+**Firestore wiring** (`src/utils/comidaCulturaLoadout.js`, new file):
+`fetchLoadout(uid)` reads `users/{uid}.comidaCulturaUnlockedSlots`
+(number, defaults to 5) and `.comidaCulturaLoadout` (an array of 9
+entries, each a known plant `kind` string or `null`) via a plain one-time
+`getDoc`, applying in-memory defaults (5 unlocked, the 4 known kinds
+pre-filled into slots 1-4) for a student who's never touched this —
+nothing is written on a first read, only on an actual change.
+`saveLoadout(uid, loadout)` is a plain `setDoc(..., {merge:true})`
+read-modify-write of the WHOLE 9-entry array (Firestore has no "patch
+index N" primitive, and 9 entries is small enough this is simpler than
+`arrayUnion`/`arrayRemove` tricks) — same low-stakes, non-transactional
+convention as `src/utils/passCard.js`'s `redeemPassCard`, since a save
+failure here only risks the choice not surviving to the student's next
+session, never blocking what they already see. `ComidaContraCultura.jsx`
+no longer auto-starts the scene via a plain `scene: [MainScene]` config
+array (which has no way to pass init data) — it now calls
+`game.scene.add('MainScene', MainScene, true, { uid: currentUser?.uid })`
+after construction, so `MainScene.init(data)` receives the logged-in
+student's uid synchronously, before `create()`'s own async Firestore
+read kicks off. A restart (`this.scene.restart({ uid: this.uid })`,
+updated in both `endGame()`/`winGame()`) explicitly re-passes the uid —
+Phaser doesn't reliably carry init data through a bare `restart()` call
+with no arguments, so this is spelled out rather than assumed.
+
+**`PLANT_CATALOG`** (new shared table in `MainScene.js`, keyed by
+`kind`: `burrito`/`elote`/`mine`/`smasher`, each `{icon, name, cost,
+color}`) replaces what used to be a 4-entry array hand-written inline
+inside `openPlantMenu()` — both the in-battle plant menu
+(`getAvailablePlantOptions()`, which still computes mine/smasher's
+cooldown-aware labels/colors the same way it always did) and the new
+sidebar now read from this one table, so a future 5th+ plant type is a
+one-place edit instead of two tables that can quietly drift apart.
+**The in-battle plant menu now only ever offers what's currently
+assigned in the player's own loadout** — `getAvailablePlantOptions()`
+filters `PLANT_CATALOG` down to `this.loadout`'s own non-null entries
+(de-duped defensively, though a kind can only ever occupy one box by
+construction — see below) instead of unconditionally offering all 4
+known kinds; tapping an empty lane slot with an entirely empty loadout
+shows a small "Elige tu arsenal primero" message instead of a blank
+0-button menu.
+
+**The sidebar UI** (`createLoadoutSidebar()`/`renderLoadoutSidebar()` in
+`MainScene.js`): 9 static box frames are built once in `create()` (a
+header, then each box as a 46×46 square with an icon + a small name
+label below it), and only their CONTENTS redraw afterward — a locked box
+(`index >= this.unlockedSlots`) shows a dimmed 🔒/"Bloqueado" and isn't
+interactive at all; an unlocked box shows either its assigned plant's
+icon/name or a plain "+"/"Vacío" placeholder, and tapping it (via
+`onLoadoutBoxClick`) opens `openLoadoutPicker()` — a small popup just to
+the right of the sidebar (inside the game field, so it's never clipped
+against the canvas's own left edge) listing every `PLANT_CATALOG` kind
+NOT already assigned to a DIFFERENT box (so a kind can only ever occupy
+one slot at a time — the in-battle menu never has to de-duplicate
+identical buttons because of this), plus a "✕ Vaciar casilla" option
+when the box already holds something. Picking an option
+(`setLoadoutSlot`) updates `this.loadout` and the sidebar's visuals
+immediately, then persists in the background. Opening the loadout picker
+closes any open in-lane plant menu and vice versa (`openPlantMenu()`/
+`openLoadoutPicker()` each close the other first), so the two never
+visually collide for slot 1, whose lane position sits closest to the
+sidebar.
+
+Verified end-to-end via a standalone Playwright harness (adapted this
+round: the test harness's stripped-down `scene-body.js` can't resolve a
+real `firebase/firestore` import, so `test3.html` now defines small
+in-memory stand-ins for `fetchLoadout`/`saveLoadout` keyed by a fake
+uid, letting a test exercise "assign → persist → survive a scene
+restart" without touching real Firestore): confirmed the default
+loadout (burrito/elote/mine/smasher pre-filled, slot 5 empty, slots 6-9
+locked); confirmed clicking a locked box is a no-op (no picker opens);
+confirmed opening the picker for a filled box (burrito) offers only
+itself (every OTHER kind is already used elsewhere) plus "Vaciar" —
+correctly proving the one-kind-per-box exclusion; confirmed clearing
+that slot updates the sidebar, drops `burrito` from
+`getAvailablePlantOptions()`'s real output, and survives a full
+`scene.restart({uid})` with the cleared state intact; and confirmed the
+shifted 9 lane-slot x-positions (250, 315, ... 770 — each exactly
+`SIDEBAR_WIDTH` more than their pre-sidebar values) plus the game-over
+overlay restart-scoping fix (a sidebar click during game-over opens its
+picker without restarting the run). Lint (stash-diff, zero new errors)
+and `vite build` (clean, same pre-existing chunk-size warning as every
+prior round — Phaser still lazy-loads into its own chunk) both clean.
+
+**Explicitly NOT built this round**, since the unlock trigger itself is
+still "tbd later": any actual mechanism that increments
+`unlockedSlots` past 5, a "levels" concept for that mechanism to hook
+into (today's game is still one continuous scripted `LEVEL_SCHEDULE`,
+not discrete levels), and any visual indication of WHAT a locked slot
+would eventually unlock. Also not built: a roster bigger than the
+existing 4 plant kinds (the whole point of the sidebar is managing a
+future 50-option roster down to 9 active ones, but only 4 options exist
+today) — revisit once more plant types actually exist, since a 4-slot
+loadout against a 4-item catalog doesn't yet show off the real value of
+curating a smaller set.
+
 ## Later
 
 - Sprite sheets for animation.

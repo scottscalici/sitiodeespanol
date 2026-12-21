@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { fetchLoadout, saveLoadout, TOTAL_LOADOUT_SLOTS, DEFAULT_UNLOCKED_SLOTS } from '../../utils/comidaCulturaLoadout';
 
 // Comida contra Cultura — first-step mechanics prototype (see
 // docs/comida-contra-cultura.md). Placeholder shapes only, no art yet:
@@ -9,11 +10,28 @@ import Phaser from 'phaser';
 // layout (multiple lanes, several food types) that comes later once this
 // feels right.
 export const LANE_Y = 300;
+// Plant Loadout sidebar, Dec 21, 2026 — Scott's ask: "a screen that has
+// 9 boxes... to fill in with plant options that we can use during the
+// game... even as we build up [to], say, 50 different options, we're
+// still [only] able to play 9 at a time," confirmed via AskUserQuestion
+// as "an always-visible left sidebar" (over a one-time pre-battle
+// screen), so a student can review/swap their loadout at any point —
+// before the battle, mid-battle, or on the game-over screen. Every x
+// position in this file that used to assume the game field started at
+// the canvas's own left edge (x=0) is now offset by this constant
+// instead — the field itself is UNCHANGED (same 800px width, same
+// relative layout), just shifted right to make room. See
+// createLoadoutSidebar()/renderLoadoutSidebar() below for the actual
+// boxes, and src/utils/comidaCulturaLoadout.js for how the chosen
+// loadout + unlocked-slot count persist to the student's own account
+// (Scott's choice over browser-local storage, since he wants this to
+// follow a student across devices).
+export const SIDEBAR_WIDTH = 170;
 // The x position of the leftmost lane slot — right in front of Abuela's
 // house. This used to also be where a free, permanent taco fixture
 // stood; since Dec 2026 (see "Planting" below) every slot, including
 // this one, starts empty and has to be planted like any other.
-export const LANE_START_X = 80;
+export const LANE_START_X = SIDEBAR_WIDTH + 80;
 const FIRE_INTERVAL_MS = 800;
 const PROJECTILE_SPEED = 420;
 // Renamed/retuned, Dec 21 — Scott's own framing: the basic weapon is now
@@ -215,9 +233,9 @@ const PESO_VALUE = 10;
 const PESO_LIFETIME_MS = 6000;
 const ABUELA_DROP_INTERVAL_MS = 7000;
 const ELOTE_GROW_INTERVAL_MS = 9000;
-const ABUELA_HOUSE_X = 46;
-const ABUELA_TOSS_LANDING_MIN_X = 170;
-const ABUELA_TOSS_LANDING_MAX_X = 740;
+const ABUELA_HOUSE_X = SIDEBAR_WIDTH + 46;
+const ABUELA_TOSS_LANDING_MIN_X = SIDEBAR_WIDTH + 170;
+const ABUELA_TOSS_LANDING_MAX_X = SIDEBAR_WIDTH + 740;
 // Fixed landmine, Dec 21 — Scott's report: "as soon as the chupacabra got
 // to my final slot, it said it arrived at grandma's house... the final
 // slot should still be part of my defense. It shouldn't arrive until
@@ -355,9 +373,35 @@ const MONSTER_DAMAGE_STAGES = [
   { minFraction: 0, arcDegrees: 90, color: 0x450a0a },
 ];
 
+// Single source of truth for every plant/trap TYPE that exists in the
+// game today — both the in-battle plant menu (openPlantMenu() /
+// getAvailablePlantOptions(), which also needs cooldown-aware labels for
+// mine/smasher) and the new Loadout sidebar (which only ever needs the
+// icon/name) read from this one table, so a future 5th+ item is a
+// one-place edit rather than two tables that can drift apart.
+const PLANT_CATALOG = {
+  burrito: { icon: '🌯', name: 'Burrito', cost: BURRITO_COST, color: 0x16a34a },
+  elote: { icon: '🌽', name: 'Elote', cost: ELOTE_COST, color: 0xca8a04 },
+  mine: { icon: '🌶️', name: 'Chile Explosivo', cost: MINE_COST, color: 0xb91c1c },
+  smasher: { icon: '🥣', name: 'Molcajete', cost: SMASHER_COST, color: 0x4d7c0f },
+};
+
+// Sidebar layout — 9 boxes stacked vertically in the SIDEBAR_WIDTH-wide
+// strip, a header above them, each with room for a small name label below.
+const LOADOUT_FIRST_Y = 70;
+const LOADOUT_SPACING_Y = 56;
+
 export default class MainScene extends Phaser.Scene {
   constructor() {
     super('MainScene');
+  }
+
+  // uid comes from ComidaContraCultura.jsx's manual `scene.add(..., true,
+  // {uid})` call (not the plain `scene: [MainScene]` auto-start array,
+  // which has no way to pass init data) — needed here, synchronously,
+  // before create() kicks off the loadout's own async Firestore read.
+  init(data) {
+    this.uid = data?.uid || null;
   }
 
   create() {
@@ -371,34 +415,48 @@ export default class MainScene extends Phaser.Scene {
     this.pesos = 0;
     this.extraTimers = []; // one fire/grow timer per planted burrito/elote
     this.activePlantMenu = null;
+    this.activeLoadoutPicker = null;
     this.plants = []; // planted (slot) burritos/elotes a monster can stop and eat
     this.traps = []; // planted mines/smashers — single-use, see their own comment above
     this.mineRechargeUntil = 0; // this.time.now value before which a new Chile Explosivo can't be planted
     this.smasherRechargeUntil = 0; // this.time.now value before which a new Molcajete can't be planted
+    // Loadout sidebar state — see createLoadoutSidebar()/loadLoadout()/
+    // renderLoadoutSidebar() below. Starts at these in-memory defaults;
+    // loadLoadout() overwrites both the instant the student's real saved
+    // values (if any) come back from Firestore.
+    this.loadout = new Array(TOTAL_LOADOUT_SLOTS).fill(null);
+    this.unlockedSlots = DEFAULT_UNLOCKED_SLOTS;
+
+    // Sidebar panel background, drawn first so every box/label added
+    // below it renders on top.
+    this.add.rectangle(SIDEBAR_WIDTH / 2, 300, SIDEBAR_WIDTH, 600, 0x0f172a)
+      .setStrokeStyle(2, 0x1e293b, 1);
+    this.createLoadoutSidebar();
+    this.loadLoadout();
 
     // Lane background — a plain strip, not art; just enough to read as
     // "the ground the action happens on."
-    this.add.rectangle(400, LANE_Y, 800, 140, 0x365314);
+    this.add.rectangle(SIDEBAR_WIDTH + 400, LANE_Y, 800, 140, 0x365314);
 
     this.add.text(ABUELA_HOUSE_X, 160, '👵 Abuela', {
       fontSize: '14px',
       color: '#fbcfe8',
-    }).setOrigin(0, 0.5); // left-aligned so the label doesn't clip off the left edge of the canvas
+    }).setOrigin(0, 0.5); // left-aligned so the label doesn't clip off the sidebar
 
     this.projectiles = this.physics.add.group();
     this.monsters = this.physics.add.group();
 
-    this.scoreText = this.add.text(16, 16, 'Derrotados: 0', {
+    this.scoreText = this.add.text(SIDEBAR_WIDTH + 16, 16, 'Derrotados: 0', {
       fontSize: '22px',
       fontStyle: 'bold',
       color: '#ffffff',
     });
-    this.waveText = this.add.text(16, 46, 'Preparando la defensa...', {
+    this.waveText = this.add.text(SIDEBAR_WIDTH + 16, 46, 'Preparando la defensa...', {
       fontSize: '16px',
       fontStyle: 'bold',
       color: '#fde047',
     });
-    this.pesosText = this.add.text(16, 72, '💰 Pesos: 0', {
+    this.pesosText = this.add.text(SIDEBAR_WIDTH + 16, 72, '💰 Pesos: 0', {
       fontSize: '18px',
       fontStyle: 'bold',
       color: '#f59e0b',
@@ -409,27 +467,166 @@ export default class MainScene extends Phaser.Scene {
     // Nothing spawns/fires/drops until the player actually presses start —
     // the battlefield is visible underneath so there's something to look
     // at while deciding, but every gameplay timer waits for startBattle().
+    // The loadout sidebar itself is NOT part of that gate — it's built
+    // above, before this overlay, and stays visible/interactive the whole
+    // time (before start, mid-battle, after game over), per Scott's own
+    // "always-visible" call.
     this.createStartOverlay();
   }
 
+  // Builds the 9 static box frames once — only their CONTENTS (icon/
+  // label/lock state) change afterward, via renderLoadoutSidebar(),
+  // rather than tearing down and recreating objects on every change.
+  createLoadoutSidebar() {
+    this.add.text(SIDEBAR_WIDTH / 2, 24, 'Tu Arsenal', {
+      fontSize: '14px',
+      fontStyle: 'bold',
+      color: '#e2e8f0',
+    }).setOrigin(0.5);
+
+    this.loadoutBoxes = Array.from({ length: TOTAL_LOADOUT_SLOTS }, (_, index) => {
+      const y = LOADOUT_FIRST_Y + index * LOADOUT_SPACING_Y;
+      const frame = this.add.rectangle(SIDEBAR_WIDTH / 2, y, 46, 46, 0x1e293b)
+        .setStrokeStyle(2, 0x475569, 0.9)
+        .setInteractive({ useHandCursor: true });
+      const icon = this.add.text(SIDEBAR_WIDTH / 2, y, '', { fontSize: '20px' }).setOrigin(0.5);
+      const label = this.add.text(SIDEBAR_WIDTH / 2, y + 27, '', {
+        fontSize: '9px',
+        color: '#94a3b8',
+        align: 'center',
+        wordWrap: { width: SIDEBAR_WIDTH - 24 },
+      }).setOrigin(0.5);
+      const box = { frame, icon, label, index };
+      frame.on('pointerdown', () => this.onLoadoutBoxClick(box));
+      return box;
+    });
+  }
+
+  // Reads the student's saved loadout (src/utils/comidaCulturaLoadout.js)
+  // and renders it — async, so the sidebar briefly shows its neutral
+  // "nothing yet" state (built by createLoadoutSidebar() above) until
+  // this resolves. A missing uid (defensively, e.g. reached signed out)
+  // is already handled by fetchLoadout() itself, which just returns the
+  // in-memory defaults with no Firestore read at all.
+  async loadLoadout() {
+    const { unlockedSlots, loadout } = await fetchLoadout(this.uid);
+    this.unlockedSlots = unlockedSlots;
+    this.loadout = loadout;
+    this.renderLoadoutSidebar();
+  }
+
+  renderLoadoutSidebar() {
+    this.loadoutBoxes.forEach((box) => {
+      const locked = box.index >= this.unlockedSlots;
+      if (locked) {
+        box.frame.setFillStyle(0x0f172a, 1).setStrokeStyle(2, 0x1e293b, 1);
+        box.icon.setText('🔒').setColor('#334155');
+        box.label.setText('Bloqueado');
+        return;
+      }
+      const kind = this.loadout[box.index];
+      const item = kind ? PLANT_CATALOG[kind] : null;
+      box.frame.setFillStyle(0x1e293b, 1).setStrokeStyle(2, item ? 0x38bdf8 : 0x475569, 0.9);
+      box.icon.setText(item ? item.icon : '+').setColor(item ? '#ffffff' : '#94a3b8');
+      box.label.setText(item ? item.name : 'Vacío');
+    });
+  }
+
+  onLoadoutBoxClick(box) {
+    if (box.index >= this.unlockedSlots) return; // locked — nothing to do until "further into the game" ships
+    this.openLoadoutPicker(box);
+  }
+
+  // A small popup just to the right of the sidebar (inside the game
+  // field, so it's never clipped against the canvas's own left edge),
+  // listing every known plant/trap NOT already assigned to a different
+  // box — a given kind can only occupy one box at a time, so the
+  // in-battle plant menu (getAvailablePlantOptions()) never has to
+  // de-duplicate identical buttons. Includes a "✕ Vaciar" option when
+  // this box already holds something. Opening this closes any open
+  // in-lane plant menu (and vice versa — see openPlantMenu()), so the
+  // two never visually collide near slot 1.
+  openLoadoutPicker(box) {
+    this.closePlantMenu();
+    this.closeLoadoutPicker();
+    const usedElsewhere = new Set(this.loadout.filter((kind, i) => kind && i !== box.index));
+    const availableKinds = Object.keys(PLANT_CATALOG).filter((kind) => !usedElsewhere.has(kind));
+    const menuX = SIDEBAR_WIDTH + 85;
+    const baseY = LOADOUT_FIRST_Y + box.index * LOADOUT_SPACING_Y;
+    const rows = availableKinds.length + (this.loadout[box.index] ? 1 : 0);
+    const startY = Phaser.Math.Clamp(baseY - (rows - 1) * 15, 30, 600 - rows * 30);
+    this.activeLoadoutPicker = [];
+
+    availableKinds.forEach((kind, i) => {
+      const item = PLANT_CATALOG[kind];
+      const y = startY + i * 30;
+      const btn = this.add.rectangle(menuX, y, 150, 26, 0x334155).setInteractive({ useHandCursor: true });
+      const label = this.add.text(menuX, y, `${item.icon} ${item.name}`, {
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+      }).setOrigin(0.5);
+      this.activeLoadoutPicker.push(btn, label);
+      btn.once('pointerdown', () => {
+        this.setLoadoutSlot(box.index, kind);
+        this.closeLoadoutPicker();
+      });
+    });
+
+    if (this.loadout[box.index]) {
+      const y = startY + availableKinds.length * 30;
+      const btn = this.add.rectangle(menuX, y, 150, 26, 0x7f1d1d).setInteractive({ useHandCursor: true });
+      const label = this.add.text(menuX, y, '✕ Vaciar casilla', {
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+      }).setOrigin(0.5);
+      this.activeLoadoutPicker.push(btn, label);
+      btn.once('pointerdown', () => {
+        this.setLoadoutSlot(box.index, null);
+        this.closeLoadoutPicker();
+      });
+    }
+  }
+
+  closeLoadoutPicker() {
+    if (!this.activeLoadoutPicker) return;
+    this.activeLoadoutPicker.forEach((item) => item.destroy());
+    this.activeLoadoutPicker = null;
+  }
+
+  // Updates in-memory state + the sidebar's own visuals immediately, then
+  // persists in the background — a save failure here (offline, etc.)
+  // never blocks or rolls back what the student sees; it just means the
+  // choice might not survive to their next session, an acceptable,
+  // low-stakes gap for a cosmetic loadout pick.
+  setLoadoutSlot(index, kind) {
+    this.loadout[index] = kind;
+    this.renderLoadoutSidebar();
+    saveLoadout(this.uid, this.loadout).catch((err) => {
+      console.error('Comida contra Cultura: failed to save loadout', err);
+    });
+  }
+
   createStartOverlay() {
+    const cx = SIDEBAR_WIDTH + 400;
     const overlayItems = [];
-    overlayItems.push(this.add.rectangle(400, 300, 800, 600, 0x000000, 0.75));
+    overlayItems.push(this.add.rectangle(cx, 300, 800, 600, 0x000000, 0.75));
     overlayItems.push(
-      this.add.text(400, 220, 'Comida contra Cultura', {
+      this.add.text(cx, 220, 'Comida contra Cultura', {
         fontSize: '32px',
         fontStyle: 'bold',
         color: '#ffffff',
       }).setOrigin(0.5)
     );
     overlayItems.push(
-      this.add.text(400, 265, 'Defiende la casa de Abuela del Chupacabras', {
+      this.add.text(cx, 265, 'Defiende la casa de Abuela del Chupacabras', {
         fontSize: '16px',
         color: '#cbd5e1',
       }).setOrigin(0.5)
     );
-    const button = this.add.rectangle(400, 330, 260, 60, 0x16a34a).setInteractive({ useHandCursor: true });
-    const buttonLabel = this.add.text(400, 330, '▶ Comenzar Batalla', {
+    const button = this.add.rectangle(cx, 330, 260, 60, 0x16a34a).setInteractive({ useHandCursor: true });
+    const buttonLabel = this.add.text(cx, 330, '▶ Comenzar Batalla', {
       fontSize: '20px',
       fontStyle: 'bold',
       color: '#ffffff',
@@ -518,7 +715,7 @@ export default class MainScene extends Phaser.Scene {
   // waves now, so a harder spike actually reads as "something changed,"
   // not just a quietly faster game.
   showWaveBanner(text) {
-    const banner = this.add.text(400, 100, text, {
+    const banner = this.add.text(SIDEBAR_WIDTH + 400, 100, text, {
       fontSize: '28px',
       fontStyle: 'bold',
       color: '#fde047',
@@ -557,37 +754,22 @@ export default class MainScene extends Phaser.Scene {
 
   // One menu open at a time — tapping a different empty slot (or planting)
   // always closes whatever was open first, so menus never stack up.
-  // Four options now (burrito/elote/mine/smasher) built from one small table
-  // instead of four hand-written button pairs, since the Molcajete's own
-  // button also needs to reflect the shared recharge cooldown (greyed out
-  // with a countdown instead of its price while on cooldown).
+  // Options come from getAvailablePlantOptions() — only whatever's
+  // currently assigned in the player's own Loadout sidebar
+  // (createLoadoutSidebar() above), not every plant/trap that exists in
+  // the game (see PLANT_CATALOG). Also closes any open loadout picker,
+  // since the two can otherwise visually collide near slot 1.
   openPlantMenu(slot) {
     if (this.gameOver) return;
     this.closePlantMenu();
+    this.closeLoadoutPicker();
     const x = slot.x;
-    const mineOnCooldown = this.time.now < this.mineRechargeUntil;
-    const smasherOnCooldown = this.time.now < this.smasherRechargeUntil;
+    const options = this.getAvailablePlantOptions();
 
-    const options = [
-      { kind: 'burrito', cost: BURRITO_COST, label: `🌯 $${BURRITO_COST}`, color: 0x16a34a },
-      { kind: 'elote', cost: ELOTE_COST, label: `🌽 $${ELOTE_COST}`, color: 0xca8a04 },
-      {
-        kind: 'mine',
-        cost: MINE_COST,
-        label: mineOnCooldown
-          ? `🌶️ ${Math.ceil((this.mineRechargeUntil - this.time.now) / 1000)}s`
-          : `🌶️ $${MINE_COST}`,
-        color: mineOnCooldown ? 0x4b5563 : 0xb91c1c,
-      },
-      {
-        kind: 'smasher',
-        cost: SMASHER_COST,
-        label: smasherOnCooldown
-          ? `🥣 ${Math.ceil((this.smasherRechargeUntil - this.time.now) / 1000)}s`
-          : `🥣 $${SMASHER_COST}`,
-        color: smasherOnCooldown ? 0x4b5563 : 0x4d7c0f,
-      },
-    ];
+    if (options.length === 0) {
+      this.flashMessage(x, 'Elige tu arsenal primero', '#94a3b8');
+      return;
+    }
 
     this.activePlantMenu = [];
     options.forEach((opt, i) => {
@@ -607,6 +789,46 @@ export default class MainScene extends Phaser.Scene {
     if (!this.activePlantMenu) return;
     this.activePlantMenu.forEach((item) => item.destroy());
     this.activePlantMenu = null;
+  }
+
+  // PLANT_CATALOG filtered down to whatever's currently in the player's
+  // Loadout sidebar — cooldown-aware labels/colors for mine/smasher are
+  // computed the same way they always were, just read from the shared
+  // catalog now instead of a hardcoded 4-entry array, so the sidebar and
+  // this menu can't drift apart. Deduped defensively (a kind can only
+  // ever occupy one loadout box by construction — see
+  // openLoadoutPicker()'s own exclusion — but a stray duplicate in saved
+  // data would otherwise show the same button twice).
+  getAvailablePlantOptions() {
+    const mineOnCooldown = this.time.now < this.mineRechargeUntil;
+    const smasherOnCooldown = this.time.now < this.smasherRechargeUntil;
+    const seen = new Set();
+    return this.loadout
+      .filter((kind) => kind && PLANT_CATALOG[kind] && !seen.has(kind) && seen.add(kind))
+      .map((kind) => {
+        const item = PLANT_CATALOG[kind];
+        if (kind === 'mine') {
+          return {
+            kind,
+            cost: item.cost,
+            label: mineOnCooldown
+              ? `${item.icon} ${Math.ceil((this.mineRechargeUntil - this.time.now) / 1000)}s`
+              : `${item.icon} $${item.cost}`,
+            color: mineOnCooldown ? 0x4b5563 : item.color,
+          };
+        }
+        if (kind === 'smasher') {
+          return {
+            kind,
+            cost: item.cost,
+            label: smasherOnCooldown
+              ? `${item.icon} ${Math.ceil((this.smasherRechargeUntil - this.time.now) / 1000)}s`
+              : `${item.icon} $${item.cost}`,
+            color: smasherOnCooldown ? 0x4b5563 : item.color,
+          };
+        }
+        return { kind, cost: item.cost, label: `${item.icon} $${item.cost}`, color: item.color };
+      });
   }
 
   tryPlant(slot, kind, cost) {
@@ -872,7 +1094,7 @@ export default class MainScene extends Phaser.Scene {
     // collision/contact distance stay exactly the same throughout the
     // fight no matter which damage stage is currently showing.
     const monster = this.add.graphics();
-    monster.setPosition(840, LANE_Y);
+    monster.setPosition(SIDEBAR_WIDTH + 840, LANE_Y);
     this.physics.add.existing(monster);
     monster.body.setCircle(MONSTER_RADIUS, -MONSTER_RADIUS, -MONSTER_RADIUS);
     monster.hp = this.currentMonsterHp();
@@ -1037,15 +1259,16 @@ export default class MainScene extends Phaser.Scene {
     // Projectiles that sail past the right edge without hitting anything
     // (every monster already dead) would otherwise accumulate forever.
     this.projectiles.getChildren().forEach((projectile) => {
-      if (projectile.x > 850) projectile.destroy();
+      if (projectile.x > SIDEBAR_WIDTH + 850) projectile.destroy();
     });
   }
 
   // Shared teardown for both ways a run can end (defeat or victory) —
-  // stops every gameplay timer, closes any open plant menu, and freezes
-  // physics. The `gameOver` guard means whichever outcome gets here
-  // FIRST wins — a kill that both clears the level and happens the same
-  // tick a monster reaches Abuela's house can't show both overlays.
+  // stops every gameplay timer, closes any open plant menu/loadout
+  // picker, and freezes physics. The `gameOver` guard means whichever
+  // outcome gets here FIRST wins — a kill that both clears the level and
+  // happens the same tick a monster reaches Abuela's house can't show
+  // both overlays.
   stopGameplay() {
     if (this.gameOver) return false;
     this.gameOver = true;
@@ -1053,33 +1276,40 @@ export default class MainScene extends Phaser.Scene {
     this.abuelaTimer.remove();
     this.extraTimers.forEach((timer) => timer.remove());
     this.closePlantMenu();
+    this.closeLoadoutPicker();
     this.physics.pause();
     return true;
   }
 
   endGame() {
     if (!this.stopGameplay()) return;
+    const cx = SIDEBAR_WIDTH + 400;
 
-    this.add.rectangle(400, 300, 800, 600, 0x000000, 0.65);
-    this.add.text(400, 255, '¡Un Chupacabras llegó a la casa de Abuela!', {
+    // Scoped to this one rectangle's own bounds, not the global input
+    // manager — the Loadout sidebar is always-visible/interactive,
+    // including on this exact screen, so a plain `this.input.once(...)`
+    // here would wrongly restart the run if the player clicked a
+    // loadout box while looking at the defeat screen.
+    const overlay = this.add.rectangle(cx, 300, 800, 600, 0x000000, 0.65).setInteractive({ useHandCursor: true });
+    this.add.text(cx, 255, '¡Un Chupacabras llegó a la casa de Abuela!', {
       fontSize: '26px',
       fontStyle: 'bold',
       color: '#ffffff',
     }).setOrigin(0.5);
-    this.add.text(400, 295, `Derrotados: ${this.killCount} — llegaste a la oleada ${this.bigWaveNumber}`, {
+    this.add.text(cx, 295, `Derrotados: ${this.killCount} — llegaste a la oleada ${this.bigWaveNumber}`, {
       fontSize: '18px',
       color: '#f87171',
     }).setOrigin(0.5);
-    this.add.text(400, 325, `💰 Pesos reunidos: ${this.pesos}`, {
+    this.add.text(cx, 325, `💰 Pesos reunidos: ${this.pesos}`, {
       fontSize: '16px',
       color: '#f59e0b',
     }).setOrigin(0.5);
-    this.add.text(400, 360, 'Toca para reiniciar', {
+    this.add.text(cx, 360, 'Toca para reiniciar', {
       fontSize: '16px',
       color: '#94a3b8',
     }).setOrigin(0.5);
 
-    this.input.once('pointerdown', () => this.scene.restart());
+    overlay.once('pointerdown', () => this.scene.restart({ uid: this.uid }));
   }
 
   // Victory — see checkLevelCleared()'s own comment for the mechanism
@@ -1088,26 +1318,29 @@ export default class MainScene extends Phaser.Scene {
   // you pass the level" framing.
   winGame() {
     if (!this.stopGameplay()) return;
+    const cx = SIDEBAR_WIDTH + 400;
 
-    this.add.rectangle(400, 300, 800, 600, 0x000000, 0.65);
-    this.add.text(400, 255, '¡Ganaste! Protegiste la casa de Abuela.', {
+    // Same overlay-scoped restart listener as endGame() above, for the
+    // same reason — the sidebar stays clickable on the victory screen too.
+    const overlay = this.add.rectangle(cx, 300, 800, 600, 0x000000, 0.65).setInteractive({ useHandCursor: true });
+    this.add.text(cx, 255, '¡Ganaste! Protegiste la casa de Abuela.', {
       fontSize: '26px',
       fontStyle: 'bold',
       color: '#4ade80',
     }).setOrigin(0.5);
-    this.add.text(400, 295, `Derrotados: ${this.killCount} — llegaste a la oleada ${this.bigWaveNumber}`, {
+    this.add.text(cx, 295, `Derrotados: ${this.killCount} — llegaste a la oleada ${this.bigWaveNumber}`, {
       fontSize: '18px',
       color: '#86efac',
     }).setOrigin(0.5);
-    this.add.text(400, 325, `💰 Pesos reunidos: ${this.pesos}`, {
+    this.add.text(cx, 325, `💰 Pesos reunidos: ${this.pesos}`, {
       fontSize: '16px',
       color: '#f59e0b',
     }).setOrigin(0.5);
-    this.add.text(400, 360, 'Toca para reiniciar', {
+    this.add.text(cx, 360, 'Toca para reiniciar', {
       fontSize: '16px',
       color: '#94a3b8',
     }).setOrigin(0.5);
 
-    this.input.once('pointerdown', () => this.scene.restart());
+    overlay.once('pointerdown', () => this.scene.restart({ uid: this.uid }));
   }
 }

@@ -1,9 +1,15 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import Phaser from 'phaser';
-import MainScene from '../games/comidaContraCultura/MainScene';
+import MainScene, { SIDEBAR_WIDTH } from '../games/comidaContraCultura/MainScene';
+import { useAuth } from '../context/AuthContext';
 
-const GAME_WIDTH = 800;
+// 970×600 — the original 800×600 field plus the Loadout sidebar's own
+// SIDEBAR_WIDTH (170). Hardcoded here (not computed inline) because the
+// aspect-ratio/max-width Tailwind classes below need a literal, static
+// value to scan — keep this in sync with SIDEBAR_WIDTH if that ever
+// changes.
+const GAME_WIDTH = 800 + SIDEBAR_WIDTH;
 const GAME_HEIGHT = 600;
 
 // Comida contra Cultura — El Recreo's tower-defense prototype (see
@@ -15,6 +21,7 @@ const GAME_HEIGHT = 600;
 const ComidaContraCultura = () => {
   const containerRef = useRef(null);
   const gameRef = useRef(null);
+  const { currentUser } = useAuth();
 
   useEffect(() => {
     if (gameRef.current) return;
@@ -25,11 +32,11 @@ const ComidaContraCultura = () => {
       parent: containerRef.current,
       backgroundColor: '#1e293b',
       // FIT scales the canvas to whatever size the parent div actually is
-      // (see the responsive container below) while keeping the 4:3
-      // aspect ratio and the same internal game coordinates — so a phone
-      // screen shrinks the whole game to fit instead of overflowing
-      // sideways or getting cropped. CENTER_BOTH keeps it centered inside
-      // the (now possibly letterboxed) parent.
+      // (see the responsive container below) while keeping the same
+      // aspect ratio and internal game coordinates — so a phone screen
+      // shrinks the whole game to fit instead of overflowing sideways or
+      // getting cropped. CENTER_BOTH keeps it centered inside the (now
+      // possibly letterboxed) parent.
       scale: {
         mode: Phaser.Scale.FIT,
         autoCenter: Phaser.Scale.CENTER_BOTH,
@@ -40,14 +47,19 @@ const ComidaContraCultura = () => {
         default: 'arcade',
         arcade: { debug: false },
       },
-      scene: [MainScene],
+      // Not auto-started via a plain `scene: [...]` array — the Loadout
+      // sidebar (see MainScene.js) needs the logged-in student's uid at
+      // scene-init time, to load their saved loadout, which that config
+      // shape has no way to pass. Adding the scene manually with
+      // autoStart + init data is the standard Phaser pattern for this.
     });
+    gameRef.current.scene.add('MainScene', MainScene, true, { uid: currentUser?.uid || null });
 
     return () => {
       gameRef.current?.destroy(true);
       gameRef.current = null;
     };
-  }, []);
+  }, [currentUser]);
 
   return (
     <div className="min-h-screen bg-slate-950 text-white flex flex-col items-center py-10 px-4">
@@ -62,12 +74,14 @@ const ComidaContraCultura = () => {
         Prototipo — solo mecánica, sin arte todavía. El taco dispara solo; detén al Chupacabras antes de que llegue.
       </p>
 
-      {/* w-full + max-w + a fixed 4:3 aspect-ratio is what actually makes
-          FIT scaling work on a phone — Phaser scales the canvas to match
+      {/* w-full + max-w + a fixed aspect-ratio is what actually makes FIT
+          scaling work on a phone — Phaser scales the canvas to match
           WHATEVER SIZE THIS DIV IS, so without an explicit responsive
-          size here it would just stay at its native 800x600 regardless of
-          the scale config above. */}
-      <div ref={containerRef} className="w-full max-w-[800px] aspect-[4/3] rounded-xl overflow-hidden shadow-2xl border-2 border-slate-800" />
+          size here it would just stay at its native GAME_WIDTH x
+          GAME_HEIGHT regardless of the scale config above. 970/600 must
+          stay in sync with GAME_WIDTH/GAME_HEIGHT above — Tailwind needs
+          a literal class string, not a computed one, to pick this up. */}
+      <div ref={containerRef} className="w-full max-w-[970px] aspect-[970/600] rounded-xl overflow-hidden shadow-2xl border-2 border-slate-800" />
     </div>
   );
 };

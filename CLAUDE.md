@@ -941,6 +941,79 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   stretch, and the minimum gap sampled anywhere was still a clean 65px —
   comfortably above the 52px diameter, so the earlier clumping fix holds.
   Lint and `vite build` both clean.
+  **A follow-up playtest report right after this ("18 zombies in 3:20
+  before the first wave," "3 minutes between waves") didn't match what
+  the schedule actually produces** — verified against the live engine
+  (lane kept artificially clear so nothing ends the run early): the real
+  numbers are 13 monsters by ~66s, a ~50s gap between the two waves (not
+  ~3 minutes), and the whole 48-monster level finishes by ~193s. Reported
+  monster COUNTS tracked closely (Oleada Final's "about 15, all at once"
+  matched exactly); reported elapsed TIME for the quieter stretches ran
+  ~3x longer than the clock — read as ordinary time-perception bias
+  during less-eventful stretches, not a code bug, since nothing in
+  `scheduleNextSpawn()` could produce an actual 3x slowdown and the
+  measured numbers matched `LEVEL_SCHEDULE`'s own configured intervals
+  exactly. Reported the hard numbers back rather than guessing another
+  retune; Scott's reply ("pace is too fast") is logged as
+  open/unconfirmed-in-detail, since he asked to move to the loadout
+  sidebar first — revisit once he names which specific stretch should
+  slow down.
+  **Added, Dec 21, same conversation: the 9-box PvZ-style Loadout
+  sidebar**, per Scott's own ask ("a screen that has 9 boxes... to fill
+  in with plant options... even as we build up [to] 50 different
+  options, we're still only able to play 9 at a time... 5 options [to
+  start], the other 4... locked... you get those slots by getting
+  further into the game") — this is the "Planned ideas" loadout system
+  logged earlier in this file, now greenlit. Three architectural calls
+  confirmed via `AskUserQuestion` before writing code: **an
+  always-visible left sidebar** (not a one-time pre-battle screen);
+  **persisted on the student's own Firestore account** (not browser
+  localStorage, so it follows them across devices); **the actual unlock
+  trigger is explicitly deferred** ("beating certain levels - tbd
+  later") — only the persisted `unlockedSlots` count (defaults to 5 of
+  9) and its UI are built this round, nothing increments it yet. A real
+  layout change: the canvas widened 800×600→970×600
+  (`SIDEBAR_WIDTH = 170`, exported from `MainScene.js`), with every
+  existing x position in the file (lane background, HUD, Abuela's
+  house/toss range, the 9 lane slots, the loss threshold, monster
+  spawn/projectile-despawn x, the start/win/lose overlays, the wave
+  banner) shifted by that same constant — the field itself is unchanged,
+  just moved right to make room; the overlay rectangles deliberately
+  kept their original 800px width (re-centered) rather than widening, so
+  the sidebar stays visible/clickable through every phase of a run.
+  **A real bug caught and fixed as part of this**: `endGame()`/
+  `winGame()` used to register "tap to restart" on the GLOBAL input
+  manager, which would have let a sidebar click during the always-
+  interactive game-over screen accidentally restart the run — fixed by
+  scoping the restart listener to the overlay rectangle's own bounds
+  instead, in both methods. `PLANT_CATALOG` (new shared table, keyed by
+  `kind`) replaces a 4-entry array that used to live hardcoded inline in
+  `openPlantMenu()` — both the in-battle menu
+  (`getAvailablePlantOptions()`) and the sidebar read from this one
+  table now, and the in-battle menu only ever offers whatever's
+  currently assigned in the player's own loadout (an empty loadout shows
+  "Elige tu arsenal primero" instead of a blank menu). New
+  `src/utils/comidaCulturaLoadout.js` (`fetchLoadout`/`saveLoadout`) —
+  same low-stakes, non-transactional read-modify-write convention as
+  `passCard.js`. `ComidaContraCultura.jsx` no longer auto-starts the
+  scene via a plain `scene: [MainScene]` array (no way to pass init
+  data) — it now calls `game.scene.add('MainScene', MainScene, true,
+  {uid: currentUser?.uid})`, and both restart call sites explicitly
+  re-pass `{uid: this.uid}` rather than relying on Phaser to carry init
+  data through a bare `restart()`. Verified via a standalone Playwright
+  harness (adapted to stub `fetchLoadout`/`saveLoadout` in-memory, since
+  the stripped-down test harness can't resolve a real
+  `firebase/firestore` import): default loadout/lock state, a locked
+  box being a no-op, the picker correctly excluding kinds already used
+  in another box (proving one-kind-per-box), clearing a slot updating
+  both the sidebar and the real in-battle menu output, that state
+  surviving a full `scene.restart({uid})`, the shifted lane-slot
+  x-positions, and the game-over overlay restart-scoping fix (a sidebar
+  click during game-over opens its picker without restarting). Lint
+  (stash-diff, zero new errors) and `vite build` both clean. Explicitly
+  NOT built this round: any mechanism that actually unlocks slots 6-9,
+  a "levels" concept for that to hook into, or any roster bigger than
+  the existing 4 plant kinds.
 
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's
