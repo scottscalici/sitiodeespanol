@@ -918,6 +918,29 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   build-up ramp lands around 103-110px as intended, and confirmed no gap
   sampled across either stretch ever drops below the 52px monster
   diameter. Lint and `vite build` both clean.
+  **Tuned down, Dec 21, same conversation, after a real playtest: the fix
+  above overcorrected into feeling too slow.** Scott's report: "it takes
+  20 seconds before a single zombie shows up... the next one showed up
+  probably 30 seconds later, and then another one 30 seconds later...
+  starts off really slow" (his own counted timings ran a bit higher than
+  the code's actual numbers — likely just estimating by feel while
+  playing, not a literal stopwatch — but the direction was clear). The
+  prior fix deliberately erred generous (~130px, ~2.5 diameters) to make
+  sure the clumping bug couldn't recur, but hadn't actually been played
+  through before shipping. Cut the two untimed stages roughly in half,
+  landing just above the 52px diameter floor instead of ~2.5 diameters
+  over it: slow start 10000→5000ms (~65px gap, 5 monsters in ~25s instead
+  of ~50s), build-up 8500/4600→6000/4150ms (ramping ~78px down to ~54px —
+  its end now lands almost exactly on Oleada 1's own ~54px gap, a
+  smoother hand-off into the wave). Oleada 1/the post-Oleada-1 steady
+  stretch/Oleada Final are unchanged — the report was specifically about
+  the opening. Verified via Playwright reading back the REAL elapsed time
+  of each spawn against the live engine (not just the schedule's own
+  configured numbers): the first monster now lands at ~5.6s (down from
+  ~10.7s), with the rest landing roughly every 5-6s through the sampled
+  stretch, and the minimum gap sampled anywhere was still a clean 65px —
+  comfortably above the 52px diameter, so the earlier clumping fix holds.
+  Lint and `vite build` both clean.
 
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's

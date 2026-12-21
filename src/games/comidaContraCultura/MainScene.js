@@ -138,9 +138,29 @@ const PROJECTILE_DAMAGE = 3;
 // least one monster diameter apart (never overlapping), with the slow
 // start/build-up/steady-stretch gaps landing at their intended ~130px/
 // ~110→60px/~75px targets. Lint and vite build both clean.
+//
+// Tuned down, Dec 21, same conversation, after a real playtest: Scott's
+// report — "it takes 20 seconds before a single zombie shows up... the
+// next one showed up probably 30 seconds later, and then another one 30
+// seconds later... starts off really slow." The fix just above swung
+// deliberately generous to kill the clumping bug it was fixing, but
+// hadn't actually been played through yet — once played, a ~130px gap at
+// 13px/s (a monster every 10s) read as too sparse/idle, not "has room to
+// plant," same overcorrection risk the comment above the 3200ms version
+// already had, just in the other direction this time. Cut the two
+// untimed/real-time stages roughly in half, re-landing just above the
+// one-diameter (52px) floor instead of ~2.5 diameters over it — enough to
+// keep genuine, visible daylight between monsters (the bug this whole
+// fix exists for) without the multi-second dead air between them: slow
+// start 10000→5000ms (~65px gap, 5 monsters in ~25s instead of ~50s),
+// build-up 8500/4600→6000/4150ms (~78px ramping to ~54px — its own end
+// now lands almost exactly on Oleada 1's own ~54px gap, a smoother
+// hand-off into the wave instead of overshooting well past it).
+// Oleada 1/the post-Oleada-1 steady stretch/Oleada Final are UNCHANGED —
+// Scott's report was specifically about the opening, not these three.
 const LEVEL_SCHEDULE = [
-  { kind: 'steady', count: 5, intervalMs: 10000 },
-  { kind: 'build', count: 8, startIntervalMs: 8500, endIntervalMs: 4600 },
+  { kind: 'steady', count: 5, intervalMs: 5000 },
+  { kind: 'build', count: 8, startIntervalMs: 6000, endIntervalMs: 4150 },
   { kind: 'steady', count: 10, intervalMs: 3600, label: '¡Oleada 1!' },
   { kind: 'steady', count: 10, intervalMs: 5000 },
   { kind: 'steady', count: 15, intervalMs: 2700, label: '¡Oleada Final!', final: true },

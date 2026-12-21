@@ -741,6 +741,44 @@ the build-up ramp lands in the ~103-110px range, consistent with its
 either stretch ever drops below the 52px monster diameter. Lint and
 `vite build` both clean.
 
+## Tuned down: the fixed pacing overcorrected into feeling too slow, Dec 21, 2026 (same conversation, after a real playtest)
+
+Scott's report, played against the fix just above: "it takes 20 seconds
+before a single zombie shows up... the next one showed up probably 30
+seconds later, and then another one 30 seconds later... starts off
+really slow." (His own counted timings ran a bit higher than the code's
+actual numbers would produce — likely just estimating by feel while
+playing rather than literally timing it — but the direction of the
+complaint was clear and didn't need the exact numbers resolved.)
+
+The fix above deliberately erred generous (a ~130px gap, ~2.5 monster
+diameters) to make sure the clumping bug it was fixing couldn't recur,
+but it hadn't actually been played through before shipping — once
+played, 10 real seconds between monsters at the new, much slower walking
+speed reads as idle dead air, not "time to plant." Cut the two
+untimed/real-time stages roughly in half, landing just above the
+one-diameter (52px) floor instead of ~2.5 diameters over it:
+
+- Slow start (wave 1, 13px/s): 5000ms → ~65px gap. 5 monsters land in
+  ~25s now instead of ~50s.
+- Build-up (wave 1, 13px/s throughout): 6000→4150ms, ramping ~78px down
+  to ~54px — its own end now lands almost exactly on Oleada 1's own
+  ~54px gap, a smoother hand-off into the wave instead of overshooting
+  well past it.
+
+Oleada 1, the post-Oleada-1 steady stretch, and Oleada Final are
+UNCHANGED — Scott's report was specifically about the opening, not these
+three.
+
+Verified via Playwright, reading back the REAL elapsed time of each
+spawn (not just the schedule's own configured numbers) against the live
+engine: the first monster now lands at ~5.6s (down from ~10.7s), with
+the next four landing roughly every 5s through the slow start, then
+~5.5-6s apart through the sampled part of the build-up ramp — and the
+minimum gap sampled anywhere was still a clean 65px, comfortably above
+the 52px monster diameter, so the earlier clumping bug stays fixed.
+Lint and `vite build` both clean.
+
 ## Later
 
 - Sprite sheets for animation.
