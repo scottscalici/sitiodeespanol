@@ -1149,6 +1149,30 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   attempt with the sidebar showing a live ticking countdown; pre-match
   arsenal editing (picker + Vaciar) reconfirmed unaffected. Lint and
   `vite build` both clean.
+  **Burrito buy-cooldown + a peso-economy correction, same conversation.**
+  Scott: "I can't find that sweet spot... too easy... not sure if it's
+  because I can get the burrito so quickly." The burrito had NO recharge
+  at all — only its cost gated stacking. Added `BURRITO_RECHARGE_MS =
+  7000` (same "Fast" PvZ tier `MINE_RECHARGE_MS` already uses, since
+  burrito is our Peashooter analog), a new `burritoRechargeUntil`
+  tracker set in `plantBurrito()`, and a shared `rechargeUntilFor(kind)`
+  helper (returns `null` for a non-gated kind like elote) backing both
+  `tryPlant()`'s check and the sidebar's countdown label — replacing 3
+  near-identical inline checks. Elote deliberately left untouched (the
+  report was specifically about the burrito). Mid-reply Scott caught a
+  second issue himself: "I think it is the fact that I said it was 50
+  every sun. It's actually 25" — the earlier `PESO_VALUE` 10→50 retune
+  was driven by his own (mistaken) framing that a PvZ sunflower produces
+  50 sun; it actually costs 50 to plant but only produces 25. Reverted
+  `PESO_VALUE` 50→25 (costs and `STARTING_PESOS` untouched), which
+  roughly doubles how many real collections each plant takes to afford —
+  the same direction as the recharge fix, both aimed at "too easy, too
+  fast." Verified via Playwright: a collected peso now adds 25, not 50;
+  planting a burrito starts a real cooldown that blocks a 2nd attempt
+  with a live ticking sidebar countdown; waiting out the full window
+  lets a 2nd burrito succeed (confirming a blocked attempt leaves the
+  selection still armed, no re-tap needed); elote reconfirmed to have no
+  recharge gate at all. Lint and `vite build` both clean.
 
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's

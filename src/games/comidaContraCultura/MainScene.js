@@ -290,23 +290,31 @@ const MAX_MONSTER_SPEED = 33;
 // ABUELA_HOUSE_X) as well as vertically, landing at a random x each
 // time — the elote's own rising coin keeps `startX` defaulted to `x`
 // (no horizontal travel at all), so only Abuela's throw uses this.
-// Re-tuned, Dec 21, same conversation — Scott's own framing: "our
-// currency in the game is 50 suns and 50 every sunflower produces each
-// time. I'm running on the same economy [i.e. the same plant/trap
+// Re-tuned, Dec 21, same conversation — Scott's own framing at the time:
+// "our currency in the game is 50 suns and 50 every sunflower produces
+// each time. I'm running on the same economy [i.e. the same plant/trap
 // costs], but with reduced income because I'm only doing 10 per peso
 // for toss and from elote as well. So we either need to make things
 // cheaper or up the value of the pesos." The 4 plant/trap costs
 // (BURRITO_COST/ELOTE_COST/MINE_COST/SMASHER_COST) were effectively
 // priced against a ~50-per-collection economy already — raising
-// PESO_VALUE to match, rather than lowering every cost separately, is
-// the smaller, single-constant fix for the same result: every plant now
-// costs the same NUMBER but far fewer actual peso collections to earn.
-// STARTING_PESOS scaled by the same 5x so the "head start" still buys
-// roughly the same FRACTION of a run's early economy it always did (was
-// 5 collections' worth at the old value; still 5 collections' worth at
-// the new one) rather than suddenly affording much more or much less
-// than before.
-const PESO_VALUE = 50;
+// PESO_VALUE 10→50 to match, rather than lowering every cost
+// separately, was the smaller, single-constant fix for the same result.
+// STARTING_PESOS scaled by the same 5x at the time, then walked back to
+// a flat 50 on its own (see that constant's own note) — a separate,
+// deliberate choice, untouched by the correction below.
+//
+// Corrected, later the same day, after a real playtest surfaced "I can't
+// find that sweet spot... too easy": "I think it is the fact that I
+// said it was 50 every sun. It's actually 25." Real PvZ's Sunflower
+// costs 50 sun to PLANT but only produces 25 sun per drop — Scott's
+// original framing conflated the planting cost with the production
+// value. PESO_VALUE reverts 50→25 to match the real ratio he actually
+// meant; the 4 costs above are untouched, so this alone roughly doubles
+// how many real peso collections each plant now takes to afford — the
+// same direction as the new BURRITO_RECHARGE_MS fix, both aimed at the
+// same "too easy, too fast" report.
+const PESO_VALUE = 25;
 const PESO_LIFETIME_MS = 6000;
 const ABUELA_DROP_INTERVAL_MS = 7000;
 const ELOTE_GROW_INTERVAL_MS = 9000;
@@ -371,6 +379,23 @@ const SLOT_XS = Array.from({ length: 9 }, (_, i) => LANE_START_X + i * LANE_SPAC
 // matches the weaker per-hit damage above (see PROJECTILE_DAMAGE's own
 // comment) rather than leaving a cheap weapon that's ALSO still strong.
 const BURRITO_COST = 100;
+// Buy-cooldown, Dec 21, later the same day — Scott played the select-
+// then-place version and reported "I can't find that sweet spot of it
+// being challenging... I'm not sure if it's because I can get the
+// burrito so quickly." Root cause: the burrito had NO recharge at all —
+// cost was the only thing gating how many a player could stack back to
+// back, so with enough pesos saved up a lane could be fully walled off
+// instantly. The real Peashooter (our closest PvZ analog, since it's the
+// basic 100-sun shooter) sits in the game's cheap "Fast" recharge tier
+// (~7.5s before another is buyable) — the same tier MINE_RECHARGE_MS
+// below already uses, so this reuses that exact value rather than
+// inventing a third number. A first guess, not tuned/confirmed with
+// Scott yet — same "hardcoded until the shape settles" posture as every
+// other economy constant on this page. Starts counting the instant a
+// burrito is PLANTED (see plantBurrito()), same "recharge starts on
+// purchase" convention as the mine/Molcajete. Elote deliberately left
+// untouched — Scott's report was specifically about the burrito.
+const BURRITO_RECHARGE_MS = 7000;
 const ELOTE_COST = 75;
 
 // Plants fight back, Dec 2026 — a Chupacabras doesn't just walk past a
@@ -503,6 +528,7 @@ export default class MainScene extends Phaser.Scene {
     this.traps = []; // planted mines/smashers — single-use, see their own comment above
     this.mineRechargeUntil = 0; // this.time.now value before which a new Chile Explosivo can't be planted
     this.smasherRechargeUntil = 0; // this.time.now value before which a new Molcajete can't be planted
+    this.burritoRechargeUntil = 0; // this.time.now value before which a new burrito can't be planted
     // Loadout sidebar state — see createLoadoutSidebar()/loadLoadout()/
     // renderLoadoutSidebar() below. Starts at these in-memory defaults;
     // loadLoadout() overwrites both the instant the student's real saved
@@ -610,8 +636,6 @@ export default class MainScene extends Phaser.Scene {
   // cooldown labels used to show) — called every frame while
   // `battleStarted` (see update()) so that countdown actually ticks.
   renderLoadoutSidebar() {
-    const mineOnCooldown = this.time.now < this.mineRechargeUntil;
-    const smasherOnCooldown = this.time.now < this.smasherRechargeUntil;
     this.loadoutBoxes.forEach((box) => {
       const locked = box.index >= this.unlockedSlots;
       if (locked) {
@@ -622,7 +646,8 @@ export default class MainScene extends Phaser.Scene {
       }
       const kind = this.loadout[box.index];
       const item = kind ? PLANT_CATALOG[kind] : null;
-      const onCooldown = kind === 'mine' ? mineOnCooldown : kind === 'smasher' ? smasherOnCooldown : false;
+      const rechargeUntil = this.rechargeUntilFor(kind);
+      const onCooldown = rechargeUntil != null && this.time.now < rechargeUntil;
       const selected = this.battleStarted && kind && kind === this.selectedPlantKind;
 
       box.frame.setFillStyle(selected ? 0x1e3a8a : 0x1e293b, 1)
@@ -634,8 +659,7 @@ export default class MainScene extends Phaser.Scene {
       } else if (!this.battleStarted) {
         box.label.setText(item.name);
       } else if (onCooldown) {
-        const until = kind === 'mine' ? this.mineRechargeUntil : this.smasherRechargeUntil;
-        box.label.setText(`${Math.ceil((until - this.time.now) / 1000)}s`);
+        box.label.setText(`${Math.ceil((rechargeUntil - this.time.now) / 1000)}s`);
       } else {
         box.label.setText(`$${item.cost}`);
       }
@@ -929,15 +953,25 @@ export default class MainScene extends Phaser.Scene {
     });
   }
 
+  // Single source of truth for which kinds are even recharge-gated at
+  // all (elote isn't — see BURRITO_RECHARGE_MS's own note) and which
+  // `this.*RechargeUntil` tracker to read for one that is — shared by
+  // tryPlant()'s own cooldown check and renderLoadoutSidebar()'s live
+  // countdown label, so the two can't drift apart on which kinds recharge.
+  rechargeUntilFor(kind) {
+    if (kind === 'burrito') return this.burritoRechargeUntil;
+    if (kind === 'mine') return this.mineRechargeUntil;
+    if (kind === 'smasher') return this.smasherRechargeUntil;
+    return null;
+  }
+
   tryPlant(slot, kind, cost) {
     // Checked before the normal funds check — a student holding plenty
-    // of pesos still can't plant a 2nd mine/Molcajete early, same as PvZ
-    // greying out a plant's seed packet while its own recharge bar fills.
-    if (kind === 'mine' && this.time.now < this.mineRechargeUntil) {
-      this.flashMessage(slot.x, slot.y, '¡Recargando!');
-      return;
-    }
-    if (kind === 'smasher' && this.time.now < this.smasherRechargeUntil) {
+    // of pesos still can't plant a 2nd burrito/mine/Molcajete early, same
+    // as PvZ greying out a plant's seed packet while its own recharge
+    // bar fills.
+    const rechargeUntil = this.rechargeUntilFor(kind);
+    if (rechargeUntil != null && this.time.now < rechargeUntil) {
       this.flashMessage(slot.x, slot.y, '¡Recargando!');
       return;
     }
@@ -987,6 +1021,10 @@ export default class MainScene extends Phaser.Scene {
   // own x, registered into `this.plants` with its own HP — a Chupacabras
   // that reaches it stops and eats through it (see update()/
   // destroyPlant()) before it can continue toward Abuela's house.
+  // Buying one also starts burritoRechargeUntil (see tryPlant()/
+  // renderLoadoutSidebar()), same "recharge starts on purchase"
+  // convention as the mine/Molcajete — one shared cooldown for the whole
+  // lane, not per-slot.
   plantBurrito(slot) {
     const rect = this.add.rectangle(slot.x, slot.y, 50, 50, 0xfbbf24);
     const label = this.add.text(slot.x, slot.y - 28, '🌯', { fontSize: '16px' }).setOrigin(0.5);
@@ -998,6 +1036,7 @@ export default class MainScene extends Phaser.Scene {
     });
     this.extraTimers.push(timer);
     this.plants.push({ x: slot.x, lane: slot.lane, hp: PLANT_MAX_HP, rect, label, productionTimer: timer, slot });
+    this.burritoRechargeUntil = this.time.now + BURRITO_RECHARGE_MS;
   }
 
   // Same idea for a planted elote — its own fixture, its own rising-peso

@@ -1211,6 +1211,57 @@ pre-match arsenal-EDIT flow (picker opens, Vaciar still offered) was
 separately reconfirmed completely unaffected. Lint (zero new errors) and
 `vite build` both clean.
 
+**Burrito buy-cooldown + a real peso-economy correction, Dec 21, 2026,
+same conversation.** Scott played the select-then-place version and
+reported "I can't find that sweet spot of it being challenging, but not
+impossible, because right now it's too easy. And I'm not sure if it's
+because I can get the burrito so quickly." Root cause, confirmed by
+reading the code rather than guessing: the burrito (our basic shooter)
+had NO recharge at all — only its 100-peso cost gated how many a player
+could stack back to back, so with enough saved-up pesos a whole lane
+could be walled off instantly. Added `BURRITO_RECHARGE_MS = 7000` (a
+new `this.burritoRechargeUntil` tracker, set the instant a burrito is
+planted in `plantBurrito()`, same "recharge starts on purchase"
+convention as the mine/Molcajete) — 7 seconds was picked by anchoring to
+the real Peashooter, the closest PvZ analog to our basic 100-cost
+shooter, which sits in the game's "Fast" recharge tier (~7.5s) — the
+exact same tier `MINE_RECHARGE_MS` already uses, so this reuses that
+value rather than inventing a third number. A new shared
+`rechargeUntilFor(kind)` helper (returning `null` for a kind that isn't
+recharge-gated at all, like the elote) now backs both `tryPlant()`'s
+cooldown check and `renderLoadoutSidebar()`'s live countdown label, so
+the two can't drift on which kinds recharge — this also replaced 3
+near-identical inline cooldown checks that used to be copy-pasted once
+per kind. **Elote was deliberately left untouched** — Scott's report was
+specifically about the burrito, and the elote is the economy generator,
+not a combat piece, so it keeps its zero-recharge "spam as many as you
+can afford" shape for now.
+
+Mid-reply, Scott caught a second, compounding issue on his own: "I think
+it is the fact that I said it was 50 every sun. It's actually 25." The
+earlier `PESO_VALUE` retune (10→50, see that constant's own note) was
+driven by his own framing at the time — "our currency in the game is 50
+suns and 50 every sunflower produces each time" — but real PvZ's
+Sunflower actually costs 50 sun to PLANT and only produces 25 sun per
+drop; he'd conflated the planting cost with the production value.
+`PESO_VALUE` reverts 50→25 to match the ratio he actually meant — the 4
+plant/trap costs are untouched, so this alone roughly doubles how many
+real peso collections each one now takes to afford, compounding with
+the new burrito recharge in the same direction (slower, more deliberate
+play, not a wall of burritos the instant you've saved up). `STARTING_PESOS`
+(a flat 50, chosen independently of this ratio per its own earlier
+"still start with 50 pesos" note) is untouched by this correction.
+Verified via the standalone Playwright harness: collecting one peso now
+adds exactly 25, not 50; planting a burrito starts a real cooldown that
+blocks a 2nd attempt (sidebar box ticking down from "7s", same
+convention as the mine/Molcajete's own countdown label); waiting out the
+full 7s window lets a 2nd burrito plant successfully (confirmed the
+still-armed selection survives a blocked attempt — a real player
+doesn't have to re-tap the sidebar box after waiting out a cooldown, the
+same seed stays "in hand"); and the elote was reconfirmed to have zero
+recharge gate at all, planting two back-to-back with no blocking. Lint
+(zero new errors) and `vite build` both clean.
+
 ## Later
 
 - Sprite sheets for animation.
