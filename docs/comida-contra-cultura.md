@@ -266,6 +266,20 @@ exist yet (only taco + elote so far). Matches this project's own
 CLAUDE.md "Planned ideas — noted, not started" convention; see that file
 for the full note.
 
+## Planned, not built — "La Chancla de Abuela," Dec 21, 2026
+
+Scott, right after the mine buy-cooldown shipped: "a potential weapon
+could be a chancla from abuela that clears the field or clears a row,
+maybe similar to what the chili pepper does... let's not build it yet...
+I want it to be stored in here so we remember." Explicitly logged only.
+Likely shaped as a third single-use trap alongside the Chile Explosivo/
+Molcajete (see their own section above), but open questions before
+building: whole-field vs. one-row clear (today's game is single-lane, so
+those are the same thing right now — the distinction only matters once
+multiple lanes exist), cost, cooldown, and whether it needs an arm delay
+like the mine or fires instantly like the Molcajete. See CLAUDE.md's own
+"Planned ideas" entry for the same note in context.
+
 ## Scripted level pacing + "clear the field" win condition, Dec 20, 2026
 
 Scott's feedback after the empty-start round, same day: the level was

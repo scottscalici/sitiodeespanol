@@ -1501,6 +1501,20 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   elote) exist today, nowhere near the 9 this depends on. See
   `docs/comida-contra-cultura.md`'s own "Planned, not built this round"
   section for the same note in context.
+- **Comida contra Cultura — "La Chancla de Abuela" field-clear/row-clear
+  weapon, Dec 21, 2026.** Scott's own framing: "a potential weapon could
+  be a chancla from abuela that clears the field or clears a row, maybe
+  similar to what the chili pepper does" — explicitly logged only, NOT
+  built this round ("let's not build it yet... I want it to be stored in
+  here so we remember"). Likely a single-use trap in the same `this.traps`
+  shape the Chile Explosivo/Molcajete already use (see that section's own
+  design above), but whether it clears the WHOLE field or just one row
+  (today's game is still single-lane, so "a row" and "the field" are the
+  same thing right now — this distinction only becomes real once multiple
+  lanes exist), its cost, cooldown, and whether it needs an arm delay like
+  the mine or fires instantly like the Molcajete are all still open —
+  confirm scope with Scott before building, same posture as every other
+  "noted, not started" idea in this section.
 - **Pasapalabra clue bank — more themes Scott wants eventually** (Dec 2026,
   after building out `escritores`, the five continent/environment animal
   themes, `navidad`, and `deportistas` in one session): he explicitly said
