@@ -1406,6 +1406,20 @@ image); any fine-tuning of the squash-and-stretch timing/feel beyond a
 first reasonable guess — revisit once Scott's actually seen it play on the
 preview.
 
+## Future food roster — PvZ reskin mapping ideas, logged as Scott gives them
+
+Scott's own running list of "which real-world food reskins which PvZ
+plant" ideas, captured as he thinks of them — NOT built or scoped
+(cost/cooldown/mechanic numbers) until picked up for a real round, same
+posture as every other "noted, not started" idea in this file. Add to
+this list rather than replacing it.
+
+- **Snow Pea → Piragua.** PvZ's Snow Pea is a Peashooter variant whose
+  projectile also slows (not just damages) whatever it hits. Piragua is
+  Puerto Rican shaved ice — a fitting "cold" reskin. Not yet scoped: the
+  slow effect's magnitude/duration, cost, or whether it's a straight
+  burrito-tier reskin or its own tier.
+
 ## Later
 
 - Sprite sheets for true frame-by-frame animation (once more consistent
