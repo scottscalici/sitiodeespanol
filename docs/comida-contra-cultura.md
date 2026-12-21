@@ -629,6 +629,59 @@ smash, plant-vs-monster combat) — all still pass; the shared
 `tryPlant()`/`openPlantMenu()` code both traps rely on needed no changes
 beyond the renamed `kind` string. Lint and `vite build` both clean.
 
+## Fixed landmine: the final slot gave zero distance before "reached Abuela's house," Dec 21, 2026 (same conversation)
+
+Scott's report: "as soon as the chupacabra got to my final slot, it said
+that it arrived at grandma's house or whatever. The game was over, but
+the final slot should still be part of my defense. It shouldn't arrive
+to grandma's house until after it passes that slot."
+
+Root cause: `MONSTER_REACH_X` (the loss-condition line) used to be
+`LANE_START_X + 45` — 125 — the exact same threshold
+`PLANT_CONTACT_MARGIN` uses to start a fight at slot 1 (`LANE_START_X`,
+80). That coincidence is a leftover from the pre-"empty start" era (see
+that section above): slot 1 used to hold a permanent, non-destructible
+taco, and reaching that fixed x WAS reaching the house — there was
+nothing to "clear" first, so the two concepts being the same number
+never mattered. Once slot 1 became an ordinary destructible plant like
+any other, the overlap turned into a real bug with two faces:
+
+- **Slot 1 defended**: a monster stops to fight AT x≤125 (not moving
+  again until the plant's HP hits 0), so the instant that final plant
+  died, the monster resumed walking from that SAME x — still ≤125 — and
+  the loss check fired on the very same frame. Zero travel distance
+  between "destroyed the last line of defense" and "game over," which
+  read as the slot not really counting.
+- **Slot 1 empty**: the loss line at x=125 sits to the RIGHT of (i.e.
+  BEFORE) slot 1's own marker at x=80 — the game ended before the
+  monster had even visually reached the last slot, let alone passed it.
+
+Fixed by decoupling `MONSTER_REACH_X` from the plant-combat margin
+entirely and tying it to Abuela's own position (`ABUELA_HOUSE_X`, 46)
+instead, with its own small buffer: `ABUELA_HOUSE_X + 20` = 66 —
+comfortably below `LANE_START_X` (80), so slot 1 always finishes
+whatever fight it's in well before this new line matters. `PLANT_CONTACT_MARGIN`
+itself (45) is untouched — slot 1 engages exactly the same as every
+other slot always has; only the SEPARATE loss-condition constant moved.
+
+Verified via a standalone Playwright harness: planted a burrito at slot
+1, drove a (projectile-immune, to isolate the plant-contact mechanic)
+monster into it, confirmed it stopped and engaged; forced the plant's
+HP to 0 and confirmed the game does **not** end on that same frame
+(`gameOverRightAfterPlantDied: false`); let the monster keep walking in
+small steps afterward and confirmed it genuinely crosses x=80 (slot 1's
+own marker) before the new threshold (66) finally ends the game.
+Separately confirmed the mirror case with slot 1 left empty: the
+monster now visibly passes x=80 before losing, instead of ending at the
+old x=125 (before even reaching the slot). A handful of OLDER scratch
+Playwright checks in this round's own test harness still hardcode
+monster x positions calibrated to the old 125 threshold (and, from the
+prior Burrito round, the old 10-point projectile damage) — those are
+stale fixture values in ad hoc test scripts, not a sign of a new
+regression; the fresh check above re-verifies the real mechanic
+end-to-end against the corrected numbers. Lint and `vite build` both
+clean.
+
 ## Later
 
 - Sprite sheets for animation.

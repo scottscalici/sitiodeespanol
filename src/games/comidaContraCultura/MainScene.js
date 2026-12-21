@@ -32,7 +32,6 @@ const PROJECTILE_SPEED = 420;
 // scales up, same as every other weapon here; that's intentional (a
 // cheap starting weapon that needs backup later), not a bug.
 const PROJECTILE_DAMAGE = 3;
-const MONSTER_REACH_X = LANE_START_X + 45; // how close an unobstructed monster gets to Abuela's house before it's game over
 
 // Level pacing + win condition, Dec 2026 — replaces the earlier
 // endless-escalation + flat-kill-count design entirely, per Scott's own
@@ -162,6 +161,30 @@ const ELOTE_GROW_INTERVAL_MS = 9000;
 const ABUELA_HOUSE_X = 46;
 const ABUELA_TOSS_LANDING_MIN_X = 170;
 const ABUELA_TOSS_LANDING_MAX_X = 740;
+// Fixed landmine, Dec 21 — Scott's report: "as soon as the chupacabra got
+// to my final slot, it said it arrived at grandma's house... the final
+// slot should still be part of my defense. It shouldn't arrive until
+// after it passes that slot." Root cause: this used to be
+// `LANE_START_X + 45` (125) — the exact same threshold
+// `PLANT_CONTACT_MARGIN` uses to start a fight at slot 1 (`LANE_START_X`,
+// 80), a leftover from the pre-"true empty start" era when slot 1 held a
+// permanent, non-destructible taco and reaching that fixed x WAS reaching
+// the house (see the "Empty start" entry in docs/comida-contra-cultura.md
+// for that history). Once slot 1 became an ordinary destructible plant,
+// that coincidence meant the loss line sat exactly where slot 1's combat
+// window ends: a monster stops to fight AT x<=125 (not moving again until
+// the plant dies), so the instant that final plant was destroyed, the
+// monster resumed walking from that SAME x (still <=125) and the loss
+// check below fired on the very same frame — zero travel distance between
+// "cleared the last defense" and "game over." An empty slot 1 had the
+// mirror-image bug: the game ended at x=125, which is to the RIGHT of
+// (i.e. BEFORE) slot 1's own marker at x=80 — ending before the monster
+// even visually reached the last slot at all. Fixed by decoupling this
+// from the plant-combat margin entirely and tying it to Abuela's own
+// position instead, with a small buffer of its own: a monster must now
+// get all the way down to just past her label before the house falls,
+// genuinely travelling past slot 1's position (defended or not) first.
+const MONSTER_REACH_X = ABUELA_HOUSE_X + 20; // 66 — comfortably below LANE_START_X (80), so slot 1 always finishes engaging before this fires
 // Granted free the instant the battle starts (see startBattle()) —
 // Scott's own ask, Dec 2026: "we should start with the 50 pesos for
 // free, and then we can plant whatever we need to" — a head start, not
@@ -208,7 +231,7 @@ const ELOTE_COST = 75;
 const PLANT_MAX_HP = 30;
 const PLANT_ATTACK_DAMAGE = 10;
 const PLANT_ATTACK_INTERVAL_MS = 700;
-const PLANT_CONTACT_MARGIN = 45; // same margin MONSTER_REACH_X uses near Abuela's house
+const PLANT_CONTACT_MARGIN = 45; // how close a monster gets before engaging a plant/trap in its path — no longer tied to MONSTER_REACH_X, see that constant's own Dec 21 fix note
 
 // Chile Explosivo + Molcajete, Dec 21 — Scott's ask to "steal" two Plants
 // vs. Zombies ideas: the Potato Mine (plant it, it arms itself after a

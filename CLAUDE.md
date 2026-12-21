@@ -860,6 +860,34 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   shared `tryPlant()`/`openPlantMenu()` plumbing those traps rely on
   needed no changes beyond the renamed `kind` string. Lint and
   `vite build` clean.
+  **Fixed landmine, Dec 21, same conversation: the final slot gave zero
+  distance before "reached Abuela's house."** Scott's report: "as soon as
+  the chupacabra got to my final slot, it said that it arrived at
+  grandma's house... the final slot should still be part of my defense.
+  It shouldn't arrive to grandma's house until after it passes that
+  slot." Root cause: `MONSTER_REACH_X` (the loss line) used to be
+  `LANE_START_X + 45` (125) — the SAME threshold `PLANT_CONTACT_MARGIN`
+  uses to start a fight at slot 1 (`LANE_START_X`, 80), a leftover from
+  the pre-"empty start" era when slot 1 held a permanent, non-destructible
+  taco and reaching that x WAS reaching the house. Once slot 1 became an
+  ordinary destructible plant, the overlap broke two ways: a monster stops
+  to fight AT x≤125 and doesn't move again until the plant dies, so the
+  instant the final plant died, the monster resumed walking from that
+  SAME x (still ≤125) and the loss check fired the same frame — zero
+  travel between "cleared the last defense" and "game over"; and with
+  slot 1 left empty, the loss line at 125 sits to the RIGHT of (before)
+  slot 1's own marker at 80, ending the game before the monster even
+  visually reached the last slot. Fixed by decoupling `MONSTER_REACH_X`
+  from the plant-combat margin entirely and tying it to Abuela's own
+  position instead: `ABUELA_HOUSE_X + 20` (66), comfortably below
+  `LANE_START_X` (80) so slot 1 always finishes its fight first.
+  `PLANT_CONTACT_MARGIN` (45) itself is untouched — only the separate
+  loss-condition constant moved. Verified via Playwright: planting a
+  burrito at slot 1 and forcing its HP to 0 no longer ends the game on
+  that same frame; the monster genuinely crosses x=80 (slot 1's marker)
+  before the new 66 threshold fires; and with slot 1 left empty, the
+  monster now visibly passes x=80 before losing instead of ending at the
+  old x=125. Lint and `vite build` both clean.
 
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's
