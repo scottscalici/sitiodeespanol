@@ -1422,6 +1422,12 @@ this list rather than replacing it.
   plant, only a scoop of the flavored ice launches as the projectile).
   Still not yet scoped: the slow effect's magnitude/duration, cost, or
   whether it's a straight burrito-tier reskin or its own tier.
+- **Double Decker Taco → Repeater.** PvZ's Repeater is a Peashooter
+  variant that fires two peas per volley instead of one (same interval,
+  double the shots). Double Decker Taco is a fitting "two of everything"
+  reskin — fires two beans at a time. Not yet scoped: cost, whether it's
+  priced like PvZ's Repeater (a step up from the basic shooter) or its
+  own tier, and the exact timing between the two beans in one volley.
 - **Bean projectile art + spin animation.** Scott's planning to get
   custom bean art made for the burrito's existing projectile (today a
   plain flat brown circle that already travels/fires correctly — see
