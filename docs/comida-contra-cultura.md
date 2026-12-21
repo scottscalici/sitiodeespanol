@@ -377,6 +377,44 @@ system) — revisit this spacing once multiple lanes actually exist to
 spread a wave's monsters across, since the tight-clump feel he described
 may genuinely read better there. Lint and `vite build` both clean.
 
+## Monster speed slowed to match "the original," Dec 21, 2026
+
+Scott's next ask, separate from the spacing fix above: "I would rather
+the speed of the game be more similar to the original - about 5 seconds
+per slot/plant." A concrete, numeric target — a monster should take
+roughly 5 seconds to cross one lane position (`LANE_SPACING`, 65px).
+`BASE_MONSTER_SPEED` dropped from 55 to **13px/s** (`65 / 5s = 13`,
+exact), `SPEED_INCREMENT_PER_WAVE` from 8 to 2, and `MAX_MONSTER_SPEED`
+from 140 to 33 — the increment/cap kept the same relative escalation
+shape the old trio had (~15% faster per wave tier, capped around 2.5x
+baseline), just scaled down to the new, much slower baseline.
+
+**This had a real side effect on the wave-spacing fix from the round
+right before it**: that fix computed its two labeled waves' spawn
+intervals FROM the old, much faster monster speed (gap in pixels =
+`intervalMs × speed`) — leaving those intervals unchanged at 1/4 the
+speed would have shrunk the approved ~54px/~46px gaps back down to a
+near-total overlap, and since two monsters moving at the same (now
+slower) speed stay the SAME distance apart forever, that overlap
+wouldn't have resolved itself quickly the way it used to — it would have
+reintroduced the exact clumping complaint from two rounds ago, except
+worse and longer-lasting. Recomputed both intervals against the new
+speeds to land on the SAME approved gaps: Oleada 1 850→3600ms (54px @
+15px/s), Oleada Final 650→2700ms (46px @ 17px/s). The slow-start/build-up/
+steady-stretch stages were untouched — those were always about real TIME
+to prepare, not a pixel-gap target, so the speed change doesn't affect
+them.
+
+Verified via a Playwright harness: confirmed a freshly-spawned wave-1
+monster travels almost exactly 65px (one slot) in 5.0s of real time
+(measured: 65.2px), and re-sampled both labeled waves' live spacing —
+Oleada 1 settles at ~54px gaps, Oleada Final at ~46px, matching the
+prior round's approved targets even at the new, much slower speed.
+Re-ran the full existing suite (schedule state, both wave-counter bumps,
+the schedule-exhausted-but-field-not-clear edge case, the real
+`handleHit()`-triggered win, plant combat, staged damage, loss condition)
+— all still pass unchanged. Lint and `vite build` both clean.
+
 ## Later
 
 - Sprite sheets for animation.

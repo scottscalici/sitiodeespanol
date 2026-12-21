@@ -730,6 +730,29 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   acted on — today's game is still single-lane; revisit this spacing once
   multiple lanes actually exist (see `docs/comida-contra-cultura.md`'s own
   note on this). Lint and `vite build` both clean.
+  **Tuned, Dec 21: monster speed slowed to match "the original."** Scott's
+  ask: "the speed of the game be more similar to the original - about 5
+  seconds per slot/plant." `BASE_MONSTER_SPEED` 55→**13px/s**
+  (`LANE_SPACING` is 65px, so `65/5s = 13`, exact), `SPEED_INCREMENT_PER_WAVE`
+  8→2, `MAX_MONSTER_SPEED` 140→33 — same relative escalation shape as
+  before, just scaled down to the new baseline. **This broke the invariant
+  the wave-spacing fix right above depended on** — that fix's two labeled-
+  wave intervals were computed from the OLD, 4x-faster speed (gap in
+  pixels = `intervalMs × speed`); leaving them unchanged at the new speed
+  would have shrunk the approved ~54px/~46px gaps back to a near-overlap
+  that, unlike before, never resolves on its own (two monsters at the SAME
+  speed stay the same distance apart forever) — reintroducing the exact
+  clumping bug just fixed, worse. Recomputed both intervals to hit the
+  SAME approved gaps at the new speeds: Oleada 1 850→3600ms (54px @
+  15px/s), Oleada Final 650→2700ms (46px @ 17px/s). The slow-start/
+  build-up/steady-stretch stages were untouched — those were always about
+  real time to prepare, not a pixel-gap target. Verified via Playwright:
+  confirmed a wave-1 monster travels ~65px (one slot) in exactly 5.0s of
+  real time, re-confirmed both labeled waves settle back to their approved
+  spacing at the new speed, and re-ran the full existing suite (schedule
+  state, wave-counter bumps, the schedule-exhausted-but-field-not-clear
+  edge case, the real win trigger, plant combat, staged damage, loss
+  condition) — all still pass unchanged. Lint and `vite build` both clean.
 
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's

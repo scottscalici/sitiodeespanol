@@ -69,12 +69,30 @@ const MONSTER_REACH_X = LANE_START_X + 45; // how close an unobstructed monster 
 // with real daylight between each monster instead of a solid clump.
 // Revisit this once multiple lanes actually exist, per Scott's own
 // "might be okay with multiple rows" read on the original pacing.
+//
+// Re-tuned again, Dec 21: Scott's next ask — "the speed of the game be
+// more similar to the original - about 5 seconds per slot/plant" —
+// slowed the monster's baseline walking speed way down (see
+// BASE_MONSTER_SPEED below, ~4x slower than before). Since this stage's
+// own spacing above was deliberately computed FROM the old, much faster
+// monster speed (gap in pixels = intervalMs × speed), leaving these
+// intervals unchanged at the new, slower speed would have shrunk that
+// gap back down to a near-total overlap for a much LONGER stretch (two
+// monsters moving at the same slower speed stay the same distance apart
+// forever, so a too-small gap no longer "resolves itself" quickly the
+// way it used to) — reintroducing the exact clumping bug just fixed
+// above, only worse. Both labeled-wave intervals were recomputed to hit
+// the SAME approved pixel gaps (~54px for Oleada 1, ~46px for Oleada
+// Final) against the new, slower per-wave speeds: Oleada 1 850→3600ms,
+// Oleada Final 650→2700ms. The slow-start/build-up/steady-stretch stages
+// weren't touched — those were always about REAL TIME to prepare, not a
+// pixel-gap target, so they're unaffected by the speed change.
 const LEVEL_SCHEDULE = [
   { kind: 'steady', count: 5, intervalMs: 3200 },
   { kind: 'build', count: 8, startIntervalMs: 3000, endIntervalMs: 1200 },
-  { kind: 'steady', count: 10, intervalMs: 850, label: '¡Oleada 1!' },
+  { kind: 'steady', count: 10, intervalMs: 3600, label: '¡Oleada 1!' },
   { kind: 'steady', count: 10, intervalMs: 1600 },
-  { kind: 'steady', count: 15, intervalMs: 650, label: '¡Oleada Final!', final: true },
+  { kind: 'steady', count: 15, intervalMs: 2700, label: '¡Oleada Final!', final: true },
 ];
 
 // Monster difficulty still scales with `this.wave` (unchanged formulas
@@ -86,9 +104,20 @@ const LEVEL_SCHEDULE = [
 const BASE_MONSTER_HP = 30;
 const HP_INCREMENT_PER_WAVE = 15;
 const MAX_MONSTER_HP = 150;
-const BASE_MONSTER_SPEED = 55;
-const SPEED_INCREMENT_PER_WAVE = 8;
-const MAX_MONSTER_SPEED = 140;
+// Re-tuned, Dec 21 — Scott's ask: "the speed of the game be more similar
+// to the original - about 5 seconds per slot/plant." A slot is
+// LANE_SPACING (65px) apart, so the baseline speed below is exactly
+// 65 / 5s = 13px/s — a monster crosses one lane position every 5
+// seconds at wave 1, before either labeled wave has sped things up.
+// SPEED_INCREMENT_PER_WAVE/MAX_MONSTER_SPEED keep the same relative
+// escalation shape the old 55/8/140 trio had (~15% faster per wave tier,
+// capped at roughly 2.5x the baseline) — just scaled down to the new,
+// much slower baseline. See LEVEL_SCHEDULE's own Dec 21 comment above
+// for why the two labeled waves' spawn intervals also had to change
+// alongside this.
+const BASE_MONSTER_SPEED = 13;
+const SPEED_INCREMENT_PER_WAVE = 2;
+const MAX_MONSTER_SPEED = 33;
 
 // Currency economy — "Pesos" is this game's version of Plants vs.
 // Zombies' sun. Two sources this round: Abuela tosses one in
