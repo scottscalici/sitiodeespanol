@@ -1051,6 +1051,11 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   still buys the same ~5 collections' worth it always did. Verified via
   Playwright: `startBattle()` grants 250, one collected peso adds 50.
   Lint and `vite build` both clean.
+  **Walked back, same conversation: "still start with 50 pesos."** The
+  flat 50 is what Scott wants kept, not a ratio to `PESO_VALUE` —
+  reverted `STARTING_PESOS` 250→50 (`PESO_VALUE`'s 10→50 raise stays).
+  A run now opens with one peso collection's worth of head start, not
+  five. Verified via Playwright; lint and `vite build` both clean.
 
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's

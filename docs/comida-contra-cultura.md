@@ -870,6 +870,16 @@ before. Verified via Playwright: `startBattle()` now grants 250 pesos,
 and collecting one peso (via `spawnPeso`) adds exactly 50. Lint
 (stash-diff, zero new errors) and `vite build` both clean.
 
+**Walked back the same conversation: "still start with 50 pesos."**
+Scott's correction — the flat 50 starting number is what he wants kept,
+not a ratio scaled to `PESO_VALUE`. Reverted `STARTING_PESOS` 250→50;
+`PESO_VALUE`'s own 10→50 raise stays untouched. A student now opens a
+run with exactly one peso collection's worth of a head start (not five),
+able to afford a Chile Explosivo (25) or half an Elote/Molcajete right
+away but not a Burrito outright — Scott's own call, not something to
+second-guess further unless he says otherwise. Verified via Playwright:
+`startBattle()` grants 50. Lint and `vite build` both clean.
+
 ## PvZ-style Loadout sidebar, Dec 21, 2026 (same conversation)
 
 Scott's ask, after the pacing feedback above: "I would rather start

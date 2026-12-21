@@ -315,11 +315,14 @@ const MONSTER_REACH_X = ABUELA_HOUSE_X + 20; // 66 — comfortably below LANE_ST
 // Scott's own ask, Dec 2026: "we should start with the 50 pesos for
 // free, and then we can plant whatever we need to" — a head start, not
 // a true blank slate, so there's something to spend on arrival rather
-// than waiting out the first real Abuela/elote drop. Scaled up 5x
-// alongside PESO_VALUE's own Dec 21 re-tune above (50→250) to keep this
-// worth the same ~5 peso collections it always was, not suddenly worth
-// a fraction of one.
-const STARTING_PESOS = 250;
+// than waiting out the first real Abuela/elote drop. Briefly scaled to
+// 250 alongside PESO_VALUE's own Dec 21 re-tune above (to keep it worth
+// the same ~5 collections it always was) — reverted the SAME
+// conversation: Scott's own correction was "still start with 50 pesos,"
+// i.e. the flat 50 number itself is what he wants kept, not a ratio to
+// PESO_VALUE. PESO_VALUE's own 10→50 raise stays; only this one got
+// walked back.
+const STARTING_PESOS = 50;
 
 // Planting — ALL 9 lane positions are empty "+" slots the instant a
 // battle starts; nothing is pre-planted. Scott's correction, Dec 2026:
