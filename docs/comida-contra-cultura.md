@@ -1428,6 +1428,15 @@ this list rather than replacing it.
   reskin — fires two beans at a time. Not yet scoped: cost, whether it's
   priced like PvZ's Repeater (a step up from the basic shooter) or its
   own tier, and the exact timing between the two beans in one volley.
+- **Hot Sauce Bottle (Cholula) → Jalapeño.** PvZ's Jalapeno is a
+  one-time-use trap that instantly burns every zombie in its entire
+  row/lane. A Cholula hot sauce bottle is a fitting reskin — likely
+  shaped as a third single-use trap alongside Chile Explosivo/Molcajete
+  (same `this.traps` pattern, see that section above), but not yet
+  scoped: cost, whether it needs an arm delay, and (today's game being
+  single-lane) whether "clears the row" distinguishes from "clears the
+  field" the same way La Chancla de Abuela's own open question does —
+  see that entry above.
 - **Bean projectile art + spin animation.** Scott's planning to get
   custom bean art made for the burrito's existing projectile (today a
   plain flat brown circle that already travels/fires correctly — see
