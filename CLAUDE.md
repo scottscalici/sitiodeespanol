@@ -1038,6 +1038,19 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   through 95.28s; Oleada 1's banner/wave-counter firing right as it
   begins, with its 5 monsters landing at 100.39-101.26s (~0.2s apart) —
   an exact match. Lint and `vite build` both clean.
+  **Re-tuned, Dec 21, same conversation: the peso economy.** Scott: "our
+  currency in the game is 50 suns and 50 every sunflower produces each
+  time. I'm running on the same economy, but with reduced income because
+  I'm only doing 10 per peso for toss and from elote as well. So we
+  either need to make things cheaper or up the value of the pesos." The
+  4 plant/trap costs were already effectively priced against a
+  ~50-per-collection economy, so raising `PESO_VALUE` (both Abuela's
+  toss and the elote's grown peso share this one constant) 10→50 is the
+  single-constant fix, rather than lowering 4 separate costs.
+  `STARTING_PESOS` scaled the same 5x, 50→250, so the free head start
+  still buys the same ~5 collections' worth it always did. Verified via
+  Playwright: `startBattle()` grants 250, one collected peso adds 50.
+  Lint and `vite build` both clean.
 
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's

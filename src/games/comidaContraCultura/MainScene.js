@@ -264,7 +264,23 @@ const MAX_MONSTER_SPEED = 33;
 // ABUELA_HOUSE_X) as well as vertically, landing at a random x each
 // time — the elote's own rising coin keeps `startX` defaulted to `x`
 // (no horizontal travel at all), so only Abuela's throw uses this.
-const PESO_VALUE = 10;
+// Re-tuned, Dec 21, same conversation — Scott's own framing: "our
+// currency in the game is 50 suns and 50 every sunflower produces each
+// time. I'm running on the same economy [i.e. the same plant/trap
+// costs], but with reduced income because I'm only doing 10 per peso
+// for toss and from elote as well. So we either need to make things
+// cheaper or up the value of the pesos." The 4 plant/trap costs
+// (BURRITO_COST/ELOTE_COST/MINE_COST/SMASHER_COST) were effectively
+// priced against a ~50-per-collection economy already — raising
+// PESO_VALUE to match, rather than lowering every cost separately, is
+// the smaller, single-constant fix for the same result: every plant now
+// costs the same NUMBER but far fewer actual peso collections to earn.
+// STARTING_PESOS scaled by the same 5x so the "head start" still buys
+// roughly the same FRACTION of a run's early economy it always did (was
+// 5 collections' worth at the old value; still 5 collections' worth at
+// the new one) rather than suddenly affording much more or much less
+// than before.
+const PESO_VALUE = 50;
 const PESO_LIFETIME_MS = 6000;
 const ABUELA_DROP_INTERVAL_MS = 7000;
 const ELOTE_GROW_INTERVAL_MS = 9000;
@@ -299,8 +315,11 @@ const MONSTER_REACH_X = ABUELA_HOUSE_X + 20; // 66 — comfortably below LANE_ST
 // Scott's own ask, Dec 2026: "we should start with the 50 pesos for
 // free, and then we can plant whatever we need to" — a head start, not
 // a true blank slate, so there's something to spend on arrival rather
-// than waiting out the first real Abuela/elote drop.
-const STARTING_PESOS = 50;
+// than waiting out the first real Abuela/elote drop. Scaled up 5x
+// alongside PESO_VALUE's own Dec 21 re-tune above (50→250) to keep this
+// worth the same ~5 peso collections it always was, not suddenly worth
+// a fraction of one.
+const STARTING_PESOS = 250;
 
 // Planting — ALL 9 lane positions are empty "+" slots the instant a
 // battle starts; nothing is pre-planted. Scott's correction, Dec 2026:

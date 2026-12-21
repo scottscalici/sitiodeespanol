@@ -849,6 +849,27 @@ monsters landing at 100.39/100.61/100.83/101.05/101.26s (~0.2s apart) —
 an exact match to the spec. Lint (stash-diff, zero new errors) and
 `vite build` both clean.
 
+## Peso economy re-tuned, Dec 21, 2026 (same conversation)
+
+Scott's observation: "our currency in the game is 50 suns and 50 every
+sunflower produces each time. I'm running on the same economy, but with
+reduced income because I'm only doing 10 per peso for toss and from
+elote as well. So we either need to make things cheaper or up the value
+of the pesos." The 4 plant/trap costs (`BURRITO_COST`/`ELOTE_COST`/
+`MINE_COST`/`SMASHER_COST`, 100/75/25/50) were effectively priced
+against a ~50-per-collection economy already — raising `PESO_VALUE`
+to match (rather than lowering all 4 costs separately) is the smaller,
+single-constant fix for the same practical result: every plant costs the
+same NUMBER but takes far fewer real peso collections to earn.
+`PESO_VALUE` 10→50 (both Abuela's toss and the elote's own grown peso
+use this same constant, so both sources are raised together, matching
+"from elote as well"); `STARTING_PESOS` scaled by the same 5x, 50→250,
+so the free head start is still worth the same ~5 peso collections it
+always was rather than suddenly affording a lot more or a lot less than
+before. Verified via Playwright: `startBattle()` now grants 250 pesos,
+and collecting one peso (via `spawnPeso`) adds exactly 50. Lint
+(stash-diff, zero new errors) and `vite build` both clean.
+
 ## PvZ-style Loadout sidebar, Dec 21, 2026 (same conversation)
 
 Scott's ask, after the pacing feedback above: "I would rather start
