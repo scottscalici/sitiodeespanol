@@ -2,9 +2,9 @@ import Phaser from 'phaser';
 
 // Comida contra Cultura — first-step mechanics prototype (see
 // docs/comida-contra-cultura.md). Placeholder shapes only, no art yet:
-// a colored square stands in for a planted taco/elote (a defender you
+// a colored square stands in for a planted burrito/elote (a defender you
 // buy and place), a circle for the Chupacabras (the enemy). Deliberately
-// a single lane — the point of this pass is proving "a planted taco
+// a single lane — the point of this pass is proving "a planted burrito
 // shoots and the monster takes damage" works, not the full tower-defense
 // layout (multiple lanes, several food types) that comes later once this
 // feels right.
@@ -16,7 +16,22 @@ export const LANE_Y = 300;
 export const LANE_START_X = 80;
 const FIRE_INTERVAL_MS = 800;
 const PROJECTILE_SPEED = 420;
-const PROJECTILE_DAMAGE = 10;
+// Renamed/retuned, Dec 21 — Scott's own framing: the basic weapon is now
+// a burrito, and it throws a bean (a weak but cheap starting projectile,
+// not the stronger food types planned later). His own spec: "5 hits with
+// the bean equals a half circle now is remaining, and then 5 more cleans
+// it up" — i.e. 10 hits to kill a base-wave monster. BASE_MONSTER_HP is
+// 30, so 30/10 = 3 damage per bean lands exactly on that: hits 1-3 stay a
+// full circle, hits 4-6 read as a half circle (so "after 5 hits" is
+// genuinely mid-half-circle, matching his wording), hits 7-9 are a
+// sliver, and the 10th hit kills — the existing thirds-based
+// MONSTER_DAMAGE_STAGES above needed no changes to land this. Since this
+// is a flat damage number rather than a fraction of the monster's own
+// (wave-scaling) maxHp, the burrito only stays a true "10-hit kill" at
+// wave 1 — it gets proportionally weaker at higher waves as monster HP
+// scales up, same as every other weapon here; that's intentional (a
+// cheap starting weapon that needs backup later), not a bug.
+const PROJECTILE_DAMAGE = 3;
 const MONSTER_REACH_X = LANE_START_X + 45; // how close an unobstructed monster gets to Abuela's house before it's game over
 
 // Level pacing + win condition, Dec 2026 — replaces the earlier
@@ -131,7 +146,7 @@ const MAX_MONSTER_SPEED = 33;
 // automatically; it has to be tapped before its lifetime runs out, same
 // as PvZ's sun despawning if ignored.
 // Abuela throws FROM her own house (the far left, the same side as the
-// taco/elote she's defending), not from one fixed spot above the lane —
+// burrito/elote she's defending), not from one fixed spot above the lane —
 // Scott's own framing, Dec 2026: "we are protecting her house... Abuela
 // [should be] flinging them from the far left side of the game board,
 // and they might land...all over...the main part of the game board,"
@@ -162,7 +177,7 @@ const STARTING_PESOS = 50;
 // 9 positions (right where the lane starts, closest to Abuela's house);
 // those are gone now, so EVERY position — including the one right in
 // front of her house — has to be bought and placed like any other. Tap
-// an empty slot to open a tiny two-button menu (plant a taco for more
+// an empty slot to open a tiny menu (plant a burrito for more
 // firepower, or an elote for more passive income), each with its own
 // cost. All 9 positions sit on one consistent grid, LANE_SPACING apart,
 // starting at LANE_START_X. Costs are a first guess, not tuned/
@@ -170,7 +185,11 @@ const STARTING_PESOS = 50;
 // posture as the wave-escalation constants above.
 const LANE_SPACING = 65;
 const SLOT_XS = Array.from({ length: 9 }, (_, i) => LANE_START_X + i * LANE_SPACING);
-const TACO_COST = 50;
+// Renamed from "taco" + repriced, Dec 21 — Scott's own call: the basic
+// weapon is a burrito now, and it costs 100 (up from the taco's 50) —
+// matches the weaker per-hit damage above (see PROJECTILE_DAMAGE's own
+// comment) rather than leaving a cheap weapon that's ALSO still strong.
+const BURRITO_COST = 100;
 const ELOTE_COST = 75;
 
 // Plants fight back, Dec 2026 — a Chupacabras doesn't just walk past a
@@ -197,7 +216,7 @@ const PLANT_CONTACT_MARGIN = 45; // same margin MONSTER_REACH_X uses near Abuela
 // use) and the Squash (no arm delay, instantly smashes the next monster
 // that reaches it — also single use, but a very long recharge before
 // another one can be planted anywhere). Both are a NEW shape of plant,
-// tracked in `this.traps` rather than `this.plants`: a taco/elote is a
+// tracked in `this.traps` rather than `this.plants`: a burrito/elote is a
 // permanent fixture that sits there taking hits until a monster destroys
 // it; a trap instead triggers ONCE on contact and is immediately gone —
 // there's no HP pool to whittle down, since the whole point is it goes
@@ -270,9 +289,9 @@ export default class MainScene extends Phaser.Scene {
     this.stageSpawnIndex = 0; // how many monsters this stage has spawned so far
     this.allMonstersSpawned = false; // true once every stage's monsters have been queued
     this.pesos = 0;
-    this.extraTimers = []; // one fire/grow timer per planted taco/elote
+    this.extraTimers = []; // one fire/grow timer per planted burrito/elote
     this.activePlantMenu = null;
-    this.plants = []; // planted (slot) tacos/elotes a monster can stop and eat
+    this.plants = []; // planted (slot) burritos/elotes a monster can stop and eat
     this.traps = []; // planted mines/smashers — single-use, see their own comment above
     this.mineRechargeUntil = 0; // this.time.now value before which a new Chile Explosivo can't be planted
     this.smasherRechargeUntil = 0; // this.time.now value before which a new Molcajete can't be planted
@@ -458,7 +477,7 @@ export default class MainScene extends Phaser.Scene {
 
   // One menu open at a time — tapping a different empty slot (or planting)
   // always closes whatever was open first, so menus never stack up.
-  // Four options now (taco/elote/mine/smasher) built from one small table
+  // Four options now (burrito/elote/mine/smasher) built from one small table
   // instead of four hand-written button pairs, since the Molcajete's own
   // button also needs to reflect the shared recharge cooldown (greyed out
   // with a countdown instead of its price while on cooldown).
@@ -470,7 +489,7 @@ export default class MainScene extends Phaser.Scene {
     const smasherOnCooldown = this.time.now < this.smasherRechargeUntil;
 
     const options = [
-      { kind: 'taco', cost: TACO_COST, label: `🌮 $${TACO_COST}`, color: 0x16a34a },
+      { kind: 'burrito', cost: BURRITO_COST, label: `🌯 $${BURRITO_COST}`, color: 0x16a34a },
       { kind: 'elote', cost: ELOTE_COST, label: `🌽 $${ELOTE_COST}`, color: 0xca8a04 },
       {
         kind: 'mine',
@@ -531,7 +550,7 @@ export default class MainScene extends Phaser.Scene {
     this.pesosText.setText(`💰 Pesos: ${this.pesos}`);
     slot.placeholder.destroy();
     slot.plusSign.destroy();
-    if (kind === 'taco') this.plantTaco(slot);
+    if (kind === 'burrito') this.plantBurrito(slot);
     else if (kind === 'elote') this.plantElote(slot);
     else if (kind === 'mine') this.plantMine(slot);
     else this.plantSmasher(slot);
@@ -559,12 +578,13 @@ export default class MainScene extends Phaser.Scene {
     this.flashMessage(x, '¡No alcanza!');
   }
 
-  // A planted taco is its own fixture with its own fire timer at its own
-  // x, registered into `this.plants` with its own HP — a Chupacabras
+  // A planted burrito is its own fixture with its own fire timer at its
+  // own x, registered into `this.plants` with its own HP — a Chupacabras
   // that reaches it stops and eats through it (see update()/
   // destroyPlant()) before it can continue toward Abuela's house.
-  plantTaco(slot) {
+  plantBurrito(slot) {
     const rect = this.add.rectangle(slot.x, LANE_Y, 50, 50, 0xfbbf24);
+    const label = this.add.text(slot.x, LANE_Y - 28, '🌯', { fontSize: '16px' }).setOrigin(0.5);
     const timer = this.time.addEvent({
       delay: FIRE_INTERVAL_MS,
       loop: true,
@@ -572,11 +592,11 @@ export default class MainScene extends Phaser.Scene {
       callbackScope: this,
     });
     this.extraTimers.push(timer);
-    this.plants.push({ x: slot.x, hp: PLANT_MAX_HP, rect, label: null, productionTimer: timer, slot });
+    this.plants.push({ x: slot.x, hp: PLANT_MAX_HP, rect, label, productionTimer: timer, slot });
   }
 
   // Same idea for a planted elote — its own fixture, its own rising-peso
-  // timer at its own x, and the same combat registration as plantTaco().
+  // timer at its own x, and the same combat registration as plantBurrito().
   plantElote(slot) {
     const rect = this.add.rectangle(slot.x, LANE_Y, 40, 40, 0xeab308);
     const label = this.add.text(slot.x, LANE_Y - 28, '🌽', { fontSize: '16px' }).setOrigin(0.5);
@@ -817,13 +837,16 @@ export default class MainScene extends Phaser.Scene {
   }
 
   // Only fires while something is actually on the lane, so a planted
-  // taco reads as "defending," not idly spraying projectiles at nothing.
-  // Always called with a planted taco's own x — there's no free/default
-  // taco position to fall back to anymore.
+  // burrito reads as "defending," not idly spraying projectiles at
+  // nothing. Always called with a planted burrito's own x — there's no
+  // free/default burrito position to fall back to anymore. The
+  // projectile itself is a bean now (a small brown circle), not the
+  // earlier plain yellow dot — see PROJECTILE_DAMAGE's own comment for
+  // why it's deliberately weak.
   fireProjectile(x) {
     if (this.gameOver) return;
     if (this.monsters.getChildren().length === 0) return;
-    const projectile = this.add.circle(x + 32, LANE_Y, 7, 0xfde047);
+    const projectile = this.add.circle(x + 32, LANE_Y, 7, 0x78350f);
     this.physics.add.existing(projectile);
     // Same ordering fix as spawnMonster() above — group.add() resets velocity.
     this.projectiles.add(projectile);

@@ -824,6 +824,42 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   buys normally once the cooldown expires. Full regression suite (schedule
   state, plant combat, loss condition, mine splash-radius, Molcajete
   cost/cooldown/no-splash) all still pass. Lint and `vite build` clean.
+  **Renamed to Burrito + rebalanced as a deliberately weak basic weapon,
+  Dec 21, same conversation.** Scott's own framing: "our weapon right now,
+  the taco, I actually want that to be a burrito. That's going to be a
+  kind of our basic weapon... it should cost me 100 pesos." The taco
+  (`TACO_COST = 50`) is now the Burrito (`BURRITO_COST = 100`) —
+  `plantTaco` renamed to `plantBurrito` throughout, with every "taco"
+  reference in the file's CURRENT-state comments updated to match (a few
+  comments describing the OLD, pre-rework design — e.g. the long-gone
+  free/permanent taco fixture — were deliberately left alone, since
+  they're historical narrative, not live documentation). Its projectile
+  is now a "bean" — `PROJECTILE_DAMAGE` dropped from 10 to 3, and the
+  projectile's own color changed from a plain yellow dot (`0xfde047`) to
+  a brown one (`0x78350f`). The damage number isn't arbitrary: Scott's own
+  spec was "5 hits with the bean equals a half circle now is remaining,
+  and then 5 more cleans it up" — i.e. a 10-hit kill at `BASE_MONSTER_HP`
+  (30), with the existing thirds-based `MONSTER_DAMAGE_STAGES` (unchanged)
+  landing the half-circle stage across hits 4-6, so "after 5 hits" is
+  genuinely showing a half circle, and the monster dies exactly on the
+  10th hit. Also added a small "🌯" label above a planted burrito
+  (mirroring the elote's own label) — the burrito fixture had no emoji
+  label at all before this, unlike every other planted item. Since this
+  is a flat damage number rather than a fraction of the monster's own
+  (wave-scaling) maxHp, the burrito only stays a true 10-hit kill at wave
+  1 — it gets proportionally weaker at higher waves, same as every other
+  weapon here, which fits Scott's own "weak hits, but they work for now"
+  framing (a cheap starting weapon meant to need backup later, not a
+  bug). Verified via Playwright: the plant menu shows "🌯 $100" (not the
+  old taco label/cost), planting one correctly deducts 100 pesos and
+  registers under `plantBurrito` (no `plantTaco` left on the scene), a
+  bean-fired monster reads exactly 50% HP (the half-circle stage) after 5
+  hits and is destroyed after 10, and the fired projectile's color is the
+  new brown. Full regression suite (mine/Molcajete buy-cooldowns, splash
+  radius, smash, plant combat) re-run and still passes unaffected — the
+  shared `tryPlant()`/`openPlantMenu()` plumbing those traps rely on
+  needed no changes beyond the renamed `kind` string. Lint and
+  `vite build` clean.
 
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's

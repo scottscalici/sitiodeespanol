@@ -582,6 +582,53 @@ loss condition, the mine's splash-radius isolation test, the Molcajete's
 own cost/cooldown/no-splash/single-kill behavior) — all still pass. Lint
 and `vite build` both clean.
 
+## Burrito rename + the bean, a deliberately weak basic weapon, Dec 21, 2026 (same conversation)
+
+Scott's next ask, same conversation: "our weapon right now, the taco, I
+actually want that to be a burrito. That's going to be a kind of our
+basic weapon... the beans will be weak hits, but they work for now. Five
+hits With the bean and the chupacabra loses an arm or something, and 5
+more, and it's defeated... it should cost me 100 pesos to get it."
+
+Two changes: a rename (`TACO_COST`/`plantTaco` → `BURRITO_COST`/
+`plantBurrito`, cost 50 → 100, label 🌮 → 🌯, with a small "🌯" fixture
+label added — the taco never had one, unlike the elote's "🌽"), and a
+damage retune for its projectile, now a bean rather than a plain yellow
+dot (recolored brown, `0x78350f`).
+
+The damage number was chosen to hit his own spec exactly, not guessed:
+`PROJECTILE_DAMAGE` dropped from 10 to 3. At `BASE_MONSTER_HP` (30),
+that's 30/3 = 10 hits to kill — and the existing thirds-based
+`MONSTER_DAMAGE_STAGES` (full circle ≥2/3 HP, half circle ≥1/3, sliver
+below that — unchanged, shared by every weapon) lands the half-circle
+stage across hits 4 through 6 of that sequence. So "after 5 hits" is
+genuinely still showing a half circle (not a one-hit-early or one-hit-
+late mismatch), and the monster dies exactly on hit 10 — "5 more clears
+it" checks out precisely. No special-casing of the stage thresholds was
+needed; the existing fraction-based system already lined up once the
+right flat damage number was picked.
+
+Since this is a flat number rather than a fraction of the monster's own
+(wave-scaling) `maxHp`, the burrito only stays a genuine 10-hit kill at
+wave 1 — at later waves, where monster HP climbs toward
+`MAX_MONSTER_HP` (150), it takes proportionally more hits. That's
+intentional, not a gap: Scott's own words call the bean "weak... but
+they work for now," i.e. a cheap starting weapon meant to need backup
+(mine, Molcajete, future food types) as the game gets harder, not
+something that should scale to stay equally effective forever.
+
+Verified via a standalone Playwright harness (same approach as every
+other round): the plant menu shows "🌯 $100" where the taco's "🌮 $50"
+used to be; planting one correctly deducts 100 pesos and registers under
+`plantBurrito` (confirmed `plantTaco` no longer exists on the scene at
+all); a monster hit with the bean's exact damage reads precisely 50% HP
+remaining after 5 hits and is destroyed after 10; the fired projectile's
+color reads as the new brown rather than the old yellow. Re-ran the full
+existing suite (mine/Molcajete buy-cooldowns, splash-radius isolation,
+smash, plant-vs-monster combat) — all still pass; the shared
+`tryPlant()`/`openPlantMenu()` code both traps rely on needed no changes
+beyond the renamed `kind` string. Lint and `vite build` both clean.
+
 ## Later
 
 - Sprite sheets for animation.
