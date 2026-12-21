@@ -1463,6 +1463,20 @@ this list rather than replacing it.
   real bean sprite and give it a continuous spin tween while it flies —
   same tween-only-first posture as the burrito's own squash-and-stretch
   fire animation above. Not built yet — waiting on the art.
+- **Less obviously "slotted" lane background.** Scott shared a real PvZ
+  screenshot for reference: its lawn is a textured background with subtle
+  alternating mow-stripe columns and grass/clover detail — the 9 planting
+  positions per row are implicit, with no visible grid lines or boxed-in
+  squares at all. Our lane currently renders each of the 45 slots as a
+  literal hollow-outlined square with a "+" (`buildSlotPlaceholder`) over
+  one flat-colored lane strip (`0x365314`) — functionally fine, but reads
+  as an obvious grid rather than a lawn. Scott's own framing: "it will
+  eventually be a background with the slot divisions less obvious." Not
+  scoped yet — likely a real background image/texture (replacing the flat
+  lane-strip rectangles) with the slot placeholders themselves toned down
+  or removed once hover/selection highlighting communicates where a plant
+  can land instead (see `updateSlotHighlights()`, which already recolors a
+  slot's outline when a Loadout item is armed).
 
 ## Later
 
