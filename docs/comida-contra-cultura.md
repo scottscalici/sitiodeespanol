@@ -521,6 +521,53 @@ and any visual polish on the trap fixtures beyond a colored square + emoji
 label (same "bare shapes, no art yet" posture as everything else on this
 prototype).
 
+## Chile Explosivo buy-cooldown, Dec 21, 2026 (same conversation)
+
+Scott's immediate follow-up, same conversation: "we can't just buy the
+peppers whenever we want... even though they're cheap, they take a while
+to respawn. And the Molcajete even more so." The Molcajete already had
+exactly this (`SMASHER_RECHARGE_MS`, 25s) — the mine never did. A student
+with enough pesos could buy as many Chile Explosivos as there were open
+slots, all at once, with nothing gating repeat purchases.
+
+Looked up the real Plants vs. Zombies numbers before guessing at new
+ones, since Scott offered to research it himself and it seemed worth
+getting right rather than inventing: the original game's Potato Mine
+arms in ~15 seconds and sits in the cheap "Fast" recharge tier (~7.5s
+before a 2nd one is buyable); Squash has no arm delay but a genuinely
+long "Slow" recharge (~30s) before a 2nd one can be bought — roughly a
+4x gap between the two
+([Potato Mine, wiki.gg](https://plantsvszombies.wiki.gg/wiki/Potato_Mine_(PvZ));
+[Squash, wiki.gg](https://plantsvszombies.wiki.gg/wiki/Squash_(PvZ))).
+Our own game already runs on compressed timings relative to the real
+thing (monster speed, wave spacing, the mine's own 3.5s arm delay are
+all faster than PvZ's real seconds), so rather than copy the literal
+numbers, the new `MINE_RECHARGE_MS` (7s) keeps that same ~4x-shorter
+ratio against the Molcajete's existing 25s recharge, instead of a 1:1
+port of 7.5s/30s.
+
+New `mineRechargeUntil` (mirrors `smasherRechargeUntil` exactly): starts
+counting the instant a Chile Explosivo is BOUGHT, same "recharge begins
+on purchase, not on detonation" rule the Molcajete already uses — not
+tied to the separate `MINE_ARM_DELAY_MS`, which only gates when an
+already-planted mine can go off, not when the next one becomes buyable.
+`openPlantMenu()`'s mine button now shows the same greyed-out countdown
+treatment the Molcajete button already had; `tryPlant()` blocks a mine
+purchase during the cooldown with the same "¡Recargando!" flash message,
+checked before the funds check so a student with plenty of pesos still
+can't skip the wait.
+
+Verified via a standalone Playwright harness: bought one mine, confirmed
+the cost deducted and the recharge window started; immediately tried a
+2nd mine in a different slot and confirmed it was blocked (greyed
+button, no pesos charged, no 2nd trap created); confirmed taco/elote
+purchases are completely unaffected by the mine's own cooldown; waited
+out the full recharge and confirmed a 2nd mine could then be bought
+normally. Re-ran the full existing suite (schedule state, plant combat,
+loss condition, the mine's splash-radius isolation test, the Molcajete's
+own cost/cooldown/no-splash/single-kill behavior) — all still pass. Lint
+and `vite build` both clean.
+
 ## Later
 
 - Sprite sheets for animation.

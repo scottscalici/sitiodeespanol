@@ -209,6 +209,21 @@ const MINE_COST = 25;
 const MINE_ARM_DELAY_MS = 3500; // can't trigger until it's had a moment to "heat up," same as a real potato mine
 const MINE_EXPLOSION_RADIUS = 70; // splash damage to every monster within this many px, not just whichever one triggered it
 const MINE_DAMAGE = 999; // comfortably more than any monster's HP at any wave — a guaranteed kill, mine or smasher alike
+// Buy-cooldown, Dec 21 — Scott's follow-up: "we can't just buy the
+// peppers whenever we want... even though they're cheap, they take a
+// while to respawn." Looked up the real Plants vs. Zombies numbers
+// before guessing: the Potato Mine arms in ~15s and sits in the game's
+// cheap "Fast" recharge tier (~7.5s before another is buyable); Squash
+// has no arm delay but a genuinely long "Slow" recharge (~30s) before a
+// 2nd one can be bought — about a 4x gap between the two. Our own game
+// already runs on compressed timings (everything here is faster than
+// real PvZ), so rather than copy the literal seconds, MINE_RECHARGE_MS
+// keeps that same ~4x-shorter-than-Molcajete ratio against
+// SMASHER_RECHARGE_MS below. Starts counting the instant a mine is
+// BOUGHT, same as the Molcajete's own recharge — not tied to the
+// separate MINE_ARM_DELAY_MS above, which only gates when an already-
+// planted mine can detonate, not when you can buy the next one.
+const MINE_RECHARGE_MS = 7000;
 const SMASHER_COST = 50;
 const SMASHER_DAMAGE = 999;
 // The recharge is on PLANTING a new Molcajete, not on the smash itself —
@@ -217,7 +232,8 @@ const SMASHER_DAMAGE = 999;
 // starts the instant you pick a new one to plant, not after it's used.
 // One shared cooldown for the whole lane (not per-slot) — there's only
 // ever one Molcajete "in reserve" at a time regardless of how many
-// slots are open.
+// slots are open. Same "one shared cooldown for the whole lane" posture
+// now applies to MINE_RECHARGE_MS above too.
 const SMASHER_RECHARGE_MS = 25000;
 
 // Staged damage visuals, Dec 2026 — a monster's appearance now changes as
@@ -258,6 +274,7 @@ export default class MainScene extends Phaser.Scene {
     this.activePlantMenu = null;
     this.plants = []; // planted (slot) tacos/elotes a monster can stop and eat
     this.traps = []; // planted mines/smashers — single-use, see their own comment above
+    this.mineRechargeUntil = 0; // this.time.now value before which a new Chile Explosivo can't be planted
     this.smasherRechargeUntil = 0; // this.time.now value before which a new Molcajete can't be planted
 
     // Lane background — a plain strip, not art; just enough to read as
@@ -449,19 +466,27 @@ export default class MainScene extends Phaser.Scene {
     if (this.gameOver) return;
     this.closePlantMenu();
     const x = slot.x;
-    const onCooldown = this.time.now < this.smasherRechargeUntil;
+    const mineOnCooldown = this.time.now < this.mineRechargeUntil;
+    const smasherOnCooldown = this.time.now < this.smasherRechargeUntil;
 
     const options = [
       { kind: 'taco', cost: TACO_COST, label: `🌮 $${TACO_COST}`, color: 0x16a34a },
       { kind: 'elote', cost: ELOTE_COST, label: `🌽 $${ELOTE_COST}`, color: 0xca8a04 },
-      { kind: 'mine', cost: MINE_COST, label: `🌶️ $${MINE_COST}`, color: 0xb91c1c },
+      {
+        kind: 'mine',
+        cost: MINE_COST,
+        label: mineOnCooldown
+          ? `🌶️ ${Math.ceil((this.mineRechargeUntil - this.time.now) / 1000)}s`
+          : `🌶️ $${MINE_COST}`,
+        color: mineOnCooldown ? 0x4b5563 : 0xb91c1c,
+      },
       {
         kind: 'smasher',
         cost: SMASHER_COST,
-        label: onCooldown
+        label: smasherOnCooldown
           ? `🥣 ${Math.ceil((this.smasherRechargeUntil - this.time.now) / 1000)}s`
           : `🥣 $${SMASHER_COST}`,
-        color: onCooldown ? 0x4b5563 : 0x4d7c0f,
+        color: smasherOnCooldown ? 0x4b5563 : 0x4d7c0f,
       },
     ];
 
@@ -488,8 +513,12 @@ export default class MainScene extends Phaser.Scene {
   tryPlant(slot, kind, cost) {
     this.closePlantMenu();
     // Checked before the normal funds check — a student holding plenty
-    // of pesos still can't plant a 2nd Molcajete early, same as PvZ
+    // of pesos still can't plant a 2nd mine/Molcajete early, same as PvZ
     // greying out a plant's seed packet while its own recharge bar fills.
+    if (kind === 'mine' && this.time.now < this.mineRechargeUntil) {
+      this.flashMessage(slot.x, '¡Recargando!');
+      return;
+    }
     if (kind === 'smasher' && this.time.now < this.smasherRechargeUntil) {
       this.flashMessage(slot.x, '¡Recargando!');
       return;
@@ -577,7 +606,9 @@ export default class MainScene extends Phaser.Scene {
   // trigger at all until MINE_ARM_DELAY_MS later, when it turns bright
   // red and full-opacity. See update()'s trap-contact check for what
   // "trigger" means (triggerMine()) — this method only ever builds the
-  // fixture and schedules the arming.
+  // fixture and schedules the arming. Buying one also starts
+  // mineRechargeUntil (see openPlantMenu()/tryPlant()), same "recharge
+  // starts on purchase" convention as the Molcajete.
   plantMine(slot) {
     const rect = this.add.rectangle(slot.x, LANE_Y, 40, 40, 0x7f1d1d);
     const label = this.add.text(slot.x, LANE_Y - 28, '🌶️', { fontSize: '16px' }).setOrigin(0.5).setAlpha(0.4);
@@ -589,6 +620,7 @@ export default class MainScene extends Phaser.Scene {
       label.setAlpha(1);
     });
     this.traps.push(mine);
+    this.mineRechargeUntil = this.time.now + MINE_RECHARGE_MS;
   }
 
   // Molcajete — no arm delay (ready to smash the instant it's planted);

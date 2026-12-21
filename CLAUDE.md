@@ -802,6 +802,28 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   (a stale test coordinate, not a game bug). Lint and `vite build` both
   clean. Explicitly not built this round: multiple lanes, any further
   plant types, or any visual polish beyond a colored square + emoji label.
+  **Added, Dec 21, same conversation: Chile Explosivo buy-cooldown.**
+  Scott's immediate follow-up: "we can't just buy the peppers whenever we
+  want... even though they're cheap, they take a while to respawn. And
+  the Molcajete even more so." The Molcajete already had this
+  (`SMASHER_RECHARGE_MS`, 25s); the mine never did. Looked up real PvZ
+  numbers rather than guessing — Potato Mine arms ~15s and sits in the
+  cheap "Fast" recharge tier (~7.5s between buys); Squash has no arm
+  delay but a "Slow" ~30s recharge, roughly a 4x gap — and kept that same
+  ~4x-shorter ratio against the Molcajete's 25s rather than porting the
+  literal seconds (our game already runs faster than real PvZ
+  throughout). New `MINE_RECHARGE_MS` (7s) + `this.mineRechargeUntil`,
+  mirroring `smasherRechargeUntil` exactly: starts on PURCHASE (not on
+  detonation, not tied to the separate `MINE_ARM_DELAY_MS`), the mine's
+  plant-menu button gets the same greyed-out countdown treatment, and
+  `tryPlant()` blocks a purchase during cooldown with the same
+  "¡Recargando!" flash, checked before the funds check. Verified via
+  Playwright: cost deducts and cooldown starts on first buy; an
+  immediate 2nd attempt in a different slot is blocked (greyed button, no
+  charge, no 2nd trap); taco/elote purchases are unaffected; a 2nd mine
+  buys normally once the cooldown expires. Full regression suite (schedule
+  state, plant combat, loss condition, mine splash-radius, Molcajete
+  cost/cooldown/no-splash) all still pass. Lint and `vite build` clean.
 
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's
