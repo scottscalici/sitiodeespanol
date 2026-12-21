@@ -1416,9 +1416,20 @@ this list rather than replacing it.
 
 - **Snow Pea → Piragua.** PvZ's Snow Pea is a Peashooter variant whose
   projectile also slows (not just damages) whatever it hits. Piragua is
-  Puerto Rican shaved ice — a fitting "cold" reskin. Not yet scoped: the
-  slow effect's magnitude/duration, cost, or whether it's a straight
-  burrito-tier reskin or its own tier.
+  Puerto Rican shaved ice — a fitting "cold" reskin. Scott's own detail
+  on the projectile's look: **a small ball of colored ice, NOT the full
+  snow-cone shape** (i.e. the piragua's cone/cup itself stays at the
+  plant, only a scoop of the flavored ice launches as the projectile).
+  Still not yet scoped: the slow effect's magnitude/duration, cost, or
+  whether it's a straight burrito-tier reskin or its own tier.
+- **Bean projectile art + spin animation.** Scott's planning to get
+  custom bean art made for the burrito's existing projectile (today a
+  plain flat brown circle that already travels/fires correctly — see
+  `fireProjectile`/`PROJECTILE_SPEED` — it just doesn't visually read as
+  a flying bean yet). Once that art exists, swap the plain circle for a
+  real bean sprite and give it a continuous spin tween while it flies —
+  same tween-only-first posture as the burrito's own squash-and-stretch
+  fire animation above. Not built yet — waiting on the art.
 
 ## Later
 
