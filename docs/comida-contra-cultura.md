@@ -1446,6 +1446,15 @@ this list rather than replacing it.
   cost, and whether it needs its own new plant shape (neither a
   `this.plants` HP-pool fixture nor a `this.traps` one-shot — more like a
   damage-dealing floor tile) or can reuse one of those with tweaks.
+- **Sizzling Fajita Plate → Torchwood.** PvZ's Torchwood doesn't attack
+  on its own — it sits behind a shooter in the same lane and ignites any
+  projectile passing through it into a fire shot that deals extra
+  damage. A sizzling fajita plate (already visually smoking/flaming) is
+  a strong thematic fit — confirmed as a good match when Scott asked.
+  Not yet scoped: the damage boost amount, cost, and how "a projectile
+  passes through a specific plant's position" gets checked (today's
+  `fireProjectile`/`projectiles` group has no concept of a projectile
+  being modified mid-flight by another plant it passes).
 - **Bean projectile art + spin animation.** Scott's planning to get
   custom bean art made for the burrito's existing projectile (today a
   plain flat brown circle that already travels/fires correctly — see
