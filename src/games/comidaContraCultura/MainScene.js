@@ -489,6 +489,7 @@ export default class MainScene extends Phaser.Scene {
 
   create() {
     this.gameOver = false;
+    this.battleStarted = false; // flips true in startBattle() — the Loadout sidebar is only editable before this
     this.killCount = 0;
     this.wave = 1; // difficulty tier — see LEVEL_SCHEDULE's own comment
     this.bigWaveNumber = 0; // player-facing wave count — only the 2 labeled "flag" stages bump this
@@ -619,6 +620,7 @@ export default class MainScene extends Phaser.Scene {
   }
 
   onLoadoutBoxClick(box) {
+    if (this.battleStarted) return; // the arsenal is locked in once the fight is underway — no mid-battle swaps
     if (box.index >= this.unlockedSlots) return; // locked — nothing to do until "further into the game" ships
     this.openLoadoutPicker(box);
   }
@@ -726,6 +728,12 @@ export default class MainScene extends Phaser.Scene {
   }
 
   startBattle() {
+    this.battleStarted = true;
+    // Locks in whatever arsenal was picked pre-match — disables each
+    // box's own interactivity (no more hand cursor, no more click) rather
+    // than relying solely on onLoadoutBoxClick()'s own guard, so a box
+    // doesn't visually invite a tap it's about to ignore.
+    this.loadoutBoxes.forEach((box) => box.frame.disableInteractive());
     this.pesos = STARTING_PESOS;
     this.pesosText.setText(`💰 Pesos: ${this.pesos}`);
     this.abuelaTimer = this.time.addEvent({
@@ -1130,9 +1138,11 @@ export default class MainScene extends Phaser.Scene {
   // Shared by both peso sources (Abuela and the elote) — a coin appears,
   // can be tapped once to collect before it despawns. The elote's rises
   // straight up in place (`rising: true`, `startX` left to default to
-  // `x` — no horizontal travel at all). Abuela's falls AND travels in
-  // from her own house at the far left (`startX: ABUELA_HOUSE_X`),
-  // landing at whatever random `x` the caller already rolled.
+  // `x` — no horizontal travel at all). Abuela's travels in from her own
+  // house at the far left (`startX: ABUELA_HOUSE_X`) along a genuine lob
+  // arc (see the non-`rising` branch below), landing at whatever random
+  // `x` the caller already rolled — reading as "flung from her house,"
+  // not "slid in."
   spawnPeso(x, { rising = false, startX = x, lane = MIDDLE_LANE } = {}) {
     if (this.gameOver) return;
     const centerY = LANE_YS[lane];
@@ -1175,13 +1185,48 @@ export default class MainScene extends Phaser.Scene {
       });
     });
 
-    this.tweens.add({
-      targets: peso,
-      x,
-      y: endY,
-      duration: 500,
-      ease: rising ? 'Sine.Out' : 'Bounce.Out',
-    });
+    if (rising) {
+      this.tweens.add({
+        targets: peso,
+        x,
+        y: endY,
+        duration: 500,
+        ease: 'Sine.Out',
+      });
+    } else {
+      // A real lob arc instead of the old straight diagonal line + bounce
+      // — x travels on its own tween across the whole 500ms flight while
+      // y rises to a peak partway through and drops to the landing
+      // height (two chained tweens), so the coin visibly leaves her
+      // hand, arcs up, and comes back down. A quick "pop" scale-in on
+      // spawn plus a brief scaleX squish mid-flight (mimicking a
+      // spinning coin, since a plain circle has nothing else to rotate)
+      // finish selling "just flung" rather than "slid in."
+      const peakY = Math.min(startY, endY) - 50;
+      peso.setScale(0.6);
+      this.tweens.add({ targets: peso, scale: 1, duration: 150, ease: 'Back.Out' });
+      this.tweens.add({
+        targets: peso,
+        x,
+        duration: 500,
+        ease: 'Sine.Out',
+      });
+      this.tweens.chain({
+        targets: peso,
+        tweens: [
+          { y: peakY, duration: 220, ease: 'Sine.Out' },
+          { y: endY, duration: 280, ease: 'Bounce.Out' },
+        ],
+      });
+      this.tweens.add({
+        targets: peso,
+        scaleX: 0.3,
+        duration: 60,
+        yoyo: true,
+        repeat: 2,
+        delay: 180, // starts after the spawn pop tween finishes, so the two scale tweens never fight over scaleX
+      });
+    }
   }
 
   // Each wave's numbers come from these two — scheduleNextSpawn() is the

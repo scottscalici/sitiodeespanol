@@ -1094,6 +1094,31 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   spread itself was meant to address "too fast" — revisit only if Scott
   raises it again after trying 5 lanes) and any per-lane visual
   distinction beyond the plain background strips.
+  **Arsenal locked in once battle starts + Abuela's toss now a real lob
+  arc, same conversation.** Two asks after trying 5 lanes: (1) the
+  Loadout sidebar's box click used to stay live for the whole match,
+  letting a player swap/clear a plant kind mid-run — fixed with a new
+  `this.battleStarted` flag (`false` in `create()`, `true` at the top of
+  `startBattle()`): `onLoadoutBoxClick()` now no-ops once battle has
+  started, and `startBattle()` also `disableInteractive()`s every loadout
+  box's frame so it stops showing a hand cursor too. This also satisfies
+  "the vaciar option should only show prematch" as a side effect, since
+  the whole picker (Vaciar included) never opens mid-battle. (2) Abuela's
+  peso toss used to tween x/y together over one `Bounce.Out` tween,
+  reading as a diagonal slide, not a toss. `spawnPeso()`'s non-`rising`
+  branch (Abuela's; the elote's `rising: true` branch is untouched) now
+  does a genuine lob arc — x tweens independently across the full flight
+  while y rises to a peak (`Math.min(startY, endY) - 50`) then drops to
+  the landing height via two chained tweens (`this.tweens.chain()`), plus
+  a "pop" scale-in on spawn and a brief scaleX squish mid-flight (mimicking
+  a spinning coin, since a plain circle has nothing else to rotate).
+  Verified via Playwright: pre-match box click still opens the picker with
+  Vaciar offered; post-`startBattle()` the same click is a confirmed no-op
+  with input disabled; a sampled toss shows y genuinely dipping to the
+  peak before rising to the landing height, scaleX popping/wobbling while
+  scaleY stays flat, settling to 1 after landing; the elote's own rising
+  peso reconfirmed completely unaffected. Lint and `vite build` both
+  clean.
 
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's

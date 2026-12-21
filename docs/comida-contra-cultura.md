@@ -1110,6 +1110,48 @@ that row), and no change to how Abuela's single house label reads across
 5 lanes (it's repositioned to the vertical center of the lane block, but
 still just one label, not per-lane).
 
+**Arsenal locked in once battle starts + Abuela's toss now a real lob
+arc, Dec 21, 2026, same conversation.** Scott's feedback after trying the
+5-lane version, two separate asks: (1) "the vaciar option in the sidebar
+should only show during the prematch selection - once game starts you
+cant switch food items" — up to this point the Loadout sidebar's box
+click (`onLoadoutBoxClick()`) was live for the entire match, letting a
+player open the picker and swap or clear an assigned plant kind mid-run.
+Fixed with a new `this.battleStarted` flag (`false` in `create()`, flipped
+`true` at the top of `startBattle()`): `onLoadoutBoxClick()` now no-ops
+once it's true, and `startBattle()` also calls
+`box.frame.disableInteractive()` on every loadout box so a box stops
+showing the hand cursor too, rather than inviting a tap it's about to
+ignore. This also satisfies the literal "Vaciar" ask as a side effect —
+since the whole picker never opens mid-battle, its "✕ Vaciar casilla"
+option never shows either. (2) "is there any way the abuela toss could
+look more like its being flung from her house?" — the old animation
+tweened x and y together over one 500ms `Bounce.Out` tween, which reads
+as a straight diagonal slide with a bounce at the end, not a toss.
+Reworked `spawnPeso()`'s non-`rising` branch (Abuela's own case — the
+elote's `rising: true` branch is untouched) into a genuine lob arc: x
+now tweens on its own across the full 500ms flight while y rises to a
+peak (`Math.min(startY, endY) - 50`) and then drops to the landing
+height via two chained tweens (`this.tweens.chain()`, Phaser 3.60+),
+so the coin visibly leaves her hand, arcs up, and comes back down. A
+quick "pop" scale-in on spawn (`0.6 → 1`, `Back.Out`, a slight overshoot)
+plus a brief scaleX squish partway through the flight (a plain circle has
+nothing else to visibly rotate, so this mimics a spinning coin) finish
+selling "just flung" rather than "slid in." Verified via the standalone
+Playwright harness: pre-match, clicking a loadout box still opens the
+picker and a filled box's picker still offers "Vaciar"; after calling
+`startBattle()`, the same click is confirmed a no-op
+(`activeLoadoutPicker` stays null) and the box's own interactive input is
+confirmed disabled; sampling a thrown (Abuela-shaped) peso's position
+over its flight confirmed `y` dips to the computed peak partway through
+before rising back to the landing height (a real arc, not a straight
+line), confirmed `scaleX` pops above 1 on spawn and oscillates down to
+~0.3 and back mid-flight while `scaleY` stays flat at 1 (no unwanted
+vertical squish), and settles back to 1 after landing; separately
+resampled the elote's own rising peso (`rising: true`) and confirmed it's
+completely unaffected — constant `x`, no pop, no wobble, same smooth rise
+as before. Lint (zero new errors) and `vite build` both clean.
+
 ## Later
 
 - Sprite sheets for animation.
