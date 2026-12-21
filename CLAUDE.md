@@ -888,6 +888,36 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   before the new 66 threshold fires; and with slot 1 left empty, the
   monster now visibly passes x=80 before losing instead of ending at the
   old x=125. Lint and `vite build` both clean.
+  **Fixed landmine, Dec 21, same conversation: opening pacing had no
+  space between monsters at all.** Scott's report, with a screenshot
+  showing four Chupacabras already touching seconds into a fresh run:
+  "the pacing in the beginning should be slower to give us time to build
+  up our defense. It's coming out right away. There's not even a space
+  in between each chupacabras." Root cause: the same Dec 21 speed retune
+  that slowed `BASE_MONSTER_SPEED` 55→13px/s explicitly left
+  `LEVEL_SCHEDULE`'s slow-start/build-up/steady-stretch stages untouched,
+  reasoning they were "about real time to prepare, not a pixel-gap
+  target" — but a stage's gap in pixels is always `intervalMs × speed`,
+  labeled wave or not, so that reasoning was wrong. At the new, slower
+  speed the slow start's old 3200ms interval produced only a ~42px gap —
+  under the monster's own 52px diameter — so monsters stacked from the
+  very first spawn; the build-up stage (ramping down to 1200ms) and the
+  post-Oleada-1 steady stretch (1600ms) were both worse. Fixed by
+  recomputing all three the same way the two labeled waves already were,
+  but aiming for a visibly generous gap (not just "doesn't overlap"),
+  since the point of these stretches is giving the player real time to
+  earn pesos and plant: slow start 3200→10000ms (~130px gap, ~2.5
+  diameters), build-up 3000/1200→8500/4600ms (ramping ~110px→~60px),
+  post-Oleada-1 steady stretch 1600→5000ms (~75px). The two labeled waves
+  themselves (Oleada 1, Oleada Final) were untouched — already correctly
+  retuned for the new speed in the prior round. Verified via Playwright
+  driving the real engine in real wall-clock time (spawn timers and
+  monster movement both run off Phaser's own clock/Arcade Physics, which
+  don't advance from a manually-called `scene.update()`): confirmed an
+  exact 130px gap at the start of the slow start, confirmed the early
+  build-up ramp lands around 103-110px as intended, and confirmed no gap
+  sampled across either stretch ever drops below the 52px monster
+  diameter. Lint and `vite build` both clean.
 
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's

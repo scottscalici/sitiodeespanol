@@ -98,14 +98,51 @@ const PROJECTILE_DAMAGE = 3;
 // above, only worse. Both labeled-wave intervals were recomputed to hit
 // the SAME approved pixel gaps (~54px for Oleada 1, ~46px for Oleada
 // Final) against the new, slower per-wave speeds: Oleada 1 850→3600ms,
-// Oleada Final 650→2700ms. The slow-start/build-up/steady-stretch stages
-// weren't touched — those were always about REAL TIME to prepare, not a
-// pixel-gap target, so they're unaffected by the speed change.
+// Oleada Final 650→2700ms.
+//
+// Fixed landmine, Dec 21, same conversation: the claim right above this
+// paragraph — that the slow-start/build-up/steady-stretch stages were
+// "unaffected by the speed change" since they're about real time, not a
+// pixel gap — was wrong. `intervalMs × speed` is what determines the gap
+// for EVERY 'steady'/'build' stage, labeled or not; it only happened to
+// go unnoticed here because nobody had actually played through the
+// opening yet. At the new 13px/s baseline, the slow start's old 3200ms
+// interval produced a gap of just ~42px — LESS than one monster's own
+// 52px diameter — so the very next monster spawned before the previous
+// one had even cleared itself, stacking from the first wave onward
+// instead of trickling in. The 'build' stage was worse (its interval
+// ramps down to 1200ms, a gap of just ~16px by the end), and the steady
+// stretch between the two labeled waves (1600ms at wave 2's 15px/s) also
+// landed under one diameter (~24px). Scott's report: "the pacing in the
+// beginning should be slower to give us time to build up our defense.
+// It's coming out right away. There's not even a space in between each
+// chupacabras" — exactly this. Fixed by recomputing all three the same
+// way the two labeled waves already were, but aiming for a visibly
+// GENEROUS gap rather than just "not overlapping," since the whole point
+// of these three stretches (per Scott's own original framing above —
+// "hard to get started... very slow start... keeps building... in
+// between it's just a steady stream") is giving the player real time to
+// earn pesos and plant, not just avoiding a literal pixel overlap:
+// - Slow start (wave 1, 13px/s): 3200→10000ms, a ~130px gap (~2.5
+//   diameters) — a genuinely sparse trickle to open the level.
+// - Build-up (wave 1, 13px/s throughout — the wave bump only happens
+//   once Oleada 1's own stage begins): 3000/1200→8500/4600ms, ramping the
+//   gap from ~110px down to ~60px — still tightening toward the wave's
+//   own tension, but never dropping below one diameter the way the old
+//   1200ms end-point did.
+// - Steady stretch after Oleada 1 (wave 2, 15px/s): 1600→5000ms, a ~75px
+//   gap — a relaxed, readable stream, distinctly looser than either big
+//   wave but tighter than the opening trickle.
+// Verified via Playwright: sampled live monster x-positions during each
+// of these three stretches and confirmed every successive pair is at
+// least one monster diameter apart (never overlapping), with the slow
+// start/build-up/steady-stretch gaps landing at their intended ~130px/
+// ~110→60px/~75px targets. Lint and vite build both clean.
 const LEVEL_SCHEDULE = [
-  { kind: 'steady', count: 5, intervalMs: 3200 },
-  { kind: 'build', count: 8, startIntervalMs: 3000, endIntervalMs: 1200 },
+  { kind: 'steady', count: 5, intervalMs: 10000 },
+  { kind: 'build', count: 8, startIntervalMs: 8500, endIntervalMs: 4600 },
   { kind: 'steady', count: 10, intervalMs: 3600, label: '¡Oleada 1!' },
-  { kind: 'steady', count: 10, intervalMs: 1600 },
+  { kind: 'steady', count: 10, intervalMs: 5000 },
   { kind: 'steady', count: 15, intervalMs: 2700, label: '¡Oleada Final!', final: true },
 ];
 

@@ -682,6 +682,65 @@ regression; the fresh check above re-verifies the real mechanic
 end-to-end against the corrected numbers. Lint and `vite build` both
 clean.
 
+## Fixed landmine: opening pacing had no space between monsters at all, Dec 21, 2026 (same conversation)
+
+Scott's report, right after the final-slot fix above: "the pacing in the
+beginning should be slower to give us time to build up our defense. It's
+coming out right away. There's not even a space in between each
+chupacabras" — with a screenshot showing four Chupacabras already
+visibly touching, bunched at the spawn edge, seconds into a fresh run.
+
+Root cause: the same Dec 21 round that slowed the monster's baseline
+walking speed way down (`BASE_MONSTER_SPEED` 55→13px/s, "about 5 seconds
+per slot") explicitly left `LEVEL_SCHEDULE`'s slow-start/build-up/
+steady-stretch stages untouched, reasoning (in the code's own comment at
+the time) that those stages were "about real time to prepare, not a
+pixel-gap target" — unlike the two labeled waves, whose intervals WERE
+recomputed, specifically because a wave's gap-in-pixels is
+`intervalMs × speed`. That reasoning was wrong: the exact same formula
+governs every stage, labeled or not. At the new 13px/s baseline, the slow
+start's old 3200ms interval produced a gap of only ~42px — less than the
+monster's own 52px diameter — so the next monster spawned before the
+previous one had even cleared itself, stacking from the very first wave
+instead of trickling in one at a time. The build-up stage was worse (its
+interval ramps down to 1200ms, ~16px by the end), and the steady stretch
+between the two big waves (1600ms at wave 2's 15px/s) landed at ~24px —
+also well under one diameter.
+
+Fixed by recomputing all three the same way the two labeled waves
+already were, but — since the whole point of these three stretches, per
+Scott's own original framing ("hard to get started... very slow
+start... keeps building... in between it's just a steady stream"), is
+giving the player real time to earn pesos and plant, not just avoiding a
+literal overlap — aiming for a visibly generous gap rather than the bare
+"just over one diameter" the two labeled waves target:
+
+- **Slow start** (wave 1, 13px/s): 3200→10000ms, a ~130px gap (~2.5
+  monster diameters) — a genuinely sparse trickle to open the level.
+- **Build-up** (wave 1, 13px/s throughout — the wave bump only happens
+  once Oleada 1's own stage begins): 3000/1200→8500/4600ms, ramping the
+  gap from ~110px down to ~60px — still tightening toward the first
+  wave's tension, but never dropping below one diameter the way the old
+  1200ms end-point did.
+- **Steady stretch after Oleada 1** (wave 2, 15px/s): 1600→5000ms, a
+  ~75px gap — a relaxed, readable stream, looser than either big wave
+  but tighter than the opening trickle.
+
+The two labeled waves (Oleada 1, Oleada Final) were untouched — their own
+intervals were already correctly recomputed for the new speed in the
+prior round.
+
+Verified via a standalone Playwright harness driving the real engine in
+real wall-clock time (unlike the final-slot check above, spawn timing
+and monster movement here both run off Phaser's own clock/Arcade
+Physics, which don't advance from a manually-called `scene.update()` —
+real time has to actually pass): confirmed the slow start produces an
+exact 130px gap between its first monsters; confirmed the early part of
+the build-up ramp lands in the ~103-110px range, consistent with its
+~110px starting target; and confirmed no gap anywhere sampled across
+either stretch ever drops below the 52px monster diameter. Lint and
+`vite build` both clean.
+
 ## Later
 
 - Sprite sheets for animation.
