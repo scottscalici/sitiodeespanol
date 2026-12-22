@@ -1258,7 +1258,12 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   file, so new art is just a file (`piragua.png` in, `piragua.svg` out); only
   the bean, ice, juice and lawn are still drawn in code there. Keep its
   `no-inline` query (Phaser refuses Vite's data URIs) and the game config's
-  `mipmapFilter` (without it, shrunken art goes jagged). (3) The slot boxes and "+"
+  `mipmapFilter` (without it, shrunken art goes jagged); non-square art needs a
+  row in its `OWN_SIZE`. Field positions are measured from `FIELD_X` (170), not
+  `SIDEBAR_WIDTH` (100) — Abuela's house sits between them. Monsters are now
+  sprites with one drawing per damage stage (`cucuy`, `cucuy-hurt`,
+  `cucuy-weak`); their physics circle is set once in texture pixels, so never
+  tween a monster's scale. (3) The slot boxes and "+"
   signs are gone: slots are invisible until a food is armed. Fade the
   placeholder's FILL alpha, never the object's own `alpha` (0 makes Phaser
   stop sending it clicks). (4) Set monster velocity only through

@@ -14,11 +14,16 @@ const ART = import.meta.glob('./assets/*.{png,svg}', { eager: true, query: '?url
 const ART_SIZE = 128;
 const PNG_SOURCE = '-source';
 
+// Art that isn't a small square: [width, height] in game pixels.
+const OWN_SIZE = { house: [118, 600] };
+const sizeOf = (key) => OWN_SIZE[key] || [ART_SIZE, ART_SIZE];
+
 export const preloadArt = (scene) => {
   Object.entries(ART).forEach(([path, url]) => {
     const [, key, type] = path.match(/([^/]+)\.(\w+)$/);
     if (scene.textures.exists(key)) return;
-    if (type === 'svg') scene.load.svg(key, url, { width: ART_SIZE, height: ART_SIZE });
+    const [width, height] = sizeOf(key);
+    if (type === 'svg') scene.load.svg(key, url, { width, height });
     else scene.load.image(key + PNG_SOURCE, url);
   });
 };
@@ -27,9 +32,10 @@ const shrinkPngs = (scene) => {
   Object.keys(ART).filter((path) => path.endsWith('.png')).forEach((path) => {
     const key = path.match(/([^/]+)\.png$/)[1];
     if (scene.textures.exists(key) || !scene.textures.exists(key + PNG_SOURCE)) return;
-    const canvas = scene.textures.createCanvas(key, ART_SIZE, ART_SIZE);
+    const [width, height] = sizeOf(key);
+    const canvas = scene.textures.createCanvas(key, width, height);
     canvas.context.imageSmoothingQuality = 'high';
-    canvas.context.drawImage(scene.textures.get(key + PNG_SOURCE).getSourceImage(), 0, 0, ART_SIZE, ART_SIZE);
+    canvas.context.drawImage(scene.textures.get(key + PNG_SOURCE).getSourceImage(), 0, 0, width, height);
     canvas.refresh();
   });
 };
@@ -83,14 +89,6 @@ const drawLawn = (g) => {
   for (let i = 0; i < 24; i++) {
     g.fillStyle(rng.pick([0xfde047, 0xf87171, 0xffffff]), 0.8);
     g.fillCircle(rng.between(55, LAWN_WIDTH - 5), rng.between(5, LAWN_HEIGHT - 5), 2);
-  }
-
-  // Abuela's tiled patio.
-  g.fillStyle(0xa8653a, 1).fillRect(0, 0, 47, LAWN_HEIGHT);
-  g.fillStyle(0xc2794a, 1);
-  for (let y = 0; y < LAWN_HEIGHT; y += 25) {
-    g.fillRect(1, y + 1, 21, 22);
-    g.fillRect(24, y + 1, 21, 22);
   }
 };
 

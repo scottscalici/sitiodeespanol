@@ -1,16 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import Phaser from 'phaser';
-import MainScene, { SIDEBAR_WIDTH } from '../games/comidaContraCultura/MainScene';
+import MainScene, { GAME_WIDTH } from '../games/comidaContraCultura/MainScene';
 import { useAuth } from '../context/AuthContext';
 import tacoArtUrl from '../games/comidaContraCultura/assets/doubletaco.svg';
 
-// 970×600 — the original 800×600 field plus the Loadout sidebar's own
-// SIDEBAR_WIDTH (170). Hardcoded here (not computed inline) because the
-// aspect-ratio/max-width Tailwind classes below need a literal, static
-// value to scan — keep this in sync with SIDEBAR_WIDTH if that ever
-// changes.
-const GAME_WIDTH = 800 + SIDEBAR_WIDTH;
+// The canvas is GAME_WIDTH × 600 (970×600). The aspect-ratio/max-width
+// Tailwind classes below need those as literal values, so keep them in sync.
 const GAME_HEIGHT = 600;
 
 // Comida contra Cultura — El Recreo's tower-defense prototype (see

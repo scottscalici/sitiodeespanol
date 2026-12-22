@@ -1514,7 +1514,29 @@ drawing. `art.js` loads everything in that folder by filename, so Scott's own
 art replaces one by dropping in e.g. `piragua.png` and deleting `piragua.svg`.
 The burrito keeps his art, and now shrinks smoothly instead of looking jagged.
 
-Still plain shapes: the Chupacabras/El Cucuy, and the bean, ice and juice.
+Still plain shapes: the bean, ice and juice (the monsters were too, until the
+next entry).
+
+## Abuela's house + drawn monsters, Dec 22, 2026
+
+Scott, with a PvZ lawn screenshot: "I also want the side (where abuela is) to
+just be the house where abuela is tossing the pesos. And yes draws the
+enemies."
+
+- **The house** fills the whole left side (`house.svg`, 118x600): tile roof,
+  papel picado, bougainvillea, a "Casa de Abuela" sign, blue door, talavera
+  tiles, a cactus, and her chanclas on the step. Abuela stands in the big
+  window; every 10s she raises her arm (`abuela-toss.svg`) and the coin leaves
+  her hand. Room came from narrowing the arsenal strip from 170 to 100px, so
+  the lawn, distances and loss line didn't move.
+- **El Chupacabras**: gray, red eyes, fangs, red spines. **El Cucuy**: purple
+  fur, yellow eyes, horns. Each has three drawings at the same health steps the
+  circles used: healthy, hurt (one arm gone, bandaged, wincing), nearly beaten
+  (both arms gone; El Cucuy loses half a horn). The arm drops to the grass.
+  This is Scott's original "their arm falls off, then the other".
+- They waddle while walking, chomp while eating, and turn blue when chilled.
+
+Health, speed, hit area and timing are unchanged.
 
 ## Future food roster — PvZ reskin ideas, logged as Scott gives them
 

@@ -3,8 +3,8 @@ import { fetchLoadout, saveLoadout, TOTAL_LOADOUT_SLOTS, DEFAULT_UNLOCKED_SLOTS 
 import { preloadArt, createTextures } from './art';
 
 // Comida contra Cultura — first-step mechanics prototype (see
-// docs/comida-contra-cultura.md). Foods, Abuela and coins are image files in
-// ./assets (see art.js); the Chupacabras is still a plain circle.
+// docs/comida-contra-cultura.md). All the art is image files in ./assets
+// (see art.js).
 //
 // Multi-lane, Dec 21, 2026 — Scott, after a playtest, reasoned through why
 // the pacing felt harder than intended even after several retunes: "in the
@@ -51,12 +51,18 @@ const MIDDLE_LANE = Math.floor(LANE_COUNT / 2); // default lane for anything not
 // loadout + unlocked-slot count persist to the student's own account
 // (Scott's choice over browser-local storage, since he wants this to
 // follow a student across devices).
-export const SIDEBAR_WIDTH = 170;
+const SIDEBAR_WIDTH = 100;
+// Where the 800px-wide field starts; every field position is measured from
+// here. Abuela's house fills the gap after the sidebar and overlaps the
+// field's first 47px (house.svg is exactly HOUSE_WIDTH wide).
+const FIELD_X = 170;
+export const GAME_WIDTH = FIELD_X + 800;
+const HOUSE_WIDTH = 118;
 // The x position of the leftmost lane slot — right in front of Abuela's
 // house. This used to also be where a free, permanent taco fixture
 // stood; since Dec 2026 (see "Planting" below) every slot, including
 // this one, starts empty and has to be planted like any other.
-export const LANE_START_X = SIDEBAR_WIDTH + 80;
+export const LANE_START_X = FIELD_X + 80;
 // Timings, costs and durability match the original Plants vs. Zombies, Dec 22
 // (Scott's call, after "too easy"). They're used unscaled because monsters
 // already walk at the original's ~5s per square. Sources, and which values
@@ -297,9 +303,9 @@ const MAX_MONSTER_SPEED = 33;
 // [should be] flinging them from the far left side of the game board,
 // and they might land...all over...the main part of the game board,"
 // same unpredictable landing spot PvZ's falling sun has. spawnPeso()'s
-// `startX` option lets a coin travel horizontally (in from
-// ABUELA_HOUSE_X) as well as vertically, landing at a random x each
-// time — the elote's own rising coin keeps `startX` defaulted to `x`
+// `from` option lets a coin travel horizontally (in from
+// ABUELA_HAND) as well as vertically, landing at a random x each
+// time — the elote's own rising coin has no `from`
 // (no horizontal travel at all), so only Abuela's throw uses this.
 // Re-tuned, Dec 21, same conversation — Scott's own framing at the time:
 // "our currency in the game is 50 suns and 50 every sunflower produces
@@ -330,9 +336,11 @@ const PESO_LIFETIME_MS = 6000;
 const ABUELA_DROP_INTERVAL_MS = 10000;
 const ELOTE_FIRST_PESO_MS = 7000; // the first peso comes quickly, then it settles into the slow rhythm below
 const ELOTE_GROW_INTERVAL_MS = 24250;
-const ABUELA_HOUSE_X = SIDEBAR_WIDTH + 46;
-const ABUELA_TOSS_LANDING_MIN_X = SIDEBAR_WIDTH + 170;
-const ABUELA_TOSS_LANDING_MAX_X = SIDEBAR_WIDTH + 740;
+const ABUELA_X = SIDEBAR_WIDTH + 45; // centered in the house's big window
+const ABUELA_Y = 316;
+const ABUELA_HAND = { x: ABUELA_X + 28, y: ABUELA_Y - 16 }; // where the coin leaves her hand in abuela-toss.svg
+const ABUELA_TOSS_LANDING_MIN_X = FIELD_X + 170;
+const ABUELA_TOSS_LANDING_MAX_X = FIELD_X + 740;
 // Fixed landmine, Dec 21 — Scott's report: "as soon as the chupacabra got
 // to my final slot, it said it arrived at grandma's house... the final
 // slot should still be part of my defense. It shouldn't arrive until
@@ -352,11 +360,10 @@ const ABUELA_TOSS_LANDING_MAX_X = SIDEBAR_WIDTH + 740;
 // mirror-image bug: the game ended at x=125, which is to the RIGHT of
 // (i.e. BEFORE) slot 1's own marker at x=80 — ending before the monster
 // even visually reached the last slot at all. Fixed by decoupling this
-// from the plant-combat margin entirely and tying it to Abuela's own
-// position instead, with a small buffer of its own: a monster must now
-// get all the way down to just past her label before the house falls,
+// from the plant-combat margin entirely: a monster must now
+// get all the way to the edge of the lawn before the house falls,
 // genuinely travelling past slot 1's position (defended or not) first.
-const MONSTER_REACH_X = ABUELA_HOUSE_X + 20; // 66 — comfortably below LANE_START_X (80), so slot 1 always finishes engaging before this fires
+const MONSTER_REACH_X = FIELD_X + 66; // the edge of the lawn — comfortably below LANE_START_X (80), so slot 1 always finishes engaging before this fires
 // Granted free the instant the battle starts (see startBattle()) —
 // Scott's own ask, Dec 2026: "we should start with the 50 pesos for
 // free, and then we can plant whatever we need to" — a head start, not
@@ -446,19 +453,23 @@ const TABLE_MAX_HP = 400;
 // zombie, then an arm"). Scott's own framing: there's only ONE enemy
 // type to actually "practice" this on right now (no cone-head-style
 // tougher variant built yet — logged under CLAUDE.md's "Planned ideas"),
-// so this builds the CONCEPT on the single Chupacabras circle: a visible
-// pie slice shrinks as its HP drops, so a full circle reads as roughly a
-// half circle partway through the fight, then a sliver, before it dies.
+// so this builds the CONCEPT on the single Chupacabras. Since Dec 22 each
+// stage is its own drawing: healthy, hurt (one arm gone), nearly beaten
+// (both gone).
 // Staged on FRACTION of the monster's own max HP (captured at spawn),
 // not a fixed hit count — hit count to kill varies by wave (HP scales up
 // over time), but "roughly a third of my health gone" always looks the
 // same regardless of what wave spawned this particular monster.
 const MONSTER_RADIUS = 26;
+const MONSTER_ART_SIZE = 76;
+// Art suffix per stage: `chupacabras`, `chupacabras-hurt`, `chupacabras-weak`
+// (and the same for `cucuy`). An arm drops off at each step down.
 const MONSTER_DAMAGE_STAGES = [
-  { minFraction: 2 / 3, arcDegrees: 360, color: 0xdc2626, chilledColor: 0x3b82f6 },
-  { minFraction: 1 / 3, arcDegrees: 180, color: 0x991b1b, chilledColor: 0x1d4ed8 },
-  { minFraction: 0, arcDegrees: 90, color: 0x450a0a, chilledColor: 0x1e3a8a },
+  { minFraction: 2 / 3, suffix: '' },
+  { minFraction: 1 / 3, suffix: '-hurt' },
+  { minFraction: 0, suffix: '-weak' },
 ];
+const CHILL_TINT = 0x7cc4ff;
 
 // El Cucuy, Dec 21 — Scott's ask: a second enemy type, "same as chupacabra
 // but with horns that gives it an extra 5 hp." Finally gives the staged-
@@ -466,15 +477,13 @@ const MONSTER_DAMAGE_STAGES = [
 // section's own comment flagged there was only ever one enemy type to
 // "practice" it on so far). Rather than a separate monster shape/kind,
 // El Cucuy is a per-spawn variant of the same Chupacabras — same body,
-// same combat/contact logic, same drawMonsterDamage() pie-slice staging —
-// plus a flat HP bonus and a pair of drawn-on horns (drawHorn() below) so
-// it's visually distinct at a glance. CUCUY_CHANCE_PERCENT is a first
+// same combat/contact logic, same drawMonsterDamage() staging —
+// plus a flat HP bonus and its own horned drawings. CUCUY_CHANCE_PERCENT is a first
 // guess at how often one should show up (not confirmed with Scott) —
 // every spawn independently rolls against it, so it can appear from the
 // very first monster through the final wave, not gated to later waves.
 const CUCUY_CHANCE_PERCENT = 30;
 const CUCUY_HP_BONUS = 5;
-const HORN_COLOR = 0x1c1917;
 
 // Seven more PvZ reskins, Dec 22.
 const DOUBLE_TACO_COST = 200; // Repeater
@@ -582,30 +591,33 @@ export default class MainScene extends Phaser.Scene {
 
     // Slots are implied by the mow-stripe shading rather than drawn as boxes
     // — see updateSlotHighlights() for how a valid spot is shown instead.
-    this.add.image(SIDEBAR_WIDTH, LANE_AREA_TOP - LANE_SPACING_Y / 2, 'lawn').setOrigin(0).setDepth(-10);
+    this.add.image(FIELD_X, LANE_AREA_TOP - LANE_SPACING_Y / 2, 'lawn').setOrigin(0).setDepth(-10);
 
-    this.add.image(SIDEBAR_WIDTH + 23, LANE_YS[MIDDLE_LANE] - 10, 'abuela').setDisplaySize(46, 46);
-    this.add.text(SIDEBAR_WIDTH + 23, LANE_YS[MIDDLE_LANE] + 20, 'Abuela', {
-      fontSize: '11px',
+    // Behind the lawn, so ragged grass overlaps the path's edge.
+    this.add.image(SIDEBAR_WIDTH, 0, 'house').setOrigin(0).setDisplaySize(HOUSE_WIDTH, 600).setDepth(-11);
+    this.add.text(ABUELA_X, 218, 'Casa de\nAbuela', {
+      fontSize: '10px',
       fontStyle: 'bold',
-      color: '#ffffff',
-    }).setOrigin(0.5);
+      color: '#1d4f86',
+      align: 'center',
+    }).setOrigin(0.5).setDepth(-11);
+    this.abuela = this.add.image(ABUELA_X, ABUELA_Y, 'abuela').setDisplaySize(68, 68);
 
     this.projectiles = this.physics.add.group();
     this.monsters = this.physics.add.group();
 
-    this.scoreText = this.add.text(SIDEBAR_WIDTH + 16, 16, 'Derrotados: 0', {
+    this.scoreText = this.add.text(FIELD_X + 64, 16, 'Derrotados: 0', {
       fontSize: '22px',
       fontStyle: 'bold',
       color: '#ffffff',
     });
-    this.waveText = this.add.text(SIDEBAR_WIDTH + 16, 46, 'Preparando la defensa...', {
+    this.waveText = this.add.text(FIELD_X + 64, 46, 'Preparando la defensa...', {
       fontSize: '16px',
       fontStyle: 'bold',
       color: '#fde047',
     });
-    this.add.image(SIDEBAR_WIDTH + 26, 78, 'peso').setDisplaySize(20, 20);
-    this.pesosText = this.add.text(SIDEBAR_WIDTH + 42, 69, 'Pesos: 0', {
+    this.add.image(FIELD_X + 74, 78, 'peso').setDisplaySize(20, 20);
+    this.pesosText = this.add.text(FIELD_X + 90, 69, 'Pesos: 0', {
       fontSize: '18px',
       fontStyle: 'bold',
       color: '#f59e0b',
@@ -644,7 +656,7 @@ export default class MainScene extends Phaser.Scene {
         fontSize: '9px',
         color: '#94a3b8',
         align: 'center',
-        wordWrap: { width: SIDEBAR_WIDTH - 24 },
+        wordWrap: { width: SIDEBAR_WIDTH - 4 },
       }).setOrigin(0.5);
       const box = { frame, icon, plus, label, index };
       frame.on('pointerdown', () => this.onLoadoutBoxClick(box));
@@ -795,10 +807,15 @@ export default class MainScene extends Phaser.Scene {
     });
   }
 
+  // Dims everything but the arsenal, which stays usable.
+  addFieldShade(alpha) {
+    return this.add.rectangle(SIDEBAR_WIDTH, 0, GAME_WIDTH - SIDEBAR_WIDTH, 600, 0x000000, alpha).setOrigin(0);
+  }
+
   createStartOverlay() {
-    const cx = SIDEBAR_WIDTH + 400;
+    const cx = FIELD_X + 400;
     const overlayItems = [];
-    overlayItems.push(this.add.rectangle(cx, 300, 800, 600, 0x000000, 0.75));
+    overlayItems.push(this.addFieldShade(0.75));
     overlayItems.push(
       this.add.text(cx, 220, 'Comida contra Cultura', {
         fontSize: '32px',
@@ -837,10 +854,7 @@ export default class MainScene extends Phaser.Scene {
     this.abuelaTimer = this.time.addEvent({
       delay: ABUELA_DROP_INTERVAL_MS,
       loop: true,
-      callback: () => this.spawnPeso(
-        Phaser.Math.Between(ABUELA_TOSS_LANDING_MIN_X, ABUELA_TOSS_LANDING_MAX_X),
-        { startX: ABUELA_HOUSE_X, lane: Phaser.Math.Between(0, LANE_COUNT - 1) }
-      ),
+      callback: () => this.abuelaToss(),
       callbackScope: this,
     });
     // Plant slots only become clickable once the battle actually starts —
@@ -922,7 +936,7 @@ export default class MainScene extends Phaser.Scene {
   // waves now, so a harder spike actually reads as "something changed,"
   // not just a quietly faster game.
   showWaveBanner(text) {
-    const banner = this.add.text(SIDEBAR_WIDTH + 400, 100, text, {
+    const banner = this.add.text(FIELD_X + 400, 100, text, {
       fontSize: '28px',
       fontStyle: 'bold',
       color: '#fde047',
@@ -1096,7 +1110,7 @@ export default class MainScene extends Phaser.Scene {
         const dy = m.y - slot.y;
         const along = dx * Math.cos(angle) + dy * Math.sin(angle);
         const across = Math.abs(dy * Math.cos(angle) - dx * Math.sin(angle));
-        return m.x < SIDEBAR_WIDTH + 800 && along > 0 && across <= MONSTER_RADIUS;
+        return m.x < FIELD_X + 800 && along > 0 && across <= MONSTER_RADIUS;
       }));
       if (!inPath) return;
       LIME_ANGLES.forEach((deg) => this.launchProjectile('juice', slot.x, slot.y, slot.lane, deg));
@@ -1167,8 +1181,8 @@ export default class MainScene extends Phaser.Scene {
 
   showLaneFire(lane) {
     const y = LANE_YS[lane];
-    const flames = [this.add.rectangle(SIDEBAR_WIDTH + 424, y, 752, 80, 0xf97316, 0.6)];
-    for (let x = SIDEBAR_WIDTH + 80; x < SIDEBAR_WIDTH + 800; x += 60) {
+    const flames = [this.add.rectangle(FIELD_X + 424, y, 752, 80, 0xf97316, 0.6)];
+    for (let x = FIELD_X + 80; x < FIELD_X + 800; x += 60) {
       flames.push(this.add.image(x, y, 'flame').setDisplaySize(56, 56));
     }
     this.tweens.add({
@@ -1310,18 +1324,26 @@ export default class MainScene extends Phaser.Scene {
     });
   }
 
+  abuelaToss() {
+    this.abuela.setTexture('abuela-toss');
+    this.tweens.add({ targets: this.abuela, y: ABUELA_Y - 5, duration: 110, yoyo: true, ease: 'Sine.Out' });
+    this.time.delayedCall(450, () => this.abuela.setTexture('abuela'));
+    this.spawnPeso(
+      Phaser.Math.Between(ABUELA_TOSS_LANDING_MIN_X, ABUELA_TOSS_LANDING_MAX_X),
+      { from: ABUELA_HAND, lane: Phaser.Math.Between(0, LANE_COUNT - 1) }
+    );
+  }
+
   // Shared by both peso sources (Abuela and the elote) — a coin appears,
   // can be tapped once to collect before it despawns. The elote's rises
-  // straight up in place (`rising: true`, `startX` left to default to
-  // `x` — no horizontal travel at all). Abuela's travels in from her own
-  // house at the far left (`startX: ABUELA_HOUSE_X`) along a genuine lob
-  // arc (see the non-`rising` branch below), landing at whatever random
-  // `x` the caller already rolled — reading as "flung from her house,"
-  // not "slid in."
-  spawnPeso(x, { rising = false, startX = x, lane = MIDDLE_LANE } = {}) {
+  // straight up in place (`rising: true`). Abuela's leaves her hand (`from`)
+  // in a genuine lob arc (see the non-`rising` branch below), landing at
+  // whatever random `x` the caller already rolled.
+  spawnPeso(x, { rising = false, from = null, lane = MIDDLE_LANE } = {}) {
     if (this.gameOver) return;
     const centerY = LANE_YS[lane];
-    const startY = rising ? centerY + 4 : centerY - 90;
+    const startX = from ? from.x : x;
+    const startY = from ? from.y : centerY + 4;
     const endY = rising ? centerY - 70 : centerY - 40;
     const peso = this.add.image(startX, startY, 'peso').setDisplaySize(30, 30).setInteractive({ useHandCursor: true });
     const restScale = peso.scaleX;
@@ -1418,26 +1440,23 @@ export default class MainScene extends Phaser.Scene {
 
   spawnMonster() {
     if (this.gameOver) return;
-    // A Graphics object, not a plain Circle — needed so the pie-slice
-    // damage visual (drawMonsterDamage()) can be redrawn as HP changes.
-    // Arcade Physics bodies on a Graphics object default to 0×0 (Graphics
-    // has no inherent bounding box the way a Shape/Sprite does), so the
-    // circular body has to be set explicitly, once, offset to center on
-    // the object's own local origin (0,0) — the same point every damage
-    // stage's arc is drawn around below — and never touched again:
-    // collision/contact distance stay exactly the same throughout the
-    // fight no matter which damage stage is currently showing.
     const lane = Phaser.Math.Between(0, LANE_COUNT - 1);
-    const monster = this.add.graphics();
-    monster.setPosition(SIDEBAR_WIDTH + 840, LANE_YS[lane]);
+    const hasHorns = Phaser.Math.Between(1, 100) <= CUCUY_CHANCE_PERCENT;
+    const monster = this.add.sprite(FIELD_X + 840, LANE_YS[lane], hasHorns ? 'cucuy' : 'chupacabras')
+      .setDisplaySize(MONSTER_ART_SIZE, MONSTER_ART_SIZE);
     monster.lane = lane;
     this.physics.add.existing(monster);
-    monster.body.setCircle(MONSTER_RADIUS, -MONSTER_RADIUS, -MONSTER_RADIUS);
+    // A body is sized in the texture's own pixels, then scaled with the
+    // sprite. Set once: hit and contact distance stay the same whichever
+    // damage stage is showing.
+    const bodyRadius = MONSTER_RADIUS / monster.scaleX;
+    monster.body.setCircle(bodyRadius, monster.width / 2 - bodyRadius, monster.height / 2 - bodyRadius);
     // El Cucuy — a per-spawn variant, not a separate monster shape: same
     // body/combat/damage-staging as a plain Chupacabras, just a flat HP
-    // bonus and a pair of drawn-on horns (see drawMonsterDamage()/
-    // drawHorn() below) so it reads as tougher at a glance.
-    monster.hasHorns = Phaser.Math.Between(1, 100) <= CUCUY_CHANCE_PERCENT;
+    // bonus and its own horned art so it reads as tougher at a glance.
+    monster.hasHorns = hasHorns;
+    monster.damageStage = 0;
+    monster.stepOffset = Math.random() * 1000; // so a wave doesn't waddle in unison
     monster.hp = this.currentMonsterHp() + (monster.hasHorns ? CUCUY_HP_BONUS : 0);
     monster.maxHp = monster.hp;
     // Stored on the monster (not re-read from currentMonsterSpeed() later)
@@ -1478,54 +1497,33 @@ export default class MainScene extends Phaser.Scene {
     this.drawMonsterDamage(monster);
   }
 
-  // Redraws a monster's pie-slice silhouette for its current HP fraction
-  // (see MONSTER_DAMAGE_STAGES above). Purely cosmetic — called right
-  // after spawn (full circle) and again from handleHit() every time it
-  // survives a hit.
+  // Swaps a monster to the drawing for its current HP fraction. Purely
+  // cosmetic — called right after spawn, after every hit it survives, and
+  // whenever it's chilled or thawed.
   drawMonsterDamage(monster) {
     const fraction = Phaser.Math.Clamp(monster.hp / monster.maxHp, 0, 1);
-    // >= (not >): a base-wave 3-hit-kill monster's HP lands EXACTLY on
-    // the 2/3 and 1/3 boundaries after its 1st/2nd hits (10 damage out of
-    // 30 HP, in even thirds) — >= keeps that first hit reading as still
-    // "full," matching Scott's own description ("after it gets hit
-    // twice, it turns into a half circle") rather than flipping to the
-    // next stage a hit early on a boundary tie.
-    const stage = MONSTER_DAMAGE_STAGES.find((s) => fraction >= s.minFraction)
-      || MONSTER_DAMAGE_STAGES[MONSTER_DAMAGE_STAGES.length - 1];
-    monster.clear();
-    monster.fillStyle(monster.chilledUntil ? stage.chilledColor : stage.color, 1);
-    monster.beginPath();
-    monster.moveTo(0, 0);
-    monster.arc(0, 0, MONSTER_RADIUS, Phaser.Math.DegToRad(-90), Phaser.Math.DegToRad(-90 + stage.arcDegrees), false);
-    monster.closePath();
-    monster.fillPath();
-    // El Cucuy's horns — drawn on top of the body every time, regardless
-    // of damage stage, so they stay visible all the way through the fight.
-    if (monster.hasHorns) {
-      this.drawHorn(monster, -125);
-      this.drawHorn(monster, -55);
-    }
+    // >= so HP landing exactly on a boundary still reads as the healthier
+    // stage.
+    const stage = Math.max(0, MONSTER_DAMAGE_STAGES.findIndex((s) => fraction >= s.minFraction));
+    const art = monster.hasHorns ? 'cucuy' : 'chupacabras';
+    monster.setTexture(art + MONSTER_DAMAGE_STAGES[stage].suffix);
+    if (monster.chilledUntil) monster.setTint(CHILL_TINT);
+    else monster.clearTint();
+    if (stage > monster.damageStage) this.dropArm(monster, `${art}-arm`);
+    monster.damageStage = stage;
   }
 
-  // One small triangular horn, its base sitting on the monster's own rim
-  // and its tip poking out past MONSTER_RADIUS — `centerAngleDeg` is
-  // measured the same way the body's own pie-slice arc is (0deg = top),
-  // so -125/-55 (see drawMonsterDamage() above) land as a symmetric pair
-  // just off the top of the head.
-  drawHorn(monster, centerAngleDeg) {
-    const spreadDeg = 8;
-    const hornLength = 14;
-    const a0 = Phaser.Math.DegToRad(centerAngleDeg - spreadDeg);
-    const a1 = Phaser.Math.DegToRad(centerAngleDeg + spreadDeg);
-    const aTip = Phaser.Math.DegToRad(centerAngleDeg);
-    const tipR = MONSTER_RADIUS + hornLength;
-    monster.fillStyle(HORN_COLOR, 1);
-    monster.beginPath();
-    monster.moveTo(MONSTER_RADIUS * Math.cos(a0), MONSTER_RADIUS * Math.sin(a0));
-    monster.lineTo(tipR * Math.cos(aTip), tipR * Math.sin(aTip));
-    monster.lineTo(MONSTER_RADIUS * Math.cos(a1), MONSTER_RADIUS * Math.sin(a1));
-    monster.closePath();
-    monster.fillPath();
+  dropArm(monster, texture) {
+    const arm = this.add.image(monster.x, monster.y, texture).setDisplaySize(46, 46);
+    this.tweens.add({ targets: arm, x: monster.x + 22, angle: 200, duration: 450 });
+    this.tweens.add({ targets: arm, y: monster.y + 34, duration: 450, ease: 'Bounce.Out' });
+    this.tweens.add({ targets: arm, alpha: 0, delay: 700, duration: 300, onComplete: () => arm.destroy() });
+  }
+
+  // A waddle while walking, quicker chomping nods while eating.
+  animateMonster(monster) {
+    const t = (this.time.now + monster.stepOffset) * this.chillFactor(monster);
+    monster.setAngle(monster.attackingPlant ? -4 + 6 * Math.sin(t / 70) : 4 * Math.sin(t / 190));
   }
 
   // Only fires while there's something ahead of it on the lane, so a planted
@@ -1649,6 +1647,7 @@ export default class MainScene extends Phaser.Scene {
     activeMonsters.forEach((monster) => {
       if (!monster.active) return; // destroyed earlier in this same pass, e.g. by another mine's splash
       if (monster.chilledUntil && this.time.now >= monster.chilledUntil) this.thawMonster(monster);
+      this.animateMonster(monster);
 
       if (monster.attackingPlant) {
         // Already stopped, chewing through a planted defense — tick its
@@ -1705,7 +1704,7 @@ export default class MainScene extends Phaser.Scene {
     const fajitas = this.plants.filter((p) => p.kind === 'fajita');
     this.projectiles.getChildren().slice().forEach((projectile) => {
       const { x, y } = projectile;
-      if (x > SIDEBAR_WIDTH + 850 || x < SIDEBAR_WIDTH + 10 || y < 95 || y > 585) {
+      if (x > FIELD_X + 850 || x < FIELD_X + 10 || y < 95 || y > 585) {
         projectile.destroy();
         return;
       }
@@ -1743,14 +1742,14 @@ export default class MainScene extends Phaser.Scene {
 
   endGame() {
     if (!this.stopGameplay()) return;
-    const cx = SIDEBAR_WIDTH + 400;
+    const cx = FIELD_X + 400;
 
     // Scoped to this one rectangle's own bounds, not the global input
     // manager — the Loadout sidebar is always-visible/interactive,
     // including on this exact screen, so a plain `this.input.once(...)`
     // here would wrongly restart the run if the player clicked a
     // loadout box while looking at the defeat screen.
-    const overlay = this.add.rectangle(cx, 300, 800, 600, 0x000000, 0.65).setInteractive({ useHandCursor: true });
+    const overlay = this.addFieldShade(0.65).setInteractive({ useHandCursor: true });
     this.add.text(cx, 255, '¡Un Chupacabras llegó a la casa de Abuela!', {
       fontSize: '26px',
       fontStyle: 'bold',
@@ -1775,11 +1774,11 @@ export default class MainScene extends Phaser.Scene {
   // you pass the level" framing.
   winGame() {
     if (!this.stopGameplay()) return;
-    const cx = SIDEBAR_WIDTH + 400;
+    const cx = FIELD_X + 400;
 
     // Same overlay-scoped restart listener as endGame() above, for the
     // same reason — the sidebar stays clickable on the victory screen too.
-    const overlay = this.add.rectangle(cx, 300, 800, 600, 0x000000, 0.65).setInteractive({ useHandCursor: true });
+    const overlay = this.addFieldShade(0.65).setInteractive({ useHandCursor: true });
     this.add.text(cx, 255, '¡Ganaste! Protegiste la casa de Abuela.', {
       fontSize: '26px',
       fontStyle: 'bold',
