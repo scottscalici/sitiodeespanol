@@ -15,21 +15,15 @@ import { db } from '../firebase';
 export const TOTAL_LOADOUT_SLOTS = 9;
 export const DEFAULT_UNLOCKED_SLOTS = 5;
 
-// The known roster of plant/trap kinds, in the order they pre-fill a
-// brand-new loadout — kept in sync BY HAND with PLANT_CATALOG in
-// MainScene.js (that file owns cost/icon/name/color for the in-game
-// menu + sidebar; this one only needs the bare kind strings to build a
-// sensible default for a student who's never touched this before). A
-// future 5th+ item just needs its kind string added here too, same
-// "hardcoded until the shape settles" posture as every other economy
-// constant on this prototype.
-const KNOWN_PLANT_KINDS = ['burrito', 'elote', 'mine', 'smasher'];
+// What a student who's never edited their loadout starts with — NOT the full
+// roster (that's PLANT_CATALOG in MainScene.js, which the arsenal picker
+// lists from). Keep this within DEFAULT_UNLOCKED_SLOTS: a kind sitting in a
+// locked box can't be moved out of it.
+const DEFAULT_KINDS = ['burrito', 'elote', 'mine', 'smasher'];
 
 const buildDefaultLoadout = () => {
   const loadout = new Array(TOTAL_LOADOUT_SLOTS).fill(null);
-  KNOWN_PLANT_KINDS.forEach((kind, i) => {
-    if (i < TOTAL_LOADOUT_SLOTS) loadout[i] = kind;
-  });
+  DEFAULT_KINDS.forEach((kind, i) => { loadout[i] = kind; });
   return loadout;
 };
 
@@ -43,9 +37,10 @@ export const fetchLoadout = async (uid) => {
   if (!uid) return { unlockedSlots: DEFAULT_UNLOCKED_SLOTS, loadout: buildDefaultLoadout() };
   const snap = await getDoc(doc(db, 'users', uid));
   const data = snap.data() || {};
-  const unlockedSlots = typeof data.comidaCulturaUnlockedSlots === 'number'
-    ? data.comidaCulturaUnlockedSlots
-    : DEFAULT_UNLOCKED_SLOTS;
+  // Admins get every box, so a teacher can try the whole roster.
+  const unlockedSlots = data.role === 'admin'
+    ? TOTAL_LOADOUT_SLOTS
+    : data.comidaCulturaUnlockedSlots ?? DEFAULT_UNLOCKED_SLOTS;
   const saved = Array.isArray(data.comidaCulturaLoadout) ? data.comidaCulturaLoadout : null;
   const loadout = saved
     ? Array.from({ length: TOTAL_LOADOUT_SLOTS }, (_, i) => saved[i] ?? null)

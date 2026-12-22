@@ -1406,99 +1406,58 @@ image); any fine-tuning of the squash-and-stretch timing/feel beyond a
 first reasonable guess — revisit once Scott's actually seen it play on the
 preview.
 
-## Future food roster — PvZ reskin mapping ideas, logged as Scott gives them
+## Seven new foods + a real lawn, Dec 22, 2026
 
-Scott's own running list of "which real-world food reskins which PvZ
-plant" ideas, captured as he thinks of them — NOT built or scoped
-(cost/cooldown/mechanic numbers) until picked up for a real round, same
-posture as every other "noted, not started" idea in this file. Add to
-this list rather than replacing it.
+Everything Scott had logged in the food roster, built in one pass at his
+request ("create these newest ideas without me intervening and then we can
+test it"). **Every number below is a first guess** — costs are PvZ's own,
+nothing has been playtested by Scott yet.
 
-- **Snow Pea → Piragua.** PvZ's Snow Pea is a Peashooter variant whose
-  projectile also slows (not just damages) whatever it hits. Piragua is
-  Puerto Rican shaved ice — a fitting "cold" reskin. Scott's own detail
-  on the projectile's look: **a small ball of colored ice, NOT the full
-  snow-cone shape** (i.e. the piragua's cone/cup itself stays at the
-  plant, only a scoop of the flavored ice launches as the projectile).
-  Still not yet scoped: the slow effect's magnitude/duration, cost, or
-  whether it's a straight burrito-tier reskin or its own tier.
-- **Double Decker Taco → Repeater.** PvZ's Repeater is a Peashooter
-  variant that fires two peas per volley instead of one (same interval,
-  double the shots). Double Decker Taco is a fitting "two of everything"
-  reskin — fires two beans at a time. Not yet scoped: cost, whether it's
-  priced like PvZ's Repeater (a step up from the basic shooter) or its
-  own tier, and the exact timing between the two beans in one volley.
-- **Hot Sauce Bottle (Cholula) → Jalapeño.** PvZ's Jalapeno is a
-  one-time-use trap that instantly burns every zombie in its entire
-  row/lane. A Cholula hot sauce bottle is a fitting reskin — likely
-  shaped as a third single-use trap alongside Chile Explosivo/Molcajete
-  (same `this.traps` pattern, see that section above), but not yet
-  scoped: cost, whether it needs an arm delay, and (today's game being
-  single-lane) whether "clears the row" distinguishes from "clears the
-  field" the same way La Chancla de Abuela's own open question does —
-  see that entry above.
-- **Nopal → Spikeweed.** PvZ's Spikeweed is a passive, no-HP ground
-  plant that repeatedly damages any zombie walking over it (not a
-  one-time trap like the mine/Molcajete/Jalapeño above — it just keeps
-  hurting whatever's standing on it, on a damage-over-time tick). A
-  nopal (prickly pear cactus paddle) is a natural fit — thorny,
-  ground-level, always-on. Not yet scoped: per-tick damage/interval,
-  cost, and whether it needs its own new plant shape (neither a
-  `this.plants` HP-pool fixture nor a `this.traps` one-shot — more like a
-  damage-dealing floor tile) or can reuse one of those with tweaks.
-- **Sizzling Fajita Plate → Torchwood.** PvZ's Torchwood doesn't attack
-  on its own — it sits behind a shooter in the same lane and ignites any
-  projectile passing through it into a fire shot that deals extra
-  damage. A sizzling fajita plate (already visually smoking/flaming) is
-  a strong thematic fit — confirmed as a good match when Scott asked.
-  Not yet scoped: the damage boost amount, cost, and how "a projectile
-  passes through a specific plant's position" gets checked (today's
-  `fireProjectile`/`projectiles` group has no concept of a projectile
-  being modified mid-flight by another plant it passes).
-- **Sliced Lime Wedge → Starfruit.** PvZ's Starfruit fires 5 projectiles
-  at once, radiating outward in a star pattern — in the 5-lane board, a
-  natural reading is one shot per lane rather than a literal 5-direction
-  fan, but that's a design call, not settled yet. A sliced lime wedge
-  (pie-shaped, citrus-fresh) fits the "star-shaped fruit" visual well.
-  Not yet scoped: cost, exact targeting (all 5 lanes vs. a fan/arc), and
-  what happens when fewer than 5 lanes have a monster present.
-- **Open-Face Quesadilla → Chomper.** PvZ's Chomper eats one zombie
-  whole in a single bite (an instant kill regardless of its HP), then
-  has to "chew" through a long cooldown before it can bite again — during
-  that cooldown it can't attack at all, visually shown as a full/bulging
-  mouth. Scott's own framing: the quesadilla's hinge (it folds open/shut
-  like a mouth) makes the two states — "ready to bite" (open) vs.
-  "stuffed and chewing" (closed/full) — instantly unmistakable on a lane
-  tile, no extra UI needed to tell the two states apart. Not yet scoped:
-  cost, chew/cooldown duration, and whether it's a true instant-kill (like
-  the mine/Molcajete's `damageMonster()` 999-damage path) or scaled
-  damage — an instant-kill-on-touch plant is a new mechanic shape neither
-  `this.plants` nor `this.traps` currently models (it's not a one-shot
-  trigger-and-consume like a trap, and it's not a steady attack-every-tick
-  fixture like a normal plant — it's "grab one target, hold it, then go
-  idle for a long cooldown").
-- **Bean projectile art + spin animation.** Scott's planning to get
-  custom bean art made for the burrito's existing projectile (today a
-  plain flat brown circle that already travels/fires correctly — see
-  `fireProjectile`/`PROJECTILE_SPEED` — it just doesn't visually read as
-  a flying bean yet). Once that art exists, swap the plain circle for a
-  real bean sprite and give it a continuous spin tween while it flies —
-  same tween-only-first posture as the burrito's own squash-and-stretch
-  fire animation above. Not built yet — waiting on the art.
-- **Less obviously "slotted" lane background.** Scott shared a real PvZ
-  screenshot for reference: its lawn is a textured background with subtle
-  alternating mow-stripe columns and grass/clover detail — the 9 planting
-  positions per row are implicit, with no visible grid lines or boxed-in
-  squares at all. Our lane currently renders each of the 45 slots as a
-  literal hollow-outlined square with a "+" (`buildSlotPlaceholder`) over
-  one flat-colored lane strip (`0x365314`) — functionally fine, but reads
-  as an obvious grid rather than a lawn. Scott's own framing: "it will
-  eventually be a background with the slot divisions less obvious." Not
-  scoped yet — likely a real background image/texture (replacing the flat
-  lane-strip rectangles) with the slot placeholders themselves toned down
-  or removed once hover/selection highlighting communicates where a plant
-  can land instead (see `updateSlotHighlights()`, which already recolors a
-  slot's outline when a Loadout item is armed).
+| Food | PvZ plant | Cost | Recharge | What it does |
+|---|---|---|---|---|
+| Taco Doble (`doubletaco`) | Repeater | 200 | 7s | Two beans per volley, 130ms apart |
+| Piragua (`piragua`) | Snow Pea | 175 | 7s | Colored ice scoop: bean damage, plus half walking/eating speed for 10s (monster turns blue; a re-hit refreshes the timer, never stacks) |
+| Salsa Picante (`hotsauce`) | Jalapeño | 125 | 42s | 0.9s fuse, then kills everything in its lane; the spot reopens |
+| Nopal (`nopal`) | Spikeweed | 100 | 7s | 3 damage per second to anything standing on it; monsters walk over it and never eat it |
+| Fajitas (`fajita`) | Torchwood | 175 | 7s | Beans passing over it catch fire for double damage (once, no stacking). Ice melts and loses its chill, as in PvZ. No effect on lime juice |
+| Limón (`lime`) | Starfruit | 125 | 7s | 5 squirts: back, up, down, two forward diagonals — never straight ahead. Holds fire until something is in one of those paths |
+| Quesadilla (`quesadilla`) | Chomper | 150 | 7s | Swallows one monster whole, then 35s closed, chewing and defenseless |
+
+- **Art**: `placeholderArt.js` draws every new food, the bean, the ice, the
+  juice and the lawn in code and bakes them into textures. To swap in real
+  art, load an image under the same key (`'bean'`, `'piragua'`,
+  `'quesadilla-open'`/`'quesadilla-full'`, ...) in `MainScene.js`'s
+  `preload()`; the baked version then skips itself. The bean already spins.
+  **Scott's own bean art is still to come.**
+- **Lawn**: checkerboard mow stripes with grass and flower specks replace the
+  flat strips and the 45 outlined "+" boxes. Slots are invisible until a food
+  is armed, then every open spot glows faintly in that food's color. The tap
+  target is now nearly the whole cell.
+- **Adding a food** is one `PLANT_CATALOG` row (`cost`, `rechargeMs`, and
+  `plant`, the name of the scene method) plus that method. Recharges live in
+  one `this.rechargeUntil[kind]` map.
+- **Testing the whole roster**: admins get all 9 arsenal boxes unlocked
+  (`fetchLoadout`). Students still have 5, and the default loadout is
+  unchanged, so nobody gets the new foods without picking them.
+- **Fixed along the way**: (1) two monsters eating the same plant — the
+  second kept chewing on nothing, then "destroyed" it again and stacked a
+  duplicate slot; `destroyPlant()` now frees every monster eating it. (2) A
+  shooter fired forever at a monster already behind it; it now needs one
+  ahead. (3) One projectile could hit two bunched-up monsters at once.
+
+Verified by bundling the real scene and driving it in a headless browser:
+each mechanic above, the older mine/Molcajete, win, loss and restart. Not
+verified: the Firestore-backed loadout (stubbed in the test) and whether a
+full run is balanced with the new foods.
+
+## Future food roster — PvZ reskin ideas, logged as Scott gives them
+
+Add to this list as he thinks of them; not built until picked up for a round.
+
+- **Bean art**: Scott is getting custom art made to replace the code-drawn
+  bean (see "Art" above for how to drop it in).
+- **Painted lawn background**: the drawn lawn is a stand-in; Scott expects an
+  eventual real background image (load it under the key `'lawn'`, 800x500).
 
 ## Later
 

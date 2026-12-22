@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
 import { fetchLoadout, saveLoadout, TOTAL_LOADOUT_SLOTS, DEFAULT_UNLOCKED_SLOTS } from '../../utils/comidaCulturaLoadout';
 import burritoArtUrl from './assets/burrito.png';
+import { createPlaceholderTextures } from './placeholderArt';
 
 // Comida contra Cultura — first-step mechanics prototype (see
-// docs/comida-contra-cultura.md). Placeholder shapes only, no art yet:
-// a colored square stands in for a planted burrito/elote (a defender you
-// buy and place), a circle for the Chupacabras (the enemy).
+// docs/comida-contra-cultura.md). Only the burrito has real art so far;
+// newer foods use code-drawn stand-ins (placeholderArt.js), older ones a
+// colored square + emoji, and the Chupacabras is a circle.
 //
 // Multi-lane, Dec 21, 2026 — Scott, after a playtest, reasoned through why
 // the pacing felt harder than intended even after several retunes: "in the
@@ -35,7 +36,6 @@ export const LANE_COUNT = 5;
 const LANE_AREA_TOP = 140;
 const LANE_SPACING_Y = 100;
 export const LANE_YS = Array.from({ length: LANE_COUNT }, (_, i) => LANE_AREA_TOP + i * LANE_SPACING_Y);
-const LANE_STRIP_HEIGHT = 90; // visual band thickness — leaves a visible gap between rows at the 100px spacing above
 const MIDDLE_LANE = Math.floor(LANE_COUNT / 2); // default lane for anything not tied to a specific planted slot (Abuela's own label, a peso with no lane given)
 // Plant Loadout sidebar, Dec 21, 2026 — Scott's ask: "a screen that has
 // 9 boxes... to fill in with plant options that we can use during the
@@ -496,9 +496,9 @@ const TABLE_MAX_HP = 300;
 // same regardless of what wave spawned this particular monster.
 const MONSTER_RADIUS = 26;
 const MONSTER_DAMAGE_STAGES = [
-  { minFraction: 2 / 3, arcDegrees: 360, color: 0xdc2626 },
-  { minFraction: 1 / 3, arcDegrees: 180, color: 0x991b1b },
-  { minFraction: 0, arcDegrees: 90, color: 0x450a0a },
+  { minFraction: 2 / 3, arcDegrees: 360, color: 0xdc2626, chilledColor: 0x3b82f6 },
+  { minFraction: 1 / 3, arcDegrees: 180, color: 0x991b1b, chilledColor: 0x1d4ed8 },
+  { minFraction: 0, arcDegrees: 90, color: 0x450a0a, chilledColor: 0x1e3a8a },
 ];
 
 // El Cucuy, Dec 21 — Scott's ask: a second enemy type, "same as chupacabra
@@ -517,17 +517,56 @@ const CUCUY_CHANCE_PERCENT = 30;
 const CUCUY_HP_BONUS = 5;
 const HORN_COLOR = 0x1c1917;
 
+// Seven more PvZ reskins, Dec 22. Costs are the original game's own; long
+// recharges are scaled by the same ~5/6 the Molcajete's already is (25s vs.
+// the Squash's 30s). None of this is tuned with Scott yet.
+const FAST_RECHARGE_MS = 7000;
+const DOUBLE_TACO_COST = 200; // Repeater
+const DOUBLE_TACO_GAP_MS = 130;
+const PIRAGUA_COST = 175; // Snow Pea
+const ICE_SLOW_FACTOR = 0.5; // walking AND eating speed
+const ICE_SLOW_MS = 10000;
+const ICE_FLAVORS = [0xf87171, 0xfacc15, 0x38bdf8, 0x4ade80, 0xc084fc];
+const HOT_SAUCE_COST = 125; // Jalapeño
+const HOT_SAUCE_FUSE_MS = 900;
+const HOT_SAUCE_DAMAGE = 999;
+const HOT_SAUCE_RECHARGE_MS = 42000;
+const NOPAL_COST = 100; // Spikeweed
+const NOPAL_DAMAGE = 3;
+const NOPAL_TICK_MS = 1000;
+const NOPAL_REACH = 40;
+const FAJITA_COST = 175; // Torchwood
+const FIRE_DAMAGE_MULTIPLIER = 2;
+const FAJITA_IGNITE_LEAD = 20; // ignite just before the plate — a monster eating it is close enough to be hit before the bean crosses its center
+const LIME_COST = 125; // Starfruit
+const LIME_ANGLES = [180, 270, 90, -30, 30]; // back, up, down, and two forward diagonals — like Starfruit, never straight ahead
+const QUESADILLA_COST = 150; // Chomper
+const QUESADILLA_BITE_RANGE = 75; // must stay above PLANT_CONTACT_MARGIN so it bites before it gets bitten
+const QUESADILLA_CHEW_MS = 35000;
+const QUESADILLA_DAMAGE = 999;
+
+const PROJECTILE_RADIUS = 7;
+
 // Single source of truth for every plant/trap TYPE that exists in the
 // game today — the Loadout sidebar reads from this one table both for
 // its pre-match name labels AND its in-battle cost/cooldown labels (see
 // renderLoadoutSidebar()), so a future 5th+ item is a one-place edit
 // rather than two tables that can drift apart.
+// `plant` names the scene method that builds it; no `rechargeMs` means it can
+// be bought back to back.
 const PLANT_CATALOG = {
-  burrito: { icon: '🌯', name: 'Burrito', cost: BURRITO_COST, color: 0x16a34a },
-  elote: { icon: '🌽', name: 'Elote', cost: ELOTE_COST, color: 0xca8a04 },
-  mine: { icon: '🌶️', name: 'Chile Explosivo', cost: MINE_COST, color: 0xb91c1c },
-  smasher: { icon: '🥣', name: 'Molcajete', cost: SMASHER_COST, color: 0x4d7c0f },
-  table: { icon: '🪑', name: 'Mesa', cost: TABLE_COST, color: 0x78716c },
+  burrito: { icon: '🌯', name: 'Burrito', cost: BURRITO_COST, color: 0x16a34a, rechargeMs: BURRITO_RECHARGE_MS, plant: 'plantBurrito' },
+  elote: { icon: '🌽', name: 'Elote', cost: ELOTE_COST, color: 0xca8a04, plant: 'plantElote' },
+  mine: { icon: '🌶️', name: 'Chile Explosivo', cost: MINE_COST, color: 0xb91c1c, rechargeMs: MINE_RECHARGE_MS, plant: 'plantMine' },
+  smasher: { icon: '🥣', name: 'Molcajete', cost: SMASHER_COST, color: 0x4d7c0f, rechargeMs: SMASHER_RECHARGE_MS, plant: 'plantSmasher' },
+  table: { icon: '🪑', name: 'Mesa', cost: TABLE_COST, color: 0x78716c, plant: 'plantTable' },
+  doubletaco: { icon: '🌮', name: 'Taco Doble', cost: DOUBLE_TACO_COST, color: 0xf59e0b, rechargeMs: FAST_RECHARGE_MS, plant: 'plantDoubleTaco' },
+  piragua: { icon: '🍧', name: 'Piragua', cost: PIRAGUA_COST, color: 0x38bdf8, rechargeMs: FAST_RECHARGE_MS, plant: 'plantPiragua' },
+  hotsauce: { icon: '🔥', name: 'Salsa Picante', cost: HOT_SAUCE_COST, color: 0xdc2626, rechargeMs: HOT_SAUCE_RECHARGE_MS, plant: 'plantHotSauce' },
+  nopal: { icon: '🌵', name: 'Nopal', cost: NOPAL_COST, color: 0x22c55e, rechargeMs: FAST_RECHARGE_MS, plant: 'plantNopal' },
+  fajita: { icon: '🥘', name: 'Fajitas', cost: FAJITA_COST, color: 0xf97316, rechargeMs: FAST_RECHARGE_MS, plant: 'plantFajita' },
+  lime: { icon: '🍋', name: 'Limón', cost: LIME_COST, color: 0x84cc16, rechargeMs: FAST_RECHARGE_MS, plant: 'plantLime' },
+  quesadilla: { icon: '🧀', name: 'Quesadilla', cost: QUESADILLA_COST, color: 0xfcd34d, rechargeMs: FAST_RECHARGE_MS, plant: 'plantQuesadilla' },
 };
 
 // Sidebar layout — 9 boxes stacked vertically in the SIDEBAR_WIDTH-wide
@@ -548,17 +587,12 @@ export default class MainScene extends Phaser.Scene {
     this.uid = data?.uid || null;
   }
 
-  // First real art in the game, Dec 21 — just the burrito for now (see
-  // plantBurrito()'s own comment below for the sprite swap + the
-  // squash-and-stretch fire animation this unlocks). Every other plant/
-  // trap/the monster itself are still plain shapes/emoji until their own
-  // art is ready — this is deliberately a one-character slice, not a
-  // full art pass.
   preload() {
     this.load.image('burrito', burritoArtUrl);
   }
 
   create() {
+    createPlaceholderTextures(this);
     this.gameOver = false;
     this.battleStarted = false; // flips true in startBattle() — the Loadout sidebar is only editable before this
     this.killCount = 0;
@@ -573,9 +607,7 @@ export default class MainScene extends Phaser.Scene {
     this.activeLoadoutPicker = null;
     this.plants = []; // planted (slot) burritos/elotes a monster can stop and eat
     this.traps = []; // planted mines/smashers — single-use, see their own comment above
-    this.mineRechargeUntil = 0; // this.time.now value before which a new Chile Explosivo can't be planted
-    this.smasherRechargeUntil = 0; // this.time.now value before which a new Molcajete can't be planted
-    this.burritoRechargeUntil = 0; // this.time.now value before which a new burrito can't be planted
+    this.rechargeUntil = {}; // kind → this.time.now value before which another can't be planted
     // Loadout sidebar state — see createLoadoutSidebar()/loadLoadout()/
     // renderLoadoutSidebar() below. Starts at these in-memory defaults;
     // loadLoadout() overwrites both the instant the student's real saved
@@ -590,17 +622,16 @@ export default class MainScene extends Phaser.Scene {
     this.createLoadoutSidebar();
     this.loadLoadout();
 
-    // Lane backgrounds — a plain strip per lane, not art; just enough to
-    // read as "the ground the action happens on," with a visible gap
-    // between rows (LANE_STRIP_HEIGHT < LANE_SPACING_Y).
-    LANE_YS.forEach((y) => {
-      this.add.rectangle(SIDEBAR_WIDTH + 400, y, 800, LANE_STRIP_HEIGHT, 0x365314);
-    });
+    // Slots are implied by the mow-stripe shading rather than drawn as boxes
+    // — see updateSlotHighlights() for how a valid spot is shown instead.
+    this.add.image(SIDEBAR_WIDTH, LANE_AREA_TOP - LANE_SPACING_Y / 2, 'lawn').setOrigin(0).setDepth(-10);
 
-    this.add.text(ABUELA_HOUSE_X, LANE_YS[MIDDLE_LANE], '👵 Abuela', {
-      fontSize: '14px',
-      color: '#fbcfe8',
-    }).setOrigin(0, 0.5); // left-aligned so the label doesn't clip off the sidebar
+    this.add.text(SIDEBAR_WIDTH + 23, LANE_YS[MIDDLE_LANE] - 6, '👵', { fontSize: '30px' }).setOrigin(0.5);
+    this.add.text(SIDEBAR_WIDTH + 23, LANE_YS[MIDDLE_LANE] + 20, 'Abuela', {
+      fontSize: '11px',
+      fontStyle: 'bold',
+      color: '#ffffff',
+    }).setOrigin(0.5);
 
     this.projectiles = this.physics.add.group();
     this.monsters = this.physics.add.group();
@@ -956,22 +987,25 @@ export default class MainScene extends Phaser.Scene {
     }
   }
 
-  // Creates (or re-creates, once a planted defense there has been eaten)
-  // the empty "+" placeholder for one slot. Shared by createPlantSlots()
-  // (initial setup) and destroyPlant() (reopening a slot a monster just
-  // finished eating through) — either way, its stroke picks up whatever
-  // kind is CURRENTLY armed (see updateSlotHighlights()), so a slot that
-  // reopens mid-selection still reads as a valid target right away.
+  // Creates (or re-creates, once whatever stood there is gone) one slot's
+  // tap target: an invisible cell-sized rectangle, kept below everything but
+  // the lawn so a reopened slot can't cover an uncollected peso.
   buildSlotPlaceholder(slot) {
-    const color = this.selectedPlantKind ? PLANT_CATALOG[this.selectedPlantKind].color : 0x94a3b8;
-    slot.placeholder = this.add.rectangle(slot.x, slot.y, 44, 44)
-      .setStrokeStyle(2, color, this.selectedPlantKind ? 1 : 0.7)
+    slot.placeholder = this.add.rectangle(slot.x, slot.y, LANE_SPACING - 4, LANE_SPACING_Y - 6)
+      .setDepth(-6)
       .setInteractive({ useHandCursor: true });
-    slot.plusSign = this.add.text(slot.x, slot.y, '+', {
-      fontSize: '22px',
-      color: '#94a3b8',
-    }).setOrigin(0.5);
     slot.placeholder.on('pointerdown', () => this.onSlotClick(slot));
+    slot.placeholder.on('pointerover', () => this.highlightSlot(slot, true));
+    slot.placeholder.on('pointerout', () => this.highlightSlot(slot, false));
+    this.highlightSlot(slot, false);
+  }
+
+  // Fades the fill, never the object's own alpha — Phaser stops sending
+  // input to an object whose alpha is 0.
+  highlightSlot(slot, hovered) {
+    const armed = this.selectedPlantKind;
+    const color = armed ? PLANT_CATALOG[armed].color : 0xffffff;
+    slot.placeholder.setFillStyle(color, armed ? (hovered ? 0.55 : 0.22) : 0);
   }
 
   // Select-then-place, PvZ-seed-packet style: a Loadout box arms a kind
@@ -987,29 +1021,17 @@ export default class MainScene extends Phaser.Scene {
     this.tryPlant(slot, this.selectedPlantKind, PLANT_CATALOG[this.selectedPlantKind].cost);
   }
 
-  // Recolors every still-empty slot's placeholder stroke to the
-  // currently armed kind's own catalog color (so the whole grid visibly
-  // shows where a plant CAN land), or back to the neutral default once
-  // nothing's armed. Only touches slots that still have a live
-  // placeholder — an already-planted slot has none.
+  // While a food is armed, every open spot glows faintly in its color; with
+  // nothing armed the lawn is left clean.
   updateSlotHighlights() {
     if (!this.plantSlots) return;
-    const color = this.selectedPlantKind ? PLANT_CATALOG[this.selectedPlantKind].color : 0x94a3b8;
     this.plantSlots.forEach((slot) => {
-      if (slot.placeholder) slot.placeholder.setStrokeStyle(2, color, this.selectedPlantKind ? 1 : 0.7);
+      if (slot.placeholder.active) this.highlightSlot(slot, false);
     });
   }
 
-  // Single source of truth for which kinds are even recharge-gated at
-  // all (elote isn't — see BURRITO_RECHARGE_MS's own note) and which
-  // `this.*RechargeUntil` tracker to read for one that is — shared by
-  // tryPlant()'s own cooldown check and renderLoadoutSidebar()'s live
-  // countdown label, so the two can't drift apart on which kinds recharge.
   rechargeUntilFor(kind) {
-    if (kind === 'burrito') return this.burritoRechargeUntil;
-    if (kind === 'mine') return this.mineRechargeUntil;
-    if (kind === 'smasher') return this.smasherRechargeUntil;
-    return null;
+    return this.rechargeUntil[kind] ?? null;
   }
 
   tryPlant(slot, kind, cost) {
@@ -1029,12 +1051,9 @@ export default class MainScene extends Phaser.Scene {
     this.pesos -= cost;
     this.pesosText.setText(`💰 Pesos: ${this.pesos}`);
     slot.placeholder.destroy();
-    slot.plusSign.destroy();
-    if (kind === 'burrito') this.plantBurrito(slot);
-    else if (kind === 'elote') this.plantElote(slot);
-    else if (kind === 'mine') this.plantMine(slot);
-    else if (kind === 'smasher') this.plantSmasher(slot);
-    else this.plantTable(slot);
+    const { plant, rechargeMs } = PLANT_CATALOG[kind];
+    this[plant](slot);
+    if (rechargeMs) this.rechargeUntil[kind] = this.time.now + rechargeMs;
     // A successful plant disarms the selection — same as PvZ's seed
     // packet clearing once used; place another of the same kind by
     // tapping its Loadout box again.
@@ -1069,37 +1088,132 @@ export default class MainScene extends Phaser.Scene {
   // own x, registered into `this.plants` with its own HP — a Chupacabras
   // that reaches it stops and eats through it (see update()/
   // destroyPlant()) before it can continue toward Abuela's house.
-  // Buying one also starts burritoRechargeUntil (see tryPlant()/
-  // renderLoadoutSidebar()), same "recharge starts on purchase"
-  // convention as the mine/Molcajete — one shared cooldown for the whole
-  // lane, not per-slot.
-  //
-  // First real art, Dec 21 — a real sprite (the 'burrito' texture loaded
-  // in preload()) instead of the old placeholder rectangle, with no
-  // separate emoji label above it (the art itself already reads as a
-  // burrito, unlike the plain colored square it replaces). `destroyPlant()`
-  // still works unchanged — it only ever calls `.destroy()` on `rect` and
-  // guards `label` as optional, both of which this satisfies (`rect` is
-  // now the sprite, `label` is `null`). `baseScaleX`/`baseScaleY`/`baseX`
-  // are stashed on the sprite right after sizing it so `playFireAnim()`
-  // (see fireProjectile()) always has a real rest-state to animate
-  // around and spring back to, regardless of what `setDisplaySize` scaled
-  // it down to.
   plantBurrito(slot) {
-    const sprite = this.add.sprite(slot.x, slot.y, 'burrito');
-    sprite.setDisplaySize(50, 50);
+    this.plantShooter(slot, 'burrito', (sprite) => this.fireProjectile(slot.x, slot.lane, sprite));
+  }
+
+  // Stashes the rest pose so playFireAnim() can always spring back to it.
+  addFoodSprite(slot, texture) {
+    const sprite = this.add.sprite(slot.x, slot.y, texture).setDisplaySize(50, 50);
     sprite.baseScaleX = sprite.scaleX;
     sprite.baseScaleY = sprite.scaleY;
     sprite.baseX = sprite.x;
-    const timer = this.time.addEvent({
-      delay: FIRE_INTERVAL_MS,
-      loop: true,
-      callback: () => this.fireProjectile(slot.x, slot.lane, sprite),
-      callbackScope: this,
-    });
+    return sprite;
+  }
+
+  plantShooter(slot, texture, fire) {
+    const sprite = this.addFoodSprite(slot, texture);
+    const timer = this.time.addEvent({ delay: FIRE_INTERVAL_MS, loop: true, callback: () => fire(sprite) });
     this.extraTimers.push(timer);
     this.plants.push({ x: slot.x, lane: slot.lane, hp: PLANT_MAX_HP, rect: sprite, label: null, productionTimer: timer, slot });
-    this.burritoRechargeUntil = this.time.now + BURRITO_RECHARGE_MS;
+  }
+
+  plantDoubleTaco(slot) {
+    this.plantShooter(slot, 'doubletaco', (sprite) => {
+      this.fireProjectile(slot.x, slot.lane, sprite);
+      this.time.delayedCall(DOUBLE_TACO_GAP_MS, () => {
+        if (sprite.active) this.fireProjectile(slot.x, slot.lane);
+      });
+    });
+  }
+
+  plantPiragua(slot) {
+    this.plantShooter(slot, 'piragua', (sprite) => this.fireProjectile(slot.x, slot.lane, sprite, 'ice'));
+  }
+
+  // The only shooter that reaches other lanes. Holds fire until a monster is
+  // actually in the path of at least one of its five squirts.
+  plantLime(slot) {
+    this.plantShooter(slot, 'lime', (sprite) => {
+      if (this.gameOver) return;
+      const inPath = this.monsters.getChildren().some((m) => LIME_ANGLES.some((deg) => {
+        const angle = Phaser.Math.DegToRad(deg);
+        const dx = m.x - slot.x;
+        const dy = m.y - slot.y;
+        const along = dx * Math.cos(angle) + dy * Math.sin(angle);
+        const across = Math.abs(dy * Math.cos(angle) - dx * Math.sin(angle));
+        return m.x < SIDEBAR_WIDTH + 800 && along > 0 && across <= MONSTER_RADIUS;
+      }));
+      if (!inPath) return;
+      LIME_ANGLES.forEach((deg) => this.launchProjectile('juice', slot.x, slot.y, slot.lane, deg));
+      this.playFireAnim(sprite);
+    });
+  }
+
+  // Doesn't attack; see update() for how it lights beans flying past it.
+  plantFajita(slot) {
+    const sprite = this.addFoodSprite(slot, 'fajita');
+    this.tweens.add({ targets: sprite, scaleY: sprite.baseScaleY * 1.08, duration: 180, yoyo: true, repeat: -1 });
+    this.plants.push({ kind: 'fajita', x: slot.x, lane: slot.lane, hp: PLANT_MAX_HP, rect: sprite, label: null, productionTimer: null, slot });
+  }
+
+  plantQuesadilla(slot) {
+    const sprite = this.addFoodSprite(slot, 'quesadilla-open');
+    this.plants.push({ kind: 'quesadilla', x: slot.x, lane: slot.lane, hp: PLANT_MAX_HP, rect: sprite, label: null, productionTimer: null, slot, chewUntil: 0 });
+  }
+
+  // Swallows one monster whole, then sits closed and defenseless until it's
+  // done chewing.
+  updateQuesadilla(plant) {
+    const sprite = plant.rect;
+    if (plant.chewUntil) {
+      if (this.time.now < plant.chewUntil) return;
+      plant.chewUntil = 0;
+      this.tweens.killTweensOf(sprite);
+      sprite.setTexture('quesadilla-open').setScale(sprite.baseScaleX, sprite.baseScaleY);
+    }
+    const prey = this.monsters.getChildren()
+      .filter((m) => m.lane === plant.lane && m.x >= plant.x && m.x - plant.x <= QUESADILLA_BITE_RANGE)
+      .sort((a, b) => a.x - b.x)[0];
+    if (!prey) return;
+    plant.chewUntil = this.time.now + QUESADILLA_CHEW_MS;
+    sprite.setTexture('quesadilla-full');
+    this.tweens.add({ targets: sprite, x: sprite.baseX + 16, duration: 90, yoyo: true });
+    this.tweens.add({ targets: sprite, scaleY: sprite.baseScaleY * 0.88, duration: 260, yoyo: true, repeat: -1 });
+    this.damageMonster(prey, QUESADILLA_DAMAGE);
+  }
+
+  // Lies flat on the ground: never registered in `this.plants`, so monsters
+  // walk over it instead of stopping to eat it.
+  plantNopal(slot) {
+    this.addFoodSprite(slot, 'nopal').setDepth(-5);
+    this.extraTimers.push(this.time.addEvent({
+      delay: NOPAL_TICK_MS,
+      loop: true,
+      callback: () => this.monsters.getChildren().slice().forEach((monster) => {
+        if (monster.lane === slot.lane && Math.abs(monster.x - slot.x) <= NOPAL_REACH) this.damageMonster(monster, NOPAL_DAMAGE);
+      }),
+    }));
+  }
+
+  // Goes off by itself after a short fuse and burns its whole lane.
+  plantHotSauce(slot) {
+    const sprite = this.addFoodSprite(slot, 'hotsauce');
+    this.tweens.add({ targets: sprite, scaleX: sprite.baseScaleX * 1.35, scaleY: sprite.baseScaleY * 1.35, duration: HOT_SAUCE_FUSE_MS, ease: 'Quad.In' });
+    this.time.delayedCall(HOT_SAUCE_FUSE_MS, () => {
+      if (this.gameOver) return;
+      sprite.destroy();
+      this.buildSlotPlaceholder(slot);
+      this.showLaneFire(slot.lane);
+      this.monsters.getChildren().slice().forEach((monster) => {
+        if (monster.lane === slot.lane) this.damageMonster(monster, HOT_SAUCE_DAMAGE);
+      });
+    });
+  }
+
+  showLaneFire(lane) {
+    const y = LANE_YS[lane];
+    const flames = [this.add.rectangle(SIDEBAR_WIDTH + 424, y, 752, 80, 0xf97316, 0.6)];
+    for (let x = SIDEBAR_WIDTH + 80; x < SIDEBAR_WIDTH + 800; x += 60) {
+      flames.push(this.add.text(x, y, '🔥', { fontSize: '40px' }).setOrigin(0.5));
+    }
+    this.tweens.add({
+      targets: flames,
+      alpha: 0,
+      duration: 700,
+      ease: 'Quad.In',
+      onComplete: () => flames.forEach((flame) => flame.destroy()),
+    });
   }
 
   // Same idea for a planted elote — its own fixture, its own rising-peso
@@ -1137,9 +1251,18 @@ export default class MainScene extends Phaser.Scene {
   // (see plantTable() above), since it doesn't shoot or grow pesos.
   destroyPlant(plant) {
     if (plant.productionTimer) plant.productionTimer.remove();
+    this.tweens.killTweensOf(plant.rect);
     plant.rect.destroy();
     if (plant.label) plant.label.destroy();
     this.plants = this.plants.filter((p) => p !== plant);
+    // Free EVERY monster eating it, not just the one that finished it off —
+    // otherwise a second one keeps chewing on nothing and "destroys" it
+    // again, stacking a duplicate slot on top.
+    this.monsters.getChildren().forEach((monster) => {
+      if (monster.attackingPlant !== plant) return;
+      monster.attackingPlant = null;
+      this.applyMonsterVelocity(monster);
+    });
     this.buildSlotPlaceholder(plant.slot);
   }
 
@@ -1147,9 +1270,7 @@ export default class MainScene extends Phaser.Scene {
   // trigger at all until MINE_ARM_DELAY_MS later, when it turns bright
   // red and full-opacity. See update()'s trap-contact check for what
   // "trigger" means (triggerMine()) — this method only ever builds the
-  // fixture and schedules the arming. Buying one also starts
-  // mineRechargeUntil (see tryPlant()/renderLoadoutSidebar()), same
-  // "recharge starts on purchase" convention as the Molcajete.
+  // fixture and schedules the arming.
   plantMine(slot) {
     const rect = this.add.rectangle(slot.x, slot.y, 40, 40, 0x7f1d1d);
     const label = this.add.text(slot.x, slot.y - 28, '🌶️', { fontSize: '16px' }).setOrigin(0.5).setAlpha(0.4);
@@ -1161,18 +1282,14 @@ export default class MainScene extends Phaser.Scene {
       label.setAlpha(1);
     });
     this.traps.push(mine);
-    this.mineRechargeUntil = this.time.now + MINE_RECHARGE_MS;
   }
 
   // Molcajete — no arm delay (ready to smash the instant it's planted);
-  // the cost instead lands on the NEXT one: starts the shared
-  // smasherRechargeUntil cooldown (see tryPlant()/renderLoadoutSidebar())
-  // that blocks planting another Molcajete anywhere on the lane for a while.
+  // the cost instead lands on the NEXT one, via its long recharge.
   plantSmasher(slot) {
     const rect = this.add.rectangle(slot.x, slot.y, 40, 40, 0x4d7c0f);
     const label = this.add.text(slot.x, slot.y - 28, '🥣', { fontSize: '16px' }).setOrigin(0.5);
     this.traps.push({ x: slot.x, lane: slot.lane, rect, label, slot, kind: 'smasher' });
-    this.smasherRechargeUntil = this.time.now + SMASHER_RECHARGE_MS;
   }
 
   // Shared by both trap kinds once they've gone off — tears down the
@@ -1373,13 +1490,35 @@ export default class MainScene extends Phaser.Scene {
     monster.speed = this.currentMonsterSpeed();
     monster.attackingPlant = null;
     monster.attackCooldown = 0;
+    monster.chilledUntil = 0;
     this.drawMonsterDamage(monster);
     // Add to the group BEFORE setting velocity — Arcade Physics Group.add()
     // resets a body's velocity back to 0 as part of hooking the child in,
     // so setting it beforehand gets silently wiped and the monster never
     // actually moves (it just sits frozen at its spawn point forever).
     this.monsters.add(monster);
-    monster.body.setVelocityX(-monster.speed);
+    this.applyMonsterVelocity(monster);
+  }
+
+  chillFactor(monster) {
+    return monster.chilledUntil ? ICE_SLOW_FACTOR : 1;
+  }
+
+  applyMonsterVelocity(monster) {
+    monster.body.setVelocityX(monster.attackingPlant ? 0 : -monster.speed * this.chillFactor(monster));
+  }
+
+  // Re-hitting an already-chilled monster only refreshes the timer.
+  chillMonster(monster) {
+    monster.chilledUntil = this.time.now + ICE_SLOW_MS;
+    this.applyMonsterVelocity(monster);
+    this.drawMonsterDamage(monster);
+  }
+
+  thawMonster(monster) {
+    monster.chilledUntil = 0;
+    this.applyMonsterVelocity(monster);
+    this.drawMonsterDamage(monster);
   }
 
   // Redraws a monster's pie-slice silhouette for its current HP fraction
@@ -1397,7 +1536,7 @@ export default class MainScene extends Phaser.Scene {
     const stage = MONSTER_DAMAGE_STAGES.find((s) => fraction >= s.minFraction)
       || MONSTER_DAMAGE_STAGES[MONSTER_DAMAGE_STAGES.length - 1];
     monster.clear();
-    monster.fillStyle(stage.color, 1);
+    monster.fillStyle(monster.chilledUntil ? stage.chilledColor : stage.color, 1);
     monster.beginPath();
     monster.moveTo(0, 0);
     monster.arc(0, 0, MONSTER_RADIUS, Phaser.Math.DegToRad(-90), Phaser.Math.DegToRad(-90 + stage.arcDegrees), false);
@@ -1432,26 +1571,46 @@ export default class MainScene extends Phaser.Scene {
     monster.fillPath();
   }
 
-  // Only fires while something is actually on the lane, so a planted
-  // burrito reads as "defending," not idly spraying projectiles at
-  // nothing. Always called with a planted burrito's own x — there's no
-  // free/default burrito position to fall back to anymore. The
-  // projectile itself is a bean now (a small brown circle), not the
-  // earlier plain yellow dot — see PROJECTILE_DAMAGE's own comment for
-  // why it's deliberately weak. `sourceSprite` (new, Dec 21) is the real
-  // burrito art sprite that fired, passed only by plantBurrito()'s own
-  // timer callback — plays its fire animation alongside spawning the
-  // actual projectile. Optional so this still works with no art at all
-  // once other plant kinds get their own fire animations later.
-  fireProjectile(x, lane, sourceSprite) {
+  // Only fires while there's something ahead of it on the lane, so a planted
+  // shooter reads as "defending," not idly spraying at nothing.
+  fireProjectile(x, lane, sourceSprite, kind = 'bean') {
     if (this.gameOver) return;
-    if (!this.monsters.getChildren().some((m) => m.lane === lane)) return;
-    const projectile = this.add.circle(x + 32, LANE_YS[lane], 7, 0x78350f);
-    this.physics.add.existing(projectile);
-    // Same ordering fix as spawnMonster() above — group.add() resets velocity.
-    this.projectiles.add(projectile);
-    projectile.body.setVelocityX(PROJECTILE_SPEED);
+    if (!this.monsters.getChildren().some((m) => m.lane === lane && m.x > x)) return;
+    this.launchProjectile(kind, x + 32, LANE_YS[lane], lane);
     if (sourceSprite) this.playFireAnim(sourceSprite);
+  }
+
+  // `kind` doubles as the texture key.
+  launchProjectile(kind, x, y, lane, angleDeg = 0) {
+    const projectile = this.add.sprite(x, y, kind);
+    projectile.kind = kind;
+    projectile.lane = lane;
+    projectile.startX = x;
+    projectile.damage = PROJECTILE_DAMAGE;
+    this.physics.add.existing(projectile);
+    projectile.body.setCircle(PROJECTILE_RADIUS, projectile.width / 2 - PROJECTILE_RADIUS, projectile.height / 2 - PROJECTILE_RADIUS);
+    // Same ordering rule as spawnMonster() above — group.add() resets velocity.
+    this.projectiles.add(projectile);
+    const angle = Phaser.Math.DegToRad(angleDeg);
+    projectile.body.setVelocity(Math.cos(angle) * PROJECTILE_SPEED, Math.sin(angle) * PROJECTILE_SPEED);
+    if (kind === 'juice') projectile.setRotation(angle);
+    else projectile.body.setAngularVelocity(720);
+    if (kind === 'ice') projectile.setTint(Phaser.Math.RND.pick(ICE_FLAVORS));
+    return projectile;
+  }
+
+  // A bean catches fire for double damage; a scoop of ice melts and loses its
+  // chill, same as PvZ's Torchwood does to a Snow Pea's shot. Lime juice is
+  // unaffected.
+  passThroughFajita(projectile) {
+    if (projectile.kind === 'bean') {
+      projectile.kind = 'bean-fire';
+      projectile.setTexture('bean-fire').setScale(1.3);
+      projectile.damage *= FIRE_DAMAGE_MULTIPLIER;
+    } else if (projectile.kind === 'ice') {
+      projectile.kind = 'water';
+      projectile.setTint(0xbfdbfe).setScale(0.7);
+    }
   }
 
   // A quick squash-and-stretch "fire" pulse for a planted sprite — no
@@ -1476,8 +1635,12 @@ export default class MainScene extends Phaser.Scene {
   }
 
   handleHit(projectile, monster) {
+    // One shot can overlap two bunched-up monsters in the same physics step.
+    if (!projectile.active || !monster.active) return;
+    const { kind, damage } = projectile;
     projectile.destroy();
-    this.damageMonster(monster, PROJECTILE_DAMAGE);
+    this.damageMonster(monster, damage);
+    if (kind === 'ice' && monster.active) this.chillMonster(monster);
   }
 
   // Shared kill/survive logic, factored out of handleHit() so the two
@@ -1518,6 +1681,8 @@ export default class MainScene extends Phaser.Scene {
     // same as it used to show in the old per-slot menu.
     if (this.battleStarted) this.renderLoadoutSidebar();
 
+    this.plants.filter((p) => p.kind === 'quesadilla').forEach((p) => this.updateQuesadilla(p));
+
     // Snapshotted before iterating — triggerMine()'s splash can destroy
     // several monsters in one pass (not just the one that stepped on
     // it), which would otherwise mutate the live Arcade Physics group
@@ -1526,19 +1691,18 @@ export default class MainScene extends Phaser.Scene {
 
     activeMonsters.forEach((monster) => {
       if (!monster.active) return; // destroyed earlier in this same pass, e.g. by another mine's splash
+      if (monster.chilledUntil && this.time.now >= monster.chilledUntil) this.thawMonster(monster);
 
       if (monster.attackingPlant) {
         // Already stopped, chewing through a planted defense — tick its
         // attack cooldown down by real elapsed time rather than a Phaser
         // TimerEvent, so there's nothing per-monster to clean up later.
-        monster.attackCooldown -= delta;
+        monster.attackCooldown -= delta * this.chillFactor(monster);
         if (monster.attackCooldown <= 0) {
           monster.attackCooldown = PLANT_ATTACK_INTERVAL_MS;
           monster.attackingPlant.hp -= PLANT_ATTACK_DAMAGE;
           if (monster.attackingPlant.hp <= 0) {
             this.destroyPlant(monster.attackingPlant);
-            monster.attackingPlant = null;
-            monster.body.setVelocityX(-monster.speed);
           }
         }
       } else {
@@ -1581,10 +1745,16 @@ export default class MainScene extends Phaser.Scene {
       }
     });
 
-    // Projectiles that sail past the right edge without hitting anything
-    // (every monster already dead) would otherwise accumulate forever.
-    this.projectiles.getChildren().forEach((projectile) => {
-      if (projectile.x > SIDEBAR_WIDTH + 850) projectile.destroy();
+    const fajitas = this.plants.filter((p) => p.kind === 'fajita');
+    this.projectiles.getChildren().slice().forEach((projectile) => {
+      const { x, y } = projectile;
+      if (x > SIDEBAR_WIDTH + 850 || x < SIDEBAR_WIDTH + 10 || y < 95 || y > 585) {
+        projectile.destroy();
+        return;
+      }
+      if (fajitas.some((f) => f.lane === projectile.lane && projectile.startX < f.x && x >= f.x - FAJITA_IGNITE_LEAD)) {
+        this.passThroughFajita(projectile);
+      }
     });
   }
 

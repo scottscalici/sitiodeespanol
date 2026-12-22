@@ -1246,6 +1246,24 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   Explicitly not built this round: art/animation for anything else (every
   other plant/trap/the monster itself stay plain shapes/emoji), true
   sprite-sheet animation, or any timing/feel tuning beyond a first guess.
+  **Seven new foods + a real lawn, Dec 22, 2026.** Taco Doble (Repeater),
+  Piragua (Snow Pea), Salsa Picante (Jalapeño), Nopal (Spikeweed), Fajitas
+  (Torchwood), Limón (Starfruit), Quesadilla (Chomper) — numbers and
+  mechanics are in a table in the doc; all are untested first guesses.
+  Facts that matter when touching this again: (1) a food is one
+  `PLANT_CATALOG` row (`cost`/`rechargeMs`/`plant` method name) plus that
+  method; recharges live in one `this.rechargeUntil[kind]` map, replacing the
+  old per-food `*RechargeUntil` fields. (2) `placeholderArt.js` bakes
+  code-drawn art into textures — real art goes in by loading an image under
+  the same key in `preload()`, no other change. (3) The slot boxes and "+"
+  signs are gone: slots are invisible until a food is armed. Fade the
+  placeholder's FILL alpha, never the object's own `alpha` (0 makes Phaser
+  stop sending it clicks). (4) Set monster velocity only through
+  `applyMonsterVelocity()`, which accounts for both eating and the Piragua's
+  chill. (5) `destroyPlant()` must free EVERY monster eating that plant — it
+  used to free only one, and the other then destroyed it a second time and
+  stacked a duplicate slot. (6) `fetchLoadout()` gives admins all 9 arsenal
+  boxes for testing; students still get 5.
 
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's

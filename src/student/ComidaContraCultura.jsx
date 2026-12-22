@@ -71,7 +71,7 @@ const ComidaContraCultura = () => {
         🌮 Comida contra Cultura
       </h1>
       <p className="text-slate-400 text-sm font-medium mb-6 text-center max-w-lg">
-        Prototipo — solo mecánica, sin arte todavía. El taco dispara solo; detén al Chupacabras antes de que llegue.
+        Prototipo — arma tu arsenal, planta tu comida y detén al Chupacabras antes de que llegue a la casa de Abuela.
       </p>
 
       {/* w-full + max-w + a fixed aspect-ratio is what actually makes FIT
