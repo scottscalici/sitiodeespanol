@@ -1,12 +1,10 @@
 import Phaser from 'phaser';
 import { fetchLoadout, saveLoadout, TOTAL_LOADOUT_SLOTS, DEFAULT_UNLOCKED_SLOTS } from '../../utils/comidaCulturaLoadout';
-import burritoArtUrl from './assets/burrito.png';
-import { createPlaceholderTextures } from './placeholderArt';
+import { preloadArt, createTextures } from './art';
 
 // Comida contra Cultura — first-step mechanics prototype (see
-// docs/comida-contra-cultura.md). Only the burrito has real art so far;
-// newer foods use code-drawn stand-ins (placeholderArt.js), older ones a
-// colored square + emoji, and the Chupacabras is a circle.
+// docs/comida-contra-cultura.md). Foods, Abuela and coins are image files in
+// ./assets (see art.js); the Chupacabras is still a plain circle.
 //
 // Multi-lane, Dec 21, 2026 — Scott, after a playtest, reasoned through why
 // the pacing felt harder than intended even after several retunes: "in the
@@ -512,19 +510,22 @@ const PROJECTILE_RADIUS = 7;
 // `plant` names the scene method that builds it. The recharge starts when one
 // is planted and is shared by the whole board, not per slot.
 const PLANT_CATALOG = {
-  burrito: { icon: '🌯', name: 'Burrito', cost: BURRITO_COST, color: 0x16a34a, rechargeMs: FAST_RECHARGE_MS, plant: 'plantBurrito' },
-  elote: { icon: '🌽', name: 'Elote', cost: ELOTE_COST, color: 0xca8a04, rechargeMs: FAST_RECHARGE_MS, plant: 'plantElote' },
-  mine: { icon: '🌶️', name: 'Chile Explosivo', cost: MINE_COST, color: 0xb91c1c, rechargeMs: SLOW_RECHARGE_MS, plant: 'plantMine' },
-  smasher: { icon: '🥣', name: 'Molcajete', cost: SMASHER_COST, color: 0x4d7c0f, rechargeMs: SLOW_RECHARGE_MS, plant: 'plantSmasher' },
-  table: { icon: '🪑', name: 'Mesa', cost: TABLE_COST, color: 0x78716c, rechargeMs: SLOW_RECHARGE_MS, plant: 'plantTable' },
-  doubletaco: { icon: '🌮', name: 'Taco Doble', cost: DOUBLE_TACO_COST, color: 0xf59e0b, rechargeMs: FAST_RECHARGE_MS, plant: 'plantDoubleTaco' },
-  piragua: { icon: '🍧', name: 'Piragua', cost: PIRAGUA_COST, color: 0x38bdf8, rechargeMs: FAST_RECHARGE_MS, plant: 'plantPiragua' },
-  hotsauce: { icon: '🔥', name: 'Salsa Picante', cost: HOT_SAUCE_COST, color: 0xdc2626, rechargeMs: VERY_SLOW_RECHARGE_MS, plant: 'plantHotSauce' },
-  nopal: { icon: '🌵', name: 'Nopal', cost: NOPAL_COST, color: 0x22c55e, rechargeMs: FAST_RECHARGE_MS, plant: 'plantNopal' },
-  fajita: { icon: '🥘', name: 'Fajitas', cost: FAJITA_COST, color: 0xf97316, rechargeMs: FAST_RECHARGE_MS, plant: 'plantFajita' },
-  lime: { icon: '🍋', name: 'Limón', cost: LIME_COST, color: 0x84cc16, rechargeMs: FAST_RECHARGE_MS, plant: 'plantLime' },
-  quesadilla: { icon: '🧀', name: 'Quesadilla', cost: QUESADILLA_COST, color: 0xfcd34d, rechargeMs: FAST_RECHARGE_MS, plant: 'plantQuesadilla' },
+  burrito: { name: 'Burrito', cost: BURRITO_COST, color: 0x16a34a, rechargeMs: FAST_RECHARGE_MS, plant: 'plantBurrito' },
+  elote: { name: 'Elote', cost: ELOTE_COST, color: 0xca8a04, rechargeMs: FAST_RECHARGE_MS, plant: 'plantElote' },
+  mine: { name: 'Chile Explosivo', cost: MINE_COST, color: 0xb91c1c, rechargeMs: SLOW_RECHARGE_MS, plant: 'plantMine' },
+  smasher: { name: 'Molcajete', cost: SMASHER_COST, color: 0x4d7c0f, rechargeMs: SLOW_RECHARGE_MS, plant: 'plantSmasher' },
+  table: { name: 'Mesa', cost: TABLE_COST, color: 0x78716c, rechargeMs: SLOW_RECHARGE_MS, plant: 'plantTable' },
+  doubletaco: { name: 'Taco Doble', cost: DOUBLE_TACO_COST, color: 0xf59e0b, rechargeMs: FAST_RECHARGE_MS, plant: 'plantDoubleTaco' },
+  piragua: { name: 'Piragua', cost: PIRAGUA_COST, color: 0x38bdf8, rechargeMs: FAST_RECHARGE_MS, plant: 'plantPiragua' },
+  hotsauce: { name: 'Salsa Picante', cost: HOT_SAUCE_COST, color: 0xdc2626, rechargeMs: VERY_SLOW_RECHARGE_MS, plant: 'plantHotSauce' },
+  nopal: { name: 'Nopal', cost: NOPAL_COST, color: 0x22c55e, rechargeMs: FAST_RECHARGE_MS, plant: 'plantNopal' },
+  fajita: { name: 'Fajitas', cost: FAJITA_COST, color: 0xf97316, rechargeMs: FAST_RECHARGE_MS, plant: 'plantFajita' },
+  lime: { name: 'Limón', cost: LIME_COST, color: 0x84cc16, rechargeMs: FAST_RECHARGE_MS, plant: 'plantLime' },
+  quesadilla: { texture: 'quesadilla-open', name: 'Quesadilla', cost: QUESADILLA_COST, color: 0xfcd34d, rechargeMs: FAST_RECHARGE_MS, plant: 'plantQuesadilla' },
 };
+
+// Art key for a kind — the kind itself, unless its row names another.
+const textureFor = (kind) => PLANT_CATALOG[kind].texture || kind;
 
 // Sidebar layout — 9 boxes stacked vertically in the SIDEBAR_WIDTH-wide
 // strip, a header above them, each with room for a small name label below.
@@ -545,11 +546,11 @@ export default class MainScene extends Phaser.Scene {
   }
 
   preload() {
-    this.load.image('burrito', burritoArtUrl);
+    preloadArt(this);
   }
 
   create() {
-    createPlaceholderTextures(this);
+    createTextures(this);
     this.gameOver = false;
     this.battleStarted = false; // flips true in startBattle() — the Loadout sidebar is only editable before this
     this.killCount = 0;
@@ -583,7 +584,7 @@ export default class MainScene extends Phaser.Scene {
     // — see updateSlotHighlights() for how a valid spot is shown instead.
     this.add.image(SIDEBAR_WIDTH, LANE_AREA_TOP - LANE_SPACING_Y / 2, 'lawn').setOrigin(0).setDepth(-10);
 
-    this.add.text(SIDEBAR_WIDTH + 23, LANE_YS[MIDDLE_LANE] - 6, '👵', { fontSize: '30px' }).setOrigin(0.5);
+    this.add.image(SIDEBAR_WIDTH + 23, LANE_YS[MIDDLE_LANE] - 10, 'abuela').setDisplaySize(46, 46);
     this.add.text(SIDEBAR_WIDTH + 23, LANE_YS[MIDDLE_LANE] + 20, 'Abuela', {
       fontSize: '11px',
       fontStyle: 'bold',
@@ -603,7 +604,8 @@ export default class MainScene extends Phaser.Scene {
       fontStyle: 'bold',
       color: '#fde047',
     });
-    this.pesosText = this.add.text(SIDEBAR_WIDTH + 16, 72, '💰 Pesos: 0', {
+    this.add.image(SIDEBAR_WIDTH + 26, 78, 'peso').setDisplaySize(20, 20);
+    this.pesosText = this.add.text(SIDEBAR_WIDTH + 42, 69, 'Pesos: 0', {
       fontSize: '18px',
       fontStyle: 'bold',
       color: '#f59e0b',
@@ -636,14 +638,15 @@ export default class MainScene extends Phaser.Scene {
       const frame = this.add.rectangle(SIDEBAR_WIDTH / 2, y, 46, 46, 0x1e293b)
         .setStrokeStyle(2, 0x475569, 0.9)
         .setInteractive({ useHandCursor: true });
-      const icon = this.add.text(SIDEBAR_WIDTH / 2, y, '', { fontSize: '20px' }).setOrigin(0.5);
+      const icon = this.add.image(SIDEBAR_WIDTH / 2, y, 'lock').setVisible(false);
+      const plus = this.add.text(SIDEBAR_WIDTH / 2, y, '+', { fontSize: '20px', color: '#94a3b8' }).setOrigin(0.5);
       const label = this.add.text(SIDEBAR_WIDTH / 2, y + 27, '', {
         fontSize: '9px',
         color: '#94a3b8',
         align: 'center',
         wordWrap: { width: SIDEBAR_WIDTH - 24 },
       }).setOrigin(0.5);
-      const box = { frame, icon, label, index };
+      const box = { frame, icon, plus, label, index };
       frame.on('pointerdown', () => this.onLoadoutBoxClick(box));
       return box;
     });
@@ -675,7 +678,8 @@ export default class MainScene extends Phaser.Scene {
       const locked = box.index >= this.unlockedSlots;
       if (locked) {
         box.frame.setFillStyle(0x0f172a, 1).setStrokeStyle(2, 0x1e293b, 1);
-        box.icon.setText('🔒').setColor('#334155');
+        box.plus.setVisible(false);
+        box.icon.setTexture('lock').setDisplaySize(22, 22).setAlpha(0.6).setVisible(true);
         box.label.setText('Bloqueado');
         return;
       }
@@ -687,7 +691,9 @@ export default class MainScene extends Phaser.Scene {
 
       box.frame.setFillStyle(selected ? 0x1e3a8a : 0x1e293b, 1)
         .setStrokeStyle(selected ? 3 : 2, selected ? 0xfde047 : (item ? 0x38bdf8 : 0x475569), 0.9);
-      box.icon.setText(item ? item.icon : '+').setColor(item && onCooldown ? '#64748b' : item ? '#ffffff' : '#94a3b8');
+      box.plus.setVisible(!item);
+      box.icon.setVisible(!!item);
+      if (item) box.icon.setTexture(textureFor(kind)).setDisplaySize(38, 38).setAlpha(onCooldown ? 0.35 : 1);
 
       if (!item) {
         box.label.setText('Vacío');
@@ -741,12 +747,13 @@ export default class MainScene extends Phaser.Scene {
       const item = PLANT_CATALOG[kind];
       const y = startY + i * 30;
       const btn = this.add.rectangle(menuX, y, 150, 26, 0x334155).setInteractive({ useHandCursor: true });
-      const label = this.add.text(menuX, y, `${item.icon} ${item.name}`, {
+      const icon = this.add.image(menuX - 60, y, textureFor(kind)).setDisplaySize(24, 24);
+      const label = this.add.text(menuX - 42, y, item.name, {
         fontSize: '12px',
         fontStyle: 'bold',
         color: '#ffffff',
-      }).setOrigin(0.5);
-      this.activeLoadoutPicker.push(btn, label);
+      }).setOrigin(0, 0.5);
+      this.activeLoadoutPicker.push(btn, icon, label);
       btn.once('pointerdown', () => {
         this.setLoadoutSlot(box.index, kind);
         this.closeLoadoutPicker();
@@ -826,7 +833,7 @@ export default class MainScene extends Phaser.Scene {
     // this flag flips, so a box is never dead to the touch, just
     // repurposed.
     this.pesos = STARTING_PESOS;
-    this.pesosText.setText(`💰 Pesos: ${this.pesos}`);
+    this.pesosText.setText(`Pesos: ${this.pesos}`);
     this.abuelaTimer = this.time.addEvent({
       delay: ABUELA_DROP_INTERVAL_MS,
       loop: true,
@@ -1006,7 +1013,7 @@ export default class MainScene extends Phaser.Scene {
       return;
     }
     this.pesos -= cost;
-    this.pesosText.setText(`💰 Pesos: ${this.pesos}`);
+    this.pesosText.setText(`Pesos: ${this.pesos}`);
     slot.placeholder.destroy();
     const { plant, rechargeMs } = PLANT_CATALOG[kind];
     this[plant](slot);
@@ -1062,7 +1069,7 @@ export default class MainScene extends Phaser.Scene {
     const sprite = this.addFoodSprite(slot, texture);
     const timer = this.time.addEvent({ delay: FIRE_INTERVAL_MS, loop: true, callback: () => fire(sprite) });
     this.extraTimers.push(timer);
-    this.plants.push({ x: slot.x, lane: slot.lane, hp: PLANT_MAX_HP, rect: sprite, label: null, productionTimer: timer, slot });
+    this.plants.push({ x: slot.x, lane: slot.lane, hp: PLANT_MAX_HP, rect: sprite, productionTimer: timer, slot });
   }
 
   plantDoubleTaco(slot) {
@@ -1101,12 +1108,12 @@ export default class MainScene extends Phaser.Scene {
   plantFajita(slot) {
     const sprite = this.addFoodSprite(slot, 'fajita');
     this.tweens.add({ targets: sprite, scaleY: sprite.baseScaleY * 1.08, duration: 180, yoyo: true, repeat: -1 });
-    this.plants.push({ kind: 'fajita', x: slot.x, lane: slot.lane, hp: PLANT_MAX_HP, rect: sprite, label: null, productionTimer: null, slot });
+    this.plants.push({ kind: 'fajita', x: slot.x, lane: slot.lane, hp: PLANT_MAX_HP, rect: sprite, productionTimer: null, slot });
   }
 
   plantQuesadilla(slot) {
     const sprite = this.addFoodSprite(slot, 'quesadilla-open');
-    this.plants.push({ kind: 'quesadilla', x: slot.x, lane: slot.lane, hp: PLANT_MAX_HP, rect: sprite, label: null, productionTimer: null, slot, chewUntil: 0 });
+    this.plants.push({ kind: 'quesadilla', x: slot.x, lane: slot.lane, hp: PLANT_MAX_HP, rect: sprite, productionTimer: null, slot, chewUntil: 0 });
   }
 
   // Swallows one monster whole, then sits closed and defenseless until it's
@@ -1162,7 +1169,7 @@ export default class MainScene extends Phaser.Scene {
     const y = LANE_YS[lane];
     const flames = [this.add.rectangle(SIDEBAR_WIDTH + 424, y, 752, 80, 0xf97316, 0.6)];
     for (let x = SIDEBAR_WIDTH + 80; x < SIDEBAR_WIDTH + 800; x += 60) {
-      flames.push(this.add.text(x, y, '🔥', { fontSize: '40px' }).setOrigin(0.5));
+      flames.push(this.add.image(x, y, 'flame').setDisplaySize(56, 56));
     }
     this.tweens.add({
       targets: flames,
@@ -1176,8 +1183,7 @@ export default class MainScene extends Phaser.Scene {
   // Same idea for a planted elote — its own fixture, its own rising-peso
   // timer at its own x, and the same combat registration as plantBurrito().
   plantElote(slot) {
-    const rect = this.add.rectangle(slot.x, slot.y, 40, 40, 0xeab308);
-    const label = this.add.text(slot.x, slot.y - 28, '🌽', { fontSize: '16px' }).setOrigin(0.5);
+    const rect = this.addFoodSprite(slot, 'elote');
     const timer = this.time.addEvent({
       delay: ELOTE_GROW_INTERVAL_MS,
       startAt: ELOTE_GROW_INTERVAL_MS - ELOTE_FIRST_PESO_MS,
@@ -1186,7 +1192,7 @@ export default class MainScene extends Phaser.Scene {
       callbackScope: this,
     });
     this.extraTimers.push(timer);
-    this.plants.push({ x: slot.x, lane: slot.lane, hp: PLANT_MAX_HP, rect, label, productionTimer: timer, slot });
+    this.plants.push({ x: slot.x, lane: slot.lane, hp: PLANT_MAX_HP, rect, productionTimer: timer, slot });
   }
 
   // Mesa (table) — a pure blocker, no attack and no income of its own:
@@ -1197,9 +1203,8 @@ export default class MainScene extends Phaser.Scene {
   // "temporarily blocks the path" falls straight out of that, the same
   // way it does for the Wall-nut it's reskinning.
   plantTable(slot) {
-    const rect = this.add.rectangle(slot.x, slot.y, 50, 50, 0x78716c);
-    const label = this.add.text(slot.x, slot.y - 28, '🪑', { fontSize: '16px' }).setOrigin(0.5);
-    this.plants.push({ x: slot.x, lane: slot.lane, hp: TABLE_MAX_HP, rect, label, productionTimer: null, slot });
+    const rect = this.addFoodSprite(slot, 'table');
+    this.plants.push({ x: slot.x, lane: slot.lane, hp: TABLE_MAX_HP, rect, productionTimer: null, slot });
   }
 
   // A monster finished eating this one — remove its fixture/label/income
@@ -1211,7 +1216,6 @@ export default class MainScene extends Phaser.Scene {
     if (plant.productionTimer) plant.productionTimer.remove();
     this.tweens.killTweensOf(plant.rect);
     plant.rect.destroy();
-    if (plant.label) plant.label.destroy();
     this.plants = this.plants.filter((p) => p !== plant);
     // Free EVERY monster eating it, not just the one that finished it off —
     // otherwise a second one keeps chewing on nothing and "destroys" it
@@ -1224,20 +1228,17 @@ export default class MainScene extends Phaser.Scene {
     this.buildSlotPlaceholder(plant.slot);
   }
 
-  // Chile Explosivo — plants unarmed (dim fixture, faded label), can't
-  // trigger at all until MINE_ARM_DELAY_MS later, when it turns bright
-  // red and full-opacity. See update()'s trap-contact check for what
+  // Chile Explosivo — plants asleep under its dirt mound, can't
+  // trigger at all until MINE_ARM_DELAY_MS later, when it pops up awake. See update()'s trap-contact check for what
   // "trigger" means (triggerMine()) — this method only ever builds the
   // fixture and schedules the arming.
   plantMine(slot) {
-    const rect = this.add.rectangle(slot.x, slot.y, 40, 40, 0x7f1d1d);
-    const label = this.add.text(slot.x, slot.y - 28, '🌶️', { fontSize: '16px' }).setOrigin(0.5).setAlpha(0.4);
-    const mine = { x: slot.x, lane: slot.lane, rect, label, slot, kind: 'mine', armed: false };
+    const rect = this.addFoodSprite(slot, 'mine-idle');
+    const mine = { x: slot.x, lane: slot.lane, rect, slot, kind: 'mine', armed: false };
     this.time.delayedCall(MINE_ARM_DELAY_MS, () => {
       if (!this.traps.includes(mine)) return; // already triggered, or the run ended, before it finished arming
       mine.armed = true;
-      rect.setFillStyle(0xdc2626);
-      label.setAlpha(1);
+      rect.setTexture('mine');
     });
     this.traps.push(mine);
   }
@@ -1245,9 +1246,8 @@ export default class MainScene extends Phaser.Scene {
   // Molcajete — no arm delay (ready to smash the instant it's planted);
   // the cost instead lands on the NEXT one, via its long recharge.
   plantSmasher(slot) {
-    const rect = this.add.rectangle(slot.x, slot.y, 40, 40, 0x4d7c0f);
-    const label = this.add.text(slot.x, slot.y - 28, '🥣', { fontSize: '16px' }).setOrigin(0.5);
-    this.traps.push({ x: slot.x, lane: slot.lane, rect, label, slot, kind: 'smasher' });
+    const rect = this.addFoodSprite(slot, 'smasher');
+    this.traps.push({ x: slot.x, lane: slot.lane, rect, slot, kind: 'smasher' });
   }
 
   // Shared by both trap kinds once they've gone off — tears down the
@@ -1256,7 +1256,6 @@ export default class MainScene extends Phaser.Scene {
   removeTrap(trap) {
     this.traps = this.traps.filter((t) => t !== trap);
     trap.rect.destroy();
-    trap.label.destroy();
     this.buildSlotPlaceholder(trap.slot);
   }
 
@@ -1287,8 +1286,7 @@ export default class MainScene extends Phaser.Scene {
     this.damageMonster(monster, SMASHER_DAMAGE);
   }
 
-  // Brief placeholder VFX for the two trap kinds — no art yet, same
-  // "plain shape + tween" posture as everything else on this page.
+  // Brief VFX for the two trap kinds.
   showExplosion(x, lane) {
     const burst = this.add.circle(x, LANE_YS[lane], 10, 0xf97316, 0.85);
     this.tweens.add({
@@ -1301,13 +1299,14 @@ export default class MainScene extends Phaser.Scene {
   }
 
   showSmash(x, lane) {
-    const label = this.add.text(x, LANE_YS[lane] - 10, '💥', { fontSize: '26px' }).setOrigin(0.5).setScale(0.4);
+    const pow = this.add.image(x, LANE_YS[lane] - 10, 'pow').setDisplaySize(20, 20);
     this.tweens.add({
-      targets: label,
-      scale: 1.3,
+      targets: pow,
+      displayWidth: 70,
+      displayHeight: 70,
       alpha: 0,
       duration: 300,
-      onComplete: () => label.destroy(),
+      onComplete: () => pow.destroy(),
     });
   }
 
@@ -1324,8 +1323,8 @@ export default class MainScene extends Phaser.Scene {
     const centerY = LANE_YS[lane];
     const startY = rising ? centerY + 4 : centerY - 90;
     const endY = rising ? centerY - 70 : centerY - 40;
-    const peso = this.add.circle(startX, startY, 14, 0xf59e0b).setInteractive({ useHandCursor: true });
-    peso.setStrokeStyle(2, 0xfffbeb);
+    const peso = this.add.image(startX, startY, 'peso').setDisplaySize(30, 30).setInteractive({ useHandCursor: true });
+    const restScale = peso.scaleX;
     let collected = false;
 
     const despawnTimer = this.time.delayedCall(PESO_LIFETIME_MS, () => {
@@ -1343,7 +1342,7 @@ export default class MainScene extends Phaser.Scene {
       collected = true;
       despawnTimer.remove();
       this.pesos += PESO_VALUE;
-      this.pesosText.setText(`💰 Pesos: ${this.pesos}`);
+      this.pesosText.setText(`Pesos: ${this.pesos}`);
       const collectedAtY = peso.y;
       peso.destroy();
 
@@ -1376,11 +1375,11 @@ export default class MainScene extends Phaser.Scene {
       // height (two chained tweens), so the coin visibly leaves her
       // hand, arcs up, and comes back down. A quick "pop" scale-in on
       // spawn plus a brief scaleX squish mid-flight (mimicking a
-      // spinning coin, since a plain circle has nothing else to rotate)
+      // spinning coin)
       // finish selling "just flung" rather than "slid in."
       const peakY = Math.min(startY, endY) - 50;
-      peso.setScale(0.6);
-      this.tweens.add({ targets: peso, scale: 1, duration: 150, ease: 'Back.Out' });
+      peso.setScale(restScale * 0.6);
+      this.tweens.add({ targets: peso, scale: restScale, duration: 150, ease: 'Back.Out' });
       this.tweens.add({
         targets: peso,
         x,
@@ -1396,7 +1395,7 @@ export default class MainScene extends Phaser.Scene {
       });
       this.tweens.add({
         targets: peso,
-        scaleX: 0.3,
+        scaleX: restScale * 0.3,
         duration: 60,
         yoyo: true,
         repeat: 2,
@@ -1734,6 +1733,14 @@ export default class MainScene extends Phaser.Scene {
     return true;
   }
 
+  showPesosReunidos(x, y) {
+    const text = this.add.text(x + 13, y, `Pesos reunidos: ${this.pesos}`, {
+      fontSize: '16px',
+      color: '#f59e0b',
+    }).setOrigin(0.5);
+    this.add.image(text.x - text.width / 2 - 15, y, 'peso').setDisplaySize(20, 20);
+  }
+
   endGame() {
     if (!this.stopGameplay()) return;
     const cx = SIDEBAR_WIDTH + 400;
@@ -1753,10 +1760,7 @@ export default class MainScene extends Phaser.Scene {
       fontSize: '18px',
       color: '#f87171',
     }).setOrigin(0.5);
-    this.add.text(cx, 325, `💰 Pesos reunidos: ${this.pesos}`, {
-      fontSize: '16px',
-      color: '#f59e0b',
-    }).setOrigin(0.5);
+    this.showPesosReunidos(cx, 325);
     this.add.text(cx, 360, 'Toca para reiniciar', {
       fontSize: '16px',
       color: '#94a3b8',
@@ -1785,10 +1789,7 @@ export default class MainScene extends Phaser.Scene {
       fontSize: '18px',
       color: '#86efac',
     }).setOrigin(0.5);
-    this.add.text(cx, 325, `💰 Pesos reunidos: ${this.pesos}`, {
-      fontSize: '16px',
-      color: '#f59e0b',
-    }).setOrigin(0.5);
+    this.showPesosReunidos(cx, 325);
     this.add.text(cx, 360, 'Toca para reiniciar', {
       fontSize: '16px',
       color: '#94a3b8',

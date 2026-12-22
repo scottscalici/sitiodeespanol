@@ -1,0 +1,111 @@
+import Phaser from 'phaser';
+
+// Every PNG/SVG in ./assets becomes a texture named after its file, so new or
+// replacement art is just a file: `piragua.png` (delete piragua.svg) replaces
+// the piragua. Square art looks best, since foods are drawn 50x50. The bean,
+// ice, juice and lawn are still drawn in code below.
+// `no-inline` matters: Vite turns small files into data URIs, which Phaser's
+// loader refuses.
+const ART = import.meta.glob('./assets/*.{png,svg}', { eager: true, query: '?url&no-inline', import: 'default' });
+
+// A power-of-two size lets the GPU build mipmaps, which is what keeps art
+// from going jagged when it's shrunk this much (needs `mipmapFilter` in the
+// game config).
+const ART_SIZE = 128;
+const PNG_SOURCE = '-source';
+
+export const preloadArt = (scene) => {
+  Object.entries(ART).forEach(([path, url]) => {
+    const [, key, type] = path.match(/([^/]+)\.(\w+)$/);
+    if (scene.textures.exists(key)) return;
+    if (type === 'svg') scene.load.svg(key, url, { width: ART_SIZE, height: ART_SIZE });
+    else scene.load.image(key + PNG_SOURCE, url);
+  });
+};
+
+const shrinkPngs = (scene) => {
+  Object.keys(ART).filter((path) => path.endsWith('.png')).forEach((path) => {
+    const key = path.match(/([^/]+)\.png$/)[1];
+    if (scene.textures.exists(key) || !scene.textures.exists(key + PNG_SOURCE)) return;
+    const canvas = scene.textures.createCanvas(key, ART_SIZE, ART_SIZE);
+    canvas.context.imageSmoothingQuality = 'high';
+    canvas.context.drawImage(scene.textures.get(key + PNG_SOURCE).getSourceImage(), 0, 0, ART_SIZE, ART_SIZE);
+    canvas.refresh();
+  });
+};
+
+export const LAWN_WIDTH = 800;
+export const LAWN_HEIGHT = 500;
+
+const bake = (scene, key, width, height, draw) => {
+  if (scene.textures.exists(key)) return;
+  const g = scene.make.graphics({}, false);
+  draw(g);
+  g.generateTexture(key, width, height);
+  g.destroy();
+};
+
+const drawBean = (g, base, shine) => {
+  g.fillStyle(base, 1).fillCircle(7, 8, 6).fillCircle(15, 8, 6).fillRect(7, 5, 8, 9);
+  g.fillStyle(shine, 1).fillEllipse(8, 5, 7, 3);
+};
+
+const drawLawn = (g) => {
+  const rng = new Phaser.Math.RandomDataGenerator(['comida-lawn']);
+  const colLeft = 47.5; // left edge of the first slot's column
+  const colWidth = 65;
+  const rowHeight = LAWN_HEIGHT / 5;
+  const shades = [[0x3f8f2f, 0x47992f], [0x367f29, 0x3d8a2c]];
+
+  for (let row = 0; row < 5; row++) {
+    for (let col = 0; col < 12; col++) {
+      g.fillStyle(shades[col % 2][row % 2], 1);
+      g.fillRect(colLeft + col * colWidth, row * rowHeight, colWidth, rowHeight);
+      // Ragged grass over the seams, so cells blend instead of reading as boxes.
+      for (let i = 0; i < 26; i++) {
+        const y = (row + rng.frac()) * rowHeight;
+        g.fillEllipse(colLeft + col * colWidth, y, rng.between(5, 14), 5);
+      }
+      for (let i = 0; i < 16; i++) {
+        g.fillEllipse(colLeft + (col + rng.frac()) * colWidth, row * rowHeight, 5, rng.between(4, 12));
+      }
+    }
+  }
+
+  for (let i = 0; i < 260; i++) {
+    const x = rng.between(55, LAWN_WIDTH - 5);
+    const y = rng.between(5, LAWN_HEIGHT - 5);
+    g.fillStyle(rng.pick([0x2f7a24, 0x57a83a]), 0.7);
+    g.fillTriangle(x - 3, y, x - 1, y, x - 4, y - 6);
+    g.fillTriangle(x - 1, y, x + 1, y, x, y - 8);
+    g.fillTriangle(x + 1, y, x + 3, y, x + 4, y - 6);
+  }
+  for (let i = 0; i < 24; i++) {
+    g.fillStyle(rng.pick([0xfde047, 0xf87171, 0xffffff]), 0.8);
+    g.fillCircle(rng.between(55, LAWN_WIDTH - 5), rng.between(5, LAWN_HEIGHT - 5), 2);
+  }
+
+  // Abuela's tiled patio.
+  g.fillStyle(0xa8653a, 1).fillRect(0, 0, 47, LAWN_HEIGHT);
+  g.fillStyle(0xc2794a, 1);
+  for (let y = 0; y < LAWN_HEIGHT; y += 25) {
+    g.fillRect(1, y + 1, 21, 22);
+    g.fillRect(24, y + 1, 21, 22);
+  }
+};
+
+export const createTextures = (scene) => {
+  shrinkPngs(scene);
+  bake(scene, 'bean', 22, 16, (g) => drawBean(g, 0x78350f, 0xb45309));
+  bake(scene, 'bean-fire', 22, 16, (g) => drawBean(g, 0xf97316, 0xfef08a));
+  // White so each scoop can be tinted its own flavor.
+  bake(scene, 'ice', 18, 18, (g) => {
+    g.fillStyle(0xd4d4d8, 1).fillCircle(9, 9, 9);
+    g.fillStyle(0xffffff, 1).fillCircle(8, 8, 7);
+  });
+  bake(scene, 'juice', 18, 12, (g) => {
+    g.fillStyle(0xbef264, 1).fillCircle(12, 6, 5).fillTriangle(0, 6, 11, 1, 11, 11);
+    g.fillStyle(0xf7fee7, 1).fillCircle(13, 5, 2);
+  });
+  bake(scene, 'lawn', LAWN_WIDTH, LAWN_HEIGHT, drawLawn);
+};

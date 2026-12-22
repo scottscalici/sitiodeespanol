@@ -1423,7 +1423,7 @@ the original" below. Not playtested by Scott yet.
 | Limón (`lime`) | Starfruit | 125 | 7.5s | 5 squirts: back, up, down, two forward diagonals — never straight ahead. Holds fire until something is in one of those paths |
 | Quesadilla (`quesadilla`) | Chomper | 150 | 7.5s | Swallows one monster whole, then 42s closed, chewing and defenseless |
 
-- **Art**: `placeholderArt.js` draws every new food, the bean, the ice, the
+- **Art**: `placeholderArt.js` (now `art.js`) draws every new food, the bean, the ice, the
   juice and the lawn in code and bakes them into textures. To swap in real
   art, load an image under the same key (`'bean'`, `'piragua'`,
   `'quesadilla-open'`/`'quesadilla-full'`, ...) in `MainScene.js`'s
@@ -1498,6 +1498,23 @@ elote, mine, Molcajete only) played full matches:
 At x1.5 a match takes about 5 minutes. Planting 5 elotes early won 11 of 12
 and ended with 200-350 pesos; planting only 3 won 6 of 8 with almost nothing
 left. Not playtested by Scott yet.
+
+## Emoji replaced with real graphics, Dec 22, 2026
+
+Scott: "Can you turn the emoji into sweet graphics." Every emoji and colored
+square in the game is now a cartoon drawing in the burrito's style (thick dark
+outline, big angry eyes): all 11 other foods, Abuela, the peso coin, the lock
+on closed arsenal boxes, the Salsa Picante's flames and the Molcajete's smash.
+The seven newer foods' rough code-drawn art was redrawn to match. The Chile
+Explosivo sleeps under its dirt until it's armed, then pops up awake. The
+arsenal boxes and picker show the same art as the lawn.
+
+They are SVG files in `src/games/comidaContraCultura/assets/`, one per
+drawing. `art.js` loads everything in that folder by filename, so Scott's own
+art replaces one by dropping in e.g. `piragua.png` and deleting `piragua.svg`.
+The burrito keeps his art, and now shrinks smoothly instead of looking jagged.
+
+Still plain shapes: the Chupacabras/El Cucuy, and the bean, ice and juice.
 
 ## Future food roster — PvZ reskin ideas, logged as Scott gives them
 

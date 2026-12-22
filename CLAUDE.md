@@ -1253,9 +1253,12 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   Facts that matter when touching this again: (1) a food is one
   `PLANT_CATALOG` row (`cost`/`rechargeMs`/`plant` method name) plus that
   method; recharges live in one `this.rechargeUntil[kind]` map, replacing the
-  old per-food `*RechargeUntil` fields. (2) `placeholderArt.js` bakes
-  code-drawn art into textures — real art goes in by loading an image under
-  the same key in `preload()`, no other change. (3) The slot boxes and "+"
+  old per-food `*RechargeUntil` fields. (2) `art.js` turns
+  every PNG/SVG in the game's `assets/` folder into a texture named after its
+  file, so new art is just a file (`piragua.png` in, `piragua.svg` out); only
+  the bean, ice, juice and lawn are still drawn in code there. Keep its
+  `no-inline` query (Phaser refuses Vite's data URIs) and the game config's
+  `mipmapFilter` (without it, shrunken art goes jagged). (3) The slot boxes and "+"
   signs are gone: slots are invisible until a food is armed. Fade the
   placeholder's FILL alpha, never the object's own `alpha` (0 makes Phaser
   stop sending it clicks). (4) Set monster velocity only through
