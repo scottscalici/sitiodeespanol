@@ -1481,21 +1481,23 @@ Very slow; those come from search excerpts of the same wikis. How long the
 Piragua's chill lasts (10s) is still from memory. Not copied: the small
 splash a fire pea does.
 
-**Known problem: the level is now probably too hard at its current pacing.**
-`LEVEL_SCHEDULE` was tuned by Scott for the old, richer economy and was left
-alone. A simple bot (burrito, elote, mine, Molcajete only) played full
-matches:
+**Pacing slowed to fit, same day.** `LEVEL_SCHEDULE` was tuned by Scott for
+the old, richer economy, and the new values made it too hard. With his OK,
+the waits between monsters are now 1.5x longer: opening 10s -> 15s, build-up
+and middle stretch 5s -> 7.5s, Oleada Final 2.7s -> 4.05s. The 20s opening
+pause and Oleada 1's 200ms cluster are unchanged. A simple bot (burrito,
+elote, mine, Molcajete only) played full matches:
 
 | Version | Bot wins |
 |---|---|
 | Old values | 10 of 10, with 325-1025 pesos unspent |
 | New values, current pacing | 0 of 16 |
-| New values, waits between monsters x1.5 | 3 of 4 |
+| New values, waits x1.5 (shipped) | 17 of 20 |
 | New values, x2 / x2.5 / x3 | 4 of 4 each |
 
-The bot is no expert, so a good player will do better, but x1.5 looks like
-the "sweet spot" to try first (stretch every `intervalMs` except Oleada 1's
-200ms cluster). Waiting on Scott's call.
+At x1.5 a match takes about 5 minutes. Planting 5 elotes early won 11 of 12
+and ended with 200-350 pesos; planting only 3 won 6 of 8 with almost nothing
+left. Not playtested by Scott yet.
 
 ## Future food roster — PvZ reskin ideas, logged as Scott gives them
 

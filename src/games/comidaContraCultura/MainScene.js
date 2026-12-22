@@ -246,12 +246,16 @@ const PROJECTILE_DAMAGE = 3;
 //   time, not a bug.
 // The post-Oleada-1 steady stretch and Oleada Final are UNCHANGED again —
 // Scott's spec only covered the opening through the first wave.
+//
+// Stretched x1.5, Dec 22 (Scott's OK), to fit the slower economy that came
+// with the original game's values. The 20s opening pause and Oleada 1's
+// deliberate cluster are unchanged.
 const LEVEL_SCHEDULE = [
-  { kind: 'steady', count: 5, initialDelayMs: 20000, intervalMs: 10000 },
-  { kind: 'steady', count: 8, intervalMs: 5000 },
+  { kind: 'steady', count: 5, initialDelayMs: 20000, intervalMs: 15000 },
+  { kind: 'steady', count: 8, intervalMs: 7500 },
   { kind: 'steady', count: 5, intervalMs: 200, label: '¡Oleada 1!' },
-  { kind: 'steady', count: 10, intervalMs: 5000 },
-  { kind: 'steady', count: 15, intervalMs: 2700, label: '¡Oleada Final!', final: true },
+  { kind: 'steady', count: 10, intervalMs: 7500 },
+  { kind: 'steady', count: 15, intervalMs: 4050, label: '¡Oleada Final!', final: true },
 ];
 
 // Monster difficulty still scales with `this.wave` (unchanged formulas

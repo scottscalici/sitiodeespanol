@@ -1270,7 +1270,7 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   table and sources in the doc. Shared recharge tiers are
   `FAST_`/`SLOW_`/`VERY_SLOW_RECHARGE_MS`. **Economy and `LEVEL_SCHEDULE` are
   coupled**: slowing income without slowing spawns took a test bot from 10/10
-  wins to 0/16, and stretching the spawn waits x1.5 brought it to 3/4. Change
+  wins to 0/16, and stretching the spawn waits x1.5 (shipped) brought it to 17/20. Change
   one, re-check the other.
 
 - **On-site quizzes — the reassessment engine doubles as the real exam,
