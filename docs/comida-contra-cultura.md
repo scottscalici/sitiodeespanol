@@ -1459,7 +1459,7 @@ as they are, unscaled. Damage already matched (10 beans per basic monster).
 | Value | Was | Now |
 |---|---|---|
 | Elote cost | 75 | 50 |
-| Elote income | every 9s | first at 7s, then every 24s |
+| Elote income | every 9s | first at 7s, then every 24.25s |
 | Abuela's toss | every 7s | every 10s |
 | All shooters' firing interval | 0.8s | 1.425s |
 | Recharge: Elote | none | 7.5s |
@@ -1473,13 +1473,13 @@ as they are, unscaled. Damage already matched (10 beans per basic monster).
 | Eating an ordinary plant | ~1.4s | ~3s |
 | Mesa durability | 10x a plant | 13.3x (4000 vs. 300) |
 
-Sources: the wiki list Scott sent (recharge tiers, damage, Sunflower), plus
-search excerpts from the Plants vs. Zombies wikis and StrategyWiki — the wiki
-itself is blocked from the dev sandbox. **Not confirmed by a source**: the
-recharge tier of Squash, Jalapeño, Chomper, Spikeweed, Torchwood, Snow Pea
-and Repeater, the costs of the last five plus Jalapeño, and that the other
-shooters fire at the Peashooter's rate. Those are from memory. Not copied:
-the small splash a fire pea does.
+Source: the PvZ wiki's plant table, pasted in full by Scott. Every cost,
+recharge tier, firing rate, damage and durability above was checked against
+it and matches. The table doesn't cover the first peso at 7s, Abuela's 10s
+toss, how fast a plant gets eaten, or the exact seconds behind Fast / Slow /
+Very slow; those come from search excerpts of the same wikis. How long the
+Piragua's chill lasts (10s) is still from memory. Not copied: the small
+splash a fire pea does.
 
 **Known problem: the level is now probably too hard at its current pacing.**
 `LEVEL_SCHEDULE` was tuned by Scott for the old, richer economy and was left
