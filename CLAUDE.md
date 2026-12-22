@@ -1272,6 +1272,9 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   used to free only one, and the other then destroyed it a second time and
   stacked a duplicate slot. (6) `fetchLoadout()` gives admins all 9 arsenal
   boxes for testing; students still get 5.
+  (7) The lawn is exactly 9x5, ending at x 802; `assets/yard.svg` draws all the
+  scenery around it (patio wall, gates, sidewalk, street, sky). Anything the
+  player must click or read, like Abuela's coins, has to stay on the lawn.
   **Matched to the original PvZ's values, same day.** Costs, recharges,
   firing rate, income, arming/chewing times and durability now equal the real
   game's, unscaled, because monsters already walk at its ~5s per square —

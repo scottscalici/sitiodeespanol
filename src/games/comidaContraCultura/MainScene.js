@@ -340,7 +340,7 @@ const ABUELA_X = SIDEBAR_WIDTH + 45; // centered in the house's big window
 const ABUELA_Y = 316;
 const ABUELA_HAND = { x: ABUELA_X + 28, y: ABUELA_Y - 16 }; // where the coin leaves her hand in abuela-toss.svg
 const ABUELA_TOSS_LANDING_MIN_X = FIELD_X + 170;
-const ABUELA_TOSS_LANDING_MAX_X = FIELD_X + 740;
+const ABUELA_TOSS_LANDING_MAX_X = FIELD_X + 610;
 // Fixed landmine, Dec 21 — Scott's report: "as soon as the chupacabra got
 // to my final slot, it said it arrived at grandma's house... the final
 // slot should still be part of my defense. It shouldn't arrive until
@@ -594,6 +594,7 @@ export default class MainScene extends Phaser.Scene {
     this.add.image(FIELD_X, LANE_AREA_TOP - LANE_SPACING_Y / 2, 'lawn').setOrigin(0).setDepth(-10);
 
     // Behind the lawn, so ragged grass overlaps the path's edge.
+    this.add.image(SIDEBAR_WIDTH + HOUSE_WIDTH, 0, 'yard').setOrigin(0).setDepth(-11);
     this.add.image(SIDEBAR_WIDTH, 0, 'house').setOrigin(0).setDisplaySize(HOUSE_WIDTH, 600).setDepth(-11);
     this.add.text(ABUELA_X, 218, 'Casa de\nAbuela', {
       fontSize: '10px',
@@ -606,18 +607,21 @@ export default class MainScene extends Phaser.Scene {
     this.projectiles = this.physics.add.group();
     this.monsters = this.physics.add.group();
 
-    this.scoreText = this.add.text(FIELD_X + 64, 16, 'Derrotados: 0', {
+    this.add.graphics()
+      .fillStyle(0x2b1608, 0.85).fillRoundedRect(FIELD_X + 54, 6, 222, 82, 8)
+      .lineStyle(2, 0xf6b72b, 1).strokeRoundedRect(FIELD_X + 54, 6, 222, 82, 8);
+    this.scoreText = this.add.text(FIELD_X + 64, 12, 'Derrotados: 0', {
       fontSize: '22px',
       fontStyle: 'bold',
       color: '#ffffff',
     });
-    this.waveText = this.add.text(FIELD_X + 64, 46, 'Preparando la defensa...', {
+    this.waveText = this.add.text(FIELD_X + 64, 41, 'Preparando la defensa', {
       fontSize: '16px',
       fontStyle: 'bold',
       color: '#fde047',
     });
-    this.add.image(FIELD_X + 74, 78, 'peso').setDisplaySize(20, 20);
-    this.pesosText = this.add.text(FIELD_X + 90, 69, 'Pesos: 0', {
+    this.add.image(FIELD_X + 74, 73, 'peso').setDisplaySize(20, 20);
+    this.pesosText = this.add.text(FIELD_X + 90, 63, 'Pesos: 0', {
       fontSize: '18px',
       fontStyle: 'bold',
       color: '#f59e0b',
@@ -1181,8 +1185,8 @@ export default class MainScene extends Phaser.Scene {
 
   showLaneFire(lane) {
     const y = LANE_YS[lane];
-    const flames = [this.add.rectangle(FIELD_X + 424, y, 752, 80, 0xf97316, 0.6)];
-    for (let x = FIELD_X + 80; x < FIELD_X + 800; x += 60) {
+    const flames = [this.add.rectangle(FIELD_X + 340, y, 585, 80, 0xf97316, 0.6)];
+    for (let x = FIELD_X + 80; x < FIELD_X + 630; x += 60) {
       flames.push(this.add.image(x, y, 'flame').setDisplaySize(56, 56));
     }
     this.tweens.add({

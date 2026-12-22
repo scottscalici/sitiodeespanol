@@ -15,7 +15,7 @@ const ART_SIZE = 128;
 const PNG_SOURCE = '-source';
 
 // Art that isn't a small square: [width, height] in game pixels.
-const OWN_SIZE = { house: [118, 600] };
+const OWN_SIZE = { house: [118, 600], yard: [752, 600] };
 const sizeOf = (key) => OWN_SIZE[key] || [ART_SIZE, ART_SIZE];
 
 export const preloadArt = (scene) => {
@@ -40,7 +40,11 @@ const shrinkPngs = (scene) => {
   });
 };
 
-export const LAWN_WIDTH = 800;
+const LAWN_LEFT = 47.5; // left edge of the first slot's column
+const LAWN_COLS = 9;
+const LAWN_COL_WIDTH = 65;
+const LAWN_RIGHT = LAWN_LEFT + LAWN_COLS * LAWN_COL_WIDTH;
+export const LAWN_WIDTH = 645; // a few pixels past LAWN_RIGHT, for ragged grass
 export const LAWN_HEIGHT = 500;
 
 const bake = (scene, key, width, height, draw) => {
@@ -58,37 +62,40 @@ const drawBean = (g, base, shine) => {
 
 const drawLawn = (g) => {
   const rng = new Phaser.Math.RandomDataGenerator(['comida-lawn']);
-  const colLeft = 47.5; // left edge of the first slot's column
-  const colWidth = 65;
   const rowHeight = LAWN_HEIGHT / 5;
   const shades = [[0x3f8f2f, 0x47992f], [0x367f29, 0x3d8a2c]];
 
   for (let row = 0; row < 5; row++) {
-    for (let col = 0; col < 12; col++) {
+    for (let col = 0; col < LAWN_COLS; col++) {
       g.fillStyle(shades[col % 2][row % 2], 1);
-      g.fillRect(colLeft + col * colWidth, row * rowHeight, colWidth, rowHeight);
+      g.fillRect(LAWN_LEFT + col * LAWN_COL_WIDTH, row * rowHeight, LAWN_COL_WIDTH, rowHeight);
       // Ragged grass over the seams, so cells blend instead of reading as boxes.
       for (let i = 0; i < 26; i++) {
         const y = (row + rng.frac()) * rowHeight;
-        g.fillEllipse(colLeft + col * colWidth, y, rng.between(5, 14), 5);
+        g.fillEllipse(LAWN_LEFT + col * LAWN_COL_WIDTH, y, rng.between(5, 14), 5);
       }
       for (let i = 0; i < 16; i++) {
-        g.fillEllipse(colLeft + (col + rng.frac()) * colWidth, row * rowHeight, 5, rng.between(4, 12));
+        g.fillEllipse(LAWN_LEFT + (col + rng.frac()) * LAWN_COL_WIDTH, row * rowHeight, 5, rng.between(4, 12));
       }
     }
   }
 
-  for (let i = 0; i < 260; i++) {
-    const x = rng.between(55, LAWN_WIDTH - 5);
+  for (let i = 0; i < 130; i++) {
+    g.fillStyle(rng.pick([0x367f29, 0x3f8f2f]), 1);
+    g.fillEllipse(LAWN_RIGHT, rng.frac() * LAWN_HEIGHT, rng.between(4, 12), 5);
+  }
+
+  for (let i = 0; i < 200; i++) {
+    const x = rng.between(55, LAWN_RIGHT - 5);
     const y = rng.between(5, LAWN_HEIGHT - 5);
     g.fillStyle(rng.pick([0x2f7a24, 0x57a83a]), 0.7);
     g.fillTriangle(x - 3, y, x - 1, y, x - 4, y - 6);
     g.fillTriangle(x - 1, y, x + 1, y, x, y - 8);
     g.fillTriangle(x + 1, y, x + 3, y, x + 4, y - 6);
   }
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < 18; i++) {
     g.fillStyle(rng.pick([0xfde047, 0xf87171, 0xffffff]), 0.8);
-    g.fillCircle(rng.between(55, LAWN_WIDTH - 5), rng.between(5, LAWN_HEIGHT - 5), 2);
+    g.fillCircle(rng.between(55, LAWN_RIGHT - 5), rng.between(5, LAWN_HEIGHT - 5), 2);
   }
 };
 

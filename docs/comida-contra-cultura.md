@@ -1538,6 +1538,24 @@ enemies."
 
 Health, speed, hit area and timing are unchanged.
 
+## Patio, gates and a true 9x5 lawn (Dec 22, 2026)
+
+Scott asked for the PvZ-style surroundings, "mexicany... like the gate outside
+the patio near the street", and "I should only have a 9x5 grid".
+
+- The lawn is drawn as exactly 9 columns by 5 rows. It used to be drawn 12
+  columns wide, although only 9 could ever be planted.
+- `assets/yard.svg` (752x600, drawn behind the lawn) is everything around it:
+  a pink patio wall with a talavera band and an arched wrought-iron gate along
+  the top, with a village, volcanoes and papel picado behind it; on the right,
+  a pillar at each row line with an iron gate standing open in every row, then
+  the stone sidewalk, a tiled curb and a cobblestone street. Monsters come in
+  through the gates.
+- The score, wave and pesos now sit on a dark panel so they read over the art.
+- Abuela's coins land only on the 9 columns, and the Salsa Picante's flames
+  stop at the lawn's edge (it still hurts the whole row, as before).
+- Spawning, speed, targeting and the loss line are unchanged.
+
 ## Future food roster — PvZ reskin ideas, logged as Scott gives them
 
 Add to this list as he thinks of them; not built until picked up for a round.
