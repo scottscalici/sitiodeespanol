@@ -59,7 +59,15 @@ export const SIDEBAR_WIDTH = 170;
 // stood; since Dec 2026 (see "Planting" below) every slot, including
 // this one, starts empty and has to be planted like any other.
 export const LANE_START_X = SIDEBAR_WIDTH + 80;
-const FIRE_INTERVAL_MS = 800;
+// Timings, costs and durability match the original Plants vs. Zombies, Dec 22
+// (Scott's call, after "too easy"). They're used unscaled because monsters
+// already walk at the original's ~5s per square. Sources, and which values
+// are unconfirmed: docs/comida-contra-cultura.md, "Matched to the original".
+const FAST_RECHARGE_MS = 7500;
+const SLOW_RECHARGE_MS = 30000;
+const VERY_SLOW_RECHARGE_MS = 50000;
+
+const FIRE_INTERVAL_MS = 1425;
 const PROJECTILE_SPEED = 420;
 // Renamed/retuned, Dec 21 — Scott's own framing: the basic weapon is now
 // a burrito, and it throws a bean (a weak but cheap starting projectile,
@@ -313,12 +321,13 @@ const MAX_MONSTER_SPEED = 33;
 // value. PESO_VALUE reverts 50→25 to match the real ratio he actually
 // meant; the 4 costs above are untouched, so this alone roughly doubles
 // how many real peso collections each plant now takes to afford — the
-// same direction as the new BURRITO_RECHARGE_MS fix, both aimed at the
+// same direction as the burrito's new recharge, both aimed at the
 // same "too easy, too fast" report.
 const PESO_VALUE = 25;
 const PESO_LIFETIME_MS = 6000;
-const ABUELA_DROP_INTERVAL_MS = 7000;
-const ELOTE_GROW_INTERVAL_MS = 9000;
+const ABUELA_DROP_INTERVAL_MS = 10000;
+const ELOTE_FIRST_PESO_MS = 7000; // the first peso comes quickly, then it settles into the slow rhythm below
+const ELOTE_GROW_INTERVAL_MS = 24000;
 const ABUELA_HOUSE_X = SIDEBAR_WIDTH + 46;
 const ABUELA_TOSS_LANDING_MIN_X = SIDEBAR_WIDTH + 170;
 const ABUELA_TOSS_LANDING_MAX_X = SIDEBAR_WIDTH + 740;
@@ -380,24 +389,7 @@ const SLOT_XS = Array.from({ length: 9 }, (_, i) => LANE_START_X + i * LANE_SPAC
 // matches the weaker per-hit damage above (see PROJECTILE_DAMAGE's own
 // comment) rather than leaving a cheap weapon that's ALSO still strong.
 const BURRITO_COST = 100;
-// Buy-cooldown, Dec 21, later the same day — Scott played the select-
-// then-place version and reported "I can't find that sweet spot of it
-// being challenging... I'm not sure if it's because I can get the
-// burrito so quickly." Root cause: the burrito had NO recharge at all —
-// cost was the only thing gating how many a player could stack back to
-// back, so with enough pesos saved up a lane could be fully walled off
-// instantly. The real Peashooter (our closest PvZ analog, since it's the
-// basic 100-sun shooter) sits in the game's cheap "Fast" recharge tier
-// (~7.5s before another is buyable) — the same tier MINE_RECHARGE_MS
-// below already uses, so this reuses that exact value rather than
-// inventing a third number. A first guess, not tuned/confirmed with
-// Scott yet — same "hardcoded until the shape settles" posture as every
-// other economy constant on this page. Starts counting the instant a
-// burrito is PLANTED (see plantBurrito()), same "recharge starts on
-// purchase" convention as the mine/Molcajete. Elote deliberately left
-// untouched — Scott's report was specifically about the burrito.
-const BURRITO_RECHARGE_MS = 7000;
-const ELOTE_COST = 75;
+const ELOTE_COST = 50;
 
 // Plants fight back, Dec 2026 — a Chupacabras doesn't just walk past a
 // planted defense on its way to Abuela's house; it stops and eats
@@ -409,12 +401,11 @@ const ELOTE_COST = 75;
 // something's placed there. The loss condition itself didn't need to
 // change at all: a monster only ever reaches MONSTER_REACH_X (right by
 // Abuela's house) once it's cleared, or simply found no plant at, every
-// slot in its path. Numbers below are a first guess (a planted item has
-// roughly as much HP as an early-wave monster, dies in ~3 hits), not
-// tuned/confirmed with Scott yet.
+// slot in its path. An ordinary plant lasts
+// about 3 seconds and a Mesa about 40, same as the original.
 const PLANT_MAX_HP = 30;
-const PLANT_ATTACK_DAMAGE = 10;
-const PLANT_ATTACK_INTERVAL_MS = 700;
+const PLANT_ATTACK_DAMAGE = 1;
+const PLANT_ATTACK_INTERVAL_MS = 100;
 const PLANT_CONTACT_MARGIN = 45; // how close a monster gets before engaging a plant/trap in its path — no longer tied to MONSTER_REACH_X, see that constant's own Dec 21 fix note
 
 // Chile Explosivo + Molcajete, Dec 21 — Scott's ask to "steal" two Plants
@@ -428,39 +419,12 @@ const PLANT_CONTACT_MARGIN = 45; // how close a monster gets before engaging a p
 // it; a trap instead triggers ONCE on contact and is immediately gone —
 // there's no HP pool to whittle down, since the whole point is it goes
 // off before a monster ever gets the chance to attack it the normal way.
-// Costs/timings are a first guess, not tuned/confirmed with Scott yet —
-// same "hardcoded until the shape settles" posture as every other
-// economy constant on this page.
 const MINE_COST = 25;
-const MINE_ARM_DELAY_MS = 3500; // can't trigger until it's had a moment to "heat up," same as a real potato mine
+const MINE_ARM_DELAY_MS = 15000; // about three squares of walking, so it has to be planted well ahead of a monster
 const MINE_EXPLOSION_RADIUS = 70; // splash damage to every monster within this many px, not just whichever one triggered it
 const MINE_DAMAGE = 999; // comfortably more than any monster's HP at any wave — a guaranteed kill, mine or smasher alike
-// Buy-cooldown, Dec 21 — Scott's follow-up: "we can't just buy the
-// peppers whenever we want... even though they're cheap, they take a
-// while to respawn." Looked up the real Plants vs. Zombies numbers
-// before guessing: the Potato Mine arms in ~15s and sits in the game's
-// cheap "Fast" recharge tier (~7.5s before another is buyable); Squash
-// has no arm delay but a genuinely long "Slow" recharge (~30s) before a
-// 2nd one can be bought — about a 4x gap between the two. Our own game
-// already runs on compressed timings (everything here is faster than
-// real PvZ), so rather than copy the literal seconds, MINE_RECHARGE_MS
-// keeps that same ~4x-shorter-than-Molcajete ratio against
-// SMASHER_RECHARGE_MS below. Starts counting the instant a mine is
-// BOUGHT, same as the Molcajete's own recharge — not tied to the
-// separate MINE_ARM_DELAY_MS above, which only gates when an already-
-// planted mine can detonate, not when you can buy the next one.
-const MINE_RECHARGE_MS = 7000;
 const SMASHER_COST = 50;
 const SMASHER_DAMAGE = 999;
-// The recharge is on PLANTING a new Molcajete, not on the smash itself —
-// matches Scott's own framing ("it takes quite a while for you to be
-// able to plant another one") and PvZ's own Squash, whose long recharge
-// starts the instant you pick a new one to plant, not after it's used.
-// One shared cooldown for the whole lane (not per-slot) — there's only
-// ever one Molcajete "in reserve" at a time regardless of how many
-// slots are open. Same "one shared cooldown for the whole lane" posture
-// now applies to MINE_RECHARGE_MS above too.
-const SMASHER_RECHARGE_MS = 25000;
 
 // Mesa (table), Dec 21 — Scott's ask: "a table to serve as a rock that
 // temporarily blocks the path; costs same as in PvZ." Fits the kitchen-
@@ -469,17 +433,10 @@ const SMASHER_RECHARGE_MS = 25000;
 // = Squash) — this one is the Wall-nut: no attack of its own, no income,
 // just a much bigger HP pool than a burrito/elote so it soaks up far more
 // hits before a monster eats through it. TABLE_COST (50) matches the real
-// PvZ Wall-nut's cost exactly. TABLE_MAX_HP (~10x PLANT_MAX_HP) is a first
-// guess at "noticeably tankier," not pinned to a real PvZ HP ratio the way
-// the mine/smasher costs above cite one — not tuned/confirmed with Scott
-// yet. "Temporarily" blocks the path the same way every other plant
-// already does (it's destructible, just slowly) — no separate despawn
-// timer, same combat loop as burrito/elote (see update()'s plant-contact
-// check), and deliberately left with NO buy-cooldown for now (unlike
-// burrito/mine/smasher) since Scott's ask only mentioned cost, not a
-// recharge — revisit if a lane gets walled off too easily by spamming it.
+// PvZ Wall-nut's cost exactly. TABLE_MAX_HP keeps the
+// original's ratio to an ordinary plant (4000 vs. 300).
 const TABLE_COST = 50;
-const TABLE_MAX_HP = 300;
+const TABLE_MAX_HP = 400;
 
 // Staged damage visuals, Dec 2026 — a monster's appearance now changes as
 // it takes damage, PvZ-zombie style ("their arm falls off, then the
@@ -517,10 +474,7 @@ const CUCUY_CHANCE_PERCENT = 30;
 const CUCUY_HP_BONUS = 5;
 const HORN_COLOR = 0x1c1917;
 
-// Seven more PvZ reskins, Dec 22. Costs are the original game's own; long
-// recharges are scaled by the same ~5/6 the Molcajete's already is (25s vs.
-// the Squash's 30s). None of this is tuned with Scott yet.
-const FAST_RECHARGE_MS = 7000;
+// Seven more PvZ reskins, Dec 22.
 const DOUBLE_TACO_COST = 200; // Repeater
 const DOUBLE_TACO_GAP_MS = 130;
 const PIRAGUA_COST = 175; // Snow Pea
@@ -530,7 +484,6 @@ const ICE_FLAVORS = [0xf87171, 0xfacc15, 0x38bdf8, 0x4ade80, 0xc084fc];
 const HOT_SAUCE_COST = 125; // Jalapeño
 const HOT_SAUCE_FUSE_MS = 900;
 const HOT_SAUCE_DAMAGE = 999;
-const HOT_SAUCE_RECHARGE_MS = 42000;
 const NOPAL_COST = 100; // Spikeweed
 const NOPAL_DAMAGE = 3;
 const NOPAL_TICK_MS = 1000;
@@ -542,7 +495,7 @@ const LIME_COST = 125; // Starfruit
 const LIME_ANGLES = [180, 270, 90, -30, 30]; // back, up, down, and two forward diagonals — like Starfruit, never straight ahead
 const QUESADILLA_COST = 150; // Chomper
 const QUESADILLA_BITE_RANGE = 75; // must stay above PLANT_CONTACT_MARGIN so it bites before it gets bitten
-const QUESADILLA_CHEW_MS = 35000;
+const QUESADILLA_CHEW_MS = 42000;
 const QUESADILLA_DAMAGE = 999;
 
 const PROJECTILE_RADIUS = 7;
@@ -552,17 +505,17 @@ const PROJECTILE_RADIUS = 7;
 // its pre-match name labels AND its in-battle cost/cooldown labels (see
 // renderLoadoutSidebar()), so a future 5th+ item is a one-place edit
 // rather than two tables that can drift apart.
-// `plant` names the scene method that builds it; no `rechargeMs` means it can
-// be bought back to back.
+// `plant` names the scene method that builds it. The recharge starts when one
+// is planted and is shared by the whole board, not per slot.
 const PLANT_CATALOG = {
-  burrito: { icon: '🌯', name: 'Burrito', cost: BURRITO_COST, color: 0x16a34a, rechargeMs: BURRITO_RECHARGE_MS, plant: 'plantBurrito' },
-  elote: { icon: '🌽', name: 'Elote', cost: ELOTE_COST, color: 0xca8a04, plant: 'plantElote' },
-  mine: { icon: '🌶️', name: 'Chile Explosivo', cost: MINE_COST, color: 0xb91c1c, rechargeMs: MINE_RECHARGE_MS, plant: 'plantMine' },
-  smasher: { icon: '🥣', name: 'Molcajete', cost: SMASHER_COST, color: 0x4d7c0f, rechargeMs: SMASHER_RECHARGE_MS, plant: 'plantSmasher' },
-  table: { icon: '🪑', name: 'Mesa', cost: TABLE_COST, color: 0x78716c, plant: 'plantTable' },
+  burrito: { icon: '🌯', name: 'Burrito', cost: BURRITO_COST, color: 0x16a34a, rechargeMs: FAST_RECHARGE_MS, plant: 'plantBurrito' },
+  elote: { icon: '🌽', name: 'Elote', cost: ELOTE_COST, color: 0xca8a04, rechargeMs: FAST_RECHARGE_MS, plant: 'plantElote' },
+  mine: { icon: '🌶️', name: 'Chile Explosivo', cost: MINE_COST, color: 0xb91c1c, rechargeMs: SLOW_RECHARGE_MS, plant: 'plantMine' },
+  smasher: { icon: '🥣', name: 'Molcajete', cost: SMASHER_COST, color: 0x4d7c0f, rechargeMs: SLOW_RECHARGE_MS, plant: 'plantSmasher' },
+  table: { icon: '🪑', name: 'Mesa', cost: TABLE_COST, color: 0x78716c, rechargeMs: SLOW_RECHARGE_MS, plant: 'plantTable' },
   doubletaco: { icon: '🌮', name: 'Taco Doble', cost: DOUBLE_TACO_COST, color: 0xf59e0b, rechargeMs: FAST_RECHARGE_MS, plant: 'plantDoubleTaco' },
   piragua: { icon: '🍧', name: 'Piragua', cost: PIRAGUA_COST, color: 0x38bdf8, rechargeMs: FAST_RECHARGE_MS, plant: 'plantPiragua' },
-  hotsauce: { icon: '🔥', name: 'Salsa Picante', cost: HOT_SAUCE_COST, color: 0xdc2626, rechargeMs: HOT_SAUCE_RECHARGE_MS, plant: 'plantHotSauce' },
+  hotsauce: { icon: '🔥', name: 'Salsa Picante', cost: HOT_SAUCE_COST, color: 0xdc2626, rechargeMs: VERY_SLOW_RECHARGE_MS, plant: 'plantHotSauce' },
   nopal: { icon: '🌵', name: 'Nopal', cost: NOPAL_COST, color: 0x22c55e, rechargeMs: FAST_RECHARGE_MS, plant: 'plantNopal' },
   fajita: { icon: '🥘', name: 'Fajitas', cost: FAJITA_COST, color: 0xf97316, rechargeMs: FAST_RECHARGE_MS, plant: 'plantFajita' },
   lime: { icon: '🍋', name: 'Limón', cost: LIME_COST, color: 0x84cc16, rechargeMs: FAST_RECHARGE_MS, plant: 'plantLime' },
@@ -1223,6 +1176,7 @@ export default class MainScene extends Phaser.Scene {
     const label = this.add.text(slot.x, slot.y - 28, '🌽', { fontSize: '16px' }).setOrigin(0.5);
     const timer = this.time.addEvent({
       delay: ELOTE_GROW_INTERVAL_MS,
+      startAt: ELOTE_GROW_INTERVAL_MS - ELOTE_FIRST_PESO_MS,
       loop: true,
       callback: () => this.spawnPeso(slot.x, { rising: true, lane: slot.lane }),
       callbackScope: this,

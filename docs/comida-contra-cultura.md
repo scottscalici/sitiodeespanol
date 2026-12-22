@@ -1410,18 +1410,18 @@ preview.
 
 Everything Scott had logged in the food roster, built in one pass at his
 request ("create these newest ideas without me intervening and then we can
-test it"). **Every number below is a first guess** — costs are PvZ's own,
-nothing has been playtested by Scott yet.
+test it"). Recharges and chewing time were re-set the same day — see "Matched to
+the original" below. Not playtested by Scott yet.
 
 | Food | PvZ plant | Cost | Recharge | What it does |
 |---|---|---|---|---|
-| Taco Doble (`doubletaco`) | Repeater | 200 | 7s | Two beans per volley, 130ms apart |
-| Piragua (`piragua`) | Snow Pea | 175 | 7s | Colored ice scoop: bean damage, plus half walking/eating speed for 10s (monster turns blue; a re-hit refreshes the timer, never stacks) |
-| Salsa Picante (`hotsauce`) | Jalapeño | 125 | 42s | 0.9s fuse, then kills everything in its lane; the spot reopens |
-| Nopal (`nopal`) | Spikeweed | 100 | 7s | 3 damage per second to anything standing on it; monsters walk over it and never eat it |
-| Fajitas (`fajita`) | Torchwood | 175 | 7s | Beans passing over it catch fire for double damage (once, no stacking). Ice melts and loses its chill, as in PvZ. No effect on lime juice |
-| Limón (`lime`) | Starfruit | 125 | 7s | 5 squirts: back, up, down, two forward diagonals — never straight ahead. Holds fire until something is in one of those paths |
-| Quesadilla (`quesadilla`) | Chomper | 150 | 7s | Swallows one monster whole, then 35s closed, chewing and defenseless |
+| Taco Doble (`doubletaco`) | Repeater | 200 | 7.5s | Two beans per volley, 130ms apart |
+| Piragua (`piragua`) | Snow Pea | 175 | 7.5s | Colored ice scoop: bean damage, plus half walking/eating speed for 10s (monster turns blue; a re-hit refreshes the timer, never stacks) |
+| Salsa Picante (`hotsauce`) | Jalapeño | 125 | 50s | 0.9s fuse, then kills everything in its lane; the spot reopens |
+| Nopal (`nopal`) | Spikeweed | 100 | 7.5s | 3 damage per second to anything standing on it; monsters walk over it and never eat it |
+| Fajitas (`fajita`) | Torchwood | 175 | 7.5s | Beans passing over it catch fire for double damage (once, no stacking). Ice melts and loses its chill, as in PvZ. No effect on lime juice |
+| Limón (`lime`) | Starfruit | 125 | 7.5s | 5 squirts: back, up, down, two forward diagonals — never straight ahead. Holds fire until something is in one of those paths |
+| Quesadilla (`quesadilla`) | Chomper | 150 | 7.5s | Swallows one monster whole, then 42s closed, chewing and defenseless |
 
 - **Art**: `placeholderArt.js` draws every new food, the bean, the ice, the
   juice and the lawn in code and bakes them into textures. To swap in real
@@ -1449,6 +1449,53 @@ Verified by bundling the real scene and driving it in a headless browser:
 each mechanic above, the older mine/Molcajete, win, loss and restart. Not
 verified: the Firestore-backed loadout (stubbed in the test) and whether a
 full run is balanced with the new foods.
+
+## Matched to the original's values, Dec 22, 2026
+
+Scott, after sending the PvZ wiki's plant list: "Change to meet values."
+Monsters already walk at the original's ~5s per square, so times are used
+as they are, unscaled. Damage already matched (10 beans per basic monster).
+
+| Value | Was | Now |
+|---|---|---|
+| Elote cost | 75 | 50 |
+| Elote income | every 9s | first at 7s, then every 24s |
+| Abuela's toss | every 7s | every 10s |
+| All shooters' firing interval | 0.8s | 1.425s |
+| Recharge: Elote | none | 7.5s |
+| Recharge: Burrito and the other fast foods | 7s | 7.5s |
+| Recharge: Mesa | none | 30s |
+| Recharge: Chile Explosivo | 7s | 30s |
+| Recharge: Molcajete | 25s | 30s |
+| Recharge: Salsa Picante | 42s | 50s |
+| Chile Explosivo arming | 3.5s | 15s (sources say 14 or 15) |
+| Quesadilla chewing | 35s | 42s |
+| Eating an ordinary plant | ~1.4s | ~3s |
+| Mesa durability | 10x a plant | 13.3x (4000 vs. 300) |
+
+Sources: the wiki list Scott sent (recharge tiers, damage, Sunflower), plus
+search excerpts from the Plants vs. Zombies wikis and StrategyWiki — the wiki
+itself is blocked from the dev sandbox. **Not confirmed by a source**: the
+recharge tier of Squash, Jalapeño, Chomper, Spikeweed, Torchwood, Snow Pea
+and Repeater, the costs of the last five plus Jalapeño, and that the other
+shooters fire at the Peashooter's rate. Those are from memory. Not copied:
+the small splash a fire pea does.
+
+**Known problem: the level is now probably too hard at its current pacing.**
+`LEVEL_SCHEDULE` was tuned by Scott for the old, richer economy and was left
+alone. A simple bot (burrito, elote, mine, Molcajete only) played full
+matches:
+
+| Version | Bot wins |
+|---|---|
+| Old values | 10 of 10, with 325-1025 pesos unspent |
+| New values, current pacing | 0 of 16 |
+| New values, waits between monsters x1.5 | 3 of 4 |
+| New values, x2 / x2.5 / x3 | 4 of 4 each |
+
+The bot is no expert, so a good player will do better, but x1.5 looks like
+the "sweet spot" to try first (stretch every `intervalMs` except Oleada 1's
+200ms cluster). Waiting on Scott's call.
 
 ## Future food roster — PvZ reskin ideas, logged as Scott gives them
 

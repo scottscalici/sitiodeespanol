@@ -1249,7 +1249,7 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   **Seven new foods + a real lawn, Dec 22, 2026.** Taco Doble (Repeater),
   Piragua (Snow Pea), Salsa Picante (Jalapeño), Nopal (Spikeweed), Fajitas
   (Torchwood), Limón (Starfruit), Quesadilla (Chomper) — numbers and
-  mechanics are in a table in the doc; all are untested first guesses.
+  mechanics are in a table in the doc.
   Facts that matter when touching this again: (1) a food is one
   `PLANT_CATALOG` row (`cost`/`rechargeMs`/`plant` method name) plus that
   method; recharges live in one `this.rechargeUntil[kind]` map, replacing the
@@ -1264,6 +1264,14 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   used to free only one, and the other then destroyed it a second time and
   stacked a duplicate slot. (6) `fetchLoadout()` gives admins all 9 arsenal
   boxes for testing; students still get 5.
+  **Matched to the original PvZ's values, same day.** Costs, recharges,
+  firing rate, income, arming/chewing times and durability now equal the real
+  game's, unscaled, because monsters already walk at its ~5s per square —
+  table and sources in the doc. Shared recharge tiers are
+  `FAST_`/`SLOW_`/`VERY_SLOW_RECHARGE_MS`. **Economy and `LEVEL_SCHEDULE` are
+  coupled**: slowing income without slowing spawns took a test bot from 10/10
+  wins to 0/16, and stretching the spawn waits x1.5 brought it to 3/4. Change
+  one, re-check the other.
 
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's
