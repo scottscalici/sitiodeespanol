@@ -94,6 +94,7 @@ const ReadingCardsSequencer = React.lazy(() => import('./admin/MasterDashboard/c
 const ReadingGradingQueue = React.lazy(() => import('./admin/MasterDashboard/components/ReadingGradingQueue'));
 const SongTicketQueue = React.lazy(() => import('./admin/managers/SongTicketQueue'));
 const TeacherAlertLog = React.lazy(() => import('./admin/managers/TeacherAlertLog'));
+const HelpNeededPage = React.lazy(() => import('./admin/managers/HelpNeededPage'));
 const ReassessmentConfigManager = React.lazy(() => import('./admin/MasterDashboard/components/ReassessmentConfigManager'));
 const ClassScheduleManager = React.lazy(() => import('./admin/MasterDashboard/components/ClassScheduleManager'));
 const ConectoresManager = React.lazy(() => import('./admin/managers/ConectoresManager'));
@@ -871,6 +872,14 @@ function AuthenticatedApp({ loading, user, role }) {
               element={
                 <AdminRoute user={user} role={role}>
                   <SongTicketQueue />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/admin-ayuda"
+              element={
+                <AdminRoute user={user} role={role}>
+                  <HelpNeededPage />
                 </AdminRoute>
               }
             />

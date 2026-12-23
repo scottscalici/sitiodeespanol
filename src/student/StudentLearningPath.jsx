@@ -569,7 +569,7 @@ export default function StudentLearningPath() {
               return (
                 <React.Fragment key={item.key}>
                   {item.isCurrent && (
-                    <div className="absolute text-center" style={{ left: `calc(${item.x}% - 90px)`, width: 180, top: item.y - size / 2 - 58 }}>
+                    <div className="absolute z-10 text-center pointer-events-none" style={{ left: `calc(${item.x}% - 90px)`, width: 180, top: item.y - size / 2 - 58 }}>
                       <span className={`inline-block bg-white border-2 ${theme.border} ${theme.text} text-xs font-black px-3 py-1.5 rounded-2xl shadow-sm whitespace-nowrap`}>
                         ¡Empieza aquí!
                       </span>
@@ -578,7 +578,7 @@ export default function StudentLearningPath() {
                         <button
                           type="button"
                           onClick={handleSkipSegment}
-                          className="mt-1 inline-block bg-slate-800 text-white text-[10px] font-black px-3 py-1 rounded-full shadow-sm whitespace-nowrap hover:bg-slate-700"
+                          className="pointer-events-auto mt-1 inline-block bg-slate-800 text-white text-[10px] font-black px-3 py-1 rounded-full shadow-sm whitespace-nowrap hover:bg-slate-700"
                         >
                           ⏭️ Saltar segmento
                         </button>

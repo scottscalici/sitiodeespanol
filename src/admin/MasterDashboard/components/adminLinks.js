@@ -110,6 +110,7 @@ export const ADMIN_SECTIONS = [
     color: 'cyan',
     links: [
       { to: '/admin-secret-portal-grades', label: 'Gradebook', emoji: '📊' },
+      { to: '/admin-ayuda', label: 'Quién Necesita Ayuda', emoji: '🛟' },
       { to: '/admin-secret-portal-grades?tab=recuperacion', label: 'Reevaluaciones (Recuperación)', emoji: '🔁' },
       { to: '/admin-monthly-leaders', label: 'Líderes por Clase', emoji: '📈' },
       { to: '/admin-reassessment-config', label: 'Exámenes y Reevaluaciones', emoji: '📝' },

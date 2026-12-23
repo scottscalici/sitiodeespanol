@@ -5,6 +5,8 @@ import { checkAnswerLeniently } from '../utils/checkAnswer';
 import { playAudio } from '../utils/playAudio';
 import { getCachedBucketedItem, getCachedDoc } from '../utils/firestoreCache';
 import { redeemPassCard } from '../utils/passCard';
+import { missedFromQuestions, saveMissedWords } from '../utils/missedWords';
+import { isAdminPreview } from '../utils/pointsHelper';
 import { redeemTimeBoost, TIME_BOOST_SECONDS } from '../utils/timeBoost';
 
 // verbs is a bucketed collection — a verb's own ID deterministically says
@@ -84,6 +86,11 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
     setMissedIds((prev) => (prev.has(baseId) ? prev : new Set(prev).add(baseId)));
   };
 
+  // For the teacher's "Quién necesita ayuda" page; has no part in the score.
+  const recordMissedWords = () => {
+    if (!isAdminPreview(userData)) saveMissedWords(currentUser?.uid, missedFromQuestions(questions, missedIds));
+  };
+
   // Interaction State
   const [userAnswer, setUserAnswer] = useState('');
   const [selectedOption, setSelectedOption] = useState(null);
@@ -132,6 +139,7 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
     // at initialCount — a real "how many of the assigned questions did you
     // get right before time ran out" percentage.
     const finalScore = Math.round((attempts / (initialCount || 1)) * 100);
+    recordMissedWords();
     alert(`¡Tiempo! ⏱️ Respondiste correctamente ${attempts} de ${initialCount} preguntas.`);
     onComplete(segment.id, finalScore, initialCount, initialRegularCount, initialSentenceCount);
   };
@@ -1183,6 +1191,7 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
       // markMissed) instead counts each distinct original question at most
       // once no matter how many times it was retried, so missing 1 of 15
       // genuinely scores ~93%, not something in the 70s.
+      recordMissedWords();
       const missedCount = Math.min(missedIds.size, initialCount);
       const correctCount = Math.max(0, initialCount - missedCount);
       const finalScore = Math.round((correctCount / (initialCount || 1)) * 100);

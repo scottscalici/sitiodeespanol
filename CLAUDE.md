@@ -48,17 +48,16 @@ reach that address, so a page tested here looks different from Scott's. Before
 trusting a screenshot, serve the script from the npm package `tailwindcss-cdn`
 (`package/tailwindcss.js`) in its place.
 
-## Landmine: no error boundary anywhere in the app
+## A page that breaks (used to be a blank screen)
 
-There is no React error boundary at any level. An uncaught exception
-during render doesn't show an error — it blanks the entire page (React's
-root unmounts). This is a **recurring root cause of "it's just a blank
-screen" reports**. The usual trigger: an admin editor reads a Firestore
-field assuming it's always an array/string (`.join`, `.includes`,
-`.match`, `.replace`) when an older or hand-entered doc actually stored it
-as a bare number, a comma-separated string, or an unexpected type.
+`ErrorBoundary.jsx` (around everything in `main.jsx`, and around the pages in
+`App.jsx`, reset on navigation) shows what to do and saves the error to
+`users/{uid}.lastSiteError`; the list is at the top of Registro de Alertas. The
+usual cause: an admin editor reads a Firestore field assuming it's always an
+array/string (`.join`, `.includes`, `.match`, `.replace`) when an older or
+hand-entered doc stored it as a bare number or a comma-separated string.
 
-When debugging a blank-screen report: suspect a type mismatch on a
+When debugging one: suspect a type mismatch on a
 directly-rendered field before suspecting routing/auth/data-existence.
 When writing a new admin editor that reads Firestore docs directly,
 normalize array-shaped fields on load (see `MusicaEditor.jsx`'s `toArray`
@@ -216,6 +215,37 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
 
 ## Shared systems
 
+- **Pages load on demand.** Every page except Login and Dashboard is `React.lazy`
+  in `App.jsx`; keep new ones that way (the first download went from 4 MB to
+  0.8 MB). `StudentAvatar.jsx` is a light wrapper that loads
+  `StudentAvatarArt.jsx`, because the avatar catalog alone is 1.4 MB.
+- **Exam questions**: everything draws through `src/utils/examQuestions.js`
+  (exam, retake, admin preview, and "Próximos exámenes", which prepares every
+  exam's fixed set at once and never replaces a saved one). Always pass the
+  circle's own `textbook`: every book has a "3.4", and without it an exam draws
+  words from all of them.
+- **New chest perks: `homework_extension` and `chancla`** (`perkKinds.js` has every
+  perk's name and picture). An extension is `users.homeworkExtensions[course_taskId]`;
+  `withExtensions()` moves `day_due` +1 before anything reads the homework, so any
+  new page showing due dates must go through it. The teacher sees who used one in
+  Registro de Alertas. La Chancla is thrown inside Comida con Cultura
+  (`throwChancla`), beats everything on the board, underground or flying, and is
+  never earned any other way. A chest can give several (`tokenQty`).
+- **`scripts/mexico/add.js`** holds the México collection (art included) and those
+  two perks. The database is shared with the live site, so: the perks are saved
+  with `active: false`, and must be switched on ("Sale en cofres" in Recompensas
+  de Cofres) once `main` has the code; **remind Scott when he merges**. Run it
+  only with his OK; check `unlockables` to see whether it has been.
+- **Pasapalabra games**: La Silla Azul, Una de Cuatro, Palabras Cruzadas and El
+  Rosco. Rules are pure functions in `pasapalabraGame.js`; the shared look, clue
+  loading, saving and countdown are in `src/components/pasapalabra/`. Each game is
+  hidden from students until its switch is on (Pasapalabra — Banco de Pistas →
+  `config/pasapalabra`); the list of games is `pasapalabraAccess.js`.
+- **Quién necesita ayuda** (`/admin-ayuda`, logic in `classHelp.js`): last 30 days
+  per section, counted on that section's own A/B class days. Words come from
+  `users.missedWords` (written by `WorkoutEngine` at the end of a workout, no part
+  in the score), exam answers and calentamiento errors. It counts students, not
+  mistakes.
 - **Public Schoology parent page, Dec 2026.** Scott wanted one page,
   embeddable per-course directly inside Schoology (where parents already
   live), summarizing what happened in class — no login, nothing fancy.
@@ -2050,32 +2080,6 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
 
 ## Planned ideas — noted, not started (don't build without confirming first)
 
-- **Comida contra Cultura — PvZ-style plant loadout/unlock system, Dec
-  2026.** Scott's own framing: "I also would like to **eventually** get a
-  column of choices of what we're buying, like in Plants vs. Zombies, on
-  the left... where we select which plant we are purchasing," plus a
-  follow-up elaborating it further: a roster of 9 distinct plant types
-  total, a pre-battle screen letting the player choose which ones show up
-  that run, starting capped at 4-5 selectable plants with more unlockable
-  via some in-game progression as the player advances. Logged, not built
-  — his own word "eventually," plus the fact that only 2 foods (taco,
-  elote) exist today, nowhere near the 9 this depends on. See
-  `docs/comida-contra-cultura.md`'s own "Planned, not built this round"
-  section for the same note in context.
-- **Comida contra Cultura — "La Chancla de Abuela" field-clear/row-clear
-  weapon, Dec 21, 2026.** Scott's own framing: "a potential weapon could
-  be a chancla from abuela that clears the field or clears a row, maybe
-  similar to what the chili pepper does" — explicitly logged only, NOT
-  built this round ("let's not build it yet... I want it to be stored in
-  here so we remember"). Likely a single-use trap in the same `this.traps`
-  shape the Chile Explosivo/Molcajete already use (see that section's own
-  design above), but whether it clears the WHOLE field or just one row
-  (today's game is still single-lane, so "a row" and "the field" are the
-  same thing right now — this distinction only becomes real once multiple
-  lanes exist), its cost, cooldown, and whether it needs an arm delay like
-  the mine or fires instantly like the Molcajete are all still open —
-  confirm scope with Scott before building, same posture as every other
-  "noted, not started" idea in this section.
 - **Pasapalabra clue bank — more themes Scott wants eventually** (Dec 2026,
   after building out `escritores`, the five continent/environment animal
   themes, `navidad`, and `deportistas` in one session): he explicitly said
@@ -2111,16 +2115,6 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   checkbox in `ChestRewardsManager.jsx` — no code change needed, same path
   Spain's flag already uses (see that field's own note under `unlockables`
   below). No longer an open item.
-- **Class-wide one-day homework extension, auto-applying to Dominio tareas**:
-  Scott wants a way to grant a one-class-day extension on homework (e.g. a
-  cancelled class, an assembly) that, for Dominio tareas specifically
-  (`curriculum_tracks/tareas_master`'s `day_due`/`enforceDueDate` — see the
-  Learning Path archiving note above), just works automatically rather than
-  needing each task hand-edited. Not designed yet — open questions for
-  whenever this gets picked up: per-section or whole-course; does it shift
-  `day_due` itself, or layer an override similar to `schedule_overrides/
-  {date}`'s pattern for `config/class_schedule`; does it only cover
-  Dominio/`enforceDueDate` tareas or every tarea type.
 - **Design a color scheme for an upcoming `temas` theme**: Scott wants a
   proposed palette/color-scheme option (or a few to choose from) for a
   class theme page — which occasion/season wasn't specified yet, confirm
@@ -3041,7 +3035,7 @@ Bulk-import format (Sentence Manager's paste box) is pipe-delimited, NOT this JS
   - `vocab`: `{ id, label, tags, fullData: { palabra, traduccion, metadata, ... } }` — `id` must be a real `vocabulary` doc id (live re-fetched every attempt, so editing the word later is safe/transparent)
   - `verb`: `{ id, label, tags, tenses: string[], isGroup?: bool, verbIds?: string[], fullData }` — `id` must be a real `verbs` doc id (live re-fetched); if `isGroup` + `verbIds` is set, each `verbIds` entry is independently re-fetched the same way (see the `verbGroups.verbIds` gotcha above)
   - `grammar`: always `[]` — grammar segments drive entirely off `pinned_sentences`
-- `pinned_sentences` (array) — self-contained SNAPSHOT copies of `sentence_bank`-shaped sentences (never live-linked), used by `grammar` segments and vocab intro segments. `[[respuesta]]` (single blank) renders as a 50/50 coin-flip between MC and drag-tiles; `[[forma|infinitivo]]` renders as a build-then-type hybrid (arrange tiles including the bare infinitive, THEN type the conjugated form, graded leniently) — use the latter whenever the point is drilling a specific conjugation. **CRITICAL — the Spanish text field MUST be named `label`, not `spanish`.** `WorkoutEngine.jsx` reads `target.label` directly and unconditionally (`grammarAnswerPool`'s `.map()` runs `s.label.match(...)` on every entry in `pinned_sentences` the instant a segment with any grammar content loads, with no fallback and no guard) — an entry shaped `{ spanish, english }` instead of `{ label, english }` throws immediately (`Cannot read properties of undefined`), and since there's no error boundary anywhere in this app (see that landmine above), it blanks the entire page for any student who opens that segment. This bit for real: 12 paths/circles built across several sessions (802 pinned-sentence entries total — `Descubre2-5`, both `participios_pasados` paths + both pairs of their circles, both `futuro` paths, both `condicional` paths, `s4-unidad5`) were ALL authored with the wrong `spanish` key and had to be bulk-fixed by adding a `label` field equal to the sentence text (backed up first; `spanish`/`english` were left in place alongside it, harmless). `english` is fine as its own key — `getEnglishTrans()` checks `obj.english` first. When hand-authoring `pinned_sentences` via a script (not the real admin UI), always use `label` (the example below has been corrected to match) — and if in doubt, grep `WorkoutEngine.jsx` for which field it actually reads rather than trusting any one example by itself.
+- `pinned_sentences` (array) — self-contained SNAPSHOT copies of `sentence_bank`-shaped sentences (never live-linked), used by `grammar` segments and vocab intro segments. `[[respuesta]]` (single blank) renders as a 50/50 coin-flip between MC and drag-tiles; `[[forma|infinitivo]]` renders as a build-then-type hybrid (arrange tiles including the bare infinitive, THEN type the conjugated form, graded leniently) — use the latter whenever the point is drilling a specific conjugation. **CRITICAL — the Spanish text field MUST be named `label`, not `spanish`.** `WorkoutEngine.jsx` reads `target.label` directly and unconditionally (`grammarAnswerPool`'s `.map()` runs `s.label.match(...)` on every entry in `pinned_sentences` the instant a segment with any grammar content loads, with no fallback and no guard) — an entry shaped `{ spanish, english }` instead of `{ label, english }` throws immediately (`Cannot read properties of undefined`), and it breaks the page for any student who opens that segment. This bit for real: 12 paths/circles built across several sessions (802 pinned-sentence entries total — `Descubre2-5`, both `participios_pasados` paths + both pairs of their circles, both `futuro` paths, both `condicional` paths, `s4-unidad5`) were ALL authored with the wrong `spanish` key and had to be bulk-fixed by adding a `label` field equal to the sentence text (backed up first; `spanish`/`english` were left in place alongside it, harmless). `english` is fine as its own key — `getEnglishTrans()` checks `obj.english` first. When hand-authoring `pinned_sentences` via a script (not the real admin UI), always use `label` (the example below has been corrected to match) — and if in doubt, grep `WorkoutEngine.jsx` for which field it actually reads rather than trusting any one example by itself.
 **Example:**
 ```json
 {
@@ -3627,7 +3621,7 @@ See the `anthropic-skills:atando-cabos` skill for the actual plain-text authorin
 No admin writer exists for any of these anywhere in the codebase — they are pure **live multiplayer session state**, created by a student/teacher starting a game, keyed by a random room code, each with `players`/`messages`/`answers` subcollections written directly by `TriviaRoomPage.jsx`/`ImpostorRoomPage.jsx` during play (scores, turn state, chat messages, per-question answers). Out of scope for a content-generation validator; not documented further here.
 
 ### `pasapalabra_clues`
-**Keyed by:** auto-id (`addDoc`). One shared bank feeding a planned family of four *Pasapalabra*-inspired games (La Silla Azul, Una de Cuatro, Palabras Cruzadas, El Rosco) — only La Silla Azul (solo mode) is actually built so far; the other three and every non-solo mode (small rooms, whole-class, show mode tying all four into one run with El Rosco as a final) are intentionally NOT built yet. The architecture is deliberately laid so they can be added later without reworking this collection or `src/utils/pasapalabraGame.js` (the pure, mode-agnostic game-logic module every future mode is meant to call into — it takes a clue set + players in and gives scores out, with zero Firestore/UI coupling).
+**Keyed by:** auto-id (`addDoc`). One shared bank feeding a planned family of four *Pasapalabra*-inspired games (La Silla Azul, Una de Cuatro, Palabras Cruzadas, El Rosco) — all four are built in solo mode; every non-solo mode (small rooms, whole-class, show mode tying all four into one run with El Rosco as a final) is intentionally NOT built yet. The architecture is deliberately laid so they can be added later without reworking this collection or `src/utils/pasapalabraGame.js` (the pure, mode-agnostic game-logic module every future mode is meant to call into — it takes a clue set + players in and gives scores out, with zero Firestore/UI coupling).
 **Required fields:**
 - `answer` (string, uppercase canonical form, e.g. `"PICASSO"`)
 - `clue` (string)
@@ -3693,7 +3687,7 @@ Drives the chest reward system (`src/utils/chests.js`, `src/student/MisCofresPag
 **Shape:** `{ s2: string[], s4: string[], lastUpdated: ISO string }` — plain line-separated theme prompts per course for the Impostor game.
 
 ### `config/pasapalabra`
-**Shape:** `{ sillaAzulVisible: bool }` — a student-facing kill switch for La Silla Azul while its clue bank is still being built up. Checked in two places that must stay in sync: `RecreoHub.jsx` hides the tile entirely from non-admins when `false` (document missing is treated as `true` — no accidental hiding before this doc exists), and `SillaAzulPage.jsx` independently re-checks the same flag on load and shows a "todavía no está disponible" placeholder instead of the game for anyone who reaches `/juegos/silla-azul` directly (bookmarked link, typed URL) while hidden. Both checks bypass for `users.role === 'admin'`, so Scott can always preview/test the game regardless of this flag. As more Pasapalabra games get built, each would need the same two-place (hub tile + route) gate added by hand — there's no shared "is this game visible" hook yet.
+**Shape:** `{ sillaAzulVisible, unaDeCuatroVisible, palabrasCruzadasVisible, roscoVisible: bool }` — which Pasapalabra games students can see; a missing one means hidden. Set with the switches in Pasapalabra — Banco de Pistas. Checked by both the hub tile and the game's own page (`fetchVisibility` in `pasapalabraAccess.js`); admins bypass it.
 
 ### `config/conectores_practica`
 **Shape:** `{ items: [{ texto: string (must contain a literal `_` blank marker), respuesta: string, courses: string[] ('s2'/'s4') }] }`.
