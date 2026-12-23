@@ -83,6 +83,13 @@ export const generateAcceptedVariants = (correctStr) => {
           // "pegajoso/a".split('/') is ["pegajoso", "a"].
           if (masc === expBase && fem === expBase) {
             expBase.split('/').forEach((w) => variants.add(w.trim()));
+          } else {
+            // Both kinds of slash at once, e.g. "costero/a / de la costa": the
+            // tight one is gender (already expanded above), the spaced one
+            // separates whole answers, so each side counts on its own.
+            [masc, fem].forEach((v) => {
+              if (/\s\/\s/.test(v)) v.split(/\s+\/\s+/).forEach((w) => variants.add(w.trim()));
+            });
           }
         } else {
           variants.add(expBase);
