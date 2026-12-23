@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
-import { fetchLoadout, saveLoadout, saveLevel, TOTAL_LOADOUT_SLOTS, DEFAULT_UNLOCKED_SLOTS } from '../../utils/comidaCulturaLoadout';
+import { fetchLoadout, saveLoadout, saveLevel, TOTAL_LOADOUT_SLOTS } from '../../utils/comidaCulturaLoadout';
 import { preloadArt, createTextures } from './art';
 
-// Comida contra Cultura — first-step mechanics prototype (see
+// Comida con Cultura (first called Comida contra Cultura) — first-step mechanics prototype (see
 // docs/comida-contra-cultura.md). All the art is image files in ./assets
 // (see art.js).
 //
@@ -48,7 +48,7 @@ const MIDDLE_LANE = Math.floor(LANE_COUNT / 2); // default lane for anything not
 // relative layout), just shifted right to make room. See
 // createLoadoutSidebar()/renderLoadoutSidebar() below for the actual
 // boxes, and src/utils/comidaCulturaLoadout.js for how the chosen
-// loadout + unlocked-slot count persist to the student's own account
+// picked loadout persists to the student's own account
 // (Scott's choice over browser-local storage, since he wants this to
 // follow a student across devices).
 const SIDEBAR_WIDTH = 100;
@@ -255,7 +255,8 @@ const PROJECTILE_DAMAGE = 3;
 // with the original game's values. The 20s opening pause and Oleada 1's
 // deliberate cluster are unchanged.
 //
-// These are the stages of EVERY level; buildSchedule() decides who fills them.
+// Every level has these stages; buildSchedule() decides who fills them, and
+// EARLY_COUNTS below makes the first levels shorter.
 const STAGES = [
   { kind: 'steady', count: 5, initialDelayMs: 20000, intervalMs: 15000 },
   { kind: 'steady', count: 8, intervalMs: 9000 },
@@ -272,6 +273,23 @@ export const LEVEL_COUNT = MONSTER_ORDER.length;
 // opening, so there's always time to set up).
 const PACE_PER_LEVEL = 0.025;
 
+// How many monsters each stage sends on the short early levels, when there are
+// only a few foods to answer with. Later levels use the full STAGES counts.
+const EARLY_COUNTS = {
+  1: [4, 4, 0, 0, 2],
+  2: [5, 6, 0, 0, 7],
+  3: [5, 6, 3, 6, 8],
+  4: [5, 7, 4, 8, 11],
+  5: [5, 8, 5, 9, 13],
+};
+// Rows in play, like the original's first levels: one, then three, then all
+// five. The rest are bare soil.
+const lanesFor = (level) => {
+  if (level === 1) return [2];
+  return level <= 3 ? [1, 2, 3] : [0, 1, 2, 3, 4];
+};
+const levelName = (level) => `1-${level}`;
+
 // The exact lineup of a level, so replaying it is always equally hard. The new
 // monster comes alone in the second stage, then mixes with the earlier ones.
 export const buildSchedule = (level) => {
@@ -287,9 +305,10 @@ export const buildSchedule = (level) => {
   ];
   return STAGES.map((stage, i) => {
     const { from, spots } = casts[i];
+    const count = EARLY_COUNTS[level]?.[i] ?? stage.count;
     const intervalMs = i === 0 ? stage.intervalMs : stage.intervalMs * (1 - PACE_PER_LEVEL * (level - 1));
-    return { ...stage, intervalMs, lineup: Array.from({ length: stage.count }, (_, n) => (n < spots && from[n % from.length]) || 'chupacabras') };
-  });
+    return { ...stage, count, intervalMs, lineup: Array.from({ length: count }, (_, n) => (n < spots && from[n % from.length]) || 'chupacabras') };
+  }).filter((stage) => stage.count > 0);
 };
 
 // Monster difficulty still scales with `this.wave` (unchanged formulas
@@ -576,27 +595,31 @@ const PROJECTILE_RADIUS = 7;
 // rather than two tables that can drift apart.
 // `plant` names the scene method that builds it. The recharge starts when one
 // is planted and is shared by the whole board, not per slot. `tip` is shown in
-// the arsenal picker and while the food is armed. `earnedAt` is the level that
-// opens the food (beating the level before it earns it); without one, everybody
-// starts with it. Each arrives in time for the monster it's good against.
+// the arsenal picker and while the food is armed.
+//
+// The ORDER matters: level N is played with the first N foods, so each win
+// earns the next one. It follows the original game's own order, and Mesa and
+// Nopal must come no later than the monsters only they stop (La Patasola, 7th;
+// La Carreta, 11th).
 const PLANT_CATALOG = {
   burrito: { name: 'Burrito', cost: BURRITO_COST, color: 0x16a34a, rechargeMs: FAST_RECHARGE_MS, plant: 'plantBurrito', tip: 'Dispara frijoles.' },
   elote: { name: 'Elote', cost: ELOTE_COST, color: 0xca8a04, rechargeMs: FAST_RECHARGE_MS, plant: 'plantElote', tip: 'Te da pesos.' },
+  hotsauce: { name: 'Salsa Picante', cost: HOT_SAUCE_COST, color: 0xdc2626, rechargeMs: VERY_SLOW_RECHARGE_MS, plant: 'plantHotSauce', tip: 'Quema toda la fila.' },
+  table: { name: 'Mesa', cost: TABLE_COST, color: 0x78716c, rechargeMs: SLOW_RECHARGE_MS, plant: 'plantTable', tip: 'Bloquea el paso.' },
   mine: { name: 'Chile Explosivo', cost: MINE_COST, color: 0xb91c1c, rechargeMs: SLOW_RECHARGE_MS, plant: 'plantMine', tip: 'Tarda 15 segundos y luego explota.' },
+  piragua: { name: 'Piragua', cost: PIRAGUA_COST, color: 0x38bdf8, rechargeMs: FAST_RECHARGE_MS, plant: 'plantPiragua', tip: 'Su hielo hace lentos a los monstruos.' },
+  quesadilla: { texture: 'quesadilla-open', name: 'Quesadilla', cost: QUESADILLA_COST, color: 0xfcd34d, rechargeMs: FAST_RECHARGE_MS, plant: 'plantQuesadilla', tip: 'Se come un monstruo entero y luego mastica.' },
+  doubletaco: { name: 'Taco Doble', cost: DOUBLE_TACO_COST, color: 0xf59e0b, rechargeMs: FAST_RECHARGE_MS, plant: 'plantDoubleTaco', tip: 'Dispara dos frijoles a la vez.' },
   smasher: { name: 'Molcajete', cost: SMASHER_COST, color: 0x4d7c0f, rechargeMs: SLOW_RECHARGE_MS, plant: 'plantSmasher', tip: 'Aplasta al primer monstruo que llega.' },
-  table: { name: 'Mesa', cost: TABLE_COST, color: 0x78716c, rechargeMs: SLOW_RECHARGE_MS, earnedAt: 2, plant: 'plantTable', tip: 'Bloquea el paso.' },
-  doubletaco: { name: 'Taco Doble', cost: DOUBLE_TACO_COST, color: 0xf59e0b, rechargeMs: FAST_RECHARGE_MS, earnedAt: 3, plant: 'plantDoubleTaco', tip: 'Dispara dos frijoles a la vez.' },
-  piragua: { name: 'Piragua', cost: PIRAGUA_COST, color: 0x38bdf8, rechargeMs: FAST_RECHARGE_MS, earnedAt: 4, plant: 'plantPiragua', tip: 'Su hielo hace lentos a los monstruos.' },
-  hotsauce: { name: 'Salsa Picante', cost: HOT_SAUCE_COST, color: 0xdc2626, rechargeMs: VERY_SLOW_RECHARGE_MS, earnedAt: 6, plant: 'plantHotSauce', tip: 'Quema toda la fila.' },
-  nopal: { name: 'Nopal', cost: NOPAL_COST, color: 0x22c55e, rechargeMs: FAST_RECHARGE_MS, earnedAt: 11, plant: 'plantNopal', tip: 'Pincha a los que pasan y para la Carreta.' },
-  fajita: { name: 'Fajitas', cost: FAJITA_COST, color: 0xf97316, rechargeMs: FAST_RECHARGE_MS, earnedAt: 9, plant: 'plantFajita', tip: 'Enciende los frijoles que pasan: doble daño.' },
-  lime: { name: 'Limón', cost: LIME_COST, color: 0x84cc16, rechargeMs: FAST_RECHARGE_MS, earnedAt: 8, plant: 'plantLime', tip: 'Dispara en cinco direcciones.' },
-  quesadilla: { texture: 'quesadilla-open', name: 'Quesadilla', cost: QUESADILLA_COST, color: 0xfcd34d, rechargeMs: FAST_RECHARGE_MS, earnedAt: 5, plant: 'plantQuesadilla', tip: 'Se come un monstruo entero y luego mastica.' },
+  lime: { name: 'Limón', cost: LIME_COST, color: 0x84cc16, rechargeMs: FAST_RECHARGE_MS, plant: 'plantLime', tip: 'Dispara en cinco direcciones.' },
+  nopal: { name: 'Nopal', cost: NOPAL_COST, color: 0x22c55e, rechargeMs: FAST_RECHARGE_MS, plant: 'plantNopal', tip: 'Pincha a los que pasan y para la Carreta.' },
+  fajita: { name: 'Fajitas', cost: FAJITA_COST, color: 0xf97316, rechargeMs: FAST_RECHARGE_MS, plant: 'plantFajita', tip: 'Enciende los frijoles que pasan: doble daño.' },
 };
 
 // Art key for a kind — the kind itself, unless its row names another.
 const textureFor = (kind) => PLANT_CATALOG[kind].texture || kind;
-const foodEarnedAt = (level) => Object.keys(PLANT_CATALOG).find((kind) => PLANT_CATALOG[kind].earnedAt === level);
+const FOODS = Object.keys(PLANT_CATALOG);
+const foodEarnedAt = (level) => FOODS[level - 1];
 
 // Sidebar layout — 9 boxes stacked vertically in the SIDEBAR_WIDTH-wide
 // strip, a header above them, each with room for a small name label below.
@@ -615,11 +638,14 @@ export default class MainScene extends Phaser.Scene {
   init(data) {
     this.uid = data?.uid || null;
     // Both carried through scene.restart(); loadLoadout() raises maxLevel to
-    // the student's saved progress.
+    // the student's saved progress. It's LEVEL_COUNT + 1 once they beat the
+    // last level.
     this.maxLevel = data?.maxLevel || 1;
-    this.level = data?.level || this.maxLevel;
+    this.level = data?.level || Math.min(this.maxLevel, LEVEL_COUNT);
     this.levelChosen = !!data?.level;
-    this.selectableLevel = this.maxLevel;
+    this.selectableLevel = Math.min(this.maxLevel, LEVEL_COUNT);
+    this.isAdmin = false;
+    this.savedPicks = null; // the arsenal this student last chose by hand
     this.progressLoaded = false;
   }
 
@@ -653,7 +679,6 @@ export default class MainScene extends Phaser.Scene {
     // loadLoadout() overwrites both the instant the student's real saved
     // values (if any) come back from Firestore.
     this.loadout = new Array(TOTAL_LOADOUT_SLOTS).fill(null);
-    this.unlockedSlots = DEFAULT_UNLOCKED_SLOTS;
 
     // Sidebar panel background, drawn first so every box/label added
     // below it renders on top.
@@ -665,6 +690,8 @@ export default class MainScene extends Phaser.Scene {
     // Slots are implied by the mow-stripe shading rather than drawn as boxes
     // — see updateSlotHighlights() for how a valid spot is shown instead.
     this.add.image(FIELD_X, LANE_AREA_TOP - LANE_SPACING_Y / 2, 'lawn').setOrigin(0).setDepth(-10);
+
+    this.bareRows = LANE_YS.map((y) => this.add.image(FIELD_X, y, 'soil').setOrigin(0, 0.5).setDepth(-9).setVisible(false));
 
     // Behind the lawn, so ragged grass overlaps the path's edge.
     this.add.image(SIDEBAR_WIDTH + HOUSE_WIDTH, 0, 'yard').setOrigin(0).setDepth(-11);
@@ -754,21 +781,43 @@ export default class MainScene extends Phaser.Scene {
   // is already handled by fetchLoadout() itself, which just returns the
   // in-memory defaults with no Firestore read at all.
   async loadLoadout() {
-    const { unlockedSlots, loadout, level, isAdmin } = await fetchLoadout(this.uid);
-    this.unlockedSlots = unlockedSlots;
+    const { picks, level, isAdmin } = await fetchLoadout(this.uid);
     this.progressLoaded = true;
-    this.maxLevel = Math.max(this.maxLevel, Math.min(level, LEVEL_COUNT));
-    if (!this.levelChosen && !this.battleStarted) this.level = this.maxLevel;
+    this.savedPicks = picks;
+    this.isAdmin = isAdmin;
+    this.maxLevel = Math.max(this.maxLevel, Math.min(level, LEVEL_COUNT + 1));
+    if (this.battleStarted) return;
+    if (!this.levelChosen) this.level = Math.min(this.maxLevel, LEVEL_COUNT);
     // Admins can play any level, but still progress like a student.
-    this.selectableLevel = isAdmin ? LEVEL_COUNT : this.maxLevel;
-    this.loadout = loadout.map((kind) => (this.hasFood(kind) ? kind : null));
+    this.selectableLevel = isAdmin ? LEVEL_COUNT : Math.min(this.maxLevel, LEVEL_COUNT);
+    this.showLevel();
+  }
+
+  // Everything that depends on the chosen level: rows, arsenal and card.
+  showLevel() {
+    this.lanes = lanesFor(this.level);
+    this.bareRows.forEach((row, lane) => row.setVisible(!this.lanes.includes(lane)));
+    this.closeLoadoutPicker();
+    this.setUpArsenal();
     this.renderLoadoutSidebar();
     this.renderLevelCard();
   }
 
+  // Level N is played with the first N foods, even when it's replayed. Beating
+  // the last level opens every food everywhere; admins get that on the last
+  // level without beating it, so all of them can be tried.
   hasFood(kind) {
-    const food = PLANT_CATALOG[kind];
-    return !!food && (food.earnedAt || 1) <= this.selectableLevel;
+    const all = this.maxLevel > LEVEL_COUNT || (this.isAdmin && this.level === LEVEL_COUNT);
+    return FOODS.includes(kind) && (all || FOODS.indexOf(kind) < this.level);
+  }
+
+  // While every food fits in the boxes, they fill themselves in order. Past
+  // that, the player picks which ones to bring.
+  setUpArsenal() {
+    const foods = FOODS.filter((kind) => this.hasFood(kind));
+    this.picking = foods.length > TOTAL_LOADOUT_SLOTS;
+    const chosen = this.picking && this.savedPicks ? this.savedPicks.map((kind) => (this.hasFood(kind) ? kind : null)) : foods;
+    this.loadout = Array.from({ length: TOTAL_LOADOUT_SLOTS }, (_, i) => chosen[i] || null);
   }
 
   // Pre-match, a box just shows what's assigned (name label, plain blue
@@ -781,12 +830,11 @@ export default class MainScene extends Phaser.Scene {
   // `battleStarted` (see update()) so that countdown actually ticks.
   renderLoadoutSidebar() {
     this.loadoutBoxes.forEach((box) => {
-      const locked = box.index >= this.unlockedSlots;
-      if (locked) {
+      if (!this.picking && !this.loadout[box.index]) {
         box.frame.setFillStyle(0x0f172a, 1).setStrokeStyle(2, 0x1e293b, 1);
         box.plus.setVisible(false);
         box.icon.setTexture('lock').setDisplaySize(22, 22).setAlpha(0.6).setVisible(true);
-        box.label.setText('Bloqueado');
+        box.label.setText(`Gana el ${levelName(box.index)}`);
         return;
       }
       const kind = this.loadout[box.index];
@@ -814,9 +862,8 @@ export default class MainScene extends Phaser.Scene {
   }
 
   onLoadoutBoxClick(box) {
-    if (box.index >= this.unlockedSlots) return; // locked — nothing to do until "further into the game" ships
     if (!this.battleStarted) {
-      this.openLoadoutPicker(box);
+      if (this.picking) this.openLoadoutPicker(box);
       return;
     }
     // Mid-battle, a box no longer edits the arsenal (see
@@ -842,10 +889,9 @@ export default class MainScene extends Phaser.Scene {
   openLoadoutPicker(box) {
     this.closeLoadoutPicker();
     const usedElsewhere = new Set(this.loadout.filter((kind, i) => kind && i !== box.index));
-    const unused = Object.keys(PLANT_CATALOG).filter((kind) => !usedElsewhere.has(kind));
+    const unused = FOODS.filter((kind) => !usedElsewhere.has(kind));
     const availableKinds = unused.filter((kind) => this.hasFood(kind));
-    const lockedKinds = unused.filter((kind) => !this.hasFood(kind))
-      .sort((a, b) => PLANT_CATALOG[a].earnedAt - PLANT_CATALOG[b].earnedAt);
+    const lockedKinds = unused.filter((kind) => !this.hasFood(kind));
     const menuX = SIDEBAR_WIDTH + 170;
     const baseY = LOADOUT_FIRST_Y + box.index * LOADOUT_SPACING_Y;
     const rows = unused.length + (this.loadout[box.index] ? 1 : 0);
@@ -887,12 +933,11 @@ export default class MainScene extends Phaser.Scene {
 
     lockedKinds.forEach((kind, i) => {
       const y = startY + (rows - lockedKinds.length + i) * 30;
-      const { name, earnedAt } = PLANT_CATALOG[kind];
       this.activeLoadoutPicker.push(
         this.add.rectangle(menuX, y, 320, 28, 0x0f172a),
         this.add.image(menuX - 144, y, textureFor(kind)).setDisplaySize(24, 24).setAlpha(0.35),
-        this.add.text(menuX - 126, y - 6, name, { fontSize: '12px', fontStyle: 'bold', color: '#64748b' }).setOrigin(0, 0.5),
-        this.add.text(menuX - 126, y + 7, `Gana el nivel ${earnedAt - 1}`, { fontSize: '10px', color: '#94a3b8' }).setOrigin(0, 0.5),
+        this.add.text(menuX - 126, y - 6, PLANT_CATALOG[kind].name, { fontSize: '12px', fontStyle: 'bold', color: '#64748b' }).setOrigin(0, 0.5),
+        this.add.text(menuX - 126, y + 7, `Gana el nivel ${levelName(FOODS.indexOf(kind))}`, { fontSize: '10px', color: '#94a3b8' }).setOrigin(0, 0.5),
         this.add.image(menuX + 142, y, 'lock').setDisplaySize(16, 16).setAlpha(0.6),
       );
     });
@@ -911,6 +956,7 @@ export default class MainScene extends Phaser.Scene {
   // low-stakes gap for a cosmetic loadout pick.
   setLoadoutSlot(index, kind) {
     this.loadout[index] = kind;
+    this.savedPicks = this.loadout;
     this.renderLoadoutSidebar();
     this.renderLevelCard();
     saveLoadout(this.uid, this.loadout).catch((err) => {
@@ -939,13 +985,13 @@ export default class MainScene extends Phaser.Scene {
       button.on('pointerdown', () => {
         this.level = Phaser.Math.Clamp(this.level + step, 1, this.selectableLevel);
         this.levelChosen = true;
-        this.renderLevelCard();
+        this.showLevel();
       });
       return { button, sign };
     };
 
     const shade = this.addFieldShade(0.75);
-    const title = text(125, 'Comida contra Cultura', 32, '#ffffff');
+    const title = text(125, 'Comida con Cultura', 32, '#ffffff');
     const card = {
       level: text(185, '', 28, '#fde047'),
       previous: arrow(cx - 130, '◀', -1),
@@ -959,7 +1005,7 @@ export default class MainScene extends Phaser.Scene {
     this.levelCard = card;
     const button = this.add.rectangle(cx, 430, 260, 60, 0x16a34a).setInteractive({ useHandCursor: true });
     const buttonLabel = text(430, '▶ Comenzar Batalla', 20, '#ffffff');
-    this.renderLevelCard();
+    this.showLevel();
 
     button.once('pointerdown', () => {
       [shade, title, button, buttonLabel, card.level, card.art, card.name, card.intro, card.foodArt, card.foodText,
@@ -973,19 +1019,16 @@ export default class MainScene extends Phaser.Scene {
     if (!this.levelCard) return;
     const { level, previous, next, art, name, intro, foodArt, foodText } = this.levelCard;
     const kind = MONSTER_ORDER[this.level - 1];
-    level.setText(`Nivel ${this.level}`);
+    level.setText(`Nivel ${levelName(this.level)}`);
     art.setTexture(kind === 'sombreron' ? 'sombreron-hatted' : kind);
     name.setText(this.level === 1 ? MONSTER_KINDS[kind].name : `¡Nuevo! ${MONSTER_KINDS[kind].name}`);
     intro.setText(MONSTER_KINDS[kind].intro);
     const food = foodEarnedAt(this.level);
-    foodArt.setVisible(!!food);
-    foodText.setVisible(!!food);
-    if (food) {
-      foodArt.setTexture(textureFor(food)).setDisplaySize(64, 64);
-      foodText.setText([`¡Comida nueva! ${PLANT_CATALOG[food].name}`, PLANT_CATALOG[food].tip,
-        this.loadout.includes(food) ? 'Ya está en tu Arsenal.' : 'Toca una casilla de tu Arsenal para usarla.']);
-    }
-    [[previous, this.level > 1], [next, this.level < (this.selectableLevel || 1)]].forEach(([{ button, sign }, usable]) => {
+    let hint = 'Ya está en tu Arsenal.';
+    if (this.picking) hint = 'Elige tus 9 comidas: toca una casilla.';
+    foodArt.setTexture(textureFor(food)).setDisplaySize(64, 64);
+    foodText.setText([`${this.level === 1 ? 'Tu primera comida:' : '¡Comida nueva!'} ${PLANT_CATALOG[food].name}`, PLANT_CATALOG[food].tip, hint]);
+    [[previous, this.level > 1], [next, this.level < this.selectableLevel]].forEach(([{ button, sign }, usable]) => {
       button.setVisible(usable);
       sign.setVisible(usable);
     });
@@ -995,7 +1038,7 @@ export default class MainScene extends Phaser.Scene {
     this.battleStarted = true;
     this.closeLoadoutPicker();
     this.schedule = buildSchedule(this.level);
-    this.waveText.setText(`Nivel ${this.level}`);
+    this.waveText.setText(`Nivel ${levelName(this.level)}`);
     // Boxes stay interactive — onLoadoutBoxClick() itself switches from
     // "edit the arsenal" to "arm this kind for placement" the instant
     // this flag flips, so a box is never dead to the touch, just
@@ -1055,7 +1098,7 @@ export default class MainScene extends Phaser.Scene {
     if (this.stageSpawnIndex === 0 && stage.label) {
       this.bigWaveNumber += 1;
       this.wave += 1;
-      this.waveText.setText(`Nivel ${this.level}: ${stage.final ? '¡Final!' : stage.label}`);
+      this.waveText.setText(`Nivel ${levelName(this.level)}: ${stage.final ? '¡Final!' : stage.label}`);
       this.showWaveBanner(stage.label);
     }
 
@@ -1101,19 +1144,19 @@ export default class MainScene extends Phaser.Scene {
     });
   }
 
-  // 9 x-positions × 5 lanes = 45 total slots, each remembering its own
+  // 9 x-positions in each of the level's rows, each remembering its own
   // lane so a planted item/monster contact check can tell which row
   // it's actually in (see update()'s plant/trap filter and
   // triggerMine()'s splash check).
   createPlantSlots() {
     this.plantSlots = [];
-    for (let lane = 0; lane < LANE_COUNT; lane++) {
+    this.lanes.forEach((lane) => {
       SLOT_XS.forEach((x) => {
         const slot = { x, y: LANE_YS[lane], lane };
         this.buildSlotPlaceholder(slot);
         this.plantSlots.push(slot);
       });
-    }
+    });
   }
 
   // Creates (or re-creates, once whatever stood there is gone) one slot's
@@ -1620,7 +1663,7 @@ export default class MainScene extends Phaser.Scene {
   spawnMonster(kind = this.nextMonsterKind()) {
     if (this.gameOver) return;
     const { hp, hpBonus = 0, hatHp = 0, speedFactor = 1, artSize = MONSTER_ART_SIZE } = MONSTER_KINDS[kind];
-    const lane = Phaser.Math.Between(0, LANE_COUNT - 1);
+    const lane = Phaser.Utils.Array.GetRandom(this.lanes);
     const monster = this.add.sprite(FIELD_X + 840, LANE_YS[lane], kind).setDisplaySize(artSize, artSize);
     monster.lane = lane;
     this.physics.add.existing(monster);
@@ -2165,7 +2208,7 @@ export default class MainScene extends Phaser.Scene {
       fontStyle: 'bold',
       color: '#ffffff',
     }).setOrigin(0.5);
-    this.add.text(cx, 295, `Nivel ${this.level} — Derrotados: ${this.killCount}`, {
+    this.add.text(cx, 295, `Nivel ${levelName(this.level)} — Derrotados: ${this.killCount}`, {
       fontSize: '18px',
       color: '#f87171',
     }).setOrigin(0.5);
@@ -2185,31 +2228,32 @@ export default class MainScene extends Phaser.Scene {
   winGame() {
     if (!this.stopGameplay()) return;
     const cx = FIELD_X + 400;
-    const nextLevel = Math.min(this.level + 1, LEVEL_COUNT);
-    const newLevel = nextLevel > this.maxLevel;
-    if (newLevel) this.unlockLevel(nextLevel);
+    const isLast = this.level === LEVEL_COUNT;
+    const nextLevel = isLast ? this.level : this.level + 1;
+    const food = this.level + 1 > this.maxLevel ? foodEarnedAt(this.level + 1) : null;
+    if (food) this.unlockLevel(this.level + 1);
 
     // Same overlay-scoped restart listener as endGame() above, for the
     // same reason — the sidebar stays clickable on the victory screen too.
     const overlay = this.addFieldShade(0.65).setInteractive({ useHandCursor: true });
     const line = (y, content, size, color, style = 'normal') => this.add.text(cx, y, content, { fontSize: `${size}px`, fontStyle: style, color }).setOrigin(0.5);
-    line(170, `¡Ganaste el nivel ${this.level}!`, 28, '#4ade80', 'bold');
+    line(170, `¡Ganaste el nivel ${levelName(this.level)}!`, 28, '#4ade80', 'bold');
     line(205, `Derrotados: ${this.killCount}`, 18, '#86efac');
     this.showPesosReunidos(cx, 232);
-    if (this.level < LEVEL_COUNT) {
-      const kind = MONSTER_ORDER[this.level];
-      const food = newLevel ? foodEarnedAt(nextLevel) : null;
-      const preview = (x, heading, texture, name, color) => {
-        line(275, heading, 16, '#cbd5e1').setX(x);
-        this.add.image(x, 345, texture).setDisplaySize(110, 110);
-        line(415, name, 20, color, 'bold').setX(x);
-      };
-      if (food) preview(cx - 125, '¡Ganaste una comida!', textureFor(food), PLANT_CATALOG[food].name, '#4ade80');
-      preview(food ? cx + 125 : cx, `En el nivel ${nextLevel} llega...`, kind === 'sombreron' ? 'sombreron-hatted' : kind, MONSTER_KINDS[kind].name, '#fde047');
-      line(455, `Toca para ir al nivel ${nextLevel}`, 16, '#ffffff', 'bold');
+    const preview = (x, heading, texture, name, color) => {
+      line(275, heading, 16, '#cbd5e1').setX(x);
+      this.add.image(x, 345, texture).setDisplaySize(110, 110);
+      line(415, name, 20, color, 'bold').setX(x);
+    };
+    if (food) preview(isLast ? cx : cx - 125, '¡Ganaste una comida!', textureFor(food), PLANT_CATALOG[food].name, '#4ade80');
+    if (isLast) {
+      line(food ? 450 : 330, '¡Venciste a todos los monstruos!', 22, '#fde047', 'bold');
+      line(food ? 485 : 365, 'Ahora tienes todas las comidas en todos los niveles.', 15, '#cbd5e1');
+      line(food ? 525 : 405, 'Toca para jugar otra vez', 16, '#ffffff', 'bold');
     } else {
-      line(300, '¡Venciste a todos los monstruos!', 22, '#fde047', 'bold');
-      line(345, 'Toca para jugar otra vez', 16, '#ffffff', 'bold');
+      const kind = MONSTER_ORDER[this.level];
+      preview(food ? cx + 125 : cx, `En el ${levelName(nextLevel)} llega...`, kind === 'sombreron' ? 'sombreron-hatted' : kind, MONSTER_KINDS[kind].name, '#fde047');
+      line(455, `Toca para ir al nivel ${levelName(nextLevel)}`, 16, '#ffffff', 'bold');
     }
 
     overlay.once('pointerdown', () => this.restartAt(nextLevel));
@@ -2223,10 +2267,6 @@ export default class MainScene extends Phaser.Scene {
     saveLevel(this.uid, level).catch((err) => {
       console.error('Comida contra Cultura: failed to save level', err);
     });
-    // The new food goes straight into the arsenal if there's an open box.
-    const food = foodEarnedAt(level);
-    const openBox = this.loadout.findIndex((kind, i) => !kind && i < this.unlockedSlots);
-    if (food && openBox >= 0 && !this.loadout.includes(food)) this.setLoadoutSlot(openBox, food);
   }
 
   restartAt(level) {

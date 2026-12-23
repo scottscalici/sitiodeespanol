@@ -1,4 +1,7 @@
-# Comida contra Cultura (tower defense, El Recreo)
+# Comida con Cultura (tower defense, El Recreo)
+
+**Renamed from "Comida contra Cultura" on Dec 23, 2026 (Scott).** Files, the
+`/recreo/comida-cultura` route and saved fields keep their old names.
 
 Brainstorm notes — Dec 17, 2026. **Status as of Dec 20: the first-step
 prototype below is built, plus a first difficulty curve** — see
@@ -1620,36 +1623,45 @@ first N of `MONSTER_ORDER`:
 - Every food has a short `tip`, shown in the arsenal picker and at the top of the
   screen while it's armed, because Scott mixed up the Fajitas and the Salsa.
 
-## Foods earned by winning levels — Dec 23, 2026
+## One food and a few rows at a time — Dec 23, 2026
 
-Scott's ask: earn new comida after levels, the way each level brings a new
-monster. Everybody starts with Burrito, Elote, Chile Explosivo and Molcajete;
-each of the other eight is earned by beating a level, in time for a monster it
-is good against:
+Scott's ask: level 1-1 is one row with only the Burrito, 1-2 adds the Elote, 1-3
+the Salsa Picante, and so on; past nine foods the player picks an arsenal
+beforehand. This replaced a same-day version with four starter foods.
 
-| Beat level | Food earned | Useful against |
-|---|---|---|
-| 1 | Mesa | Cucuy, and later La Patasola |
-| 2 | Taco Doble | Sombrerón's hat |
-| 3 | Piragua | La Cegua and El Cadejo, who run |
-| 4 | Quesadilla | El Cadejo |
-| 5 | Salsa Picante | La Llorona, who silences shooters |
-| 7 | Limón | El Duende, who can land in any row |
-| 8 | Fajitas | El Silbón, who gets tougher |
-| 10 | Nopal | La Carreta |
+| Level | Rows | Monsters | New food | New monster |
+|---|---|---|---|---|
+| 1-1 | 1 | 10 | Burrito | El Chupacabras |
+| 1-2 | 3 | 18 | Elote | El Cucuy |
+| 1-3 | 3 | 28 | Salsa Picante | El Sombrerón |
+| 1-4 | 5 | 35 | Mesa | La Cegua |
+| 1-5 | 5 | 40 | Chile Explosivo | El Cadejo |
+| 1-6 | 5 | 43 | Piragua | La Llorona |
+| 1-7 | 5 | 43 | Quesadilla | La Patasola |
+| 1-8 | 5 | 43 | Taco Doble | El Duende |
+| 1-9 | 5 | 43 | Molcajete | El Silbón |
+| 1-10 | 5 | 43 | Limón | La Ciguapa |
+| 1-11 | 5 | 43 | Nopal | La Carreta |
 
-Beating 6 and 9 earns no food (there are eight foods for ten wins).
+Beating 1-11 earns the Fajitas and opens every food on every level.
 
-- The rule is `earnedAt` on a `PLANT_CATALOG` row; there is nothing extra to
-  save, because it is worked out from `users.comidaCulturaLevel`.
-- The win screen shows the food next to the next monster. It goes into the
-  arsenal by itself if there's an open box; otherwise the next level's start
-  screen tells the player to pick it.
-- The picker lists foods not earned yet, dimmed, with the level that earns them.
-- A saved arsenal drops any food the student hasn't earned. Admins have every
-  food, so a teacher account never sees one locked.
-- The test bot's win rates for all 11 levels came from using only the starter
-  foods, so no level depends on an earned one.
+- Scott chose the first three foods and the single row. The food order after
+  that, the three-row step on 1-2 and 1-3, and the shorter early levels follow
+  the original game and were not his call, so they are free to change.
+- Rows not in play are bare soil: nothing can be planted and no monster comes.
+  Abuela's coins can still land there.
+- Foods go by the level being PLAYED (`PLANT_CATALOG` order), so replaying 1-1,
+  or opening it as a teacher, really is just the Burrito.
+- On 1-1 to 1-9 the arsenal fills itself and can't be edited. From 1-10 the
+  player picks nine, and that pick is saved.
+- `users.comidaCulturaLevel` reaches 12 once everything is beaten.
+- Test bot wins, using only Burrito, Elote, Salsa, Mesa, Chile and Molcajete:
+  1-1 to 1-7, 28 of 29; 1-8, 20/24; 1-9, 73/90; 1-10, 34/58; 1-11, 34/58.
+
+Scott also sent the original's damage table (in peas). Ours already matches it,
+with a bean = 1: lit bean 2, Piragua 1 plus half speed (plain water after the
+Fajitas), Limón 1 per squirt. The one difference: the original's fire peas also
+splash onto neighbors, and ours don't.
 
 ## Future food roster — PvZ reskin ideas, logged as Scott gives them
 

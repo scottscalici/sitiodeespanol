@@ -265,7 +265,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
     trip — this satisfies the spirit of "keep reads low" even though it
     isn't literally server-side date-range pagination.
 
-- **Comida contra Cultura — tower-defense prototype, Dec 2026.** El
+- **Comida con Cultura (named Comida contra Cultura until Dec 23, 2026; files,
+  route and saved fields keep the old name) — tower-defense prototype, Dec 2026.** El
   Recreo's first Phaser-based game (see `docs/comida-contra-cultura.md`
   for the full brainstorm/premise — food defends culture against Latin
   American folklore monsters, per-country levels, hybrid points+chest
@@ -1270,8 +1271,9 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   `applyMonsterVelocity()`, which accounts for both eating and the Piragua's
   chill. (5) `destroyPlant()` must free EVERY monster eating that plant — it
   used to free only one, and the other then destroyed it a second time and
-  stacked a duplicate slot. (6) `fetchLoadout()` gives admins all 9 arsenal
-  boxes for testing; students still get 5.
+  stacked a duplicate slot. (6) The nine arsenal boxes fill
+  themselves through level 1-9; `this.picking` turns on the picker only when a
+  level has more foods than boxes, and only those picks are saved.
   (7) The lawn is exactly 9x5, ending at x 802; `assets/yard.svg` draws all the
   scenery around it (patio wall, gates, sidewalk, street, sky). Anything the
   player must click or read, like Abuela's coins, has to stay on the lawn.
@@ -1282,10 +1284,12 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   `users.comidaCulturaLevel`. All damage must go through `damageMonster()`, and
   anything that aims must use `reachableMonsters()`: a tunnelling Ciguapa and a
   flying Duende are `untouchable`.
-  (9) Foods are earned by beating levels: `earnedAt` on a `PLANT_CATALOG` row,
-  worked out from `comidaCulturaLevel` through `hasFood()`, with nothing extra
-  saved. Four foods have no `earnedAt` and are the starters; keep
-  `DEFAULT_KINDS` in `comidaCulturaLoadout.js` to those. Admins have them all.
+  (9) Level 1-N is played with the first N foods of `PLANT_CATALOG`, so its
+  ORDER is the unlock order; keep Mesa by 1-7 (Patasola) and Nopal by 1-11
+  (Carreta). `hasFood()` goes by the level being played, for admins too, except
+  that they get everything on 1-11. Beating 1-11 (`comidaCulturaLevel` 12) opens
+  all foods everywhere. `lanesFor()` gives 1-1 one row, 1-2 and 1-3 three, then
+  five; use `this.lanes`, never `LANE_COUNT`, for where things can happen.
   **Matched to the original PvZ's values, same day.** Costs, recharges,
   firing rate, income, arming/chewing times and durability now equal the real
   game's, unscaled, because monsters already walk at its ~5s per square —

@@ -9,7 +9,7 @@ import tacoArtUrl from '../games/comidaContraCultura/assets/doubletaco.svg';
 // Tailwind classes below need those as literal values, so keep them in sync.
 const GAME_HEIGHT = 600;
 
-// Comida contra Cultura — El Recreo's tower-defense prototype (see
+// Comida con Cultura — El Recreo's tower-defense prototype (see
 // docs/comida-contra-cultura.md). This page only hosts the Phaser canvas;
 // every bit of actual game logic lives in MainScene.js. Phaser owns the
 // canvas it's given entirely on its own render loop — React's only job is
@@ -67,7 +67,7 @@ const ComidaContraCultura = () => {
 
       <h1 className="text-3xl md:text-4xl font-black uppercase tracking-tight mb-2 text-center">
         <img src={tacoArtUrl} alt="" className="inline-block w-12 h-12 mr-2 align-middle" />
-        Comida contra Cultura
+        Comida con Cultura
       </h1>
       <p className="text-slate-400 text-sm font-medium mb-6 text-center max-w-lg">
         Prototipo — arma tu arsenal, planta tu comida y detén a los monstruos antes de que lleguen a la casa de Abuela.

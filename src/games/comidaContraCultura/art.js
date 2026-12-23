@@ -99,6 +99,21 @@ const drawLawn = (g) => {
   }
 };
 
+// Covers a row of the lawn that isn't in play yet.
+const drawSoil = (g) => {
+  const rng = new Phaser.Math.RandomDataGenerator(['comida-soil']);
+  const height = LAWN_HEIGHT / 5;
+  g.fillStyle(0x7a4a26, 1).fillRect(LAWN_LEFT - 6, 0, LAWN_RIGHT - LAWN_LEFT + 12, height);
+  for (let i = 0; i < 260; i++) {
+    g.fillStyle(rng.pick([0x6b3f1f, 0x8a5730, 0x643a1c]), 0.8);
+    g.fillEllipse(rng.between(LAWN_LEFT, LAWN_RIGHT), rng.between(3, height - 3), rng.between(5, 16), rng.between(3, 6));
+  }
+  for (let i = 0; i < 22; i++) {
+    g.fillStyle(0xb08a63, 0.9);
+    g.fillEllipse(rng.between(LAWN_LEFT, LAWN_RIGHT), rng.between(6, height - 6), rng.between(4, 8), 4);
+  }
+};
+
 export const createTextures = (scene) => {
   shrinkPngs(scene);
   bake(scene, 'bean', 22, 16, (g) => drawBean(g, 0x78350f, 0xb45309));
@@ -112,5 +127,6 @@ export const createTextures = (scene) => {
     g.fillStyle(0xbef264, 1).fillCircle(12, 6, 5).fillTriangle(0, 6, 11, 1, 11, 11);
     g.fillStyle(0xf7fee7, 1).fillCircle(13, 5, 2);
   });
+  bake(scene, 'soil', LAWN_WIDTH, LAWN_HEIGHT / 5, drawSoil);
   bake(scene, 'lawn', LAWN_WIDTH, LAWN_HEIGHT, drawLawn);
 };
