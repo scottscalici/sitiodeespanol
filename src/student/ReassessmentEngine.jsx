@@ -20,11 +20,12 @@ import {
 } from '../utils/reassessmentData';
 import { awardPoints } from '../utils/pointsHelper';
 import { getQuizPointScale, computeQuizBonusPoints } from '../utils/quizPoints';
-import { fetchClassSchedule, fetchScheduleOverrideForDate, mergeScheduleBlocks, isReassessmentWindowOpen } from '../utils/classSchedule';
+import { fetchClassSchedule, fetchScheduleOverrideForDate, mergeScheduleBlocks, isReassessmentWindowOpen, isQuizStartWindowOpen } from '../utils/classSchedule';
 import { generateVerbQuestions } from '../utils/verbQuestionGenerator';
 import { generateSentenceRecallQuestions } from '../utils/reassessmentSentenceGenerator';
 import { generateVocabRecallQuestions } from '../utils/reassessmentVocabGenerator';
 import { getAllowedTextbooks } from '../utils/textbookAccess';
+import { fetchGateCircles } from '../utils/evaluaciones';
 
 // `hideNav` drops the "← Volver" link while an attempt is in_progress —
 // it would be a dead end anyway (ReassessmentLockGuard bounces any other
@@ -67,10 +68,14 @@ const Shell = ({ children, hideNav = false, title = '🎯 Reevaluación', backTo
 //   needing a real retake still needs a teacher to reset it via
 //   TeacherRecuperacionTab.jsx's "🔄 Reiniciar" (unchanged, deliberately
 //   not self-service).
-// Besides `requireGatePass`, the rest of this component's behavior is
-// identical: is it currently their own class's A/B-day window
-// (config/class_schedule, see classSchedule.js), or a teacher-granted
-// override (schedule date override or a per-student "open now"). Once
+// When a student may START differs too. A reevaluación opens during any of
+// their own class periods. An exam opens only on the class day it's
+// scheduled for, at that section's exam start time (config/class_schedule),
+// so knowing the address isn't enough to see it early. A teacher's
+// per-student "open now" bypasses either one.
+//
+// An admin always gets a PRACTICE RUN (`isPreview`) of either route: any
+// day, any time, as often as they like, and nothing is saved. Once
 // started, userData.activeReassessment locks the student into this page
 // site-wide (see ReassessmentLockGuard) until they submit, time runs out,
 // or a teacher intervenes; tab-switch/blur events are logged for the
@@ -84,6 +89,7 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
   const { circleId } = useParams();
   const { currentUser, userData } = useAuth();
   const uid = currentUser?.uid;
+  const isPreview = userData?.role === 'admin';
   const studentName = `${userData?.firstName || ''} ${userData?.lastName || ''}`.trim() || userData?.email || 'Estudiante';
   // Which route this attempt's lock should bounce back to — see
   // ReassessmentLockGuard.jsx, which reads this straight off the saved
@@ -94,7 +100,8 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
   // RETAKE, reached only after recuperación); calling it that here would
   // read as "wait, haven't I already failed something?".
   const shellTitle = requireGatePass ? '🎯 Reevaluación' : '📝 Examen';
-  const shellBackTo = requireGatePass ? '/recuperacion' : '/';
+  const studentBackTo = requireGatePass ? '/recuperacion' : '/';
+  const shellBackTo = isPreview ? `/admin-reassessment-config?circle=${encodeURIComponent(circleId)}` : studentBackTo;
   const nounCap = requireGatePass ? 'Reevaluación' : 'Examen'; // bare noun, for titles/buttons (no article needed)
   const elLaNoun = requireGatePass ? 'la reevaluación' : 'el examen'; // "cargar ___"
   const estaEsteNoun = requireGatePass ? 'esta reevaluación' : 'este examen'; // "___ todavía no está configurada/o"
@@ -173,6 +180,11 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
         const cfg = configSnap.exists() ? configSnap.data() : null;
         setConfig(cfg);
 
+        if (isPreview) {
+          setPhase(cfg ? 'ready' : 'no_config');
+          return;
+        }
+
         // Already has an ACTIVE attempt (status set) — its own state
         // decides the phase, regardless of gate/window (those only gate
         // STARTING a new one). A doc can exist with status cleared back to
@@ -246,7 +258,16 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
         const todaysCiclo = todaysEntry?.ciclo || null;
 
         const effectiveBlocks = mergeScheduleBlocks(scheduleBlocks, overrideBlocks);
-        const windowResult = isReassessmentWindowOpen(userData?.section, effectiveBlocks, todaysCiclo);
+        let windowResult;
+        if (requireGatePass) {
+          windowResult = isReassessmentWindowOpen(userData?.section, effectiveBlocks, todaysCiclo);
+        } else {
+          const circle = (await fetchGateCircles(userData?.course)).find((c) => c.id === circleId);
+          const isToday = circle && todaysEntry?.dia != null && Number(circle.evalDia) === Number(todaysEntry.dia);
+          windowResult = isToday
+            ? isQuizStartWindowOpen(userData?.section, effectiveBlocks, todaysCiclo)
+            : { open: false, reason: 'not_today', block: null };
+        }
         setWindowInfo(windowResult);
 
         // A teacher's "🔓 Abrir Ahora" override (reassessment_attempts'
@@ -265,8 +286,21 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid, circleId, requireGatePass]);
 
+  // An exam stops when class does, even for someone who started late.
+  const examSeconds = () => {
+    const limit = config.timeLimitSeconds || 900;
+    if (requireGatePass || isPreview || overrideUntil || !windowInfo?.open || !windowInfo.classEndsAt) return limit;
+    return Math.min(limit, Math.max(0, Math.round((windowInfo.classEndsAt - new Date()) / 1000)));
+  };
+
   const handleStart = async () => {
     setErrorMessage('');
+    // The page may have been sitting open since the window was.
+    if (!requireGatePass && !isPreview && !overrideUntil && new Date() > windowInfo.closesAt) {
+      setWindowInfo({ ...windowInfo, open: false, reason: 'closed' });
+      setPhase('window_closed');
+      return;
+    }
     try {
       const blocks = (config.groups || []).map((r) => {
         const group = verbGroupsById[r.groupId];
@@ -315,10 +349,19 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
         return;
       }
       const meta = { course: config.course, studentName, circleId, evalLabel: config.evalLabel };
-      const newAttempt = await startReassessmentAttempt(uid, meta, generated, config.timeLimitSeconds, routePath);
+      const seconds = examSeconds();
+      const newAttempt = isPreview
+        ? { questions: generated }
+        : await startReassessmentAttempt(uid, meta, generated, seconds, routePath);
       setAttempt(newAttempt);
       setAnswers({});
-      setRemainingSeconds(config.timeLimitSeconds);
+      setCurrentQuestionIndex(0);
+      setRemainingSeconds(seconds);
+      if (isPreview) {
+        strikeCountRef.current = 0;
+        lastEpisodeAtRef.current = null;
+        setAutoEndedForIntegrity(false);
+      }
       setPhase('in_progress');
     } catch (err) {
       console.error('Error starting reassessment:', err);
@@ -329,6 +372,7 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
   const updateAnswer = (idx, value) => {
     const next = { ...answers, [idx]: value };
     setAnswers(next);
+    if (isPreview) return;
     if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
     saveTimeoutRef.current = setTimeout(() => {
       saveTimeoutRef.current = null;
@@ -364,6 +408,13 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
     }
     const questions = attempt?.questions || [];
     const graded = gradeAnswers(questions, answers);
+    if (isPreview) {
+      setShowStrikeWarning(false);
+      setShowSubmitConfirm(false);
+      setResult({ score: graded.score, finishedAnswers: answers });
+      setPhase('finished');
+      return;
+    }
     try {
       await finishReassessmentAttempt(uid, circleId, { answers, score: graded.score });
       // Quiz-only bonus ranking points (never /reevaluacion) — pays out
@@ -453,7 +504,9 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
     if (phase !== 'in_progress') return;
     const DEDUPE_MS = 2000;
     const registerViolation = (type) => {
-      logReassessmentTabSwitch(uid, circleId, type).catch((err) => console.error('Error logging tab switch:', err));
+      if (!isPreview) {
+        logReassessmentTabSwitch(uid, circleId, type).catch((err) => console.error('Error logging tab switch:', err));
+      }
       const now = Date.now();
       const isSameEpisode = lastEpisodeAtRef.current !== null && now - lastEpisodeAtRef.current <= DEDUPE_MS;
       lastEpisodeAtRef.current = now;
@@ -475,7 +528,7 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('blur', onBlur);
     };
-  }, [phase, uid, circleId]);
+  }, [phase, uid, circleId, isPreview]);
 
   // Native "are you sure you want to leave?" prompt on an actual close/
   // reload attempt — a physical speed bump on top of the warning text, not
@@ -543,6 +596,9 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
     wrong_day: `Hoy no es el día de tu clase para ${estaEsteNoun}.`,
     no_schedule: 'Tu profesor todavía no ha configurado el horario para tu sección.',
     outside_window: 'Fuera del horario de tu clase.',
+    not_today: 'Este examen solo se abre el día de la evaluación, durante tu clase.',
+    not_yet: 'El examen todavía no empieza.',
+    closed: 'Ya cerró la ventana para empezar el examen — avísale a tu profesor.',
   };
 
   if (phase === 'loading') {
@@ -585,7 +641,9 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
           <p className="text-sm text-slate-400 mb-3">{WINDOW_REASON_LABEL[windowInfo?.reason] || 'No disponible ahora mismo.'}</p>
           {block && (
             <p className="text-xs text-slate-500 font-mono">
-              Disponible de {block.start} a {block.end} ({block.section})
+              {requireGatePass
+                ? `Disponible de ${block.start} a ${block.end} (${block.section})`
+                : block.quizStartTime && `Empieza a las ${block.quizStartTime} (${block.section})`}
             </p>
           )}
         </div>
@@ -594,14 +652,29 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
   }
 
   if (phase === 'ready') {
-    const totalQuestions =
+    const curatedCount = requireGatePass ? 0 : config.curatedQuestions?.length || 0;
+    const totalQuestions = curatedCount ||
       (config.groups || []).reduce((sum, r) => sum + (Number(r.count) || 0), 0) +
       (config.sentenceBlocks || []).reduce((sum, r) => sum + (Number(r.count) || 0), 0) +
       (config.vocabBlocks || []).reduce((sum, r) => sum + (Number(r.count) || 0), 0);
     return (
       <Shell title={shellTitle} backTo={shellBackTo}>
         <div className="bg-slate-900 border border-slate-700 rounded-2xl p-8 text-center space-y-4">
-          <p className="text-lg font-bold text-emerald-400">✅ Disponible ahora</p>
+          {isPreview ? (
+            <div className="bg-sky-950/50 border border-sky-700 rounded-xl p-4">
+              <p className="text-lg font-bold text-sky-300">👁️ Vista previa</p>
+              <p className="text-xs text-sky-200/80 mt-1">
+                Así lo ven tus estudiantes. Puedes hacerlo cualquier día y a cualquier hora; no se guarda nada.
+              </p>
+              {!requireGatePass && !curatedCount && (
+                <p className="text-xs text-amber-300 font-bold mt-2">
+                  ⚠️ Todavía no has guardado las preguntas de este examen: cada estudiante recibiría preguntas distintas al azar.
+                </p>
+              )}
+            </div>
+          ) : (
+            <p className="text-lg font-bold text-emerald-400">✅ Disponible ahora</p>
+          )}
           {overrideUntil && !windowInfo?.open && (
             <p className="text-xs text-violet-400 font-bold">
               🔓 Tu profesor te abrió acceso especial hasta las {new Date(overrideUntil).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}
@@ -609,7 +682,7 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
           )}
           <p className="text-sm text-slate-400">{config.evalLabel}</p>
           <p className="text-xs text-slate-500 font-mono">
-            {totalQuestions} preguntas · {Math.round(config.timeLimitSeconds / 60)} minutos
+            {totalQuestions} preguntas · {Math.max(1, Math.round(examSeconds() / 60))} minutos
           </p>
           <p className="text-xs text-amber-400 font-bold">
             Una vez que empieces, el tiempo corre — no podrás pausar.
@@ -755,6 +828,18 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
       <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 text-center mb-4">
         <p className="text-sm font-bold text-slate-400 uppercase tracking-widest mb-1">Resultado</p>
         <p className="text-4xl font-black text-emerald-400">{result?.score}%</p>
+        {isPreview && (
+          <div className="mt-4 space-y-3">
+            <p className="text-xs font-bold text-sky-300">👁️ Vista previa: no se guardó nada.</p>
+            <button
+              type="button"
+              onClick={() => setPhase('ready')}
+              className="px-6 py-3 rounded-xl font-black uppercase tracking-widest text-xs bg-violet-600 hover:bg-violet-700 text-white transition-colors"
+            >
+              Probar otra vez
+            </button>
+          </div>
+        )}
       </div>
       <div className="space-y-2">
         {questions.map((q, idx) => {

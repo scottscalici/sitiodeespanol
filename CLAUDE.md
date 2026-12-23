@@ -1390,6 +1390,15 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
     self-generate a key isn't settled by Schoology's own docs) — decided
     not to build it this round; the Gradebook's CSV export (above) stays
     the delivery mechanism.
+    - **When `/examen` opens (Dec 23, 2026).** Only if today's calendar día is
+      that evaluación's día AND the section's exam window is open; before this,
+      knowing the address was enough during any class. It never runs past the
+      end of class, a date exception moves the exam start along with class, and
+      a teacher's "Abrir Ahora" still bypasses it. **Admins always get a
+      practice run** of `/examen` and `/reevaluacion` (any day or time, nothing
+      saved, no points). "Guardar configuración" must stay a merge write: it
+      used to erase `curatedQuestions`. Scott wants it automatic, so there's no
+      per-quiz on/off switch.
     - **Narrow quiz start window**: two new fields per section row in
       `config/class_schedule`'s `blocks` — `quizStartTime` (`"HH:MM"`) and
       `quizGraceMinutes` — edited on the same Horario de Clases page

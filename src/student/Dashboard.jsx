@@ -665,6 +665,7 @@ const Dashboard = () => {
                 cal={data?.cal}
                 section={isViewingToday ? (previewSection ? previewSection.id : userData?.section) : null}
                 uid={userData?.uid}
+                isAdmin={userData?.role === 'admin'}
               />
   
               {/* ⏱️ CALENTAMIENTO CARD — WORKOUT-APP STYLE */}

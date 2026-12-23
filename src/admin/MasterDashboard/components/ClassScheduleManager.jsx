@@ -193,8 +193,8 @@ export default function ClassScheduleManager() {
         ))}
       </div>
       <p className="text-xs text-violet-400/80 mb-4">
-        📝 Examen = la hora exacta en que empieza el examen formal (/examen) para esa sección, más los minutos de
-        margen para empezar — una ventana mucho más corta que el bloque de clase completo de arriba.
+        📝 Examen = la hora en que se abre el examen, solo el día de esa evaluación, y los minutos que tienen para
+        empezarlo. Siempre termina cuando termina la clase. Para dejarlo abierto toda la clase, sube los minutos.
       </p>
 
       <div className="flex gap-2">

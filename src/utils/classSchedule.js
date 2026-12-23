@@ -40,12 +40,25 @@ export const fetchScheduleOverrideForDate = async (dateStr) => {
 // regular counterpart (e.g. a one-off block added just for today) is still
 // included. This is a PARTIAL override by design — a teacher adjusting one
 // period's time on an unusual day shouldn't have to re-enter every other
-// period's normal time just to avoid wiping it.
+// period's normal time just to avoid wiping it. An exception only says when
+// class starts and ends, so the exam start keeps its usual distance from the
+// start of class (class moved 2 hours later -> exam moved 2 hours later).
+const toMinutes = (hhmm) => {
+  const [h, m] = (hhmm || '').split(':').map(Number);
+  return h * 60 + m;
+};
+const toHHMM = (mins) => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+const withExamTime = (regular, exception) => {
+  if (!exception) return regular;
+  if (exception.quizStartTime || !regular.quizStartTime || !regular.start || !exception.start) return { ...regular, ...exception };
+  const examStart = toMinutes(exception.start) + toMinutes(regular.quizStartTime) - toMinutes(regular.start);
+  return { ...regular, ...exception, quizStartTime: toHHMM(Math.max(0, examStart)) };
+};
 export const mergeScheduleBlocks = (regularBlocks, overrideBlocksForToday) => {
   if (!overrideBlocksForToday || overrideBlocksForToday.length === 0) return regularBlocks || [];
   const keyOf = (b) => (b.section || '').trim().toUpperCase();
   const overrideBySection = new Map(overrideBlocksForToday.map((b) => [keyOf(b), b]));
-  const merged = (regularBlocks || []).map((b) => overrideBySection.get(keyOf(b)) || b);
+  const merged = (regularBlocks || []).map((b) => withExamTime(b, overrideBySection.get(keyOf(b))));
   overrideBlocksForToday.forEach((b) => {
     if (!merged.some((m) => keyOf(m) === keyOf(b))) merged.push(b);
   });
@@ -113,9 +126,18 @@ export const isQuizStartWindowOpen = (section, blocks, todaysCiclo, now = new Da
   const opensAt = new Date(now);
   opensAt.setHours(startH, startM, 0, 0);
   const graceMinutes = Number(block.quizGraceMinutes) || 0;
-  const closesAt = new Date(opensAt.getTime() + graceMinutes * 60 * 1000);
+  let closesAt = new Date(opensAt.getTime() + graceMinutes * 60 * 1000);
+
+  // An exam never runs past the end of class, however long the margin is.
+  let classEndsAt = null;
+  if (block.end) {
+    const [endH, endM] = block.end.split(':').map(Number);
+    classEndsAt = new Date(now);
+    classEndsAt.setHours(endH, endM, 0, 0);
+    if (closesAt > classEndsAt) closesAt = classEndsAt;
+  }
 
   if (now < opensAt) return { open: false, reason: 'not_yet', block, opensAt, closesAt };
   if (now > closesAt) return { open: false, reason: 'closed', block, opensAt, closesAt };
-  return { open: true, reason: null, block, opensAt, closesAt };
+  return { open: true, reason: null, block, opensAt, closesAt, classEndsAt };
 };

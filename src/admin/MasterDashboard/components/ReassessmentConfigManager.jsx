@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { doc, getDoc, setDoc, deleteField } from 'firebase/firestore';
 import { db } from '../../../firebase';
 import { getCachedCollection, getCachedBucketedCollection, getCachedDoc, invalidateDocCache } from '../../../utils/firestoreCache';
@@ -46,6 +46,9 @@ export default function ReassessmentConfigManager() {
   // curated or not).
   const [curatedQuestions, setCuratedQuestions] = useState(null);
   const [curatingStatus, setCuratingStatus] = useState('');
+  // True once this evaluación has something saved to try out.
+  const [hasSavedConfig, setHasSavedConfig] = useState(false);
+  const [searchParams] = useSearchParams();
 
   // Global (not per-circle) bonus-ranking-points scale for a finished QUIZ
   // (/examen only — never /reevaluacion) — see src/utils/quizPoints.js and
@@ -54,6 +57,43 @@ export default function ReassessmentConfigManager() {
   const [quizPointScale, setQuizPointScale] = useState(DEFAULT_QUIZ_POINT_SCALE);
   const [savingQuizScale, setSavingQuizScale] = useState(false);
   const [quizScaleStatus, setQuizScaleStatus] = useState('');
+
+  const loadExistingConfig = async (circleId) => {
+    setSelectedCircleId(circleId);
+    setPreviewQuestions(null);
+    setStatus('');
+    setCuratingStatus('');
+    setHasSavedConfig(false);
+    if (!circleId) {
+      setGroupRows([]);
+      setSentenceRows([]);
+      setVocabRows([]);
+      setCuratedQuestions(null);
+      return;
+    }
+    try {
+      const snap = await getDoc(doc(db, 'reassessment_configs', circleId));
+      if (snap.exists()) {
+        const data = snap.data();
+        setHasSavedConfig(true);
+        setGroupRows(data.groups || []);
+        setSentenceRows(data.sentenceBlocks || []);
+        setVocabRows(data.vocabBlocks || []);
+        setTimeLimitMinutes(Math.round((data.timeLimitSeconds || 900) / 60));
+        setSecondsPerQuestion(data.secondsPerQuestion || 30);
+        setCuratedQuestions(data.curatedQuestions && data.curatedQuestions.length ? data.curatedQuestions : null);
+      } else {
+        setGroupRows([]);
+        setSentenceRows([]);
+        setVocabRows([]);
+        setTimeLimitMinutes(15);
+        setSecondsPerQuestion(30);
+        setCuratedQuestions(null);
+      }
+    } catch (err) {
+      console.error('Error loading reassessment config:', err);
+    }
+  };
 
   useEffect(() => {
     const load = async () => {
@@ -112,6 +152,13 @@ export default function ReassessmentConfigManager() {
           verbsMap[v.id] = v;
         });
         setMasterVerbsMap(verbsMap);
+
+        // Coming back from trying out an exam: reopen the same one.
+        const returning = allCircles.find((c) => c.id === searchParams.get('circle'));
+        if (returning) {
+          setCourse(returning.course);
+          await loadExistingConfig(returning.id);
+        }
       } catch (err) {
         console.error('Error loading reassessment config data:', err);
       } finally {
@@ -119,45 +166,11 @@ export default function ReassessmentConfigManager() {
       }
     };
     load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const visibleCircles = circles.filter((c) => c.course === course);
   const selectedCircle = circles.find((c) => c.id === selectedCircleId) || null;
-
-  const loadExistingConfig = async (circleId) => {
-    setSelectedCircleId(circleId);
-    setPreviewQuestions(null);
-    setStatus('');
-    setCuratingStatus('');
-    if (!circleId) {
-      setGroupRows([]);
-      setSentenceRows([]);
-      setVocabRows([]);
-      setCuratedQuestions(null);
-      return;
-    }
-    try {
-      const snap = await getDoc(doc(db, 'reassessment_configs', circleId));
-      if (snap.exists()) {
-        const data = snap.data();
-        setGroupRows(data.groups || []);
-        setSentenceRows(data.sentenceBlocks || []);
-        setVocabRows(data.vocabBlocks || []);
-        setTimeLimitMinutes(Math.round((data.timeLimitSeconds || 900) / 60));
-        setSecondsPerQuestion(data.secondsPerQuestion || 30);
-        setCuratedQuestions(data.curatedQuestions && data.curatedQuestions.length ? data.curatedQuestions : null);
-      } else {
-        setGroupRows([]);
-        setSentenceRows([]);
-        setVocabRows([]);
-        setTimeLimitMinutes(15);
-        setSecondsPerQuestion(30);
-        setCuratedQuestions(null);
-      }
-    } catch (err) {
-      console.error('Error loading reassessment config:', err);
-    }
-  };
 
   const addGroupRow = () => setGroupRows([...groupRows, { groupId: '', tense: 'presente', count: 3, targetSubject: 'any' }]);
   const updateGroupRow = (idx, patch) => setGroupRows(groupRows.map((r, i) => (i === idx ? { ...r, ...patch } : r)));
@@ -355,6 +368,24 @@ export default function ReassessmentConfigManager() {
     setTimeLimitMinutes(Math.max(1, Math.ceil((totalQuestions * seconds) / 60)));
   };
 
+  // Always merged into the doc: the exam's saved questions live on it too, and
+  // saving the settings must not erase them.
+  const settingsPayload = () => ({
+    circleId: selectedCircle.id,
+    course: selectedCircle.course,
+    evalLabel: selectedCircle.evalLabel,
+    groups: validRows,
+    sentenceBlocks: validSentenceRows,
+    vocabBlocks: vocabBlocksFromRows(),
+    // The 60-second floor must apply to the final SECONDS value, not to
+    // the minutes input — applying it before multiplying (the old
+    // `Math.max(60, minutes) * 60`) silently forced anything under 60
+    // MINUTES up to a full hour, since 5 < 60 triggered the clamp.
+    timeLimitSeconds: Math.max(60, (Number(timeLimitMinutes) || 15) * 60),
+    secondsPerQuestion: Number(secondsPerQuestion) || 30,
+    updatedAt: new Date().toISOString(),
+  });
+
   // Freezes the CURRENT previewQuestions (after any ✕ removals) as the
   // fixed set /examen draws from — see ReassessmentEngine.jsx's
   // handleStart, which shuffles ORDER only, never which questions appear.
@@ -367,11 +398,12 @@ export default function ReassessmentConfigManager() {
     try {
       await setDoc(
         doc(db, 'reassessment_configs', selectedCircle.id),
-        { curatedQuestions: previewQuestions, curatedQuestionsSavedAt: new Date().toISOString() },
+        { ...settingsPayload(), curatedQuestions: previewQuestions, curatedQuestionsSavedAt: new Date().toISOString() },
         { merge: true }
       );
       setCuratedQuestions(previewQuestions);
-      setCuratingStatus('✅ Conjunto curado guardado');
+      setHasSavedConfig(true);
+      setCuratingStatus('✅ Preguntas guardadas');
     } catch (err) {
       console.error('Error saving curated questions:', err);
       setCuratingStatus('❌ Error al guardar');
@@ -391,7 +423,7 @@ export default function ReassessmentConfigManager() {
         { merge: true }
       );
       setCuratedQuestions(null);
-      setCuratingStatus('✅ Curado borrado — el examen volverá a usar sorteo aleatorio');
+      setCuratingStatus('✅ Preguntas borradas — el examen volverá a usar preguntas al azar');
     } catch (err) {
       console.error('Error clearing curated questions:', err);
       setCuratingStatus('❌ Error al borrar');
@@ -405,21 +437,8 @@ export default function ReassessmentConfigManager() {
     setSaving(true);
     setStatus('');
     try {
-      await setDoc(doc(db, 'reassessment_configs', selectedCircle.id), {
-        circleId: selectedCircle.id,
-        course: selectedCircle.course,
-        evalLabel: selectedCircle.evalLabel,
-        groups: validRows,
-        sentenceBlocks: validSentenceRows,
-        vocabBlocks: vocabBlocksFromRows(),
-        // The 60-second floor must apply to the final SECONDS value, not to
-        // the minutes input — applying it before multiplying (the old
-        // `Math.max(60, minutes) * 60`) silently forced anything under 60
-        // MINUTES up to a full hour, since 5 < 60 triggered the clamp.
-        timeLimitSeconds: Math.max(60, (Number(timeLimitMinutes) || 15) * 60),
-        secondsPerQuestion: Number(secondsPerQuestion) || 30,
-        updatedAt: new Date().toISOString(),
-      });
+      await setDoc(doc(db, 'reassessment_configs', selectedCircle.id), settingsPayload(), { merge: true });
+      setHasSavedConfig(true);
       setStatus('✅ Guardado');
     } catch (err) {
       console.error('Error saving reassessment config:', err);
@@ -437,7 +456,7 @@ export default function ReassessmentConfigManager() {
     <div className="max-w-5xl mx-auto p-6 text-white font-sans">
       <div className="flex justify-between items-start mb-6">
         <h2 className="text-2xl font-black uppercase tracking-widest text-violet-400 flex items-center gap-3">
-          <span>🎲</span> Configurar Reevaluaciones
+          <span>📝</span> Exámenes y Reevaluaciones
         </h2>
         <div className="flex gap-2">
           <Link to="/admin-class-schedule" className="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-700">
@@ -754,34 +773,34 @@ export default function ReassessmentConfigManager() {
           <div className="pt-2 border-t border-slate-800">
             {curatedQuestions ? (
               <p className="text-xs font-bold text-emerald-400">
-                ✅ Conjunto curado guardado: {curatedQuestions.length} preguntas fijas — el examen (/examen) usa
-                exactamente este conjunto para todos, solo el orden se mezcla por estudiante.
+                ✅ Examen listo: {curatedQuestions.length} preguntas guardadas. Todos los estudiantes reciben estas
+                mismas preguntas, en distinto orden.
               </p>
             ) : (
               <p className="text-xs font-bold text-amber-400">
-                ⚠️ Sin curar todavía — el examen (/examen) usará un sorteo aleatorio (como la reevaluación) hasta que
-                guardes un conjunto curado abajo.
+                ⚠️ Todavía no has elegido las preguntas del examen: cada estudiante recibiría preguntas distintas al
+                azar. Genera las preguntas abajo, cambia las que no te gusten y guárdalas.
               </p>
             )}
           </div>
 
-          <div className="flex gap-2 pt-2">
+          <div className="flex flex-wrap gap-2 pt-2">
             <button
               type="button"
               onClick={handlePreview}
               disabled={validRows.length === 0 && validSentenceRows.length === 0 && validVocabRows.length === 0}
               className="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white text-xs font-black uppercase tracking-widest rounded-lg disabled:opacity-50"
             >
-              🎲 Vista previa (nuevo sorteo)
+              🎲 {curatedQuestions ? 'Generar preguntas nuevas' : 'Generar preguntas'}
             </button>
             {curatedQuestions && (
               <button
                 type="button"
                 onClick={handleLoadCuratedForEditing}
                 className="px-4 py-2 bg-violet-700 hover:bg-violet-600 text-white text-xs font-black uppercase tracking-widest rounded-lg"
-                title="Carga el conjunto curado ya guardado para editarlo — reemplaza o quita una pregunta sin perder las demás"
+                title="Abre las preguntas ya guardadas: reemplaza o quita una sin perder las demás"
               >
-                ✏️ Editar Conjunto Curado
+                ✏️ Editar preguntas del examen
               </button>
             )}
             <button
@@ -792,6 +811,15 @@ export default function ReassessmentConfigManager() {
             >
               {saving ? '...' : 'Guardar configuración'}
             </button>
+            {hasSavedConfig && (
+              <Link
+                to={`/examen/${selectedCircle.id}`}
+                className="px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-black uppercase tracking-widest rounded-lg"
+                title="Haz el examen como lo ve un estudiante. No se guarda nada."
+              >
+                👁️ Probar el examen
+              </Link>
+            )}
             {status && <span className="text-xs font-bold text-slate-400 self-center">{status}</span>}
           </div>
         </div>
@@ -801,7 +829,7 @@ export default function ReassessmentConfigManager() {
         <div className="mt-6 bg-slate-900 border border-slate-700 rounded-xl p-5">
           <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
             <h3 className="font-bold text-white text-sm">
-              Vista previa — {previewQuestions.length} de {totalQuestions} preguntas generadas
+              Preguntas del examen — {previewQuestions.length} de {totalQuestions}
             </h3>
             <div className="flex gap-2">
               <button
@@ -809,9 +837,9 @@ export default function ReassessmentConfigManager() {
                 onClick={handleSaveCurated}
                 disabled={saving || previewQuestions.length === 0}
                 className="text-[10px] font-black uppercase tracking-widest bg-violet-600 hover:bg-violet-500 px-3 py-1.5 rounded-lg disabled:opacity-50"
-                title="Congela este conjunto exacto para /examen — quita preguntas con ✕ primero si quieres curarlo"
+                title="El examen usará exactamente estas preguntas"
               >
-                🔒 Guardar Conjunto Curado para el Examen
+                🔒 Guardar preguntas del examen
               </button>
               {curatedQuestions && (
                 <button
@@ -820,16 +848,15 @@ export default function ReassessmentConfigManager() {
                   disabled={saving}
                   className="text-[10px] font-black uppercase tracking-widest bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded-lg disabled:opacity-50"
                 >
-                  🗑️ Borrar Curado
+                  🗑️ Borrar preguntas guardadas
                 </button>
               )}
               {curatingStatus && <span className="text-xs font-bold text-slate-400 self-center">{curatingStatus}</span>}
             </div>
           </div>
           <p className="text-xs text-slate-500 italic mb-3">
-            Quita una pregunta con ✕, o reemplázala sola con 🔄 sin perder las demás — el conjunto curado congela
-            exactamente lo que quede aquí; todos los estudiantes ven estas mismas preguntas, solo el orden se mezcla
-            por estudiante.
+            Quita una pregunta con ✕ o cámbiala por otra con 🔄. Cuando te gusten todas, guárdalas: todos los
+            estudiantes reciben exactamente estas, en distinto orden.
           </p>
           {previewQuestions.length < totalQuestions && (
             <p className="text-amber-400 text-xs font-bold mb-3">

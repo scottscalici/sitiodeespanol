@@ -30,7 +30,7 @@ const EvaluacionIcon = () => (
   </svg>
 );
 
-const Evaluacion = ({ evals = [], liveDia, course, cal = [], section, uid }) => {
+const Evaluacion = ({ evals = [], liveDia, course, cal = [], section, uid, isAdmin = false }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [searchParams] = useSearchParams();
@@ -48,7 +48,7 @@ const Evaluacion = ({ evals = [], liveDia, course, cal = [], section, uid }) => 
   useEffect(() => {
     let cancelled = false;
     const checkQuiz = async () => {
-      if (!course || !liveDia || !section) {
+      if (!course || !liveDia || (!section && !isAdmin)) {
         setTodaysQuizCircle(null);
         setQuizWindowInfo(null);
         setQuizOverrideUntil(null);
@@ -69,6 +69,11 @@ const Evaluacion = ({ evals = [], liveDia, course, cal = [], section, uid }) => 
             setQuizWindowInfo(null);
             setQuizOverrideUntil(null);
           }
+          return;
+        }
+        // An admin gets a practice-run link instead, whatever the day or time.
+        if (isAdmin) {
+          if (!cancelled) setTodaysQuizCircle(todaysCircle);
           return;
         }
 
@@ -102,12 +107,12 @@ const Evaluacion = ({ evals = [], liveDia, course, cal = [], section, uid }) => 
       }
     };
     checkQuiz();
-    const interval = setInterval(checkQuiz, 15000);
+    const interval = isAdmin ? null : setInterval(checkQuiz, 15000);
     return () => {
       cancelled = true;
       clearInterval(interval);
     };
-  }, [course, liveDia, section, uid]);
+  }, [course, liveDia, section, uid, isAdmin]);
 
   // Lets an external link (e.g. from Schoology) deep-link straight to this
   // modal instead of landing on the dashboard and requiring a manual click —
@@ -216,7 +221,15 @@ const Evaluacion = ({ evals = [], liveDia, course, cal = [], section, uid }) => 
             <p className="text-white text-lg font-bold leading-tight" style={{ color: cardTheme.textColor }}>
               {todayEval.label}
             </p>
-            {todaysQuizCircle && quizWindowInfo && (
+            {todaysQuizCircle && isAdmin && (
+              <Link
+                to={`/examen/${todaysQuizCircle.id}`}
+                className="inline-block mt-3 bg-white/15 hover:bg-white/25 text-white font-black uppercase tracking-widest text-xs px-4 py-2.5 rounded-xl transition-colors"
+              >
+                👁️ Probar examen
+              </Link>
+            )}
+            {todaysQuizCircle && !isAdmin && quizWindowInfo && (
               <div className="mt-3">
                 {quizWindowInfo.open ? (
                   <>
