@@ -28,7 +28,9 @@ const stripArticlesAndPronouns = (s) => {
 // missing cases this one already handles correctly.
 export const generateAcceptedVariants = (correctStr) => {
   let variants = new Set();
-  const parts = correctStr.split(/[;,]/).map((p) => p.trim());
+  // A comma inside parentheses doesn't separate answers: "lavar (el suelo, los
+  // platos)" is one answer, and plain "lavar" has to count.
+  const parts = correctStr.split(/[;,](?![^(]*\))/).map((p) => p.trim());
 
   parts.forEach((part) => {
     let withParens = part.replace(/[()]/g, '');

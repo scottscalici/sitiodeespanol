@@ -70,6 +70,7 @@ export const fetchGateCircles = async (course) => {
           evalLabel: pod.evalLink.label,
           gateConfig: pod.gateConfig,
           segment,
+          textbook: d.textbook || '',
         });
       });
     });

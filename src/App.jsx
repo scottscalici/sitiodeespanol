@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
@@ -7,150 +7,147 @@ import { ThemeProvider } from './context/ThemeContext';
 import ScrollToTop from './components/ScrollToTop';
 import ReassessmentLockGuard from './components/ReassessmentLockGuard';
 
-// 🎓 STUDENT ECOSYSTEM & PAGES
 import Login from './student/Login';
-import PublicPlanPage from './student/PublicPlanPage';
 import Dashboard from './student/Dashboard';
-import MusicaEngine from './student/MusicaEngine';
-import AtandoCabosPage from './student/AtandoCabosPage';
-import CalentamientoEngine from './student/CalentamientoEngine';
-import CuriosidadQuizEngine from './student/CuriosidadQuizEngine';
-import PracticeCardEngine from './student/PracticeCardEngine';
-import ReadingCardEngine from './student/ReadingCardEngine';
-import CulturaSandbox from './student/CulturaSandbox';
-import EslabonesFinales from './student/EslabonesFinales';
-import RecreoHub from './student/RecreoHub';
-import FaqPage from './student/FaqPage';
-import SenordlePage from './student/SenordlePage';
-import StudentLearningPath from './student/StudentLearningPath';
-import KPracticePage from './student/KPracticePage';
-import PracticeHub from './student/PracticeHub';
-import Recuperacion from './student/Recuperacion';
-import TicoTalk from './student/TicoTalk';
-// Lazy — Phaser alone adds well over 1MB to the bundle, which every
-// visitor would otherwise download on every page load for a game most
-// never open. Code-split so it's only fetched the moment someone
-// actually navigates to /recreo/comida-cultura.
-const ComidaContraCultura = React.lazy(() => import('./student/ComidaContraCultura'));
-import WorkoutEngine from './student/WorkoutEngine';
-import GrammarNoteViewer from './student/GrammarNoteViewer';
-import VocabPage from './student/VocabPage';
-import VocabIndexPage from './student/VocabIndexPage';
-import GrammarIndexPage from './student/GrammarIndexPage';
-import GrammarCategoryPage from './student/GrammarCategoryPage';
-import GrammarChapterIndexPage from './student/GrammarChapterIndexPage';
-import GrammarPrintView from './student/GrammarPrintView';
-import LecturaPage from './student/LecturaPage'; // 👈 NEW STUDENT READING ROUTE
-import GlosarioIdiomaticoPage from './student/GlosarioIdiomaticoPage';
-import ConexionesCulturalesPage from './student/ConexionesCulturalesPage';
-import FotosAzarPage from './student/FotosAzarPage';
-import ResourceHubManager from './admin/managers/ResourceHubManager';
-import ConversacionesManager from './admin/managers/ConversacionesManager';
-import ConectoresEngine from './student/ConectoresEngine';
-import ImpostorLobbyPage from './student/ImpostorLobbyPage';
-import ImpostorRoomPage from './student/ImpostorRoomPage';
-import TriviaLobbyPage from './student/TriviaLobbyPage';
-import TriviaRoomPage from './student/TriviaRoomPage';
-import ZasLobbyPage from './student/ZasLobbyPage';
-import ZasRoomPage from './student/ZasRoomPage';
-import SampleSentencesPage from './student/SampleSentencesPage';
-import SilabasPage from './student/SilabasPage';
-import SillaAzulPage from './student/SillaAzulPage';
-import HallOfFamePage from './student/HallOfFamePage';
-import AvatarBuilderPage from './student/AvatarBuilderPage';
-import MisCofresPage from './student/MisCofresPage';
-import ColeccionesPage from './student/ColeccionesPage';
-import MisRecompensasPage from './student/MisRecompensasPage';
-import TradeMarketPage from './student/TradeMarketPage';
 
-
-// ⚙️ GLOBAL UI COMPONENTS
-import ActivityPage from './components/ActivityPage';
 import MakeupAlerts from './components/makeup/MakeupAlerts';
+import ErrorBoundary from './components/ErrorBoundary';
+import PageLoading from './components/PageLoading';
 
-// 🛠️ ADMIN MANAGERS & HUBS
-import MasterDashboard from './admin/MasterDashboard/MasterDashboard';
-import TeacherGradebook from './admin/MasterDashboard/TeacherGradebook';
-import MonthlyLeadersReport from './admin/managers/MonthlyLeadersReport';
-import DailyPlanHub from './admin/MasterDashboard/components/DailyPlanHub';
-import FaqEditorManager from './admin/managers/FaqEditorManager';
-import LessonPlanPage from './admin/managers/LessonPlanPage';
-import LessonPlanFormalPage from './admin/managers/LessonPlanFormalPage';
-import LessonPlanOverviewPage from './admin/managers/LessonPlanOverviewPage';
-import VerbVault from './admin/MasterDashboard/components/VerbVault';
-import VocabVault from './admin/MasterDashboard/components/VocabVault';
-import TareasDashboard from './admin/MasterDashboard/components/TareasDashboard';
-import TareasSequencer from './admin/MasterDashboard/components/TareasSequencer';
-import FormSenordle from './admin/MasterDashboard/components/FormSenordle';
-import FormAtandoCabos from './admin/MasterDashboard/components/FormAtandoCabos';
-import FormEslabones from './admin/MasterDashboard/components/FormEslabones';
-import LecturaEditorPage from './admin/MasterDashboard/components/LecturaEditorPage'; // 👈 NEW ADMIN EDITOR
-import LecturasSequencer from './admin/MasterDashboard/components/LecturasSequencer';     // 👈 NEW ADMIN SEQUENCER
-import ReadingCardsSequencer from './admin/MasterDashboard/components/ReadingCardsSequencer';
-import ReadingGradingQueue from './admin/MasterDashboard/components/ReadingGradingQueue';
-import SongTicketQueue from './admin/managers/SongTicketQueue';
-import TeacherAlertLog from './admin/managers/TeacherAlertLog';
-import ReassessmentConfigManager from './admin/MasterDashboard/components/ReassessmentConfigManager';
-import ClassScheduleManager from './admin/MasterDashboard/components/ClassScheduleManager';
-import ReassessmentEngine from './student/ReassessmentEngine';
-import ConectoresManager from './admin/managers/ConectoresManager';
-import ImpostorThemesManager from './admin/managers/ImpostorThemesManager';
-import UnlockablesManager from './admin/managers/UnlockablesManager';
-import ChestRewardsManager from './admin/managers/ChestRewardsManager';
-import AvatarSlotPositionManager from './admin/managers/AvatarSlotPositionManager';
-import PathManager from './admin/managers/PathManager';
-import SeatingChartManager from './admin/managers/SeatingChartManager';
-import RosterManager from './admin/managers/RosterManager';
-import PrintSeatingChart from './admin/managers/PrintSeatingChart';
-import GamificationManager from './admin/managers/GamificationManager';
-import SampleSentencesManager from './admin/managers/SampleSentencesManager';
-import CalentamientoAdmin from './admin/managers/CalentamientoAdmin';
-import CalentamientoUploader from './admin/uploaders/CalentamientoUploader';
-import ChapterLearningPathImporter from './admin/uploaders/ChapterLearningPathImporter';
-import PracticeCardAdmin from './admin/managers/PracticeCardAdmin';
-import PracticeCardsSequencer from './admin/MasterDashboard/components/PracticeCardsSequencer';
-import PracticeCardsUploader from './admin/uploaders/PracticeCardsUploader';
-import PasapalabraClueUploader from './admin/uploaders/PasapalabraClueUploader';
-import ReadingCardsUploader from './admin/uploaders/ReadingCardsUploader';
-import VerbEditor from './admin/managers/VerbEditor';
-import VerbAudit from './admin/managers/VerbAudit';
-import VerbSchoologyExport from './admin/managers/VerbSchoologyExport';
-import SilabasAdmin from './admin/managers/SilabasAdmin';
-import CuriosidadesManager from './admin/managers/CuriosidadesManager';
-import ImageCardsManager from './admin/managers/ImageCardsManager';
-import QuestionPoolManager from './admin/managers/QuestionPoolManager';
-import ArcadeTilesManager from './admin/managers/ArcadeTilesManager';
-import PasapalabraBankManager from './admin/managers/PasapalabraBankManager';
-import MediaMigrationManager from './admin/managers/MediaMigrationManager';
-import DestacadoManager from './admin/managers/DestacadoManager';
-import MusicaEditor from './admin/managers/MusicaEditor';
-import MusicaManager from './admin/managers/MusicaManager';
-import PrintMusica from './admin/managers/PrintMusica';
-import VideosManager from './admin/managers/VideosManager';
-import AudioManager from './admin/managers/AudioManager';
-import DailyControlPanel from './admin/managers/DailyControlPanel';
+// Every page except the login and the Dashboard downloads only when someone
+// opens it. Importing one normally here puts it in the file every visitor has
+// to download first (it was 4 MB, mostly teacher pages).
+// 🎓 Student pages
+const PublicPlanPage = React.lazy(() => import('./student/PublicPlanPage'));
+const MusicaEngine = React.lazy(() => import('./student/MusicaEngine'));
+const AtandoCabosPage = React.lazy(() => import('./student/AtandoCabosPage'));
+const CalentamientoEngine = React.lazy(() => import('./student/CalentamientoEngine'));
+const CuriosidadQuizEngine = React.lazy(() => import('./student/CuriosidadQuizEngine'));
+const PracticeCardEngine = React.lazy(() => import('./student/PracticeCardEngine'));
+const ReadingCardEngine = React.lazy(() => import('./student/ReadingCardEngine'));
+const CulturaSandbox = React.lazy(() => import('./student/CulturaSandbox'));
+const EslabonesFinales = React.lazy(() => import('./student/EslabonesFinales'));
+const RecreoHub = React.lazy(() => import('./student/RecreoHub'));
+const FaqPage = React.lazy(() => import('./student/FaqPage'));
+const SenordlePage = React.lazy(() => import('./student/SenordlePage'));
+const StudentLearningPath = React.lazy(() => import('./student/StudentLearningPath'));
+const KPracticePage = React.lazy(() => import('./student/KPracticePage'));
+const PracticeHub = React.lazy(() => import('./student/PracticeHub'));
+const Recuperacion = React.lazy(() => import('./student/Recuperacion'));
+const TicoTalk = React.lazy(() => import('./student/TicoTalk'));
+const WorkoutEngine = React.lazy(() => import('./student/WorkoutEngine'));
+const GrammarNoteViewer = React.lazy(() => import('./student/GrammarNoteViewer'));
+const VocabPage = React.lazy(() => import('./student/VocabPage'));
+const VocabIndexPage = React.lazy(() => import('./student/VocabIndexPage'));
+const GrammarIndexPage = React.lazy(() => import('./student/GrammarIndexPage'));
+const GrammarCategoryPage = React.lazy(() => import('./student/GrammarCategoryPage'));
+const GrammarChapterIndexPage = React.lazy(() => import('./student/GrammarChapterIndexPage'));
+const GrammarPrintView = React.lazy(() => import('./student/GrammarPrintView'));
+const LecturaPage = React.lazy(() => import('./student/LecturaPage'));
+const GlosarioIdiomaticoPage = React.lazy(() => import('./student/GlosarioIdiomaticoPage'));
+const ConexionesCulturalesPage = React.lazy(() => import('./student/ConexionesCulturalesPage'));
+const FotosAzarPage = React.lazy(() => import('./student/FotosAzarPage'));
+const ConectoresEngine = React.lazy(() => import('./student/ConectoresEngine'));
+const ImpostorLobbyPage = React.lazy(() => import('./student/ImpostorLobbyPage'));
+const ImpostorRoomPage = React.lazy(() => import('./student/ImpostorRoomPage'));
+const TriviaLobbyPage = React.lazy(() => import('./student/TriviaLobbyPage'));
+const TriviaRoomPage = React.lazy(() => import('./student/TriviaRoomPage'));
+const ZasLobbyPage = React.lazy(() => import('./student/ZasLobbyPage'));
+const ZasRoomPage = React.lazy(() => import('./student/ZasRoomPage'));
+const SampleSentencesPage = React.lazy(() => import('./student/SampleSentencesPage'));
+const SilabasPage = React.lazy(() => import('./student/SilabasPage'));
+const SillaAzulPage = React.lazy(() => import('./student/SillaAzulPage'));
+const HallOfFamePage = React.lazy(() => import('./student/HallOfFamePage'));
+const AvatarBuilderPage = React.lazy(() => import('./student/AvatarBuilderPage'));
+const MisCofresPage = React.lazy(() => import('./student/MisCofresPage'));
+const ColeccionesPage = React.lazy(() => import('./student/ColeccionesPage'));
+const MisRecompensasPage = React.lazy(() => import('./student/MisRecompensasPage'));
+const TradeMarketPage = React.lazy(() => import('./student/TradeMarketPage'));
+const ActivityPage = React.lazy(() => import('./components/ActivityPage'));
+const ReassessmentEngine = React.lazy(() => import('./student/ReassessmentEngine'));
+const ComidaContraCultura = React.lazy(() => import('./student/ComidaContraCultura'));
 
-// 📈 ADMIN SEQUENCERS & LEARNING PATHS
-import EvaluacionesSequencer from './admin/sequencers/EvaluacionesSequencer';
-import GramaticaSequencer from './admin/sequencers/GramaticaSequencer';
-import GrammarNotesManager from './admin/managers/GrammarNotesManager';
-import GrammarChapterIndexManager from './admin/managers/GrammarChapterIndexManager';
-import GrammarNotesUploader from './admin/uploaders/GrammarNotesUploader';
-import FormLearningPath from './admin/FormLearningPath/FormLearningPath';
-import VocabSequencer from './admin/sequencers/VocabSequencer';
-import SentenceManager from './admin/managers/SentenceManager';
-import SentenceTagMigration from './admin/uploaders/SentenceTagMigration';
-import SentenceDuplicateFinder from './admin/uploaders/SentenceDuplicateFinder';
-import PracticeCircleFieldBackfill from './admin/uploaders/PracticeCircleFieldBackfill';
-// 📦 LEGACY ADMIN UPLOADERS
-import CulturaUploader from './admin/uploaders/CulturaUploader';
-import CuriosidadesUploader from './admin/uploaders/CuriosidadesUploader';
-import DestacadoUploader from './admin/uploaders/DestacadoUploader';
-import SenordleUploader from './admin/uploaders/SenordleUploader';
-import TieredCulturaUploader from './admin/uploaders/TieredCulturaUploader';
-import VerbUploader from './admin/uploaders/VerbUploader';
-import IdiomPracticeImporter from './admin/uploaders/IdiomPracticeImporter';
-import VocabUploader from './admin/uploaders/VocabUploader';
+// 🛠️ Teacher pages
+const ResourceHubManager = React.lazy(() => import('./admin/managers/ResourceHubManager'));
+const ConversacionesManager = React.lazy(() => import('./admin/managers/ConversacionesManager'));
+const MasterDashboard = React.lazy(() => import('./admin/MasterDashboard/MasterDashboard'));
+const TeacherGradebook = React.lazy(() => import('./admin/MasterDashboard/TeacherGradebook'));
+const MonthlyLeadersReport = React.lazy(() => import('./admin/managers/MonthlyLeadersReport'));
+const DailyPlanHub = React.lazy(() => import('./admin/MasterDashboard/components/DailyPlanHub'));
+const FaqEditorManager = React.lazy(() => import('./admin/managers/FaqEditorManager'));
+const LessonPlanPage = React.lazy(() => import('./admin/managers/LessonPlanPage'));
+const LessonPlanFormalPage = React.lazy(() => import('./admin/managers/LessonPlanFormalPage'));
+const LessonPlanOverviewPage = React.lazy(() => import('./admin/managers/LessonPlanOverviewPage'));
+const VerbVault = React.lazy(() => import('./admin/MasterDashboard/components/VerbVault'));
+const VocabVault = React.lazy(() => import('./admin/MasterDashboard/components/VocabVault'));
+const TareasDashboard = React.lazy(() => import('./admin/MasterDashboard/components/TareasDashboard'));
+const TareasSequencer = React.lazy(() => import('./admin/MasterDashboard/components/TareasSequencer'));
+const FormSenordle = React.lazy(() => import('./admin/MasterDashboard/components/FormSenordle'));
+const FormAtandoCabos = React.lazy(() => import('./admin/MasterDashboard/components/FormAtandoCabos'));
+const FormEslabones = React.lazy(() => import('./admin/MasterDashboard/components/FormEslabones'));
+const LecturaEditorPage = React.lazy(() => import('./admin/MasterDashboard/components/LecturaEditorPage'));
+const LecturasSequencer = React.lazy(() => import('./admin/MasterDashboard/components/LecturasSequencer'));
+const ReadingCardsSequencer = React.lazy(() => import('./admin/MasterDashboard/components/ReadingCardsSequencer'));
+const ReadingGradingQueue = React.lazy(() => import('./admin/MasterDashboard/components/ReadingGradingQueue'));
+const SongTicketQueue = React.lazy(() => import('./admin/managers/SongTicketQueue'));
+const TeacherAlertLog = React.lazy(() => import('./admin/managers/TeacherAlertLog'));
+const ReassessmentConfigManager = React.lazy(() => import('./admin/MasterDashboard/components/ReassessmentConfigManager'));
+const ClassScheduleManager = React.lazy(() => import('./admin/MasterDashboard/components/ClassScheduleManager'));
+const ConectoresManager = React.lazy(() => import('./admin/managers/ConectoresManager'));
+const ImpostorThemesManager = React.lazy(() => import('./admin/managers/ImpostorThemesManager'));
+const UnlockablesManager = React.lazy(() => import('./admin/managers/UnlockablesManager'));
+const ChestRewardsManager = React.lazy(() => import('./admin/managers/ChestRewardsManager'));
+const AvatarSlotPositionManager = React.lazy(() => import('./admin/managers/AvatarSlotPositionManager'));
+const PathManager = React.lazy(() => import('./admin/managers/PathManager'));
+const SeatingChartManager = React.lazy(() => import('./admin/managers/SeatingChartManager'));
+const RosterManager = React.lazy(() => import('./admin/managers/RosterManager'));
+const PrintSeatingChart = React.lazy(() => import('./admin/managers/PrintSeatingChart'));
+const GamificationManager = React.lazy(() => import('./admin/managers/GamificationManager'));
+const SampleSentencesManager = React.lazy(() => import('./admin/managers/SampleSentencesManager'));
+const CalentamientoAdmin = React.lazy(() => import('./admin/managers/CalentamientoAdmin'));
+const CalentamientoUploader = React.lazy(() => import('./admin/uploaders/CalentamientoUploader'));
+const ChapterLearningPathImporter = React.lazy(() => import('./admin/uploaders/ChapterLearningPathImporter'));
+const PracticeCardAdmin = React.lazy(() => import('./admin/managers/PracticeCardAdmin'));
+const PracticeCardsSequencer = React.lazy(() => import('./admin/MasterDashboard/components/PracticeCardsSequencer'));
+const PracticeCardsUploader = React.lazy(() => import('./admin/uploaders/PracticeCardsUploader'));
+const PasapalabraClueUploader = React.lazy(() => import('./admin/uploaders/PasapalabraClueUploader'));
+const ReadingCardsUploader = React.lazy(() => import('./admin/uploaders/ReadingCardsUploader'));
+const VerbEditor = React.lazy(() => import('./admin/managers/VerbEditor'));
+const VerbAudit = React.lazy(() => import('./admin/managers/VerbAudit'));
+const VerbSchoologyExport = React.lazy(() => import('./admin/managers/VerbSchoologyExport'));
+const SilabasAdmin = React.lazy(() => import('./admin/managers/SilabasAdmin'));
+const CuriosidadesManager = React.lazy(() => import('./admin/managers/CuriosidadesManager'));
+const ImageCardsManager = React.lazy(() => import('./admin/managers/ImageCardsManager'));
+const QuestionPoolManager = React.lazy(() => import('./admin/managers/QuestionPoolManager'));
+const ArcadeTilesManager = React.lazy(() => import('./admin/managers/ArcadeTilesManager'));
+const PasapalabraBankManager = React.lazy(() => import('./admin/managers/PasapalabraBankManager'));
+const MediaMigrationManager = React.lazy(() => import('./admin/managers/MediaMigrationManager'));
+const DestacadoManager = React.lazy(() => import('./admin/managers/DestacadoManager'));
+const MusicaEditor = React.lazy(() => import('./admin/managers/MusicaEditor'));
+const MusicaManager = React.lazy(() => import('./admin/managers/MusicaManager'));
+const PrintMusica = React.lazy(() => import('./admin/managers/PrintMusica'));
+const VideosManager = React.lazy(() => import('./admin/managers/VideosManager'));
+const AudioManager = React.lazy(() => import('./admin/managers/AudioManager'));
+const DailyControlPanel = React.lazy(() => import('./admin/managers/DailyControlPanel'));
+const EvaluacionesSequencer = React.lazy(() => import('./admin/sequencers/EvaluacionesSequencer'));
+const GramaticaSequencer = React.lazy(() => import('./admin/sequencers/GramaticaSequencer'));
+const GrammarNotesManager = React.lazy(() => import('./admin/managers/GrammarNotesManager'));
+const GrammarChapterIndexManager = React.lazy(() => import('./admin/managers/GrammarChapterIndexManager'));
+const GrammarNotesUploader = React.lazy(() => import('./admin/uploaders/GrammarNotesUploader'));
+const FormLearningPath = React.lazy(() => import('./admin/FormLearningPath/FormLearningPath'));
+const VocabSequencer = React.lazy(() => import('./admin/sequencers/VocabSequencer'));
+const SentenceManager = React.lazy(() => import('./admin/managers/SentenceManager'));
+const SentenceTagMigration = React.lazy(() => import('./admin/uploaders/SentenceTagMigration'));
+const SentenceDuplicateFinder = React.lazy(() => import('./admin/uploaders/SentenceDuplicateFinder'));
+const PracticeCircleFieldBackfill = React.lazy(() => import('./admin/uploaders/PracticeCircleFieldBackfill'));
+const CulturaUploader = React.lazy(() => import('./admin/uploaders/CulturaUploader'));
+const CuriosidadesUploader = React.lazy(() => import('./admin/uploaders/CuriosidadesUploader'));
+const DestacadoUploader = React.lazy(() => import('./admin/uploaders/DestacadoUploader'));
+const SenordleUploader = React.lazy(() => import('./admin/uploaders/SenordleUploader'));
+const TieredCulturaUploader = React.lazy(() => import('./admin/uploaders/TieredCulturaUploader'));
+const VerbUploader = React.lazy(() => import('./admin/uploaders/VerbUploader'));
+const IdiomPracticeImporter = React.lazy(() => import('./admin/uploaders/IdiomPracticeImporter'));
+const VocabUploader = React.lazy(() => import('./admin/uploaders/VocabUploader'));
 
 // 🛡️ ADMIN BOUNCER COMPONENT
 const AdminRoute = ({ user, role, children }) => {
@@ -175,6 +172,7 @@ const AdminRoute = ({ user, role, children }) => {
 // parent's own matched segment. Nothing about any existing route's
 // behavior changes.
 function AuthenticatedApp({ loading, user, role }) {
+  const { pathname } = useLocation();
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
@@ -210,6 +208,8 @@ function AuthenticatedApp({ loading, user, role }) {
           </div>
         )}
         <main className="w-full flex-grow">
+          <ErrorBoundary resetKey={pathname}>
+          <React.Suspense fallback={<PageLoading />}>
           <Routes>
             {/* 🟢 PUBLIC STUDENT ROUTES */}
             <Route path="/" element={<Dashboard user={user} />} />
@@ -225,17 +225,7 @@ function AuthenticatedApp({ loading, user, role }) {
             <Route path="/recreo/ticotalk" element={<TicoTalk />} />
             <Route
               path="/recreo/comida-cultura"
-              element={
-                <React.Suspense
-                  fallback={
-                    <div className="min-h-screen bg-slate-950 flex items-center justify-center">
-                      <p className="text-slate-400 font-bold uppercase tracking-widest animate-pulse">Cargando...</p>
-                    </div>
-                  }
-                >
-                  <ComidaContraCultura />
-                </React.Suspense>
-              }
+              element={<ComidaContraCultura />}
             />
             <Route path="/juegos/atandocabos" element={<AtandoCabosPage />} />
             <Route path="/juegos/eslabones" element={<EslabonesFinales />} />
@@ -936,6 +926,8 @@ function AuthenticatedApp({ loading, user, role }) {
               }
             />
           </Routes>
+          </React.Suspense>
+          </ErrorBoundary>
         </main>
       </div>
     </ThemeProvider>
@@ -987,7 +979,16 @@ function App() {
             docs/schoology-parent-page.md). Everything else still goes
             through AuthenticatedApp's own login gate below, completely
             unchanged. */}
-        <Route path="/plan-publico/:course" element={<PublicPlanPage />} />
+        <Route
+          path="/plan-publico/:course"
+          element={
+            <ErrorBoundary>
+              <React.Suspense fallback={<PageLoading />}>
+                <PublicPlanPage />
+              </React.Suspense>
+            </ErrorBoundary>
+          }
+        />
         <Route path="/*" element={<AuthenticatedApp loading={loading} user={user} role={role} />} />
       </Routes>
     </BrowserRouter>

@@ -67,6 +67,13 @@ export const gradeVocabRecallAnswer = (userStr, correctStr) => {
   const userTrimmed = (userStr || '').trim();
   if (!userTrimmed || candidates.length === 0) return { credit: 0, reason: 'blank' };
 
+  // Someone who writes two of the accepted answers ("el carro, el coche") knows
+  // the word. Every part has to be right.
+  const parts = userTrimmed.split(/[,;/]/).map((p) => p.trim()).filter(Boolean);
+  if (parts.length > 1 && parts.every((p) => gradeVocabRecallAnswer(p, correctStr).credit === 1)) {
+    return { credit: 1, reason: 'exact' };
+  }
+
   let best = { credit: 0, reason: 'wrong' };
   for (const candidate of candidates) {
     if (userTrimmed.toLowerCase() === candidate.toLowerCase()) return { credit: 1, reason: 'exact' };

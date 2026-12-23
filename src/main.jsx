@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
 import './index.css';
 import { polyfillCountryFlagEmojis } from 'country-flag-emoji-polyfill';
 import flagFontUrl from 'country-flag-emoji-polyfill/dist/TwemojiCountryFlags.woff2?url';
@@ -15,10 +16,12 @@ import { AuthProvider } from './context/AuthContext'; // 👈 Import the provide
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
+    <ErrorBoundary>
     <AuthProvider>
       {' '}
       {/* 👈 Wrap your app */}
       <App />
     </AuthProvider>
+    </ErrorBoundary>
   </React.StrictMode>
 );

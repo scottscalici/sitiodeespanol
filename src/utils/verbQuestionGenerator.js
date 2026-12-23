@@ -52,6 +52,11 @@ export const formatSubjectAndTranslation = (rawSubject, rawEnglish, tense) => {
   let sp = rawSubject;
   let en = rawEnglish || 'Sin traducción';
 
+  // A command is said TO someone, so "él" or "ellas" never fits one.
+  if (tense?.startsWith('imperativo')) {
+    return { sp: { él_ella_ud: 'Ud.', ellos_ellas_uds: 'Uds.' }[rawSubject] || rawSubject, en };
+  }
+
   if (rawSubject === 'él_ella_ud') {
     const choices = [
       { subj: 'él', enPrefix: 'he', conjugate: true },

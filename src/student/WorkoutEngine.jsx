@@ -806,7 +806,8 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
             if (availableTenses.length > 0) {
               const randomTenseKey = availableTenses[Math.floor(Math.random() * availableTenses.length)];
               const tenseData = target.fullData.tenses[randomTenseKey];
-              const displaySubjects = { 'yo': 'yo', 'tú': 'tú', 'él_ella_ud': 'él/ella/Ud.', 'nosotros': 'nosotros', 'ellos_ellas_uds': 'ellos/ellas/Uds.', 'vosotros': 'vosotros' };
+              const isCommand = randomTenseKey.startsWith('imperativo'); // only Ud./Uds. can be told to do something
+              const displaySubjects = { 'yo': 'yo', 'tú': 'tú', 'él_ella_ud': isCommand ? 'Ud.' : 'él/ella/Ud.', 'nosotros': 'nosotros', 'ellos_ellas_uds': isCommand ? 'Uds.' : 'ellos/ellas/Uds.', 'vosotros': 'vosotros' };
 
               let availableSubjects = Object.keys(tenseData).filter(k => displaySubjects[k] && tenseData[k]?.target);
               if (targetSubject !== 'any') {

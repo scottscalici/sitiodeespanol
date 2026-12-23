@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { doc, getDoc, setDoc, deleteField } from 'firebase/firestore';
 import { db } from '../../../firebase';
@@ -10,6 +10,8 @@ import { generateVocabRecallQuestions } from '../../../utils/reassessmentVocabGe
 import { VERB_TENSES } from '../../../utils/verbTenses';
 import { getAllowedTextbooks, textbookMatches } from '../../../utils/textbookAccess';
 import { DEFAULT_QUIZ_POINT_SCALE } from '../../../utils/quizPoints';
+import { drawExamSet, examQuestionKey, isAskable } from '../../../utils/examQuestions';
+import UpcomingExams from './UpcomingExams';
 
 // Phase A of Reassessments: define, per gate-enabled Practice Hub circle
 // (the same circleId `${path_id}__${pod.id}` the recuperación gate already
@@ -49,6 +51,11 @@ export default function ReassessmentConfigManager() {
   // True once this evaluación has something saved to try out.
   const [hasSavedConfig, setHasSavedConfig] = useState(false);
   const [searchParams] = useSearchParams();
+  const [evalsByCourse, setEvalsByCourse] = useState({});
+  // Goes up when questions are saved or cleared here, so the list of upcoming
+  // exams reads them again.
+  const [examsVersion, setExamsVersion] = useState(0);
+  const editorRef = useRef(null);
 
   // Global (not per-circle) bonus-ranking-points scale for a finished QUIZ
   // (/examen only — never /reevaluacion) — see src/utils/quizPoints.js and
@@ -58,7 +65,7 @@ export default function ReassessmentConfigManager() {
   const [savingQuizScale, setSavingQuizScale] = useState(false);
   const [quizScaleStatus, setQuizScaleStatus] = useState('');
 
-  const loadExistingConfig = async (circleId) => {
+  const loadExistingConfig = async (circleId, { showQuestions = false } = {}) => {
     setSelectedCircleId(circleId);
     setPreviewQuestions(null);
     setStatus('');
@@ -81,7 +88,9 @@ export default function ReassessmentConfigManager() {
         setVocabRows(data.vocabBlocks || []);
         setTimeLimitMinutes(Math.round((data.timeLimitSeconds || 900) / 60));
         setSecondsPerQuestion(data.secondsPerQuestion || 30);
-        setCuratedQuestions(data.curatedQuestions && data.curatedQuestions.length ? data.curatedQuestions : null);
+        const saved = data.curatedQuestions?.length ? data.curatedQuestions : null;
+        setCuratedQuestions(saved);
+        if (showQuestions && saved) setPreviewQuestions([...saved]);
       } else {
         setGroupRows([]);
         setSentenceRows([]);
@@ -113,6 +122,7 @@ export default function ReassessmentConfigManager() {
         setVocabulary(vocabItems);
         setQuizPointScale(quizPointsDoc?.scale?.length ? quizPointsDoc.scale : DEFAULT_QUIZ_POINT_SCALE);
         const evalOptionsByCourse = { s2: s2Options, s4: s4Options };
+        setEvalsByCourse(evalOptionsByCourse);
 
         const allCircles = [];
         podDocs
@@ -222,22 +232,6 @@ export default function ReassessmentConfigManager() {
     validSentenceRows.reduce((sum, r) => sum + (Number(r.count) || 0), 0) +
     validVocabRows.reduce((sum, r) => sum + (Number(r.count) || 0), 0);
 
-  const blocksFromRows = () =>
-    validRows.map((r) => {
-      const group = verbGroups.find((g) => g.id === r.groupId);
-      return {
-        label: group?.name || r.groupId,
-        tense: r.tense,
-        allowedVerbs: group?.verbIds || [],
-        count: Number(r.count) || 0,
-        specificVerb: 'any',
-        targetSubject: r.targetSubject || 'any',
-      };
-    });
-
-  const sentenceBlocksFromRows = () =>
-    validSentenceRows.map((r) => ({ label: r.tag, tag: r.tag, count: Number(r.count) || 0 }));
-
   const vocabBlocksFromRows = () =>
     validVocabRows.map((r) => ({
       label: r.section,
@@ -250,12 +244,22 @@ export default function ReassessmentConfigManager() {
       textbook: selectedCircle?.textbook || null,
     }));
 
-  const handlePreview = () => {
-    const verbQuestions = generateVerbQuestions(blocksFromRows(), masterVerbsMap, { withoutReplacement: true });
-    const sentenceQuestions = generateSentenceRecallQuestions(sentenceBlocksFromRows(), sentenceBank, { withoutReplacement: true });
-    const vocabBlocks = vocabBlocksFromRows().map((b) => ({ ...b, allowedTextbooks: allowedTextbooksForCircle }));
-    const vocabQuestions = generateVocabRecallQuestions(vocabBlocks, vocabulary, { withoutReplacement: true });
-    setPreviewQuestions([...verbQuestions, ...sentenceQuestions, ...vocabQuestions]);
+  const questionSource = useMemo(
+    () => ({
+      verbGroupsById: Object.fromEntries(verbGroups.map((g) => [g.id, g])),
+      masterVerbsMap,
+      sentenceBank,
+      vocabulary,
+    }),
+    [verbGroups, masterVerbsMap, sentenceBank, vocabulary]
+  );
+
+  const handlePreview = () => setPreviewQuestions(drawExamSet(settingsPayload(), questionSource, selectedCircle.textbook));
+
+  const openExam = async (circle) => {
+    setCourse(circle.course);
+    await loadExistingConfig(circle.id, { showQuestions: true });
+    editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const handleRemovePreviewQuestion = (idx) => {
@@ -270,15 +274,6 @@ export default function ReassessmentConfigManager() {
     if (!curatedQuestions?.length) return;
     setPreviewQuestions([...curatedQuestions]);
     setCuratingStatus('');
-  };
-
-  // A question's own identity, for de-duping a reroll against the rest of
-  // the current set (so swapping in a "new" question never silently hands
-  // back one already sitting elsewhere in the list).
-  const previewQuestionKey = (q) => {
-    if (q.type === 'sentence_recall') return `sentence:${q.sentenceId}`;
-    if (q.type === 'vocab_recall') return `vocab:${q.vocabId}`;
-    return `verb:${q.palabra}:${q.tense}:${q.rawSubject}`;
   };
 
   // Regenerates ONE question's slot in place — e.g. swap the 1 bad
@@ -305,12 +300,15 @@ export default function ReassessmentConfigManager() {
     } else if (q.type === 'vocab_recall') {
       candidates = generateVocabRecallQuestions(
         [{ label: q.topic, section: q.topic, count: 6, textbook: selectedCircle?.textbook || null, allowedTextbooks: allowedTextbooksForCircle }],
-        vocabulary,
+        vocabulary.filter(isAskable),
         { withoutReplacement: true }
       );
     } else {
+      // Keep to one person when that's how the exam is set up (only tú, say).
+      const sameVerbs = (row) => String(questionSource.verbGroupsById[row.groupId]?.verbIds) === String(q.allowedVerbs);
+      const row = groupRows.find((r) => r.tense === q.tense && sameVerbs(r));
       candidates = generateVerbQuestions(
-        [{ tense: q.tense, allowedVerbs: q.allowedVerbs, count: 6, specificVerb: 'any', targetSubject: 'any' }],
+        [{ tense: q.tense, allowedVerbs: q.allowedVerbs, count: 6, specificVerb: 'any', targetSubject: row?.targetSubject || 'any' }],
         masterVerbsMap,
         { withoutReplacement: true }
       );
@@ -320,8 +318,8 @@ export default function ReassessmentConfigManager() {
       setCuratingStatus('⚠️ No se encontró otra opción para esa pregunta — agrega más al grupo/etiqueta de origen.');
       return;
     }
-    const existingKeys = new Set(previewQuestions.map(previewQuestionKey));
-    const replacement = candidates.find((c) => !existingKeys.has(previewQuestionKey(c))) || candidates[0];
+    const existingKeys = new Set(previewQuestions.map(examQuestionKey));
+    const replacement = candidates.find((c) => !existingKeys.has(examQuestionKey(c))) || candidates[0];
     setCuratingStatus('');
     setPreviewQuestions((prev) => prev.map((item, i) => (i === idx ? replacement : item)));
   };
@@ -403,6 +401,7 @@ export default function ReassessmentConfigManager() {
       );
       setCuratedQuestions(previewQuestions);
       setHasSavedConfig(true);
+      setExamsVersion((v) => v + 1);
       setCuratingStatus('✅ Preguntas guardadas');
     } catch (err) {
       console.error('Error saving curated questions:', err);
@@ -423,6 +422,7 @@ export default function ReassessmentConfigManager() {
         { merge: true }
       );
       setCuratedQuestions(null);
+      setExamsVersion((v) => v + 1);
       setCuratingStatus('✅ Preguntas borradas — el examen volverá a usar preguntas al azar');
     } catch (err) {
       console.error('Error clearing curated questions:', err);
@@ -439,6 +439,7 @@ export default function ReassessmentConfigManager() {
     try {
       await setDoc(doc(db, 'reassessment_configs', selectedCircle.id), settingsPayload(), { merge: true });
       setHasSavedConfig(true);
+      setExamsVersion((v) => v + 1);
       setStatus('✅ Guardado');
     } catch (err) {
       console.error('Error saving reassessment config:', err);
@@ -467,6 +468,14 @@ export default function ReassessmentConfigManager() {
           </Link>
         </div>
       </div>
+
+      <UpcomingExams
+        circles={circles}
+        evalsByCourse={evalsByCourse}
+        source={questionSource}
+        onOpen={openExam}
+        refreshKey={examsVersion}
+      />
 
       <div className="bg-slate-900 border border-slate-700 rounded-xl p-5 mb-6">
         <h3 className="font-bold text-white text-sm mb-1 flex items-center gap-2">
@@ -527,7 +536,7 @@ export default function ReassessmentConfigManager() {
         </div>
       </div>
 
-      <div className="flex gap-1.5 mb-4">
+      <div ref={editorRef} className="flex gap-1.5 mb-4 scroll-mt-4">
         {['s2', 's4'].map((c) => (
           <button
             key={c}

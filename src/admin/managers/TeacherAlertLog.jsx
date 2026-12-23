@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { collection, getDocs, query, orderBy, doc, updateDoc } from 'firebase/firestore';
 import { db } from '../../firebase';
 import { getChestConfig, DEFAULT_CHEST_CONFIG } from '../../utils/chests';
+import SiteErrorList from './SiteErrorList';
 
 // Logs every time a student opens an Epic or Legendary chest (see
 // MisCofresPage.jsx's logChestAlertIfNeeded) — a plain feed for spotting
@@ -116,6 +117,8 @@ const TeacherAlertLog = () => {
             ← Hub
           </Link>
         </div>
+        <SiteErrorList />
+        <h2 className="text-lg font-black text-slate-800 mb-1!">Cofres Épicos y Legendarios</h2>
         <p className="text-sm text-slate-500">
           Se registra automáticamente cada vez que un estudiante abre un cofre Épico o Legendario — útil para detectar
           actividad inusual en una cuenta.

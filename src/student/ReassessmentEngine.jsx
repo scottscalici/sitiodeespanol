@@ -5,7 +5,7 @@ import { NightSky, Constellation } from '../components/scenes/NightSky';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
-import { getCachedCollection, getCachedBucketedCollection } from '../utils/firestoreCache';
+import { getCachedCollection, getCachedBucketedCollection, getCachedDoc } from '../utils/firestoreCache';
 import { fetchRecuperacionDoc } from '../utils/recuperacionData';
 import {
   fetchReassessmentAttempt,
@@ -22,10 +22,7 @@ import {
 import { awardPoints } from '../utils/pointsHelper';
 import { getQuizPointScale, computeQuizBonusPoints } from '../utils/quizPoints';
 import { fetchClassSchedule, fetchScheduleOverrideForDate, mergeScheduleBlocks, isReassessmentWindowOpen, isQuizStartWindowOpen } from '../utils/classSchedule';
-import { generateVerbQuestions } from '../utils/verbQuestionGenerator';
-import { generateSentenceRecallQuestions } from '../utils/reassessmentSentenceGenerator';
-import { generateVocabRecallQuestions } from '../utils/reassessmentVocabGenerator';
-import { getAllowedTextbooks } from '../utils/textbookAccess';
+import { drawExamQuestions } from '../utils/examQuestions';
 import { fetchGateCircles } from '../utils/evaluaciones';
 
 // `hideNav` drops the "← Volver" link while an attempt is in_progress —
@@ -119,6 +116,7 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
   const [masterVerbsMap, setMasterVerbsMap] = useState({});
   const [sentenceBank, setSentenceBank] = useState([]);
   const [vocabulary, setVocabulary] = useState([]);
+  const [textbook, setTextbook] = useState(''); // the book this circle practices
   const [attempt, setAttempt] = useState(null); // { questions, answers, expiresAt, ... }
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -159,7 +157,7 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
       if (!uid || !circleId) return;
       try {
         const todayStr = new Date().toLocaleDateString('en-CA');
-        const [recupDoc, configSnap, calSnap, scheduleBlocks, overrideBlocks, groups, verbsArray, sentences, vocabItems, existingAttempt] = await Promise.all([
+        const [recupDoc, configSnap, calSnap, scheduleBlocks, overrideBlocks, groups, verbsArray, sentences, vocabItems, existingAttempt, practicePath] = await Promise.all([
           fetchRecuperacionDoc(uid, circleId),
           getDoc(doc(db, 'reassessment_configs', circleId)),
           getDoc(doc(db, 'config', 'academic_year_2026_2027')),
@@ -170,6 +168,7 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
           getCachedCollection('sentence_bank'),
           getCachedCollection('vocabulary'),
           fetchReassessmentAttempt(uid, circleId),
+          getCachedDoc('practice_pods', circleId.split('__')[0]),
         ]);
 
         setVerbGroupsById(Object.fromEntries(groups.map((g) => [g.id, g])));
@@ -180,6 +179,7 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
         setMasterVerbsMap(verbsMap);
         setSentenceBank(sentences);
         setVocabulary(vocabItems);
+        setTextbook(practicePath?.textbook || '');
 
         const cfg = configSnap.exists() ? configSnap.data() : null;
         setConfig(cfg);
@@ -307,30 +307,6 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
       return;
     }
     try {
-      const blocks = (config.groups || []).map((r) => {
-        const group = verbGroupsById[r.groupId];
-        return {
-          label: group?.name || r.groupId,
-          tense: r.tense,
-          allowedVerbs: group?.verbIds || [],
-          count: Number(r.count) || 0,
-          specificVerb: 'any',
-          targetSubject: r.targetSubject || 'any',
-        };
-      });
-      const sentenceBlocks = (config.sentenceBlocks || []).map((r) => ({ label: r.tag, tag: r.tag, count: Number(r.count) || 0 }));
-      // allowedTextbooks is always derived fresh from config.course (never
-      // just trusted off the saved row) so this fix applies immediately to
-      // every already-saved reassessment_configs doc, not only ones an
-      // admin re-saves after this fix shipped — see reassessmentVocabGenerator.js.
-      const allowedTextbooks = getAllowedTextbooks(config.course);
-      const vocabBlocks = (config.vocabBlocks || []).map((r) => ({
-        label: r.section,
-        section: r.section,
-        count: Number(r.count) || 0,
-        textbook: r.textbook || null,
-        allowedTextbooks,
-      }));
       // The quiz (/examen) uses a curated, fixed question SET when the
       // teacher has saved one — every student gets the identical
       // questions, just shuffled into a different order, so nobody's
@@ -341,13 +317,9 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
       if (!requireGatePass && config.curatedQuestions?.length) {
         generated = [...config.curatedQuestions].sort(() => Math.random() - 0.5);
       } else {
-        const verbQuestions = generateVerbQuestions(blocks, masterVerbsMap, { withoutReplacement: true });
-        const sentenceQuestions = generateSentenceRecallQuestions(sentenceBlocks, sentenceBank, { withoutReplacement: true });
-        const vocabQuestions = generateVocabRecallQuestions(vocabBlocks, vocabulary, { withoutReplacement: true });
-        // Shuffled together so sentence-discernment/vocab items aren't
-        // always clustered at the end — same inline shuffle convention
-        // used elsewhere in the codebase (e.g. WorkoutEngine.jsx).
-        generated = [...verbQuestions, ...sentenceQuestions, ...vocabQuestions].sort(() => Math.random() - 0.5);
+        // Shuffled so each kind of question isn't clustered together.
+        const source = { verbGroupsById, masterVerbsMap, sentenceBank, vocabulary };
+        generated = drawExamQuestions(config, source, textbook).sort(() => Math.random() - 0.5);
       }
       if (generated.length === 0) {
         setErrorMessage('No se pudieron generar preguntas — avísale a tu profesor.');
