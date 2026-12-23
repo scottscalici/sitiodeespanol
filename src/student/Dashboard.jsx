@@ -19,6 +19,7 @@ import Header from '../components/Header';
 import ThemeParticles from '../components/ThemeParticles';
 import ThemeHeroBanner from '../components/ThemeHeroBanner';
 import Evaluacion from '../components/Evaluacion';
+import MissedQuizPrompt from '../components/makeup/MissedQuizPrompt';
 import Countdown from '../components/Countdown';
 import GamesSidebar from '../components/GamesSidebar';
 import LearningPathTile from '../components/LearningPathTile';
@@ -643,6 +644,9 @@ const Dashboard = () => {
             />
           </div>
   
+          {/* 📝 A quiz this student's class took without them */}
+          {userData?.role === 'student' && !userData.independent && <MissedQuizPrompt uid={userData.uid} student={userData} />}
+
           {/* 📢 ANUNCIOS */}
           <Anuncios anuncios={data?.anuncios} fecha={liveDiaFecha} course={course} />
   

@@ -1526,6 +1526,18 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
       gets the bonus points for that attempt at all, even though the quiz
       genuinely finished — worth fixing if it ever comes up for real.
 
+- **Make-up quizzes** (`src/utils/makeupQuizzes.js`, `src/components/makeup/`).
+  A student who never started an on-site quiz their section took sees an English
+  pop-up and a bar on the Dashboard, and can notify the teacher with a note. The
+  teacher gets a count on every page (`MakeupAlerts`; names only after a click,
+  because of the projector) and the full list in the Gradebook's Recuperación
+  tab, and opens it for 20 minutes through the existing `override.openUntil`.
+  State is `makeup: { status, note, requestedAt }` on the student's own
+  `reassessment_attempts` doc, so no rules change was needed. A quiz only counts
+  as missed once somebody in that section started it at `/examen`, which stamps
+  `examSection`; without that, a quiz given on paper would tell a whole class
+  they missed it. The older "Abrir Ahora" button only lists students who passed
+  the recuperación gate, so it can't open a make-up.
 - **Page scenes** (`src/components/scenes/`): Ruta de Aprendizaje's mountain,
   the exam's night sky, Recuperación's tile mended with gold, Mis Cofres' cave,
   Mi Pasaporte's book, the readings' lantern library. They are decoration only

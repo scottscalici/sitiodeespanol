@@ -66,6 +66,7 @@ import TradeMarketPage from './student/TradeMarketPage';
 
 // ⚙️ GLOBAL UI COMPONENTS
 import ActivityPage from './components/ActivityPage';
+import MakeupAlerts from './components/makeup/MakeupAlerts';
 
 // 🛠️ ADMIN MANAGERS & HUBS
 import MasterDashboard from './admin/MasterDashboard/MasterDashboard';
@@ -191,6 +192,7 @@ function AuthenticatedApp({ loading, user, role }) {
   return (
     <ThemeProvider>
       <ReassessmentLockGuard />
+      <MakeupAlerts />
       <div className="min-h-screen bg-slate-50 flex flex-col">
         {user?.isAnonymous && (
           <div className="print:hidden sticky top-0 z-50 bg-gradient-to-r from-amber-500 to-orange-600 text-white shadow-md">

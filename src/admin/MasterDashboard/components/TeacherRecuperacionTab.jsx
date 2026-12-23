@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { getCachedCollection, invalidateCollectionCache } from '../../../utils/firestoreCache';
-import { fetchEvaluacionOptions, resolveCurrentEvalDia } from '../../../utils/evaluaciones';
+import { fetchEvaluacionOptions, fetchGateCircles, resolveCurrentEvalDia } from '../../../utils/evaluaciones';
+import { fetchQuizCalendar, listMissedQuizzes } from '../../../utils/makeupQuizzes';
+import MakeupQuizList from '../../../components/makeup/MakeupQuizList';
 import {
   clearReassessmentAttempt,
   grantReassessmentOverride,
@@ -32,6 +34,7 @@ const SECTION_LABELS = { '4A': '4A (S4)', '1B': '1B (S2)', '4B': '4B (S4)', otra
 export default function TeacherRecuperacionTab() {
   const [isLoading, setIsLoading] = useState(true);
   const [groupsBySection, setGroupsBySection] = useState({});
+  const [missedQuizzes, setMissedQuizzes] = useState([]);
   const [resettingKey, setResettingKey] = useState(null);
   const [viewingAnswers, setViewingAnswers] = useState(null); // { attempt, studentName, evalLabel }
 
@@ -51,6 +54,10 @@ export default function TeacherRecuperacionTab() {
         getCachedCollection('users', { force: true }),
       ]);
       const evalOptionsByCourse = { s2: s2Options, s4: s4Options };
+      const [s2Circles, s4Circles, schedule] = await Promise.all([fetchGateCircles('s2'), fetchGateCircles('s4'), fetchQuizCalendar()]);
+      setMissedQuizzes(
+        listMissedQuizzes({ circles: [...s2Circles, ...s4Circles], students: userDocs, attempts: reassessmentDocs, schedule })
+      );
       // doc id is already `${uid}__${circleId}` (see reassessmentData.js)
       const attemptsByKey = Object.fromEntries(reassessmentDocs.map((d) => [d.id, d]));
       const usersByUid = Object.fromEntries(userDocs.map((u) => [u.id, u]));
@@ -414,7 +421,14 @@ export default function TeacherRecuperacionTab() {
   }
 
   return (
-    <main className="max-w-7xl mx-auto bg-slate-800 rounded-2xl border border-slate-700 p-6 shadow-xl">
+    <main className="max-w-7xl mx-auto bg-slate-800 rounded-2xl border border-slate-700 p-6 shadow-xl flex flex-col gap-6">
+      <MakeupQuizList
+        rows={missedQuizzes}
+        onChange={(row) => {
+          invalidateCollectionCache('reassessment_attempts');
+          setMissedQuizzes((prev) => prev.map((r) => (r.uid === row.uid && r.circleId === row.circleId ? row : r)));
+        }}
+      />
       <div className="mb-6 pb-4 border-b border-slate-700 flex justify-between items-start gap-4">
         <div>
           <h2 className="text-lg font-black text-white uppercase tracking-wider">📋 Recuperación — Elegibles</h2>

@@ -300,7 +300,8 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
   const handleStart = async () => {
     setErrorMessage('');
     // The page may have been sitting open since the window was.
-    if (!requireGatePass && !isPreview && !overrideUntil && new Date() > windowInfo.closesAt) {
+    const stillOpen = (windowInfo?.open && new Date() <= windowInfo.closesAt) || (overrideUntil && new Date() <= new Date(overrideUntil));
+    if (!requireGatePass && !isPreview && !stillOpen) {
       setWindowInfo({ ...windowInfo, open: false, reason: 'closed' });
       setPhase('window_closed');
       return;
@@ -352,7 +353,7 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
         setErrorMessage('No se pudieron generar preguntas — avísale a tu profesor.');
         return;
       }
-      const meta = { course: config.course, studentName, circleId, evalLabel: config.evalLabel };
+      const meta = { course: config.course, section: userData?.section, studentName, circleId, evalLabel: config.evalLabel };
       const seconds = examSeconds();
       const newAttempt = isPreview
         ? { questions: generated }

@@ -190,6 +190,9 @@ export const startReassessmentAttempt = async (uid, meta, questions, timeLimitSe
   const payload = {
     uid,
     course: meta.course,
+    // Says this section took the quiz here, which is what lets a classmate
+    // count as having missed it (see makeupQuizzes.js). Never on a retake.
+    ...(path === '/examen' && meta.section ? { examSection: meta.section.trim().toUpperCase() } : {}),
     studentName: meta.studentName,
     circleId: meta.circleId,
     evalLabel: meta.evalLabel,
