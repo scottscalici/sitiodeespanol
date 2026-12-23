@@ -1276,14 +1276,17 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   scenery around it (patio wall, gates, sidewalk, street, sky). Anything the
   player must click or read, like Abuela's coins, has to stay on the lawn.
   (8) A monster is one `MONSTER_KINDS` row plus its art (`<kind>`, `-hurt`,
-  `-weak`, `-arm`); `LEVEL_SCHEDULE[].monsters` is each stage's exact lineup.
-  All damage must go through `damageMonster()`, which handles El Sombrerón's
-  hat and El Silbón's toughness.
+  `-weak`, `-arm`), its behavior in `updateMonsterPower()`, and a place in
+  `MONSTER_ORDER`, which adds one monster per level (11 levels);
+  `buildSchedule(level)` makes the lineup. Progress is
+  `users.comidaCulturaLevel`. All damage must go through `damageMonster()`, and
+  anything that aims must use `reachableMonsters()`: a tunnelling Ciguapa and a
+  flying Duende are `untouchable`.
   **Matched to the original PvZ's values, same day.** Costs, recharges,
   firing rate, income, arming/chewing times and durability now equal the real
   game's, unscaled, because monsters already walk at its ~5s per square —
   table and sources in the doc. Shared recharge tiers are
-  `FAST_`/`SLOW_`/`VERY_SLOW_RECHARGE_MS`. **Economy and `LEVEL_SCHEDULE` are
+  `FAST_`/`SLOW_`/`VERY_SLOW_RECHARGE_MS`. **Economy and `STAGES` are
   coupled**: slowing income without slowing spawns took a test bot from 10/10
   wins to 0/16, and stretching the spawn waits x1.5 (shipped) brought it to 17/20. Tougher
   monsters count too: a few cost the bot half its wins until waits grew again.

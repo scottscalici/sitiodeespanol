@@ -1584,6 +1584,42 @@ never shoots straight ahead, so it ignored a monster walking right at it. The
 five squirts are now straight ahead, up, down and two forward diagonals (the
 backward one is gone), and the drops are 1.5x bigger.
 
+## Eleven levels and five more monsters (Dec 23, 2026)
+
+Scott's ask: each level won brings in one new, harder monster. Level N uses the
+first N of `MONSTER_ORDER`:
+
+1. Chupacabras, 2. Cucuy, 3. Sombrerón, 4. Cegua, 5. Cadejo, 6. Llorona,
+7. Patasola, 8. Duende, 9. Silbón, 10. Ciguapa, 11. Carreta sin Bueyes
+
+- `buildSchedule(level)` fills the same five stages (43 monsters) every time. The
+  new monster comes alone in stage 2, then mixes with earlier ones. The lineup is
+  fixed per level, only its order is shuffled.
+- Each level also shortens the waits by 2.5% (`PACE_PER_LEVEL`), except the
+  opening. Without that, all 11 levels were about equally hard for the test
+  player. With it: level 1 14/14, level 4 11/14, level 6 13/14, level 8 9/14,
+  level 9 10/14, level 10 3/14, level 11 6/14. That player only uses the burrito,
+  elote, mine and molcajete.
+- The start screen shows the level's new monster with a one-line hint, and arrows
+  to replay earlier levels. Winning previews the next monster. Losing retries the
+  same level.
+- Progress is `users/{uid}.comidaCulturaLevel`, the highest level reached, written
+  only when the highest one is beaten. Admins can pick any level.
+
+| New monster | What it does |
+|---|---|
+| **La Cegua** | Looks human until she loses a third of her health; then the horse skull shows and she goes twice as fast |
+| **La Patasola** | Hops over foods without eating them, resting 1.2s after each hop. Only a Mesa stops her |
+| **El Duende** | A bullseye marks a food for 3s, he drops on it, holds on 4s, then flies off with it. Two beans beat him, so one shooter in the row saves the food |
+| **La Ciguapa** | Tunnels under the row where nothing can hit her, comes up by the house and eats her way back out. She never enters the house; if nobody beats her she leaves |
+| **La Carreta sin Bueyes** | Slow, very tough, crushes any food (even a Mesa) without stopping. A Nopal stops her, and both are lost |
+
+- Shooters now face the nearest monster in their row, so they turn around for a
+  Patasola who hopped past or a Ciguapa. The original doesn't do this; it keeps
+  these two fair for beginners.
+- Every food has a short `tip`, shown in the arsenal picker and at the top of the
+  screen while it's armed, because Scott mixed up the Fajitas and the Salsa.
+
 ## Future food roster — PvZ reskin ideas, logged as Scott gives them
 
 Add to this list as he thinks of them; not built until picked up for a round.
@@ -1593,19 +1629,10 @@ Add to this list as he thinks of them; not built until picked up for a round.
 - **Painted lawn background**: the drawn lawn is a stand-in; Scott expects an
   eventual real background image (load it under the key `'lawn'`, 800x500).
 
-## Future monster roster — not built yet
+## Future monster roster
 
-Scott likes these ideas (Dec 23, 2026); confirm the round before building.
-**No white Cadejo** (Scott's call), so no lawn-mower rescue either.
-
-- **La Patasola** (Colombia) — Pogo: one leg, hops over foods.
-- **La Carreta sin Bueyes** (Costa Rica/Nicaragua) — Zomboni: crushes foods,
-  the Nopal stops it.
-- **La Ciguapa** (Dominican Republic) — Digger: backward feet, attacks from the
-  house side.
-- **El Duende** — Bungee: drops in and steals one food.
-- **La Cegua** (Costa Rica/Nicaragua) — Newspaper Zombie: shows her horse face
-  and speeds up when hurt.
+Everything on the original list is built. **No white Cadejo** (Scott's call), so
+no lawn-mower rescue either. A new monster would also mean a 12th level.
 
 ## Later
 

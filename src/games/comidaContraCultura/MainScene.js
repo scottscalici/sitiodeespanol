@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { fetchLoadout, saveLoadout, TOTAL_LOADOUT_SLOTS, DEFAULT_UNLOCKED_SLOTS } from '../../utils/comidaCulturaLoadout';
+import { fetchLoadout, saveLoadout, saveLevel, TOTAL_LOADOUT_SLOTS, DEFAULT_UNLOCKED_SLOTS } from '../../utils/comidaCulturaLoadout';
 import { preloadArt, createTextures } from './art';
 
 // Comida contra Cultura — first-step mechanics prototype (see
@@ -255,15 +255,42 @@ const PROJECTILE_DAMAGE = 3;
 // with the original game's values. The 20s opening pause and Oleada 1's
 // deliberate cluster are unchanged.
 //
-// `monsters` is the exact lineup of each stage (see MONSTER_KINDS), sent out in
-// shuffled order: every game has the same difficulty and shows every kind.
-const LEVEL_SCHEDULE = [
-  { kind: 'steady', monsters: { chupacabras: 4, cucuy: 1 }, initialDelayMs: 20000, intervalMs: 15000 },
-  { kind: 'steady', monsters: { chupacabras: 5, cucuy: 2, sombreron: 1 }, intervalMs: 9000 },
-  { kind: 'steady', monsters: { chupacabras: 3, cucuy: 1, cadejo: 1 }, intervalMs: 200, label: '¡Oleada 1!' },
-  { kind: 'steady', monsters: { chupacabras: 5, cucuy: 2, cadejo: 1, silbon: 1, llorona: 1 }, intervalMs: 9000 },
-  { kind: 'steady', monsters: { chupacabras: 7, cucuy: 3, sombreron: 2, cadejo: 1, silbon: 1, llorona: 1 }, intervalMs: 4700, label: '¡Oleada Final!', final: true },
-].map((stage) => ({ ...stage, count: Object.values(stage.monsters).reduce((a, b) => a + b, 0) }));
+// These are the stages of EVERY level; buildSchedule() decides who fills them.
+const STAGES = [
+  { kind: 'steady', count: 5, initialDelayMs: 20000, intervalMs: 15000 },
+  { kind: 'steady', count: 8, intervalMs: 9000 },
+  { kind: 'steady', count: 5, intervalMs: 200, label: '¡Oleada 1!' },
+  { kind: 'steady', count: 10, intervalMs: 9000 },
+  { kind: 'steady', count: 15, intervalMs: 4700, label: '¡Oleada Final!', final: true },
+];
+
+// One new monster per level (Scott's ask), easiest first: level N has the
+// first N of these. The Chupacabras fills every spot nobody else takes.
+const MONSTER_ORDER = ['chupacabras', 'cucuy', 'sombreron', 'cegua', 'cadejo', 'llorona', 'patasola', 'duende', 'silbon', 'ciguapa', 'carreta'];
+export const LEVEL_COUNT = MONSTER_ORDER.length;
+// Each level also sends its monsters this much closer together (never the
+// opening, so there's always time to set up).
+const PACE_PER_LEVEL = 0.025;
+
+// The exact lineup of a level, so replaying it is always equally hard. The new
+// monster comes alone in the second stage, then mixes with the earlier ones.
+export const buildSchedule = (level) => {
+  const oldestFirst = MONSTER_ORDER.slice(1, level);
+  const newestFirst = [...oldestFirst].reverse();
+  const [newest, ...rest] = newestFirst;
+  const casts = [
+    { from: [], spots: 0 },
+    { from: newestFirst, spots: 1 },
+    { from: rest, spots: 1 },
+    { from: [newest, ...oldestFirst.slice(0, -1)], spots: Math.min(5, level - 1) },
+    { from: newestFirst, spots: Math.min(9, level + 1) },
+  ];
+  return STAGES.map((stage, i) => {
+    const { from, spots } = casts[i];
+    const intervalMs = i === 0 ? stage.intervalMs : stage.intervalMs * (1 - PACE_PER_LEVEL * (level - 1));
+    return { ...stage, intervalMs, lineup: Array.from({ length: stage.count }, (_, n) => (n < spots && from[n % from.length]) || 'chupacabras') };
+  });
+};
 
 // Monster difficulty still scales with `this.wave` (unchanged formulas
 // below) — but `this.wave` now only ticks up twice, right as each of the
@@ -282,7 +309,7 @@ const MAX_MONSTER_HP = 150;
 // SPEED_INCREMENT_PER_WAVE/MAX_MONSTER_SPEED keep the same relative
 // escalation shape the old 55/8/140 trio had (~15% faster per wave tier,
 // capped at roughly 2.5x the baseline) — just scaled down to the new,
-// much slower baseline. See LEVEL_SCHEDULE's own Dec 21 comment above
+// much slower baseline. See STAGES' own Dec 21 comment above
 // for why the two labeled waves' spawn intervals also had to change
 // alongside this.
 const BASE_MONSTER_SPEED = 13;
@@ -476,15 +503,20 @@ const CHILL_TINT = 0x7cc4ff;
 
 // Every kind of monster. All of them share the same walking, eating and damage
 // stages (art is `<kind>`, `<kind>-hurt`, `<kind>-weak`, and `<kind>-arm` for
-// the piece that falls off); a row only says what's different. LEVEL_SCHEDULE
-// decides which ones show up when.
+// the piece that falls off); a row only says what's different. `intro` is the
+// line on the start screen of the level that introduces it.
 const MONSTER_KINDS = {
-  chupacabras: { name: 'El Chupacabras' },
-  cucuy: { name: 'El Cucuy', hpBonus: 5 },
-  sombreron: { name: 'El Sombrerón', hatHp: 55 }, // Conehead: the hat takes about 18 beans before he does
-  cadejo: { name: 'El Cadejo', speedFactor: 2 }, // Football Zombie's speed, ordinary HP
-  silbon: { name: 'El Silbón', artSize: 96 },
-  llorona: { name: 'La Llorona' },
+  chupacabras: { name: 'El Chupacabras', intro: 'Camina derecho hacia la casa.' },
+  cucuy: { name: 'El Cucuy', hpBonus: 5, intro: 'Sus cuernos lo hacen un poco más fuerte.' },
+  sombreron: { name: 'El Sombrerón', hatHp: 55, intro: 'Primero hay que tumbarle el sombrero.' }, // Conehead: the hat takes about 18 beans before he does
+  cegua: { name: 'La Cegua', hpBonus: 10, intro: 'Si la lastimas, muestra su cara de caballo y corre.' }, // Newspaper Zombie
+  cadejo: { name: 'El Cadejo', speedFactor: 2, intro: 'Corre el doble de rápido.' }, // Football Zombie's speed, ordinary HP
+  llorona: { name: 'La Llorona', intro: 'Con su llanto, las comidas de su fila dejan de disparar.' },
+  patasola: { name: 'La Patasola', intro: 'Salta sobre tus comidas. Solo la Mesa la detiene.' }, // Pogo Zombie
+  duende: { name: 'El Duende', hp: 6, intro: 'Cae del cielo y se roba una comida. ¡Dispárale rápido!' }, // Bungee Zombie
+  silbon: { name: 'El Silbón', artSize: 96, intro: 'Se hace más fuerte cuando se acerca a la casa.' },
+  ciguapa: { name: 'La Ciguapa', intro: 'Cava un túnel y ataca por detrás.' }, // Digger Zombie
+  carreta: { name: 'La Carreta sin Bueyes', hpBonus: 60, speedFactor: 0.8, artSize: 92, intro: 'Aplasta tus comidas. El Nopal la detiene.' }, // Zomboni
 };
 // El Silbón gets tougher as he nears the house (Scott's rule): ordinary for the
 // first 3 columns, then 2x for the next 3, then 3x for the last 3. Counted
@@ -501,6 +533,15 @@ const LLORONA_CRY_EVERY_MS = 9000;
 const LLORONA_SILENCE_MS = 3000;
 const SILENCED_TINT = 0x7f9fe0;
 const LAWN_RIGHT = SLOT_XS[8] + LANE_SPACING / 2;
+const CEGUA_RAGE_FACTOR = 2;
+const PATASOLA_HOP_MS = 900;
+const PATASOLA_REST_MS = 1200;
+const DUENDE_AIM_MS = 3000;
+const DUENDE_MOVE_MS = 500;
+const DUENDE_GRAB_MS = 4000; // his 6 HP is 2 beans, so one shooter anywhere in the row saves the food
+const CIGUAPA_TUNNEL_SPEED = 45;
+const CIGUAPA_SURFACE_X = SLOT_XS[0] - 25;
+const CARRETA_NOPAL_REACH = 30;
 
 // Seven more PvZ reskins, Dec 22.
 const DOUBLE_TACO_COST = 200; // Repeater
@@ -534,20 +575,21 @@ const PROJECTILE_RADIUS = 7;
 // renderLoadoutSidebar()), so a future 5th+ item is a one-place edit
 // rather than two tables that can drift apart.
 // `plant` names the scene method that builds it. The recharge starts when one
-// is planted and is shared by the whole board, not per slot.
+// is planted and is shared by the whole board, not per slot. `tip` is shown in
+// the arsenal picker and while the food is armed.
 const PLANT_CATALOG = {
-  burrito: { name: 'Burrito', cost: BURRITO_COST, color: 0x16a34a, rechargeMs: FAST_RECHARGE_MS, plant: 'plantBurrito' },
-  elote: { name: 'Elote', cost: ELOTE_COST, color: 0xca8a04, rechargeMs: FAST_RECHARGE_MS, plant: 'plantElote' },
-  mine: { name: 'Chile Explosivo', cost: MINE_COST, color: 0xb91c1c, rechargeMs: SLOW_RECHARGE_MS, plant: 'plantMine' },
-  smasher: { name: 'Molcajete', cost: SMASHER_COST, color: 0x4d7c0f, rechargeMs: SLOW_RECHARGE_MS, plant: 'plantSmasher' },
-  table: { name: 'Mesa', cost: TABLE_COST, color: 0x78716c, rechargeMs: SLOW_RECHARGE_MS, plant: 'plantTable' },
-  doubletaco: { name: 'Taco Doble', cost: DOUBLE_TACO_COST, color: 0xf59e0b, rechargeMs: FAST_RECHARGE_MS, plant: 'plantDoubleTaco' },
-  piragua: { name: 'Piragua', cost: PIRAGUA_COST, color: 0x38bdf8, rechargeMs: FAST_RECHARGE_MS, plant: 'plantPiragua' },
-  hotsauce: { name: 'Salsa Picante', cost: HOT_SAUCE_COST, color: 0xdc2626, rechargeMs: VERY_SLOW_RECHARGE_MS, plant: 'plantHotSauce' },
-  nopal: { name: 'Nopal', cost: NOPAL_COST, color: 0x22c55e, rechargeMs: FAST_RECHARGE_MS, plant: 'plantNopal' },
-  fajita: { name: 'Fajitas', cost: FAJITA_COST, color: 0xf97316, rechargeMs: FAST_RECHARGE_MS, plant: 'plantFajita' },
-  lime: { name: 'Limón', cost: LIME_COST, color: 0x84cc16, rechargeMs: FAST_RECHARGE_MS, plant: 'plantLime' },
-  quesadilla: { texture: 'quesadilla-open', name: 'Quesadilla', cost: QUESADILLA_COST, color: 0xfcd34d, rechargeMs: FAST_RECHARGE_MS, plant: 'plantQuesadilla' },
+  burrito: { name: 'Burrito', cost: BURRITO_COST, color: 0x16a34a, rechargeMs: FAST_RECHARGE_MS, plant: 'plantBurrito', tip: 'Dispara frijoles.' },
+  elote: { name: 'Elote', cost: ELOTE_COST, color: 0xca8a04, rechargeMs: FAST_RECHARGE_MS, plant: 'plantElote', tip: 'Te da pesos.' },
+  mine: { name: 'Chile Explosivo', cost: MINE_COST, color: 0xb91c1c, rechargeMs: SLOW_RECHARGE_MS, plant: 'plantMine', tip: 'Tarda 15 segundos y luego explota.' },
+  smasher: { name: 'Molcajete', cost: SMASHER_COST, color: 0x4d7c0f, rechargeMs: SLOW_RECHARGE_MS, plant: 'plantSmasher', tip: 'Aplasta al primer monstruo que llega.' },
+  table: { name: 'Mesa', cost: TABLE_COST, color: 0x78716c, rechargeMs: SLOW_RECHARGE_MS, plant: 'plantTable', tip: 'Bloquea el paso.' },
+  doubletaco: { name: 'Taco Doble', cost: DOUBLE_TACO_COST, color: 0xf59e0b, rechargeMs: FAST_RECHARGE_MS, plant: 'plantDoubleTaco', tip: 'Dispara dos frijoles a la vez.' },
+  piragua: { name: 'Piragua', cost: PIRAGUA_COST, color: 0x38bdf8, rechargeMs: FAST_RECHARGE_MS, plant: 'plantPiragua', tip: 'Su hielo hace lentos a los monstruos.' },
+  hotsauce: { name: 'Salsa Picante', cost: HOT_SAUCE_COST, color: 0xdc2626, rechargeMs: VERY_SLOW_RECHARGE_MS, plant: 'plantHotSauce', tip: 'Quema toda la fila.' },
+  nopal: { name: 'Nopal', cost: NOPAL_COST, color: 0x22c55e, rechargeMs: FAST_RECHARGE_MS, plant: 'plantNopal', tip: 'Pincha a los que pasan y para la Carreta.' },
+  fajita: { name: 'Fajitas', cost: FAJITA_COST, color: 0xf97316, rechargeMs: FAST_RECHARGE_MS, plant: 'plantFajita', tip: 'Enciende los frijoles que pasan: doble daño.' },
+  lime: { name: 'Limón', cost: LIME_COST, color: 0x84cc16, rechargeMs: FAST_RECHARGE_MS, plant: 'plantLime', tip: 'Dispara en cinco direcciones.' },
+  quesadilla: { texture: 'quesadilla-open', name: 'Quesadilla', cost: QUESADILLA_COST, color: 0xfcd34d, rechargeMs: FAST_RECHARGE_MS, plant: 'plantQuesadilla', tip: 'Se come un monstruo entero y luego mastica.' },
 };
 
 // Art key for a kind — the kind itself, unless its row names another.
@@ -569,6 +611,12 @@ export default class MainScene extends Phaser.Scene {
   // before create() kicks off the loadout's own async Firestore read.
   init(data) {
     this.uid = data?.uid || null;
+    // Both carried through scene.restart(); loadLoadout() raises maxLevel to
+    // the student's saved progress.
+    this.maxLevel = data?.maxLevel || 1;
+    this.level = data?.level || this.maxLevel;
+    this.levelChosen = !!data?.level;
+    this.progressLoaded = false;
   }
 
   preload() {
@@ -580,9 +628,10 @@ export default class MainScene extends Phaser.Scene {
     this.gameOver = false;
     this.battleStarted = false; // flips true in startBattle() — the Loadout sidebar is only editable before this
     this.killCount = 0;
-    this.wave = 1; // difficulty tier — see LEVEL_SCHEDULE's own comment
+    this.wave = 1; // difficulty tier — see STAGES' own comment
     this.bigWaveNumber = 0; // player-facing wave count — only the 2 labeled "flag" stages bump this
-    this.scheduleIndex = 0; // which LEVEL_SCHEDULE stage we're currently spawning from
+    this.schedule = []; // this level's stages, set by startBattle()
+    this.scheduleIndex = 0; // which stage we're currently spawning from
     this.stageSpawnIndex = 0; // how many monsters this stage has spawned so far
     this.lineup = []; // the current stage's monsters still to come, shuffled
     this.allMonstersSpawned = false; // true once every stage's monsters have been queued
@@ -591,6 +640,7 @@ export default class MainScene extends Phaser.Scene {
     this.selectedPlantKind = null; // which Loadout box is "armed" for placement — see onLoadoutBoxClick()/onSlotClick()
     this.activeLoadoutPicker = null;
     this.plants = []; // planted (slot) burritos/elotes a monster can stop and eat
+    this.nopales = []; // on the ground, so they're neither eaten nor triggered
     this.traps = []; // planted mines/smashers — single-use, see their own comment above
     this.silencedUntil = new Array(LANE_COUNT).fill(0); // lane → when La Llorona's cry wears off
     this.rechargeUntil = {}; // kind → this.time.now value before which another can't be planted
@@ -634,7 +684,7 @@ export default class MainScene extends Phaser.Scene {
       fontStyle: 'bold',
       color: '#ffffff',
     });
-    this.waveText = this.add.text(FIELD_X + 64, 41, 'Preparando la defensa', {
+    this.waveText = this.add.text(FIELD_X + 64, 41, '', {
       fontSize: '16px',
       fontStyle: 'bold',
       color: '#fde047',
@@ -646,7 +696,13 @@ export default class MainScene extends Phaser.Scene {
       color: '#f59e0b',
     });
 
-    this.physics.add.overlap(this.projectiles, this.monsters, this.handleHit, null, this);
+    this.tipPanel = this.add.graphics().setDepth(20).setVisible(false)
+      .fillStyle(0x2b1608, 0.85).fillRoundedRect(FIELD_X + 282, 6, 240, 54, 8)
+      .lineStyle(2, 0xf6b72b, 1).strokeRoundedRect(FIELD_X + 282, 6, 240, 54, 8);
+    this.tipName = this.add.text(FIELD_X + 292, 11, '', { fontSize: '13px', fontStyle: 'bold', color: '#fde047' }).setDepth(20);
+    this.tipText = this.add.text(FIELD_X + 292, 28, '', { fontSize: '11px', color: '#ffffff', wordWrap: { width: 224 } }).setDepth(20);
+
+    this.physics.add.overlap(this.projectiles, this.monsters, this.handleHit, (projectile, monster) => !monster.untouchable, this);
 
     // Nothing spawns/fires/drops until the player actually presses start —
     // the battlefield is visible underneath so there's something to look
@@ -694,10 +750,16 @@ export default class MainScene extends Phaser.Scene {
   // is already handled by fetchLoadout() itself, which just returns the
   // in-memory defaults with no Firestore read at all.
   async loadLoadout() {
-    const { unlockedSlots, loadout } = await fetchLoadout(this.uid);
+    const { unlockedSlots, loadout, level, isAdmin } = await fetchLoadout(this.uid);
     this.unlockedSlots = unlockedSlots;
     this.loadout = loadout;
     this.renderLoadoutSidebar();
+    this.progressLoaded = true;
+    this.maxLevel = Math.max(this.maxLevel, Math.min(level, LEVEL_COUNT));
+    if (!this.levelChosen && !this.battleStarted) this.level = this.maxLevel;
+    // Admins can play any level, but still progress like a student.
+    this.selectableLevel = isAdmin ? LEVEL_COUNT : this.maxLevel;
+    this.renderLevelCard();
   }
 
   // Pre-match, a box just shows what's assigned (name label, plain blue
@@ -772,7 +834,7 @@ export default class MainScene extends Phaser.Scene {
     this.closeLoadoutPicker();
     const usedElsewhere = new Set(this.loadout.filter((kind, i) => kind && i !== box.index));
     const availableKinds = Object.keys(PLANT_CATALOG).filter((kind) => !usedElsewhere.has(kind));
-    const menuX = SIDEBAR_WIDTH + 85;
+    const menuX = SIDEBAR_WIDTH + 170;
     const baseY = LOADOUT_FIRST_Y + box.index * LOADOUT_SPACING_Y;
     const rows = availableKinds.length + (this.loadout[box.index] ? 1 : 0);
     const startY = Phaser.Math.Clamp(baseY - (rows - 1) * 15, 30, 600 - rows * 30);
@@ -781,14 +843,15 @@ export default class MainScene extends Phaser.Scene {
     availableKinds.forEach((kind, i) => {
       const item = PLANT_CATALOG[kind];
       const y = startY + i * 30;
-      const btn = this.add.rectangle(menuX, y, 150, 26, 0x334155).setInteractive({ useHandCursor: true });
-      const icon = this.add.image(menuX - 60, y, textureFor(kind)).setDisplaySize(24, 24);
-      const label = this.add.text(menuX - 42, y, item.name, {
+      const btn = this.add.rectangle(menuX, y, 320, 28, 0x334155).setInteractive({ useHandCursor: true });
+      const icon = this.add.image(menuX - 144, y, textureFor(kind)).setDisplaySize(24, 24);
+      const label = this.add.text(menuX - 126, y - 6, item.name, {
         fontSize: '12px',
         fontStyle: 'bold',
         color: '#ffffff',
       }).setOrigin(0, 0.5);
-      this.activeLoadoutPicker.push(btn, icon, label);
+      const tip = this.add.text(menuX - 126, y + 7, item.tip, { fontSize: '10px', color: '#cbd5e1' }).setOrigin(0, 0.5);
+      this.activeLoadoutPicker.push(btn, icon, label, tip);
       btn.once('pointerdown', () => {
         this.setLoadoutSlot(box.index, kind);
         this.closeLoadoutPicker();
@@ -797,7 +860,7 @@ export default class MainScene extends Phaser.Scene {
 
     if (this.loadout[box.index]) {
       const y = startY + availableKinds.length * 30;
-      const btn = this.add.rectangle(menuX, y, 150, 26, 0x7f1d1d).setInteractive({ useHandCursor: true });
+      const btn = this.add.rectangle(menuX, y, 320, 28, 0x7f1d1d).setInteractive({ useHandCursor: true });
       const label = this.add.text(menuX, y, '✕ Vaciar casilla', {
         fontSize: '12px',
         fontStyle: 'bold',
@@ -835,39 +898,69 @@ export default class MainScene extends Phaser.Scene {
     return this.add.rectangle(SIDEBAR_WIDTH, 0, GAME_WIDTH - SIDEBAR_WIDTH, 600, 0x000000, alpha).setOrigin(0);
   }
 
+  // Title, the level's new monster, arrows to replay earlier levels, and start.
   createStartOverlay() {
     const cx = FIELD_X + 400;
-    const overlayItems = [];
-    overlayItems.push(this.addFieldShade(0.75));
-    overlayItems.push(
-      this.add.text(cx, 220, 'Comida contra Cultura', {
-        fontSize: '32px',
-        fontStyle: 'bold',
-        color: '#ffffff',
-      }).setOrigin(0.5)
-    );
-    overlayItems.push(
-      this.add.text(cx, 265, 'Defiende la casa de Abuela del Chupacabras', {
-        fontSize: '16px',
-        color: '#cbd5e1',
-      }).setOrigin(0.5)
-    );
-    const button = this.add.rectangle(cx, 330, 260, 60, 0x16a34a).setInteractive({ useHandCursor: true });
-    const buttonLabel = this.add.text(cx, 330, '▶ Comenzar Batalla', {
-      fontSize: '20px',
-      fontStyle: 'bold',
-      color: '#ffffff',
+    const text = (y, content, size, color, style = 'bold') => this.add.text(cx, y, content, {
+      fontSize: `${size}px`,
+      fontStyle: style,
+      color,
+      align: 'center',
     }).setOrigin(0.5);
-    overlayItems.push(button, buttonLabel);
+
+    const arrow = (x, label, step) => {
+      const button = this.add.rectangle(x, 185, 44, 44, 0x334155).setInteractive({ useHandCursor: true });
+      const sign = this.add.text(x, 185, label, { fontSize: '20px', color: '#ffffff' }).setOrigin(0.5);
+      button.on('pointerdown', () => {
+        this.level = Phaser.Math.Clamp(this.level + step, 1, this.selectableLevel);
+        this.levelChosen = true;
+        this.renderLevelCard();
+      });
+      return { button, sign };
+    };
+
+    const shade = this.addFieldShade(0.75);
+    const title = text(125, 'Comida contra Cultura', 32, '#ffffff');
+    const card = {
+      level: text(185, '', 28, '#fde047'),
+      previous: arrow(cx - 130, '◀', -1),
+      next: arrow(cx + 130, '▶', 1),
+      art: this.add.image(cx, 272, 'chupacabras').setDisplaySize(110, 110),
+      name: text(345, '', 18, '#ffffff'),
+      intro: text(370, '', 14, '#cbd5e1', 'normal'),
+    };
+    this.levelCard = card;
+    const button = this.add.rectangle(cx, 430, 260, 60, 0x16a34a).setInteractive({ useHandCursor: true });
+    const buttonLabel = text(430, '▶ Comenzar Batalla', 20, '#ffffff');
+    this.renderLevelCard();
 
     button.once('pointerdown', () => {
-      overlayItems.forEach((item) => item.destroy());
+      [shade, title, button, buttonLabel, card.level, card.art, card.name, card.intro,
+        card.previous.button, card.previous.sign, card.next.button, card.next.sign].forEach((item) => item.destroy());
+      this.levelCard = null;
       this.startBattle();
+    });
+  }
+
+  renderLevelCard() {
+    if (!this.levelCard) return;
+    const { level, previous, next, art, name, intro } = this.levelCard;
+    const kind = MONSTER_ORDER[this.level - 1];
+    level.setText(`Nivel ${this.level}`);
+    art.setTexture(kind === 'sombreron' ? 'sombreron-hatted' : kind);
+    name.setText(this.level === 1 ? MONSTER_KINDS[kind].name : `¡Nuevo! ${MONSTER_KINDS[kind].name}`);
+    intro.setText(MONSTER_KINDS[kind].intro);
+    [[previous, this.level > 1], [next, this.level < (this.selectableLevel || 1)]].forEach(([{ button, sign }, usable]) => {
+      button.setVisible(usable);
+      sign.setVisible(usable);
     });
   }
 
   startBattle() {
     this.battleStarted = true;
+    this.closeLoadoutPicker();
+    this.schedule = buildSchedule(this.level);
+    this.waveText.setText(`Nivel ${this.level}`);
     // Boxes stay interactive — onLoadoutBoxClick() itself switches from
     // "edit the arsenal" to "arm this kind for placement" the instant
     // this flag flips, so a box is never dead to the touch, just
@@ -884,12 +977,12 @@ export default class MainScene extends Phaser.Scene {
     // creating them here (not in create()) means there's nothing tappable
     // underneath the start overlay for a player to accidentally plant on.
     this.createPlantSlots();
-    // Kicks off the finite, scripted LEVEL_SCHEDULE — see
+    // Kicks off this level's finite, scripted schedule — see
     // scheduleNextSpawn()'s own comment for how it works.
     this.scheduleNextSpawn();
   }
 
-  // Walks through LEVEL_SCHEDULE one monster at a time, re-scheduling
+  // Walks through this.schedule one monster at a time, re-scheduling
   // itself after every spawn with whatever delay the CURRENT stage calls
   // for — rather than one repeating Phaser TimerEvent with a fixed
   // interval, since a 'build' stage's delay changes on every single
@@ -908,7 +1001,7 @@ export default class MainScene extends Phaser.Scene {
   // real stage's own spawn/count bookkeeping for.
   scheduleNextSpawn() {
     if (this.gameOver) return;
-    const stage = LEVEL_SCHEDULE[this.scheduleIndex];
+    const stage = this.schedule[this.scheduleIndex];
     if (!stage) {
       // Every stage's monsters have been queued — the level is only
       // actually WON once the battlefield itself is also empty (checked
@@ -927,7 +1020,7 @@ export default class MainScene extends Phaser.Scene {
     if (this.stageSpawnIndex === 0 && stage.label) {
       this.bigWaveNumber += 1;
       this.wave += 1;
-      this.waveText.setText(stage.final ? `¡Oleada Final! (${this.bigWaveNumber})` : `¡Oleada ${this.bigWaveNumber}!`);
+      this.waveText.setText(`Nivel ${this.level}: ${stage.final ? '¡Final!' : stage.label}`);
       this.showWaveBanner(stage.label);
     }
 
@@ -1029,6 +1122,10 @@ export default class MainScene extends Phaser.Scene {
     this.plantSlots.forEach((slot) => {
       if (slot.placeholder.active) this.highlightSlot(slot, false);
     });
+    const armed = PLANT_CATALOG[this.selectedPlantKind];
+    this.tipPanel.setVisible(!!armed);
+    this.tipName.setText(armed?.name || '');
+    this.tipText.setText(armed?.tip || '');
   }
 
   rechargeUntilFor(kind) {
@@ -1127,7 +1224,8 @@ export default class MainScene extends Phaser.Scene {
   plantLime(slot) {
     this.plantShooter(slot, 'lime', (sprite) => {
       if (this.gameOver) return;
-      const inPath = this.monsters.getChildren().some((m) => LIME_ANGLES.some((deg) => {
+      const angles = LIME_ANGLES.map((deg) => (deg === 0 && this.aimDirection(slot.x, slot.lane) < 0 ? 180 : deg));
+      const inPath = this.reachableMonsters().some((m) => angles.some((deg) => {
         const angle = Phaser.Math.DegToRad(deg);
         const dx = m.x - slot.x;
         const dy = m.y - slot.y;
@@ -1136,7 +1234,7 @@ export default class MainScene extends Phaser.Scene {
         return m.x < FIELD_X + 800 && along > 0 && across <= MONSTER_RADIUS;
       }));
       if (!inPath) return;
-      LIME_ANGLES.forEach((deg) => this.launchProjectile('juice', slot.x, slot.y, slot.lane, deg));
+      angles.forEach((deg) => this.launchProjectile('juice', slot.x, slot.y, slot.lane, deg));
       this.playFireAnim(sprite);
     });
   }
@@ -1163,9 +1261,9 @@ export default class MainScene extends Phaser.Scene {
       this.tweens.killTweensOf(sprite);
       sprite.setTexture('quesadilla-open').setScale(sprite.baseScaleX, sprite.baseScaleY);
     }
-    const prey = this.monsters.getChildren()
-      .filter((m) => m.lane === plant.lane && m.x >= plant.x && m.x - plant.x <= QUESADILLA_BITE_RANGE)
-      .sort((a, b) => a.x - b.x)[0];
+    const prey = this.reachableMonsters()
+      .filter((m) => m.lane === plant.lane && Math.abs(m.x - plant.x) <= QUESADILLA_BITE_RANGE)
+      .sort((a, b) => Math.abs(a.x - plant.x) - Math.abs(b.x - plant.x))[0];
     if (!prey) return;
     plant.chewUntil = this.time.now + QUESADILLA_CHEW_MS;
     sprite.setTexture('quesadilla-full');
@@ -1177,14 +1275,23 @@ export default class MainScene extends Phaser.Scene {
   // Lies flat on the ground: never registered in `this.plants`, so monsters
   // walk over it instead of stopping to eat it.
   plantNopal(slot) {
-    this.addFoodSprite(slot, 'nopal').setDepth(-5);
-    this.extraTimers.push(this.time.addEvent({
+    const rect = this.addFoodSprite(slot, 'nopal').setDepth(-5);
+    const timer = this.time.addEvent({
       delay: NOPAL_TICK_MS,
       loop: true,
-      callback: () => this.monsters.getChildren().slice().forEach((monster) => {
+      callback: () => this.reachableMonsters().forEach((monster) => {
         if (monster.lane === slot.lane && Math.abs(monster.x - slot.x) <= NOPAL_REACH) this.damageMonster(monster, NOPAL_DAMAGE);
       }),
-    }));
+    });
+    this.extraTimers.push(timer);
+    this.nopales.push({ x: slot.x, lane: slot.lane, rect, timer, slot });
+  }
+
+  removeNopal(nopal) {
+    nopal.timer.remove();
+    nopal.rect.destroy();
+    this.nopales = this.nopales.filter((n) => n !== nopal);
+    this.buildSlotPlaceholder(nopal.slot);
   }
 
   // Goes off by itself after a short fuse and burns its whole lane.
@@ -1241,7 +1348,7 @@ export default class MainScene extends Phaser.Scene {
   // way it does for the Wall-nut it's reskinning.
   plantTable(slot) {
     const rect = this.addFoodSprite(slot, 'table');
-    this.plants.push({ x: slot.x, lane: slot.lane, hp: TABLE_MAX_HP, rect, productionTimer: null, slot });
+    this.plants.push({ kind: 'table', x: slot.x, lane: slot.lane, hp: TABLE_MAX_HP, rect, productionTimer: null, slot });
   }
 
   // A monster finished eating this one — remove its fixture/label/income
@@ -1463,15 +1570,21 @@ export default class MainScene extends Phaser.Scene {
 
   nextMonsterKind() {
     if (this.stageSpawnIndex === 0 || !this.lineup.length) {
-      const { monsters } = LEVEL_SCHEDULE[this.scheduleIndex] || LEVEL_SCHEDULE.at(-1);
-      this.lineup = Phaser.Utils.Array.Shuffle(Object.entries(monsters).flatMap(([kind, n]) => new Array(n).fill(kind)));
+      const stage = this.schedule[this.scheduleIndex] || this.schedule.at(-1);
+      this.lineup = Phaser.Utils.Array.Shuffle([...stage.lineup]);
     }
     return this.lineup.pop();
   }
 
+  // Everything a food or trap can aim at: not a tunnelling Ciguapa or a Duende
+  // still in the air.
+  reachableMonsters() {
+    return this.monsters.getChildren().filter((m) => !m.untouchable);
+  }
+
   spawnMonster(kind = this.nextMonsterKind()) {
     if (this.gameOver) return;
-    const { hpBonus = 0, hatHp = 0, speedFactor = 1, artSize = MONSTER_ART_SIZE } = MONSTER_KINDS[kind];
+    const { hp, hpBonus = 0, hatHp = 0, speedFactor = 1, artSize = MONSTER_ART_SIZE } = MONSTER_KINDS[kind];
     const lane = Phaser.Math.Between(0, LANE_COUNT - 1);
     const monster = this.add.sprite(FIELD_X + 840, LANE_YS[lane], kind).setDisplaySize(artSize, artSize);
     monster.lane = lane;
@@ -1487,7 +1600,11 @@ export default class MainScene extends Phaser.Scene {
     monster.nextPowerAt = 0;
     monster.damageStage = 0;
     monster.stepOffset = Math.random() * 1000; // so a wave doesn't waddle in unison
-    monster.hp = this.currentMonsterHp() + hpBonus;
+    monster.untouchable = false;
+    monster.busy = false; // hopping or resting: not walking, not eating
+    monster.direction = -1;
+    monster.phase = null;
+    monster.hp = hp ?? this.currentMonsterHp() + hpBonus;
     monster.maxHp = monster.hp;
     // Stored on the monster (not re-read from currentMonsterSpeed() later)
     // so that resuming after it finishes eating a plant always restores
@@ -1503,6 +1620,16 @@ export default class MainScene extends Phaser.Scene {
     // so setting it beforehand gets silently wiped and the monster never
     // actually moves (it just sits frozen at its spawn point forever).
     this.monsters.add(monster);
+    if (kind === 'ciguapa') {
+      monster.untouchable = true;
+      monster.setTexture('dirt').setDepth(-4);
+      monster.walkSpeed = monster.speed;
+      monster.speed = CIGUAPA_TUNNEL_SPEED;
+    } else if (kind === 'duende') {
+      monster.untouchable = true;
+      monster.speed = 0;
+      monster.setPosition(monster.x, -80).setDepth(5);
+    }
     this.applyMonsterVelocity(monster);
   }
 
@@ -1511,7 +1638,7 @@ export default class MainScene extends Phaser.Scene {
   }
 
   applyMonsterVelocity(monster) {
-    monster.body.setVelocityX(monster.attackingPlant ? 0 : -monster.speed * this.chillFactor(monster));
+    monster.body.setVelocityX(monster.attackingPlant || monster.busy ? 0 : monster.direction * monster.speed * this.chillFactor(monster));
   }
 
   // Re-hitting an already-chilled monster only refreshes the timer.
@@ -1558,27 +1685,156 @@ export default class MainScene extends Phaser.Scene {
     monster.setAngle(monster.attackingPlant ? -4 + 6 * Math.sin(t / 70) : 4 * Math.sin(t / 190));
   }
 
-  // The two monsters that act on their own while crossing the lawn.
-  updateMonsterPower(monster) {
-    if (monster.x > LAWN_RIGHT) return;
-    if (monster.kind === 'silbon') {
-      const { toughness } = SILBON_THIRDS.find((third) => monster.x >= third.minX);
-      if (toughness > monster.toughness) {
-        monster.toughness = toughness;
-        this.drawMonsterDamage(monster);
-        this.flashMessage(monster.x, monster.y + 45, `¡x${toughness}!`, '#fde047');
-      }
-      if (this.time.now >= monster.nextPowerAt) {
-        monster.nextPowerAt = this.time.now + SILBON_WHISTLE_MS;
-        this.showWhistle(monster);
-      }
-    } else if (monster.kind === 'llorona') {
-      if (!monster.nextPowerAt) monster.nextPowerAt = this.time.now + LLORONA_FIRST_CRY_MS;
-      if (this.time.now < monster.nextPowerAt) return;
-      monster.nextPowerAt = this.time.now + LLORONA_CRY_EVERY_MS;
-      this.silencedUntil[monster.lane] = this.time.now + LLORONA_SILENCE_MS;
-      this.showCry(monster);
+  // The monsters that do more than walk and eat.
+  updateMonsterPower(monster, delta) {
+    switch (monster.kind) {
+      case 'silbon': return this.updateSilbon(monster);
+      case 'llorona': return this.updateLlorona(monster);
+      case 'cegua': return this.updateCegua(monster);
+      case 'patasola': return this.updatePatasola(monster, delta);
+      case 'duende': return this.updateDuende(monster);
+      case 'ciguapa': return this.updateCiguapa(monster);
+      case 'carreta': return this.updateCarreta(monster);
+      default: return undefined;
     }
+  }
+
+  updateSilbon(monster) {
+    if (monster.x > LAWN_RIGHT) return;
+    const { toughness } = SILBON_THIRDS.find((third) => monster.x >= third.minX);
+    if (toughness > monster.toughness) {
+      monster.toughness = toughness;
+      this.drawMonsterDamage(monster);
+      this.flashMessage(monster.x, monster.y + 45, `¡x${toughness}!`, '#fde047');
+    }
+    if (this.time.now >= monster.nextPowerAt) {
+      monster.nextPowerAt = this.time.now + SILBON_WHISTLE_MS;
+      this.showWhistle(monster);
+    }
+  }
+
+  updateLlorona(monster) {
+    if (monster.x > LAWN_RIGHT) return;
+    if (!monster.nextPowerAt) monster.nextPowerAt = this.time.now + LLORONA_FIRST_CRY_MS;
+    if (this.time.now < monster.nextPowerAt) return;
+    monster.nextPowerAt = this.time.now + LLORONA_CRY_EVERY_MS;
+    this.silencedUntil[monster.lane] = this.time.now + LLORONA_SILENCE_MS;
+    this.showCry(monster);
+  }
+
+  // The horse face comes out (and she bolts) once she's lost a third of her HP.
+  updateCegua(monster) {
+    if (monster.phase || monster.damageStage === 0) return;
+    monster.phase = 'horse';
+    monster.speed *= CEGUA_RAGE_FACTOR;
+    this.applyMonsterVelocity(monster);
+    this.flashMessage(monster.x, monster.y + 45, '¡Sorpresa!');
+  }
+
+  startHop(monster, target) {
+    monster.busy = true;
+    monster.hop = { fromX: monster.x, toX: target.x - 10, progress: 0 };
+    this.applyMonsterVelocity(monster);
+  }
+
+  updatePatasola(monster, delta) {
+    const { hop } = monster;
+    if (hop) {
+      hop.progress = Math.min(1, hop.progress + (delta * this.chillFactor(monster)) / PATASOLA_HOP_MS);
+      monster.setPosition(
+        Phaser.Math.Linear(hop.fromX, hop.toX, hop.progress),
+        LANE_YS[monster.lane] - 55 * Math.sin(Math.PI * hop.progress)
+      );
+      if (hop.progress < 1) return;
+      monster.y = LANE_YS[monster.lane];
+      monster.hop = null;
+      monster.nextPowerAt = this.time.now + PATASOLA_REST_MS;
+    } else if (monster.busy && this.time.now >= monster.nextPowerAt) {
+      monster.busy = false;
+      this.applyMonsterVelocity(monster);
+    }
+  }
+
+  // Aims at a food (a bullseye warns the player), drops onto it, holds on for a
+  // moment while he can be shot, then flies off with it.
+  updateDuende(monster) {
+    const { prey } = monster;
+    const now = this.time.now;
+    const preyGone = prey && !this.plants.includes(prey);
+
+    if (!monster.phase || (monster.phase === 'aim' && preyGone)) {
+      monster.marker?.destroy();
+      const taken = this.monsters.getChildren().map((m) => m !== monster && m.prey);
+      const next = Phaser.Utils.Array.GetRandom(this.plants.filter((p) => !taken.includes(p)));
+      if (!next) {
+        this.leaveField(monster);
+        return;
+      }
+      monster.prey = next;
+      monster.lane = next.lane;
+      monster.setPosition(next.x + 12, -80);
+      monster.marker = this.add.image(next.x, LANE_YS[next.lane], 'target').setDisplaySize(60, 60).setDepth(4);
+      this.tweens.add({ targets: monster.marker, angle: 90, alpha: 0.5, duration: 500, yoyo: true, repeat: -1 });
+      monster.phase = 'aim';
+      monster.nextPowerAt = now + DUENDE_AIM_MS;
+      return;
+    }
+    if (now < monster.nextPowerAt && !(monster.phase === 'grab' && preyGone)) return;
+
+    if (monster.phase === 'aim') {
+      monster.phase = 'drop';
+      monster.nextPowerAt = now + DUENDE_MOVE_MS;
+      this.tweens.add({ targets: monster, y: LANE_YS[monster.lane] - 14, duration: DUENDE_MOVE_MS - 50, ease: 'Quad.In' });
+    } else if (monster.phase === 'drop') {
+      monster.phase = 'grab';
+      monster.nextPowerAt = now + DUENDE_GRAB_MS;
+      monster.untouchable = false;
+      monster.marker.destroy();
+      this.flashMessage(monster.x, monster.y + 35, '¡Es mío!', '#fde047');
+    } else if (monster.phase === 'grab') {
+      monster.phase = 'leave';
+      monster.nextPowerAt = now + DUENDE_MOVE_MS;
+      monster.untouchable = true;
+      const flying = [monster];
+      if (!preyGone) {
+        flying.push(this.add.image(prey.x, LANE_YS[prey.lane], prey.rect.texture.key).setDisplaySize(50, 50).setDepth(4));
+        this.destroyPlant(prey);
+      }
+      this.tweens.add({ targets: flying, y: -90, duration: DUENDE_MOVE_MS - 50, ease: 'Quad.In', onComplete: () => flying[1]?.destroy() });
+    } else {
+      this.leaveField(monster);
+    }
+  }
+
+  // Tunnels under the whole row, comes up by the house and eats her way back
+  // out. She never enters the house, and leaves if nobody beats her.
+  updateCiguapa(monster) {
+    if (monster.untouchable && monster.x <= CIGUAPA_SURFACE_X) {
+      monster.untouchable = false;
+      monster.direction = 1;
+      monster.speed = monster.walkSpeed;
+      monster.setDepth(0).setFlipX(true);
+      this.drawMonsterDamage(monster);
+      this.applyMonsterVelocity(monster);
+      this.flashMessage(monster.x + 25, monster.y + 45, '¡Por detrás!');
+    } else if (monster.direction > 0 && monster.x > LAWN_RIGHT + 60) {
+      this.leaveField(monster);
+    }
+  }
+
+  updateCarreta(monster) {
+    const nopal = this.nopales.find((n) => n.lane === monster.lane && Math.abs(n.x - monster.x) <= CARRETA_NOPAL_REACH);
+    if (!nopal) return;
+    this.removeNopal(nopal);
+    this.showSmash(nopal.x, nopal.lane);
+    this.flashMessage(nopal.x, monster.y + 45, '¡Se ponchó!', '#fde047');
+    this.damageMonster(monster, SMASHER_DAMAGE);
+  }
+
+  // Gone without being beaten, so it doesn't count as a kill.
+  leaveField(monster) {
+    monster.destroy();
+    this.checkLevelCleared();
   }
 
   isSilenced(lane) {
@@ -1608,13 +1864,26 @@ export default class MainScene extends Phaser.Scene {
     }
   }
 
-  // Only fires while there's something ahead of it on the lane, so a planted
-  // shooter reads as "defending," not idly spraying at nothing.
+  // Which way a shooter at `x` should face: 1 ahead, -1 behind (a Patasola that
+  // hopped over it, a Ciguapa), 0 for nobody in the row. Nearest one wins.
+  aimDirection(x, lane) {
+    const nearest = this.reachableMonsters()
+      .filter((m) => m.lane === lane)
+      .sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
+    if (!nearest) return 0;
+    return nearest.x > x ? 1 : -1;
+  }
+
+  // Only fires while there's something in its row, so a planted shooter reads
+  // as "defending," not idly spraying at nothing.
   fireProjectile(x, lane, sourceSprite, kind = 'bean') {
     if (this.gameOver) return;
-    if (!this.monsters.getChildren().some((m) => m.lane === lane && m.x > x)) return;
-    this.launchProjectile(kind, x + 32, LANE_YS[lane], lane);
-    if (sourceSprite) this.playFireAnim(sourceSprite);
+    const direction = this.aimDirection(x, lane);
+    if (!direction) return;
+    this.launchProjectile(kind, x + 32 * direction, LANE_YS[lane], lane, direction > 0 ? 0 : 180);
+    if (!sourceSprite) return;
+    sourceSprite.setFlipX(direction < 0);
+    this.playFireAnim(sourceSprite);
   }
 
   // `kind` doubles as the texture key.
@@ -1685,6 +1954,7 @@ export default class MainScene extends Phaser.Scene {
   // damage through the exact same path a projectile hit already uses,
   // rather than a second copy of the kill-check/score/damage-redraw.
   damageMonster(monster, amount) {
+    if (monster.untouchable) return;
     let damage = amount / monster.toughness;
     if (monster.hatHp > 0) {
       const absorbed = Math.min(monster.hatHp, damage);
@@ -1742,7 +2012,14 @@ export default class MainScene extends Phaser.Scene {
       if (!monster.active) return; // destroyed earlier in this same pass, e.g. by another mine's splash
       if (monster.chilledUntil && this.time.now >= monster.chilledUntil) this.thawMonster(monster);
       this.animateMonster(monster);
-      this.updateMonsterPower(monster);
+      this.updateMonsterPower(monster, delta);
+      if (!monster.active || monster.untouchable || monster.busy || monster.kind === 'duende') return;
+
+      const inReach = (thing) => {
+        const distance = (thing.x - monster.x) * monster.direction;
+        return thing.lane === monster.lane && distance >= 0 && distance <= PLANT_CONTACT_MARGIN;
+      };
+      const nearest = (a, b) => Math.abs(a.x - monster.x) - Math.abs(b.x - monster.x);
 
       if (monster.attackingPlant) {
         // Already stopped, chewing through a planted defense — tick its
@@ -1765,8 +2042,8 @@ export default class MainScene extends Phaser.Scene {
         // potato mine — a monster just walks straight over it with zero
         // effect until it's had its moment to prime.
         const trap = this.traps
-          .filter((t) => t.lane === monster.lane && t.x <= monster.x && monster.x - t.x <= PLANT_CONTACT_MARGIN && (t.kind !== 'mine' || t.armed))
-          .sort((a, b) => b.x - a.x)[0];
+          .filter((t) => inReach(t) && (t.kind !== 'mine' || t.armed))
+          .sort(nearest)[0];
         if (trap) {
           if (trap.kind === 'mine') this.triggerMine(trap);
           else this.triggerSmasher(trap, monster);
@@ -1775,12 +2052,15 @@ export default class MainScene extends Phaser.Scene {
 
         // Not currently blocked — see if it has just reached a live
         // planted defense (one at or just ahead of its current x, within
-        // contact range). Pick the closest (largest x) if more than one
-        // somehow qualifies.
-        const target = this.plants
-          .filter((p) => p.lane === monster.lane && p.x <= monster.x && monster.x - p.x <= PLANT_CONTACT_MARGIN)
-          .sort((a, b) => b.x - a.x)[0];
-        if (target) {
+        // contact range). Pick the closest if more than one somehow
+        // qualifies.
+        const target = this.plants.filter(inReach).sort(nearest)[0];
+        if (target && monster.kind === 'carreta') {
+          this.showSmash(target.x, target.lane);
+          this.destroyPlant(target);
+        } else if (target && monster.kind === 'patasola' && target.kind !== 'table') {
+          this.startHop(monster, target);
+        } else if (target) {
           monster.attackingPlant = target;
           monster.attackCooldown = PLANT_ATTACK_INTERVAL_MS;
           monster.body.setVelocityX(0);
@@ -1791,7 +2071,7 @@ export default class MainScene extends Phaser.Scene {
       // once every planted defense in its path has either never existed
       // (an empty slot) or been destroyed — there's no longer a
       // permanent fixture carved out as an exception.
-      if (!monster.attackingPlant && monster.x <= MONSTER_REACH_X) {
+      if (!monster.attackingPlant && !monster.busy && monster.direction < 0 && monster.x <= MONSTER_REACH_X) {
         this.endGame(monster);
       }
     });
@@ -1850,17 +2130,17 @@ export default class MainScene extends Phaser.Scene {
       fontStyle: 'bold',
       color: '#ffffff',
     }).setOrigin(0.5);
-    this.add.text(cx, 295, `Derrotados: ${this.killCount} — llegaste a la oleada ${this.bigWaveNumber}`, {
+    this.add.text(cx, 295, `Nivel ${this.level} — Derrotados: ${this.killCount}`, {
       fontSize: '18px',
       color: '#f87171',
     }).setOrigin(0.5);
     this.showPesosReunidos(cx, 325);
-    this.add.text(cx, 360, 'Toca para reiniciar', {
+    this.add.text(cx, 360, 'Toca para intentarlo otra vez', {
       fontSize: '16px',
       color: '#94a3b8',
     }).setOrigin(0.5);
 
-    overlay.once('pointerdown', () => this.scene.restart({ uid: this.uid }));
+    overlay.once('pointerdown', () => this.restartAt(this.level));
   }
 
   // Victory — see checkLevelCleared()'s own comment for the mechanism
@@ -1870,25 +2150,41 @@ export default class MainScene extends Phaser.Scene {
   winGame() {
     if (!this.stopGameplay()) return;
     const cx = FIELD_X + 400;
+    const nextLevel = Math.min(this.level + 1, LEVEL_COUNT);
+    if (nextLevel > this.maxLevel) this.unlockLevel(nextLevel);
 
     // Same overlay-scoped restart listener as endGame() above, for the
     // same reason — the sidebar stays clickable on the victory screen too.
     const overlay = this.addFieldShade(0.65).setInteractive({ useHandCursor: true });
-    this.add.text(cx, 255, '¡Ganaste! Protegiste la casa de Abuela.', {
-      fontSize: '26px',
-      fontStyle: 'bold',
-      color: '#4ade80',
-    }).setOrigin(0.5);
-    this.add.text(cx, 295, `Derrotados: ${this.killCount} — llegaste a la oleada ${this.bigWaveNumber}`, {
-      fontSize: '18px',
-      color: '#86efac',
-    }).setOrigin(0.5);
-    this.showPesosReunidos(cx, 325);
-    this.add.text(cx, 360, 'Toca para reiniciar', {
-      fontSize: '16px',
-      color: '#94a3b8',
-    }).setOrigin(0.5);
+    const line = (y, content, size, color, style = 'normal') => this.add.text(cx, y, content, { fontSize: `${size}px`, fontStyle: style, color }).setOrigin(0.5);
+    line(170, `¡Ganaste el nivel ${this.level}!`, 28, '#4ade80', 'bold');
+    line(205, `Derrotados: ${this.killCount}`, 18, '#86efac');
+    this.showPesosReunidos(cx, 232);
+    if (this.level < LEVEL_COUNT) {
+      const kind = MONSTER_ORDER[this.level];
+      line(275, `En el nivel ${nextLevel} llega...`, 16, '#cbd5e1');
+      this.add.image(cx, 345, kind === 'sombreron' ? 'sombreron-hatted' : kind).setDisplaySize(110, 110);
+      line(415, MONSTER_KINDS[kind].name, 20, '#fde047', 'bold');
+      line(455, `Toca para ir al nivel ${nextLevel}`, 16, '#ffffff', 'bold');
+    } else {
+      line(300, '¡Venciste a todos los monstruos!', 22, '#fde047', 'bold');
+      line(345, 'Toca para jugar otra vez', 16, '#ffffff', 'bold');
+    }
 
-    overlay.once('pointerdown', () => this.scene.restart({ uid: this.uid }));
+    overlay.once('pointerdown', () => this.restartAt(nextLevel));
+  }
+
+  // Skipped if the saved progress never loaded, so a bad connection can't
+  // overwrite a higher level with a lower one.
+  unlockLevel(level) {
+    this.maxLevel = level;
+    if (!this.progressLoaded) return;
+    saveLevel(this.uid, level).catch((err) => {
+      console.error('Comida contra Cultura: failed to save level', err);
+    });
+  }
+
+  restartAt(level) {
+    this.scene.restart({ uid: this.uid, level, maxLevel: this.maxLevel });
   }
 }

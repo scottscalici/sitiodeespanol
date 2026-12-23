@@ -34,18 +34,19 @@ const buildDefaultLoadout = () => {
 // in-memory defaults with nothing to read or write, so the sidebar still
 // renders something reasonable rather than crashing.
 export const fetchLoadout = async (uid) => {
-  if (!uid) return { unlockedSlots: DEFAULT_UNLOCKED_SLOTS, loadout: buildDefaultLoadout() };
+  if (!uid) return { unlockedSlots: DEFAULT_UNLOCKED_SLOTS, loadout: buildDefaultLoadout(), level: 1, isAdmin: false };
   const snap = await getDoc(doc(db, 'users', uid));
   const data = snap.data() || {};
   // Admins get every box, so a teacher can try the whole roster.
-  const unlockedSlots = data.role === 'admin'
+  const isAdmin = data.role === 'admin';
+  const unlockedSlots = isAdmin
     ? TOTAL_LOADOUT_SLOTS
     : data.comidaCulturaUnlockedSlots ?? DEFAULT_UNLOCKED_SLOTS;
   const saved = Array.isArray(data.comidaCulturaLoadout) ? data.comidaCulturaLoadout : null;
   const loadout = saved
     ? Array.from({ length: TOTAL_LOADOUT_SLOTS }, (_, i) => saved[i] ?? null)
     : buildDefaultLoadout();
-  return { unlockedSlots, loadout };
+  return { unlockedSlots, loadout, level: data.comidaCulturaLevel || 1, isAdmin };
 };
 
 // Persists the WHOLE 9-entry array in one write — Firestore has no
@@ -59,4 +60,11 @@ export const fetchLoadout = async (uid) => {
 export const saveLoadout = async (uid, loadout) => {
   if (!uid) return;
   await setDoc(doc(db, 'users', uid), { comidaCulturaLoadout: loadout }, { merge: true });
+};
+
+// The highest level the student has reached. Only written when they beat their
+// highest one, so it's at most one write per new level.
+export const saveLevel = async (uid, level) => {
+  if (!uid) return;
+  await setDoc(doc(db, 'users', uid), { comidaCulturaLevel: level }, { merge: true });
 };
