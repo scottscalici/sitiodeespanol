@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import StudentAvatar from '../StudentAvatar';
 
 const PAGE_W = 390;
-const PAGE_H = 560;
+const PAGE_H = 620;
 
 const STYLES = `
 .pp-book { transform-style: preserve-3d; transition: transform .9s cubic-bezier(.4,.1,.2,1); }
@@ -27,8 +27,8 @@ const Fold = ({ side }) => (
 
 // The fine engraved lines printed on real passport paper.
 const Engraving = ({ tint }) => (
-  <svg aria-hidden="true" className="absolute inset-0 w-full h-full opacity-[.16]" viewBox="0 0 390 560" preserveAspectRatio="none" fill="none" stroke={tint}>
-    {Array.from({ length: 15 }, (_, i) => <path key={i} d={`M-20 ${i * 42 - 20}C60 ${i * 42 - 62} 130 ${i * 42 + 26} 200 ${i * 42 - 16}S340 ${i * 42 - 60} 410 ${i * 42 - 10}`} />)}
+  <svg aria-hidden="true" className="absolute inset-0 w-full h-full opacity-[.16]" viewBox="0 0 390 620" preserveAspectRatio="none" fill="none" stroke={tint}>
+    {Array.from({ length: 17 }, (_, i) => <path key={i} d={`M-20 ${i * 42 - 20}C60 ${i * 42 - 62} 130 ${i * 42 + 26} 200 ${i * 42 - 16}S340 ${i * 42 - 60} 410 ${i * 42 - 10}`} />)}
     {Array.from({ length: 10 }, (_, i) => <ellipse key={i} cx="195" cy="280" rx="150" ry="50" transform={`rotate(${i * 18} 195 280)`} />)}
   </svg>
 );
@@ -104,7 +104,7 @@ const CollectionPage = ({ collection, side, ink, visible }) => {
             </li>
           ))}
         </ul>
-        <div className="flex-1 flex items-center justify-center relative min-h-44">
+        <div className="flex-1 flex items-center justify-center relative min-h-40">
           {collection.rewardOwned ? (
             <>
               {landing && <span aria-hidden="true" className="pp-ink absolute w-36 h-36 rounded-full border-8" style={{ borderColor: ink }} />}
