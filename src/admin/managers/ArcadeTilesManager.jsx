@@ -17,7 +17,9 @@ const TILES = [
   { id: 'rafaga', name: 'Ráfaga' },
   { id: 'zas', name: '¡Zas!' },
   { id: 'silla_azul', name: 'La Silla Azul' },
-  { id: 'una_de_cuatro', name: 'Una de Cuatro (próximamente)' },
+  { id: 'una_de_cuatro', name: 'Una de Cuatro' },
+  { id: 'palabras_cruzadas', name: 'Palabras Cruzadas' },
+  { id: 'rosco', name: 'El Rosco' },
 ];
 
 // Replaces El Recreo's old hardcoded GitHub raw-content image URLs (fragile

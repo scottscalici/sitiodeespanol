@@ -1,18 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { doc, getDoc } from 'firebase/firestore';
-import { db } from '../firebase';
 import { getArcadeTileImages, ARCADE_TILE_FALLBACK_IMAGES } from '../utils/arcadeTiles';
+import { PASAPALABRA_GAMES, fetchVisibility } from '../utils/pasapalabraAccess';
 import { useActiveTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { parseHeaderGradientStyle } from '../utils/parseHeaderGradient';
 
 const RecreoHub = () => {
   const [tileImages, setTileImages] = useState({});
-  // Defaults to hidden until the flag loads, so students never see a flash
-  // of the tile before config/pasapalabra comes back — see SillaAzulPage.jsx
-  // for the matching gate on the game's own route.
-  const [sillaAzulVisible, setSillaAzulVisible] = useState(false);
+  // Hidden until this loads, so students never see a tile flash by. The games'
+  // own pages check the same switches (see usePasapalabra.js).
+  const [visibleGames, setVisibleGames] = useState({});
   const { userData } = useAuth();
   const { theme } = useActiveTheme();
   const pageBgClass = theme?.styles?.pageBackground || 'bg-slate-900';
@@ -22,12 +20,10 @@ const RecreoHub = () => {
     getArcadeTileImages()
       .then(setTileImages)
       .catch((err) => console.error('Error loading arcade tile images:', err));
-    getDoc(doc(db, 'config', 'pasapalabra'))
-      .then((snap) => setSillaAzulVisible(snap.exists() ? snap.data().sillaAzulVisible !== false : true))
+    fetchVisibility()
+      .then(setVisibleGames)
       .catch((err) => console.error('Error loading Pasapalabra visibility flag:', err));
   }, []);
-
-  const showSillaAzul = sillaAzulVisible || userData?.role === 'admin';
 
   const imageFor = (tileId) => tileImages[tileId] || ARCADE_TILE_FALLBACK_IMAGES[tileId];
 
@@ -107,7 +103,7 @@ const RecreoHub = () => {
                  className="w-full h-full object-contain group-hover:scale-110 transition-transform duration-500"
                />
             </div>
-            <h2 className="text-3xl font-black uppercase tracking-tight mb-2 group-hover:text-emerald-400 transition-colors">Señordle</h2>
+            <h2 className="text-3xl text-white font-black uppercase tracking-tight mb-2 group-hover:text-emerald-400 transition-colors">Señordle</h2>
             <p className="text-slate-400 text-sm font-medium mb-8">El clásico rompecabezas de 5 letras. Adivina la palabra secreta de hoy.</p>
             <div className="text-emerald-500 font-black uppercase text-xs tracking-widest flex items-center gap-2" style={monoLabelStyle}>
               ADIVINAR <span className="group-hover:translate-x-2 transition-transform">→</span>
@@ -123,7 +119,7 @@ const RecreoHub = () => {
                  className="w-full h-full object-contain group-hover:scale-110 transition-transform duration-500"
                />
             </div>
-            <h2 className="text-3xl font-black uppercase tracking-tight mb-2 group-hover:text-cyan-400 transition-colors">Eslabones</h2>
+            <h2 className="text-3xl text-white font-black uppercase tracking-tight mb-2 group-hover:text-cyan-400 transition-colors">Eslabones</h2>
             <p className="text-slate-400 text-sm font-medium mb-8">Encuentra la conexión. Crea cadenas de palabras que comparten un eslabón.</p>
             <div className="text-cyan-500 font-black uppercase text-xs tracking-widest flex items-center gap-2" style={monoLabelStyle}>
               ENLAZAR <span className="group-hover:translate-x-2 transition-transform">→</span>
@@ -139,7 +135,7 @@ const RecreoHub = () => {
                  className="w-full h-full object-contain group-hover:scale-110 transition-transform duration-500"
                />
             </div>
-            <h2 className="text-3xl font-black uppercase tracking-tight mb-2 group-hover:text-fuchsia-400 transition-colors">Atando Cabos</h2>
+            <h2 className="text-3xl text-white font-black uppercase tracking-tight mb-2 group-hover:text-fuchsia-400 transition-colors">Atando Cabos</h2>
             <p className="text-slate-400 text-sm font-medium mb-8">Une los conceptos correctos. Un desafío de lógica y vocabulario cruzado.</p>
             <div className="text-fuchsia-500 font-black uppercase text-xs tracking-widest flex items-center gap-2" style={monoLabelStyle}>
               CONECTAR <span className="group-hover:translate-x-2 transition-transform">→</span>
@@ -158,7 +154,7 @@ const RecreoHub = () => {
                  className="w-full h-full object-contain group-hover:scale-110 transition-transform duration-500"
                />
             </div>
-            <h2 className="text-3xl font-black uppercase tracking-tight mb-2 group-hover:text-rose-400 transition-colors">Tico Talk</h2>
+            <h2 className="text-3xl text-white font-black uppercase tracking-tight mb-2 group-hover:text-rose-400 transition-colors">Tico Talk</h2>
             <p className="text-slate-400 text-sm font-medium mb-8">Pura Vida. Puros Videos. Tu feed diario de cultura y humor en español.</p>
             <div className="text-rose-500 font-black uppercase text-xs tracking-widest flex items-center gap-2" style={monoLabelStyle}>
               EXPLORAR <span className="group-hover:translate-x-2 transition-transform">→</span>
@@ -175,7 +171,7 @@ const RecreoHub = () => {
                    className="w-full h-full object-contain group-hover:scale-110 transition-transform duration-500"
                  />
             </div>
-            <h2 className="text-3xl font-black uppercase tracking-tight mb-2 group-hover:text-indigo-400 transition-colors">Impostor</h2>
+            <h2 className="text-3xl text-white font-black uppercase tracking-tight mb-2 group-hover:text-indigo-400 transition-colors">Impostor</h2>
             <p className="text-slate-400 text-sm font-medium mb-8">Encuentra al impostor en tu mesa. Juega en grupo, en vivo, en español.</p>
             <div className="text-indigo-500 font-black uppercase text-xs tracking-widest flex items-center gap-2" style={monoLabelStyle}>
               JUGAR <span className="group-hover:translate-x-2 transition-transform">→</span>
@@ -194,7 +190,7 @@ const RecreoHub = () => {
                  className="w-full h-full object-contain group-hover:scale-110 transition-transform duration-500"
                />
             </div>
-            <h2 className="text-3xl font-black uppercase tracking-tight mb-2 group-hover:text-teal-400 transition-colors">Sílabas</h2>
+            <h2 className="text-3xl text-white font-black uppercase tracking-tight mb-2 group-hover:text-teal-400 transition-colors">Sílabas</h2>
             <p className="text-slate-400 text-sm font-medium mb-8">Reconstruye palabras uniendo las sílabas correctas en orden.</p>
             <div className="text-teal-500 font-black uppercase text-xs tracking-widest flex items-center gap-2" style={monoLabelStyle}>
               JUGAR <span className="group-hover:translate-x-2 transition-transform">→</span>
@@ -213,7 +209,7 @@ const RecreoHub = () => {
                 className="w-full h-full object-contain group-hover:scale-110 transition-transform duration-500"
               />
             </div>
-            <h2 className="text-3xl font-black uppercase tracking-tight mb-2 group-hover:text-orange-400 transition-colors">Ráfaga</h2>
+            <h2 className="text-3xl text-white font-black uppercase tracking-tight mb-2 group-hover:text-orange-400 transition-colors">Ráfaga</h2>
             <p className="text-slate-400 text-sm font-medium mb-8">Compite con toda la clase en tiempo real. Únete con el código que te dé tu profesor.</p>
             <div className="text-orange-500 font-black uppercase text-xs tracking-widest flex items-center gap-2" style={monoLabelStyle}>
               JUGAR <span className="group-hover:translate-x-2 transition-transform">→</span>
@@ -232,62 +228,42 @@ const RecreoHub = () => {
                 className="w-full h-full object-contain group-hover:scale-110 transition-transform duration-500"
               />
             </div>
-            <h2 className="text-3xl font-black uppercase tracking-tight mb-2 group-hover:text-amber-400 transition-colors">¡Zas!</h2>
+            <h2 className="text-3xl text-white font-black uppercase tracking-tight mb-2 group-hover:text-amber-400 transition-colors">¡Zas!</h2>
             <p className="text-slate-400 text-sm font-medium mb-8">Encuentra la palabra antes que tu compañero. Compite en vivo con toda la clase.</p>
             <div className="text-amber-500 font-black uppercase text-xs tracking-widest flex items-center gap-2" style={monoLabelStyle}>
               JUGAR <span className="group-hover:translate-x-2 transition-transform">→</span>
             </div>
           </Link>
 
-          {/* 9. LA SILLA AZUL — hidden from students until config/pasapalabra
-              .sillaAzulVisible is true (admins always see it, for testing) */}
-          {showSillaAzul && (
-            <Link to="/juegos/silla-azul" className="group relative bg-slate-800 border-2 border-slate-700 rounded-2xl p-6 hover:border-sky-500 transition-all duration-300 hover:shadow-[0_0_30px_rgba(14,165,233,0.3)] hover:-translate-y-2 overflow-hidden">
-              <div className="absolute top-4 right-4 z-20 bg-sky-500/20 text-sky-400 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border border-sky-500/50" style={monoLabelStyle}>
-                {sillaAzulVisible ? 'Nuevo' : 'Solo admin'}
-              </div>
-              <div className="w-full h-48 mb-6 flex items-center justify-center overflow-hidden rounded-xl" style={archedTileStyle}>
-                {imageFor('silla_azul') ? (
-                  <img
-                    src={imageFor('silla_azul')}
-                    alt="La Silla Azul"
-                    className="w-full h-full object-contain group-hover:scale-110 transition-transform duration-500"
-                  />
-                ) : (
-                  <span className="text-7xl group-hover:scale-110 transition-transform duration-500">🪑</span>
-                )}
-              </div>
-              <h2 className="text-3xl font-black uppercase tracking-tight mb-2 group-hover:text-sky-400 transition-colors">La Silla Azul</h2>
-              <p className="text-slate-400 text-sm font-medium mb-8">Elige tu letra. Dos fallos y se acabó — ¿cuánto puedes aguantar?</p>
-              <div className="text-sky-500 font-black uppercase text-xs tracking-widest flex items-center gap-2" style={monoLabelStyle}>
-                JUGAR <span className="group-hover:translate-x-2 transition-transform">→</span>
-              </div>
-            </Link>
-          )}
+          {/* 9-12. The Pasapalabra games. Students only see the ones switched
+              on in Pasapalabra — Banco de Pistas; admins see them all. */}
+          {Object.entries(PASAPALABRA_GAMES)
+            .filter(([game]) => visibleGames[game] || userData?.role === 'admin')
+            .map(([game, { name, path, blurb }]) => (
+              <Link key={game} to={path} className="group relative bg-slate-800 border-2 border-slate-700 rounded-2xl p-6 hover:border-sky-500 transition-all duration-300 hover:shadow-[0_0_30px_rgba(14,165,233,0.3)] hover:-translate-y-2 overflow-hidden">
+                <div className="absolute top-4 right-4 z-20 bg-slate-900/80 text-sky-300 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border border-sky-500/50" style={monoLabelStyle}>
+                  {visibleGames[game] ? 'Nuevo' : 'Solo admin'}
+                </div>
+                <div className="w-full h-48 mb-6 flex items-center justify-center overflow-hidden rounded-xl" style={archedTileStyle}>
+                  {imageFor(game) ? (
+                    <img
+                      src={imageFor(game)}
+                      alt={name}
+                      className="w-full h-full object-contain group-hover:scale-110 transition-transform duration-500"
+                    />
+                  ) : (
+                    <span className="text-7xl group-hover:scale-110 transition-transform duration-500">{game === 'silla_azul' ? '🪑' : '🃏'}</span>
+                  )}
+                </div>
+                <h2 className="text-3xl text-white font-black uppercase tracking-tight mb-2 group-hover:text-sky-400 transition-colors">{name}</h2>
+                <p className="text-slate-400 text-sm font-medium mb-8">{blurb}</p>
+                <div className="text-sky-500 font-black uppercase text-xs tracking-widest flex items-center gap-2" style={monoLabelStyle}>
+                  JUGAR <span className="group-hover:translate-x-2 transition-transform">→</span>
+                </div>
+              </Link>
+            ))}
 
-          {/* 10. UNA DE CUATRO — coming soon teaser only, no route/game built
-              yet (see CLAUDE.md's Pasapalabra section). A plain div, not a
-              Link, so there's nothing to click through to a dead page. */}
-          <div className="relative bg-slate-800 border-2 border-slate-700 rounded-2xl p-6 overflow-hidden opacity-70">
-            <div className="absolute top-4 right-4 z-20 bg-slate-700 text-slate-300 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border border-slate-600" style={monoLabelStyle}>
-              Próximamente
-            </div>
-            <div className="w-full h-48 mb-6 flex items-center justify-center overflow-hidden rounded-xl" style={archedTileStyle}>
-              {imageFor('una_de_cuatro') ? (
-                <img
-                  src={imageFor('una_de_cuatro')}
-                  alt="Una de Cuatro"
-                  className="w-full h-full object-contain grayscale-[30%]"
-                />
-              ) : (
-                <span className="text-7xl">🃏</span>
-              )}
-            </div>
-            <h2 className="text-3xl font-black uppercase tracking-tight mb-2 text-slate-300">Una de Cuatro</h2>
-            <p className="text-slate-500 text-sm font-medium mb-8">Elige la respuesta correcta entre cuatro opciones. ¡Muy pronto!</p>
-          </div>
-
-          {/* 11. COMIDA CONTRA CULTURA — tower-defense prototype, mechanics
+          {/* 13. COMIDA CONTRA CULTURA — tower-defense prototype, mechanics
               only, no art/levels yet (see docs/comida-contra-cultura.md).
               Emoji fallback like La Silla Azul's, since there's no uploaded
               tile image for this one yet. */}
@@ -306,7 +282,7 @@ const RecreoHub = () => {
                 <span className="text-7xl group-hover:scale-110 transition-transform duration-500">🌮</span>
               )}
             </div>
-            <h2 className="text-3xl font-black uppercase tracking-tight mb-2 group-hover:text-lime-400 transition-colors">Comida con Cultura</h2>
+            <h2 className="text-3xl text-white font-black uppercase tracking-tight mb-2 group-hover:text-lime-400 transition-colors">Comida con Cultura</h2>
             <p className="text-slate-400 text-sm font-medium mb-8">Defiende la cultura con comida. Un prototipo de torre de defensa — solo mecánica por ahora.</p>
             <div className="text-lime-500 font-black uppercase text-xs tracking-widest flex items-center gap-2" style={monoLabelStyle}>
               JUGAR <span className="group-hover:translate-x-2 transition-transform">→</span>

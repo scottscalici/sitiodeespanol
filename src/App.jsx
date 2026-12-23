@@ -57,6 +57,9 @@ const ZasRoomPage = React.lazy(() => import('./student/ZasRoomPage'));
 const SampleSentencesPage = React.lazy(() => import('./student/SampleSentencesPage'));
 const SilabasPage = React.lazy(() => import('./student/SilabasPage'));
 const SillaAzulPage = React.lazy(() => import('./student/SillaAzulPage'));
+const RoscoPage = React.lazy(() => import('./student/RoscoPage'));
+const PalabrasCruzadasPage = React.lazy(() => import('./student/PalabrasCruzadasPage'));
+const UnaDeCuatroPage = React.lazy(() => import('./student/UnaDeCuatroPage'));
 const HallOfFamePage = React.lazy(() => import('./student/HallOfFamePage'));
 const AvatarBuilderPage = React.lazy(() => import('./student/AvatarBuilderPage'));
 const MisCofresPage = React.lazy(() => import('./student/MisCofresPage'));
@@ -237,6 +240,9 @@ function AuthenticatedApp({ loading, user, role }) {
             <Route path="/juegos/zas/:roomCode" element={<ZasRoomPage />} />
             <Route path="/juegos/silabas" element={<SilabasPage />} />
             <Route path="/juegos/silla-azul" element={<SillaAzulPage />} />
+            <Route path="/juegos/rosco" element={<RoscoPage />} />
+            <Route path="/juegos/palabras-cruzadas" element={<PalabrasCruzadasPage />} />
+            <Route path="/juegos/una-de-cuatro" element={<UnaDeCuatroPage />} />
             <Route path="/practica/oraciones/:courseId/:targetDia" element={<SampleSentencesPage />} />
             <Route path="/musica/:id" element={<MusicaEngine />} />
             <Route path="/student-learning-path/:targetDia?" element={<StudentLearningPath />} />

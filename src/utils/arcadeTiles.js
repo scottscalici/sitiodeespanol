@@ -1,5 +1,7 @@
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
+import roscoArt from '../assets/arcade/rosco.svg';
+import palabrasCruzadasArt from '../assets/arcade/palabras_cruzadas.svg';
 
 // El Recreo's arcade tiles originally hardcoded GitHub raw-content URLs for
 // their thumbnails — simple, but fragile: some networks (school content
@@ -22,6 +24,8 @@ export const ARCADE_TILE_FALLBACK_IMAGES = {
   silabas: 'https://raw.githubusercontent.com/scottscalici/imagenes/main/juegos/silabazo.png',
   rafaga: 'https://raw.githubusercontent.com/scottscalici/imagenes/main/juegos/rafaga.png',
   zas: 'https://raw.githubusercontent.com/scottscalici/imagenes/main/juegos/zas.png',
+  rosco: roscoArt,
+  palabras_cruzadas: palabrasCruzadasArt,
 };
 
 export const getArcadeTileImages = async () => {

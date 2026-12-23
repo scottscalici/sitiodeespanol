@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { collection, getDocs, doc, deleteDoc, updateDoc } from 'firebase/firestore';
 import { db } from '../../firebase';
 import { invalidateCollectionCache } from '../../utils/firestoreCache';
+import PasapalabraSwitches from './PasapalabraSwitches';
 import { LETTER_GAME_SKIP_LETTERS, cluesByLetter } from '../../utils/pasapalabraGame';
 
 // Matches the "aim for 20-30+ per letter" target from the game design — a
@@ -103,6 +104,8 @@ const PasapalabraBankManager = () => {
         </div>
 
         {status && <p className="mb-4 text-sm font-bold text-slate-700">{status}</p>}
+
+        <PasapalabraSwitches />
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* LETTERS */}

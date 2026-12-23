@@ -1,3 +1,5 @@
+import { osaDistance } from './textDistance';
+
 // Pure game logic shared across every Pasapalabra-family game — no
 // Firestore, no React, no UI. Deliberately written this way so a future
 // room/class/show mode can call the SAME functions a solo page calls today;
@@ -19,7 +21,16 @@ export const LETTER_GAME_SKIP_LETTERS = new Set(['K', 'W']);
 // of 'empieza' for exactly these five. Every other letter is empieza-only.
 export const CONTAINS_MODE_LETTERS = new Set(['Ñ', 'Q', 'X', 'Y', 'Z']);
 
+const shuffle = (arr) => [...arr].sort(() => Math.random() - 0.5);
+const stripAccents = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
 export const ALL_LETTERS = 'ABCDEFGHIJLMNÑOPQRSTUVXYZ'.split('');
+
+// ÁRBOL plays under the A; the Ñ is its own letter.
+const plainLetter = (letter) => {
+  const upper = letter.toUpperCase();
+  return upper === 'Ñ' ? upper : stripAccents(upper);
+};
 
 // A clue counts toward a letter's pool if its own `letter` matches AND its
 // `type` fits how that letter is played. For a normal letter that's
@@ -41,7 +52,7 @@ export const cluesByLetter = (allClues) => {
     // but is still good content for a themed pack later — set this instead
     // of deleting the clue.
     if (c.excludeFromLetterGame) return;
-    const letter = (c.letter || c.answer?.[0] || '').toUpperCase();
+    const letter = plainLetter(c.letter || c.answer?.[0] || '');
     if (!letter || LETTER_GAME_SKIP_LETTERS.has(letter)) return;
     const type = c.type || 'empieza';
     const allowedTypes = CONTAINS_MODE_LETTERS.has(letter) ? ['empieza', 'contiene'] : ['empieza'];
@@ -69,7 +80,8 @@ export const pickTwoLetters = (byLetter, minClues = 15) => {
   return shuffled.slice(0, 2);
 };
 
-const shuffle = (arr) => [...arr].sort(() => Math.random() - 0.5);
+
+const plainWord = (word) => stripAccents(word).toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
 
 // One turn's full draw: a clue not yet used this run, plus a 4-option
 // multiple-choice set built from OTHER answers sharing the same letter —
@@ -82,7 +94,8 @@ export const drawTurn = (letterClues, usedIds) => {
   if (available.length === 0) return null;
   const clue = available[Math.floor(Math.random() * available.length)];
 
-  const distractorPool = letterClues.filter((c) => c.id !== clue.id).map((c) => c.answer);
+  const alsoRight = new Set([clue.answer, ...(clue.alternates || [])].map(plainWord));
+  const distractorPool = letterClues.map((c) => c.answer).filter((answer) => !alsoRight.has(plainWord(answer)));
   const distractors = shuffle([...new Set(distractorPool)]).slice(0, 3);
   const options = shuffle([clue.answer, ...distractors]);
 
@@ -102,4 +115,72 @@ export const applyTurnResult = (state, wasCorrect) => {
   }
   const misses = state.misses + 1;
   return { score: state.score, misses, isOver: misses >= MISS_LIMIT };
+};
+
+// --- El Rosco -------------------------------------------------------------
+
+const ROSCO_MAX_LENGTH = 11;
+
+// One clue per letter, in order. Typed answers, so single words of a reasonable
+// length whenever that letter has any.
+export const drawRosco = (byLetter) =>
+  ALL_LETTERS.flatMap((letter) => {
+    const pool = byLetter[letter] || [];
+    const typable = pool.filter((c) => !c.answer.includes(' ') && c.answer.length <= ROSCO_MAX_LENGTH);
+    const [clue] = shuffle(typable.length ? typable : pool);
+    return clue ? [{ letter, clue }] : [];
+  });
+
+// Accents, capitals and a leading article never matter, and one slip in a long
+// word is forgiven: the show is spoken, so spelling isn't what's being tested.
+export const isRoscoAnswer = (typed, clue) => {
+  const said = plainWord(typed).replace(/^(el|la|los|las|un|una) /, '');
+  if (!said) return false;
+  return [clue.answer, ...(clue.alternates || [])].some((answer) => {
+    const word = plainWord(answer);
+    return said === word || (word.length >= 6 && osaDistance(said, word) === 1);
+  });
+};
+
+// --- Themes (Una de Cuatro, Palabras Cruzadas) ------------------------------
+
+export const cluesByTheme = (clues) => {
+  const byTheme = {};
+  clues.forEach((c) => (c.themes || []).forEach((theme) => (byTheme[theme] ||= []).push(c)));
+  return byTheme;
+};
+
+// A few random themes with enough clues to choose from.
+export const pickThemes = (byTheme, minClues, count = 4) =>
+  shuffle(Object.keys(byTheme).filter((theme) => byTheme[theme].length >= minClues)).slice(0, count);
+
+// --- Palabras Cruzadas ------------------------------------------------------
+
+export const BOARD_WORDS = 6;
+
+const halves = (clue) => clue.split.split('-');
+
+// Spaces are left out: OSO-POLAR is split where its space was.
+const joined = (start, end) => (start + end).replace(/ /g, '');
+export const joinedAnswers = (clues) => new Set(clues.map((c) => joined(c.answer, '')));
+
+export const splitClues = (clues) => clues.filter((c) => c.split && halves(c).every((half) => half.length <= 12));
+
+// Words whose halves can only be joined one way: no repeated half, and no
+// beginning that makes another real answer with somebody else's ending.
+export const drawBoard = (pool, usedIds, allAnswers) => {
+  const chosen = [];
+  shuffle(pool.filter((c) => !usedIds.has(c.id))).forEach((clue) => {
+    if (chosen.length === BOARD_WORDS) return;
+    const [start, end] = halves(clue);
+    const clashes = chosen.some((other) => {
+      const [otherStart, otherEnd] = halves(other);
+      return start === otherStart || end === otherEnd || allAnswers.has(joined(start, otherEnd)) || allAnswers.has(joined(otherStart, end));
+    });
+    if (!clashes) chosen.push(clue);
+  });
+  const tiles = shuffle(
+    chosen.flatMap((clue) => halves(clue).map((text, i) => ({ id: `${clue.id}-${i}`, clueId: clue.id, isStart: i === 0, text })))
+  );
+  return { clues: chosen, tiles };
 };
