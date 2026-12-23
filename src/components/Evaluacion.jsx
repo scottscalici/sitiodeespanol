@@ -1,19 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { doc, getDoc } from 'firebase/firestore';
-import { db } from '../firebase';
 import { useActiveTheme } from '../context/ThemeContext';
 import { resolveCardTheme } from '../utils/resolveCardTheme';
 import { CardCornerDecoration, CardOverlay } from './CardDecorations';
 import { isImageUrl } from '../utils/isImageUrl';
-import { getCachedCollection } from '../utils/firestoreCache';
-import { fetchGateCircles } from '../utils/evaluaciones';
-import {
-  fetchClassSchedule,
-  fetchScheduleOverrideForDate,
-  mergeScheduleBlocks,
-  isQuizStartWindowOpen,
-} from '../utils/classSchedule';
+import { clockTime } from '../utils/examFlights';
+import useExamBoard from './evaluacion/useExamBoard';
+import FlightRow from './evaluacion/FlightRow';
+import BoardingPass from './evaluacion/BoardingPass';
+import ExamCalendar from './evaluacion/ExamCalendar';
+import { BOARD_CSS } from './evaluacion/boardStyles';
+
+// Under this, the card offers Recuperación next to the score.
+const RETAKE_BELOW = 80;
 
 // Default Evaluación badge icon — an exam sheet with a graded checkmark
 // stamp, replacing the stock 📋 emoji fallback (which rendered
@@ -30,367 +29,123 @@ const EvaluacionIcon = () => (
   </svg>
 );
 
-const Evaluacion = ({ evals = [], liveDia, course, cal = [], section, uid, isAdmin = false }) => {
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [showArchived, setShowArchived] = useState(false);
+const headerButton = 'text-xs font-black uppercase tracking-widest text-white bg-black/40 hover:bg-black/60 px-3 py-2 rounded-lg transition-colors';
+
+// The Evaluación card, as an airport departures board: each exam is a flight,
+// and today's exam on the site has a boarding pass whose button lights up when
+// the exam opens. `ciclo` is the A/B day whose dates apply (null shows both).
+export default function Evaluacion({ evals = [], liveDia, course, cal = [], section, ciclo = null, uid, isAdmin = false, passenger = '', tasks = [], progress }) {
   const [searchParams] = useSearchParams();
-
-  // The on-site quiz's own discovery point — merged into this card (not a
-  // separate one) per Scott's own steer. Only ever looks at TODAY's own
-  // eval (hasEvalToday below), never an archived/upcoming one. Re-checked
-  // on an interval while mounted (not just once) since this is a
-  // synchronized, whole-class start moment — a student shouldn't need to
-  // refresh the page right at the start time for the button to appear.
-  const [todaysQuizCircle, setTodaysQuizCircle] = useState(null);
-  const [quizWindowInfo, setQuizWindowInfo] = useState(null);
-  const [quizOverrideUntil, setQuizOverrideUntil] = useState(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    const checkQuiz = async () => {
-      if (!course || !liveDia || (!section && !isAdmin)) {
-        setTodaysQuizCircle(null);
-        setQuizWindowInfo(null);
-        setQuizOverrideUntil(null);
-        return;
-      }
-      try {
-        const [circles, configs] = await Promise.all([
-          fetchGateCircles(course),
-          getCachedCollection('reassessment_configs'),
-        ]);
-        const configuredIds = new Set(configs.map((c) => c.id));
-        const todaysCircle = circles.find(
-          (c) => Number(c.evalDia) === Number(liveDia) && configuredIds.has(c.id)
-        );
-        if (!todaysCircle) {
-          if (!cancelled) {
-            setTodaysQuizCircle(null);
-            setQuizWindowInfo(null);
-            setQuizOverrideUntil(null);
-          }
-          return;
-        }
-        // An admin gets a practice-run link instead, whatever the day or time.
-        if (isAdmin) {
-          if (!cancelled) setTodaysQuizCircle(todaysCircle);
-          return;
-        }
-
-        const todayStr = new Date().toLocaleDateString('en-CA');
-        const [calSnap, scheduleBlocks, overrideBlocks, attemptSnap] = await Promise.all([
-          getDoc(doc(db, 'config', 'academic_year_2026_2027')),
-          fetchClassSchedule(),
-          fetchScheduleOverrideForDate(todayStr),
-          uid ? getDoc(doc(db, 'reassessment_attempts', `${uid}__${todaysCircle.id}`)) : Promise.resolve(null),
-        ]);
-        const calendarArray = calSnap.exists() ? calSnap.data().map || [] : [];
-        const todaysCiclo = calendarArray.find((c) => c.fecha === todayStr)?.ciclo || null;
-        const effectiveBlocks = mergeScheduleBlocks(scheduleBlocks, overrideBlocks);
-        const windowResult = isQuizStartWindowOpen(section, effectiveBlocks, todaysCiclo);
-
-        // A teacher's "🔓 Abrir Ahora" override (reassessment_attempts' own
-        // `override.openUntil`, the same mechanism ReassessmentEngine.jsx
-        // already honors once a student actually reaches the quiz) also
-        // bypasses this narrow start window — never the schedule fields
-        // themselves, so the window stays correct for everyone else.
-        const override = attemptSnap?.exists() ? attemptSnap.data()?.override : null;
-        const overrideOpen = !!override?.openUntil && new Date() < new Date(override.openUntil);
-
-        if (!cancelled) {
-          setTodaysQuizCircle(todaysCircle);
-          setQuizWindowInfo(overrideOpen ? { ...windowResult, open: true } : windowResult);
-          setQuizOverrideUntil(overrideOpen ? override.openUntil : null);
-        }
-      } catch (err) {
-        console.error('Error checking today\'s quiz window:', err);
-      }
-    };
-    checkQuiz();
-    const interval = isAdmin ? null : setInterval(checkQuiz, 15000);
-    return () => {
-      cancelled = true;
-      clearInterval(interval);
-    };
-  }, [course, liveDia, section, uid, isAdmin]);
-
-  // Lets an external link (e.g. from Schoology) deep-link straight to this
-  // modal instead of landing on the dashboard and requiring a manual click —
-  // e.g. https://<site>/?calendario=1
-  useEffect(() => {
-    if (searchParams.get('calendario') === '1') setIsModalOpen(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // A link from Schoology can open the calendar directly: /?calendario=1
+  const [isCalendarOpen, setIsCalendarOpen] = useState(() => searchParams.get('calendario') === '1');
+  const board = useExamBoard({ evals, liveDia, course, cal, section, ciclo, uid, isAdmin, tasks, progress });
   const { theme } = useActiveTheme() || {};
   const cardTheme = resolveCardTheme(theme, 'evaluacion');
+  const themeIcon = theme?.styles?.imageOverrides?.evaluacion;
 
-  // Find today's evaluation
-  const todayEval = evals.find((e) => e.dia === liveDia);
-  const hasEvalToday = todayEval && todayEval.label && todayEval.label !== 'Nada';
+  const { loadAllAttempts } = board;
+  useEffect(() => {
+    if (isCalendarOpen) loadAllAttempts();
+    // Only when it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isCalendarOpen]);
 
-  // Filter out 'Nada' for the full calendar view
-  const actualEvals = evals.filter((e) => e.label && e.label !== 'Nada');
-
-  // The full-detail list stays short and current: anything upcoming plus
-  // the last few classes back. Older entries move into a collapsed
-  // "Archivadas" section at the bottom instead of pushing the modal into
-  // an ever-growing scroll of stuff that's long since passed.
-  const ARCHIVE_THRESHOLD_DIAS = 3;
-  const recentEvals = actualEvals.filter((e) => e.dia >= liveDia - ARCHIVE_THRESHOLD_DIAS);
-  const archivedEvals = actualEvals.filter((e) => e.dia < liveDia - ARCHIVE_THRESHOLD_DIAS);
-
-  // Find the next 2 upcoming evaluations
-  const upcomingEvals = actualEvals
-    .filter((e) => e.dia > liveDia)
-    .slice(0, 2);
-
-  // Course Title mapping
-  const courseTitle = course === 's2' ? 'Español II' : 'IB Español II';
-
-  // Helper to determine the "time away" text (kept but made subtle)
-  const getUpcomingText = (evalDia) => {
-    const diff = evalDia - liveDia;
-    if (diff === 1) return 'la próxima clase';
-    if (diff === 2) return 'en 2 clases';
-    return `en ${diff} clases`;
-  };
-
-  // Helper to match Día numbers to actual calendar dates for the modal
-  const getDatesForDia = (diaNum) => {
-    if (!cal || !Array.isArray(cal)) return '';
-    const matchingDays = cal.filter(c => c.dia === diaNum && c.status === 'school');
-    
-    if (matchingDays.length === 0) return 'Fecha TBD';
-    
-    return matchingDays.map(d => {
-      let formattedDate = d.fecha;
-      if (d.fecha && d.fecha.includes('-')) {
-        const parts = d.fecha.split('-');
-        if (parts.length === 3) formattedDate = `${parseInt(parts[1])}/${parseInt(parts[2])}`; // Removes leading zeros
-      }
-      return `${formattedDate}${d.ciclo ? ` (${d.ciclo})` : ''}`;
-    }).join(' & ');
-  };
+  const forCourse = isAdmin && course ? `course=${course}` : '';
+  const studyHref = (flight) => (flight.circle ? `/practice-hub?circulo=${encodeURIComponent(flight.circle.id)}${forCourse && `&${forCourse}`}` : null);
+  const pathHref = (flight) => flight.readiness && `/student-learning-path/${liveDia}?${forCourse && `${forCourse}&`}path=${flight.readiness.pathId}`;
+  const retakeHref = (attempt) => (attempt?.status === 'finished' && (attempt.score ?? 0) < RETAKE_BELOW ? `/recuperacion${course ? `?course=${course}` : ''}` : null);
+  const pass = board.passRow;
 
   return (
-    <div
-      className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-rose-600 via-pink-700 to-slate-900 p-6 shadow-xl"
+    <section
+      aria-label="Evaluación"
+      className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-rose-600 via-pink-700 to-slate-900 p-4 sm:p-6 shadow-xl text-left"
       style={cardTheme.style}
     >
+      <style>{BOARD_CSS}</style>
       <CardOverlay overlay={cardTheme.overlay} />
       <CardCornerDecoration decoration={cardTheme.cornerDecoration} />
-      <div className="absolute -top-10 -right-10 w-40 h-40 bg-white/10 rounded-full blur-3xl pointer-events-none"></div>
 
-      {/* HEADER */}
-      <div className="flex justify-between items-center mb-5">
-        <h3 className="font-black text-2xl text-white flex items-center gap-2.5" style={{ color: cardTheme.headingColor }}>
-          <span className="w-10 h-10 rounded-xl bg-white/15 backdrop-blur-sm flex items-center justify-center text-xl shrink-0 overflow-hidden">
-            {isImageUrl(theme?.styles?.imageOverrides?.evaluacion) ? (
-              <img src={theme.styles.imageOverrides.evaluacion} alt="" className="w-full h-full object-cover" />
-            ) : theme?.styles?.imageOverrides?.evaluacion ? (
-              theme.styles.imageOverrides.evaluacion
-            ) : (
-              <EvaluacionIcon />
-            )}
+      <div className="relative flex flex-wrap justify-between items-center gap-3 mb-4">
+        <h3 className="m-0! font-black text-2xl text-white flex items-center gap-2.5" style={{ color: cardTheme.headingColor }}>
+          <span className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center text-xl shrink-0 overflow-hidden">
+            {isImageUrl(themeIcon) ? <img src={themeIcon} alt="" className="w-full h-full object-cover" /> : themeIcon || <EvaluacionIcon />}
           </span>
           Evaluación
         </h3>
-        <div className="flex items-center gap-2 shrink-0">
-          <Link
-            to={`/recuperacion${course ? `?course=${course}` : ''}`}
-            className="text-xs font-black uppercase tracking-widest text-white bg-white/15 hover:bg-white/25 px-3 py-2 rounded-lg transition-colors"
-            title="Reflexiona y practica para repetir una evaluación"
-          >
+        <div className="flex items-center gap-2">
+          <Link to={`/recuperacion${course ? `?course=${course}` : ''}`} className={headerButton} title="Reflexiona y practica para repetir una evaluación">
             Recuperación
           </Link>
-          <button
-            onClick={() => setIsModalOpen(true)}
-            className="text-xs font-black uppercase tracking-widest text-white bg-white/15 hover:bg-white/25 px-3 py-2 rounded-lg transition-colors"
-            title="Ver calendario completo"
-          >
+          <button type="button" onClick={() => setIsCalendarOpen(true)} className={headerButton} title="Ver calendario completo">
             Calendario
           </button>
         </div>
       </div>
 
-      {/* TODAY'S EVALUATION */}
-      <div className="mb-5">
-        <span className="block text-xs font-black uppercase tracking-widest text-rose-200 mb-1">Hoy · Día {liveDia}</span>
-        {hasEvalToday ? (
-          <>
-            <p className="text-white text-lg font-bold leading-tight" style={{ color: cardTheme.textColor }}>
-              {todayEval.label}
-            </p>
-            {todaysQuizCircle && isAdmin && (
-              <Link
-                to={`/examen/${todaysQuizCircle.id}`}
-                className="inline-block mt-3 bg-white/15 hover:bg-white/25 text-white font-black uppercase tracking-widest text-xs px-4 py-2.5 rounded-xl transition-colors"
-              >
-                👁️ Probar examen
-              </Link>
-            )}
-            {todaysQuizCircle && !isAdmin && quizWindowInfo && (
-              <div className="mt-3">
-                {quizWindowInfo.open ? (
-                  <>
-                    <Link
-                      to={`/examen/${todaysQuizCircle.id}`}
-                      className="inline-block bg-white text-rose-700 hover:bg-rose-50 font-black uppercase tracking-widest text-xs px-4 py-2.5 rounded-xl transition-colors shadow"
-                    >
-                      📝 Comenzar Examen
-                    </Link>
-                    {quizOverrideUntil && (
-                      <p className="text-rose-100 text-[11px] font-bold mt-1.5">
-                        🔓 Tu profesor te abrió acceso especial hasta las{' '}
-                        {new Date(quizOverrideUntil).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}
-                      </p>
-                    )}
-                  </>
-                ) : quizWindowInfo.reason === 'not_yet' ? (
-                  <p className="text-rose-100 text-xs font-bold">
-                    📝 Examen empieza a las{' '}
-                    {quizWindowInfo.opensAt?.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}
-                  </p>
-                ) : quizWindowInfo.reason === 'closed' ? (
-                  <p className="text-rose-100/70 text-xs font-bold italic">
-                    📝 Ya cerró la ventana para empezar el examen — avísale a tu profesor.
-                  </p>
-                ) : null}
-              </div>
-            )}
-          </>
-        ) : (
-          <p className="text-rose-100/70 text-lg italic">
-            Nada
+      {pass && (
+        <div className="relative mb-4">
+          <BoardingPass
+            flight={pass.flight}
+            status={pass.status}
+            gate={pass.gate || {}}
+            attempt={pass.attempt}
+            passenger={passenger}
+            section={section || (course === 's2' ? '1B' : '4A')}
+            now={board.now}
+            retakeHref={retakeHref(pass.attempt)}
+          />
+        </div>
+      )}
+
+      <div className="flight-board relative rounded-xl px-4 py-3">
+        <div className="flex items-center justify-between gap-3 pb-2 border-b border-white/10 text-amber-200">
+          <p className="flex items-center gap-2 text-sm font-black uppercase tracking-[0.18em]">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M2.5 19h19v2h-19zM22.070 9.640c-.21-.8-1.040-1.280-1.840-1.060L14.920 10l-6.900-6.430-1.930.51 4.140 7.170-4.970 1.330-1.970-1.540-1.450.39 2.590 4.490L21 11.490c.81-.23 1.280-1.050 1.070-1.850z" />
+            </svg>
+            Salidas
           </p>
-        )}
-      </div>
-
-      {/* UPCOMING EVALUATIONS */}
-      {upcomingEvals.length > 0 && (
-        <>
-          <hr className="border-white/15 my-4" />
-          <div>
-            <h4 className="text-xs font-black text-rose-200 uppercase tracking-widest mb-2">
-              Próximas Pruebas
-            </h4>
-            <div className="space-y-1.5">
-              {upcomingEvals.map((upc, idx) => (
-                <p key={idx} className="text-rose-50 text-sm">
-                  <span className="font-black text-white">Día {upc.dia}:</span> {upc.label}
-                  <span className="text-rose-200/70 italic text-xs ml-1.5">({getUpcomingText(upc.dia)})</span>
-                </p>
-              ))}
-            </div>
-          </div>
-        </>
-      )}
-
-      {/* FULL CALENDAR MODAL (Unchanged) */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[80vh] animate-in fade-in zoom-in-95 duration-200">
-            <div className="bg-slate-900 p-5 flex justify-between items-center">
-              <div>
-                <h2 className="text-white font-black uppercase tracking-widest text-lg">
-                  Calendario de Evaluaciones
-                </h2>
-                <p className="text-indigo-400 font-bold text-xs uppercase tracking-widest mt-1">
-                  {courseTitle}
-                </p>
-              </div>
-              <button 
-                onClick={() => setIsModalOpen(false)}
-                className="text-slate-400 hover:text-white text-3xl font-bold leading-none p-2 -mr-2"
-              >
-                ×
-              </button>
-            </div>
-            
-            <div className="p-6 overflow-y-auto flex-1 space-y-3 bg-slate-50">
-              {actualEvals.length === 0 ? (
-                <p className="text-center text-slate-500 italic font-bold py-8">
-                  No hay evaluaciones programadas.
-                </p>
-              ) : (
-                <>
-                  {recentEvals.length === 0 ? (
-                    <p className="text-center text-slate-500 italic font-bold py-4">
-                      Nada reciente — mira abajo en Archivadas.
-                    </p>
-                  ) : (
-                    recentEvals.map((item, idx) => (
-                      <EvalItemCard key={idx} item={item} liveDia={liveDia} datesStr={getDatesForDia(item.dia)} />
-                    ))
-                  )}
-
-                  {archivedEvals.length > 0 && (
-                    <div className="pt-2">
-                      <button
-                        onClick={() => setShowArchived((v) => !v)}
-                        className="w-full flex items-center justify-between text-left text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-slate-600 py-2"
-                      >
-                        <span>Archivadas ({archivedEvals.length})</span>
-                        <span>{showArchived ? '▲' : '▼'}</span>
-                      </button>
-                      {showArchived && (
-                        <div className="space-y-2 mt-1">
-                          {archivedEvals.map((item, idx) => (
-                            <EvalItemCard key={idx} item={item} liveDia={liveDia} datesStr={getDatesForDia(item.dia)} compact />
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
+          <p className="text-xs font-bold tabular-nums">
+            Día {liveDia} · {clockTime(board.now)}
+          </p>
         </div>
-      )}
-    </div>
-  );
-};
-
-// One evaluation row in the Calendario modal — shared by the recent list
-// (full-size, today highlighted) and the collapsed Archivadas list
-// (`compact`: smaller padding/text, no "HOY" treatment since by definition
-// nothing archived is today or upcoming).
-const EvalItemCard = ({ item, liveDia, datesStr, compact = false }) => {
-  const isPast = item.dia < liveDia;
-  const isToday = item.dia === liveDia;
-
-  return (
-    <div
-      className={`rounded-xl border flex items-center gap-4 transition-all ${compact ? 'p-2.5' : 'p-4'} ${
-        isToday
-          ? 'bg-rose-50 border-rose-200 shadow-md transform scale-[1.02]'
-          : isPast
-          ? 'bg-white border-slate-200 opacity-60'
-          : 'bg-white border-slate-200 shadow-sm'
-      }`}
-    >
-      <div
-        className={`flex flex-col items-center justify-center min-w-[70px] px-2 py-2 rounded-lg shrink-0 ${
-          isToday ? 'bg-rose-500 text-white' : 'bg-slate-100 text-slate-500'
-        }`}
-      >
-        <span className="text-[10px] font-black uppercase tracking-widest leading-none mb-1">Día {item.dia}</span>
-        <span className="text-[9px] font-bold leading-none text-center opacity-80">{datesStr}</span>
+        <ul className="list-none m-0 p-0 pt-2 divide-y divide-white/10">
+          {board.noExamToday && <li className="py-3 first:pt-1 text-sm font-bold text-slate-300">Hoy no hay examen.</li>}
+          {board.rows.map(({ flight, status }) => (
+            <FlightRow
+              key={flight.key}
+              flight={flight}
+              status={status}
+              isAdmin={isAdmin}
+              showBothDays={!ciclo}
+              studyHref={['boarding', 'flying', 'landed', 'closed'].includes(status.key) ? null : studyHref(flight)}
+              pathHref={pathHref(flight)}
+              onRehearse={isAdmin ? board.rehearse : null}
+              rehearsing={board.rehearsalKey === flight.key}
+            />
+          ))}
+          {board.landed && (
+            <FlightRow
+              key={board.landed.flight.key}
+              flight={board.landed.flight}
+              status={board.landed.status}
+              score={board.landed.attempt.score ?? 0}
+              retakeHref={retakeHref(board.landed.attempt)}
+            />
+          )}
+        </ul>
       </div>
-      <div>
-        {isToday && (
-          <span className="text-[9px] font-black uppercase tracking-widest text-rose-500 block mb-0.5">HOY</span>
-        )}
-        <p className={`font-bold text-sm ${isToday ? 'text-rose-900' : 'text-slate-700'}`}>{item.label}</p>
-      </div>
-      {isPast && !isToday && (
-        <div className="ml-auto text-emerald-500 text-xl font-bold" title="Completado">
-          ✓
-        </div>
-      )}
-    </div>
-  );
-};
 
-export default Evaluacion;
+      {isCalendarOpen && (
+        <ExamCalendar
+          flights={board.flights}
+          attemptFor={board.attemptFor}
+          courseTitle={course === 's2' ? 'Español II' : 'IB Español II'}
+          showBothDays={!ciclo}
+          onClose={() => setIsCalendarOpen(false)}
+        />
+      )}
+    </section>
+  );
+}

@@ -68,6 +68,8 @@ const PLATFORM_TAREA_INFO = {
   },
 };
 
+const NO_EVALS = []; // one stable list, so nothing below recalculates for it
+
 // Scott's own three real sections worth previewing as — deliberately a
 // fixed short list, not every section in the roster (she has other
 // sections in there "for some other things" she doesn't need to preview).
@@ -658,19 +660,20 @@ const Dashboard = () => {
             {/* LEFT: LESSON CONTENT */}
             <div className="lg:col-span-2 space-y-8">
   
-              {/* 🎯 EVALUACIÓN — also surfaces the on-site quiz's own
-                  "Comenzar Examen" button for today, once its narrow start
-                  window opens (see Evaluacion.jsx). Only pass `section`
-                  while actually viewing today — a quiz from an earlier día
-                  (via the Header's day-stepper) isn't "today's" anymore. */}
+              {/* 🎯 EVALUACIÓN — the departures board; also where today's exam
+                  on the site is started. */}
               <Evaluacion
-                evals={data?.evals?.[course] || []}
+                evals={data?.evals?.[course] || NO_EVALS}
                 liveDia={liveDia}
                 course={course}
                 cal={data?.cal}
-                section={isViewingToday ? (previewSection ? previewSection.id : userData?.section) : null}
+                section={previewSection ? previewSection.id : userData?.section}
+                ciclo={isAdmin && !previewSection ? null : userCiclo}
                 uid={userData?.uid}
-                isAdmin={userData?.role === 'admin'}
+                isAdmin={isAdmin}
+                passenger={userData?.firstName || ''}
+                tasks={data?.tareas?.[course]}
+                progress={userData?.progress}
               />
   
               {/* ⏱️ CALENTAMIENTO CARD — WORKOUT-APP STYLE */}

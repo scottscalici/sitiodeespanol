@@ -1474,24 +1474,19 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
       `isReassessmentWindowOpen` but computed from this pair instead —
       used ONLY by the quiz check below; `/reevaluacion` keeps using the
       wider `isReassessmentWindowOpen` untouched.
-    - **Quiz entry point lives inside the Evaluación card, not a separate
-      one** — Scott's steer was that students should find "start the
-      quiz" right where they already see today's eval label. The
-      short-lived `ExamenDeHoyCard.jsx` (Phase 1) was deleted;
-      `Evaluacion.jsx` now takes `section`/`uid` props and runs its own
-      15-second-interval check (`fetchGateCircles` + a
-      `reassessment_configs` existence check + the class schedule/override
-      + `isQuizStartWindowOpen`) to show, inside the "TODAY'S EVALUATION"
-      block: nothing before a circle's configured; "Examen empieza a las
-      ___" before the window opens; a live "📝 Comenzar Examen" button
-      once it does (no manual refresh needed — this is a synchronized,
-      whole-class moment); "Ya cerró la ventana..." after it closes with
-      no attempt started. The teacher's existing "🔓 Abrir Ahora" override
-      (`reassessment_attempts.override.openUntil`, the same mechanism
-      `ReassessmentEngine.jsx` already honors once a student reaches the
-      quiz) also bypasses this narrow window here — checked via one extra
-      `getDoc` on `reassessment_attempts/{uid}__{circleId}` inside the same
-      interval, never touching the schedule fields themselves.
+    - **The Evaluación card is an airport departures board** and the only place
+      a student starts today's exam (Scott's steer: not a separate card). Dates
+      and statuses are pure functions in `examFlights.js`; loading is in
+      `components/evaluacion/useExamBoard.js`. The clock ticks in the browser:
+      only on the day of an on-site exam does it read again (the student's own
+      attempt every 30s until finished, the bell schedule every 5 min), so don't
+      add reads to that timer. A past exam counts as done only with a `finished`
+      attempt; otherwise it says "Salió". "¿Estoy listo?" (`examReadiness.js`)
+      finds the assigned path's segments that teach the same words or verbs as
+      the exam's practice circle, since nothing links the two; a sentence-only
+      path marked `ALL` can't be matched and shows no bar. "Estudiar" opens
+      `/practice-hub?circulo=<circleId>`. "Ver tarjeta" (admin) rehearses exam
+      day on screen only.
     - **Curated, same-set question pools** — `reassessment_configs` gained
       `curatedQuestions` (a fixed, fully-resolved array, same shape
       `reassessment_attempts.questions` already freezes per-attempt) and

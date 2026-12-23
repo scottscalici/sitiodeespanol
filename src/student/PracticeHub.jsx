@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getCachedCollection } from '../utils/firestoreCache';
@@ -57,6 +57,7 @@ const THEME_CLASSES = {
 export default function PracticeHub() {
   const { currentUser, userData } = useAuth();
   const [searchParams] = useSearchParams();
+  const linkedCircle = useRef(searchParams.get('circulo'));
   const isAdmin = userData?.role === 'admin';
   // Admins previewing the Dashboard's S2/S4 toggle carry that choice here via
   // ?course= (the tile they clicked was already scoped to it) — a real
@@ -124,6 +125,14 @@ export default function PracticeHub() {
             });
           });
         setCircles(flattened);
+        // The Evaluación card's "Estudiar" links to one circle: open it right
+        // away, with the rest in exam order behind it.
+        const wanted = linkedCircle.current && flattened.find((c) => c.id === linkedCircle.current);
+        if (wanted) {
+          linkedCircle.current = null;
+          setView('quiz');
+          setActiveCircle(wanted);
+        }
       } catch (err) {
         console.error('Error loading practice hub:', err);
       }

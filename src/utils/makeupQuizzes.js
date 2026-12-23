@@ -16,7 +16,7 @@ import { grantReassessmentOverride } from './reassessmentData';
 // `status`, which is what ends a make-up.
 
 // Quizzes before this were taken in Schoology, so nobody "missed" them here.
-const FIRST_ON_SITE_QUIZ_DATE = '2027-01-04';
+export const FIRST_ON_SITE_QUIZ_DATE = '2027-01-04';
 export const MAKEUP_START_MINUTES = 20;
 
 const sectionKey = (section) => (section || '').trim().toUpperCase();
