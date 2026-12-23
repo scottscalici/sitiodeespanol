@@ -209,6 +209,14 @@ export const startReassessmentAttempt = async (uid, meta, questions, timeLimitSe
   // on this same doc (see clearReassessmentAttempt); a plain overwrite here
   // would silently wipe that past-attempts record the moment a new one starts.
   await setDoc(doc(db, 'reassessment_attempts', docId(uid, meta.circleId)), payload, { merge: true });
+  if (payload.examSection) {
+    // Never waited for: a problem here must not keep anyone out of their quiz.
+    setDoc(doc(db, 'quiz_sessions', `${meta.circleId}__${payload.examSection}`), {
+      circleId: meta.circleId,
+      section: payload.examSection,
+      startedAt: payload.startedAt,
+    }).catch((err) => console.error('Error marking the quiz as given:', err));
+  }
   await setActiveReassessmentLock(uid, meta.circleId, expiresAt, path);
   return payload;
 };

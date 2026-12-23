@@ -349,7 +349,9 @@ export async function buyListing(uid, buyerName, listingId, offeredItems, catalo
 
     const sellerRef = doc(db, 'users', listing.sellerUid);
     const buyerUpdates = {};
-    const sellerUpdates = {};
+    // firestore.rules only lets a buyer touch the seller's profile when this
+    // names the seller's offer being bought in this same save.
+    const sellerUpdates = { lastTradeId: listingId };
     for (const { itemId, qty } of offeredItems) {
       buyerUpdates[`${countsKey}.${itemId}`] = increment(-qty);
       sellerUpdates[`${countsKey}.${itemId}`] = increment(qty);

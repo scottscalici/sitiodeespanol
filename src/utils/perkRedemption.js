@@ -1,4 +1,4 @@
-import { doc, setDoc, updateDoc, arrayRemove } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, arrayRemove, getDocs, collection, query, where } from 'firebase/firestore';
 import { db } from '../firebase';
 import { fetchRecuperacionDoc } from './recuperacionData';
 import { getCachedCollection, invalidateCollectionCache } from './firestoreCache';
@@ -57,10 +57,10 @@ export const redeemNearMissPass = async (uid, token, circleId) => {
 // will visibly succeed, never a dead end.
 export const listEligibleNearMissCircles = async (uid, tolerancePercent) => {
   const [ownDocs, practicePods] = await Promise.all([
-    getCachedCollection('recuperaciones'),
+    getDocs(query(collection(db, 'recuperaciones'), where('uid', '==', uid))),
     getCachedCollection('practice_pods'),
   ]);
-  const notYetPassed = ownDocs.filter((d) => d.uid === uid && !d.passed);
+  const notYetPassed = ownDocs.docs.map((d) => d.data()).filter((d) => !d.passed);
 
   const results = [];
   for (const rec of notYetPassed) {

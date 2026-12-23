@@ -13,10 +13,28 @@ service cloud.firestore {
              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // --- CONFIG & NOTES ---
+    // Signed in with a real account, not the "guest" button. Guests can look at
+    // class material but not at other people's information.
+    function hasAccount() {
+      return isLoggedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    // A record that belongs to the signed-in person, by its own `uid` field.
+    // `resource == null` is a record that doesn't exist yet: the site asks
+    // "have I done this before?" and has to be able to hear "no".
+    function isMine() {
+      return isLoggedIn() && resource.data.uid == request.auth.uid;
+    }
+    function willBeMine() {
+      return isLoggedIn() && request.resource.data.uid == request.auth.uid;
+    }
+
+    // --- CONFIG ---
+    // Public to read: the parent page, the scheduler, the staff calendar and
+    // Life Bricks all read the school calendar from here without a login.
     match /config/{document=**} {
       allow read: if true;
-      allow write: if true; // Allows calendar edits from the unauthenticated admin portal
+      allow write: if isAdmin();
     }
 
     // --- PUBLIC SCHOOLOGY PARENT PAGE (Dec 2026) ---
@@ -59,13 +77,11 @@ service cloud.firestore {
       allow read: if true;
     }
 
-    match /configNotes/{document=**} {
-      allow read, write: if true;
-    }
-
     // --- USER REGISTRATION & PROFILES ---
     match /users/{userId} {
-      allow read: if true; // Allows admin scheduler to read student names/emails without login
+      // Classmates' profiles are needed for the leaderboard, Hall of Fame and
+      // table picks, so anyone with an account can read them. Never public.
+      allow read: if hasAccount() || (isLoggedIn() && request.auth.uid == userId);
 
       // Only the account owner can create their own profile doc, and can only
       // grant themselves the 'admin' role if their auth email is the site owner's.
@@ -73,40 +89,130 @@ service cloud.firestore {
       // only self-assign 'student'.
       allow create: if isLoggedIn()
                     && request.auth.uid == userId
+                    && !('seatPickGrant' in request.resource.data)
                     && (
                       request.resource.data.role == 'student'
                       || (request.resource.data.role == 'admin'
                           && request.auth.token.email == 'scott.scalici@uticak12.org')
                     );
 
-      // Owners may update their own doc but cannot change their own role.
+      // Owners may update their own doc but cannot change their own role, or
+      // give themselves a table pick (they can only use up or decline one).
       // Admins may update anyone's doc, including role changes (e.g. promoting a TA).
       allow update: if isLoggedIn()
                     && (
                       isAdmin()
                       || (request.auth.uid == userId
-                          && request.resource.data.role == resource.data.role)
+                          && request.resource.data.role == resource.data.role
+                          && (!('seatPickGrant' in request.resource.data)
+                              || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['seatPickGrant'])))
+                      || isTradePayment(userId)
                     );
 
       allow delete: if isAdmin();
     }
 
-    // If your app uses a separate 'students' collection:
-    match /students/{document=**} {
-      allow read, write: if true;
+    // --- TRADE MARKET ---
+    // Buying hands the buyer's duplicates to the seller, so the buyer has to
+    // write on the seller's profile. That is allowed only for the duplicate
+    // counts, and only in the same save that really buys one of the seller's
+    // open offers (`lastTradeId` says which one).
+    function isTradePayment(sellerUid) {
+      let offer = /databases/$(database)/documents/trade_listings/$(request.resource.data.lastTradeId);
+      return hasAccount()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accessoryCounts', 'petCounts', 'lastTradeId'])
+        && get(offer).data.status == 'open'
+        && get(offer).data.sellerUid == sellerUid
+        && getAfter(offer).data.status == 'fulfilled'
+        && getAfter(offer).data.buyerUid == request.auth.uid;
     }
 
-    // --- MEETING SCHEDULER & ADMIN PORTAL ---
-    match /bookings/{document=**} {
-      allow read, write: if true;
+    match /trade_listings/{listingId} {
+      allow read: if hasAccount();
+      allow create: if hasAccount()
+                    && request.resource.data.sellerUid == request.auth.uid
+                    && request.resource.data.status == 'open';
+      allow update: if hasAccount()
+                    && resource.data.status == 'open'
+                    && resource.data.sellerUid != request.auth.uid
+                    && request.resource.data.status == 'fulfilled'
+                    && request.resource.data.buyerUid == request.auth.uid
+                    && request.resource.data.diff(resource.data).affectedKeys()
+                         .hasOnly(['status', 'buyerUid', 'buyerName', 'fulfilledAt']);
+      allow delete: if hasAccount()
+                    && resource.data.status == 'open'
+                    && resource.data.sellerUid == request.auth.uid;
     }
 
+    // --- TABLE PICKS ---
+    // A student with an open invitation may save the seats on that one chart.
+    match /seating_charts/{chartId} {
+      allow update: if hasAccount()
+                    && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.seatPickGrant.chartId == chartId
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignments']);
+    }
+
+    // --- SONG TICKETS, CHEST LOG, GAME SCORES ---
+    // Students add their own; only the teacher sees or decides on the first two.
+    match /song_submissions/{docId} {
+      allow read: if isMine();
+      allow create: if hasAccount() && willBeMine() && request.resource.data.status == 'pending';
+    }
+    match /chest_alerts/{docId} {
+      allow create: if hasAccount() && willBeMine() && request.resource.data.reviewed == false;
+    }
+    match /pasapalabra_scores/{docId} {
+      allow create: if hasAccount() && willBeMine() && docId.matches('.*_' + request.auth.uid);
+      allow update: if hasAccount() && isMine() && willBeMine();
+    }
+
+    // --- MEETING SCHEDULER (separate site: the spanish-school repo) ---
+    // Students book without a login. A booking is saved as two records with the
+    // same id, "<date>_<start minute>", in one save:
+    //   bookings       name, email, notes. Only the teacher can read it.
+    //   booking_slots  just the time that's taken, so the page can hide it.
+    // Anyone can add one; nobody but the teacher can change or delete one. The
+    // shared id also stops two students from taking the same start time.
+    function isValidBooking(id, b) {
+      return b.keys().hasOnly(['studentUid', 'studentName', 'studentEmail', 'meetingType', 'date', 'dayCycle',
+                               'blockLabel', 'timeString', 'startMins', 'endMins', 'reminders', 'notes', 'createdAt', 'status'])
+        && b.studentName is string && b.studentName.size() >= 2 && b.studentName.size() <= 80
+        && b.studentEmail is string && b.studentEmail.size() <= 120 && b.studentEmail.matches('[^@ ]+@[^@ ]+[.][^@ ]+')
+        && b.meetingType in ['AMES', 'CAS', 'EE']
+        && b.date is string && b.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && b.startMins is int && b.endMins is int
+        && b.startMins >= 0 && b.endMins > b.startMins && b.endMins <= 1440 && b.endMins - b.startMins <= 60
+        && id == b.date + '_' + string(b.startMins)
+        && b.notes is string && b.notes.size() <= 2000
+        && b.dayCycle is string && b.dayCycle.size() <= 20
+        && b.blockLabel is string && b.blockLabel.size() <= 80
+        && b.timeString is string && b.timeString.size() <= 40
+        && b.createdAt is string && b.createdAt.size() <= 40
+        && b.reminders is map && b.reminders.size() <= 4
+        && b.studentUid == 'guest'
+        && b.status == 'confirmed';
+    }
+    function slotMatchesBooking(slot, booking) {
+      return slot.keys().hasOnly(['date', 'startMins', 'endMins', 'meetingType'])
+        && slot.date == booking.date
+        && slot.startMins == booking.startMins
+        && slot.endMins == booking.endMins
+        && slot.meetingType == booking.meetingType;
+    }
+    match /bookings/{bookingId} {
+      allow create: if isValidBooking(bookingId, request.resource.data)
+                    && slotMatchesBooking(getAfter(/databases/$(database)/documents/booking_slots/$(bookingId)).data, request.resource.data);
+    }
+    match /booking_slots/{bookingId} {
+      allow read: if true;
+      allow create: if !exists(/databases/$(database)/documents/bookings/$(bookingId))
+                    && slotMatchesBooking(request.resource.data, getAfter(/databases/$(database)/documents/bookings/$(bookingId)).data);
+    }
     match /scheduler_settings/{document=**} {
-      allow read, write: if true;
+      allow read: if true;
     }
-
     match /scheduler_overrides/{document=**} {
-      allow read, write: if true;
+      allow read: if true;
     }
 
     // --- PROTECTED STUDENT DATA & GRADES ---
@@ -135,51 +241,45 @@ service cloud.firestore {
       allow read, write: if isLoggedIn();
     }
 
-    // --- RECUPERACIÓN (reflection + practice gate attempts) ---
-    // Doc ID is `${uid}__${circleId}`, but that's not checkable directly, so
-    // ownership is verified against the document's own `uid` field instead —
-    // a student may only create/update their own record (submitting their
-    // reflection, recording a gate attempt); an admin (teacher) can read
-    // every student's record for the eligibility list, but never write one.
+    // --- STUDENT WORK: RECUPERACIÓN, QUIZZES, NOTES, READINGS ---
+    // Doc IDs start with the student's uid, but ownership is checked against
+    // the record's own `uid` field. A student reads and saves only their own.
+    // The teacher can read and change all of them (last rule in this file),
+    // e.g. to reset an attempt or open a quiz for someone.
     match /recuperaciones/{docId} {
-      allow read: if isLoggedIn() && (isAdmin() || resource.data.uid == request.auth.uid);
-      allow create: if isLoggedIn() && request.resource.data.uid == request.auth.uid;
-      allow update: if isLoggedIn() && resource.data.uid == request.auth.uid;
+      allow get: if isLoggedIn() && (resource == null || isMine());
+      allow list: if isMine();
+      allow create: if willBeMine();
+      allow update: if isMine() && willBeMine();
     }
-
-    // --- REASSESSMENT ATTEMPTS (the timed, auto-graded quiz that follows a
-    // passed recuperación gate) --- A student may create/update their own
-    // attempt (starting it, autosaving answers, submitting). An admin
-    // (teacher) can also create or update any student's doc — needed both
-    // for "🔄 Reiniciar" (archiving a finished attempt) and "🔓 Abrir Ahora"
-    // (granting a student override can mean CREATING this doc for a
-    // student who has never opened the reassessment page at all yet).
     match /reassessment_attempts/{docId} {
-      allow read: if isLoggedIn() && (isAdmin() || resource.data.uid == request.auth.uid);
-      allow create: if isLoggedIn() && (isAdmin() || request.resource.data.uid == request.auth.uid);
-      allow update: if isLoggedIn() && (isAdmin() || resource.data.uid == request.auth.uid);
+      allow get: if isLoggedIn() && (resource == null || isMine());
+      allow list: if isMine();
+      allow create: if willBeMine();
+      allow update: if isMine() && willBeMine();
     }
-
-    // --- CONVERSACIÓN NOTES (per-student scratch notes on a conversación activity) ---
-    // Doc ID is `${uid}_${activityId}`, but that's not checkable directly, so
-    // ownership is verified against the document's own `uid` field (same
-    // pattern as recuperaciones above) — a student may only create/update
-    // their own notes; an admin (teacher) can read any student's.
     match /conversacion_notes/{docId} {
-      allow read: if isLoggedIn() && (isAdmin() || resource.data.uid == request.auth.uid);
-      allow create: if isLoggedIn() && request.resource.data.uid == request.auth.uid;
-      allow update: if isLoggedIn() && resource.data.uid == request.auth.uid;
+      allow get: if isLoggedIn() && (resource == null || isMine());
+      allow list: if isMine();
+      allow create: if willBeMine();
+      allow update: if isMine() && willBeMine();
+    }
+    match /lectura_completions/{docId} {
+      allow get: if isLoggedIn() && (resource == null || isMine());
+      allow list: if isMine();
+      allow create: if willBeMine();
+      allow update: if isMine() && willBeMine();
     }
 
-    // --- LECTURA COMPLETIONS (per-student marker: "has done this reading
-    // before") --- Doc ID is `${uid}_${lecturaId}`; same ownership-by-field
-    // pattern as conversacion_notes above. Used only to skip the 5-minute
-    // anti-guessing timer on a cultural reading's word-bank exercise once a
-    // student has genuinely been through it once.
-    match /lectura_completions/{docId} {
-      allow read: if isLoggedIn() && (isAdmin() || resource.data.uid == request.auth.uid);
-      allow create: if isLoggedIn() && request.resource.data.uid == request.auth.uid;
-      allow update: if isLoggedIn() && resource.data.uid == request.auth.uid;
+    // "This section took this quiz on the site." Written when a student starts
+    // one, so a classmate's page can tell they missed it without reading
+    // anybody's attempt.
+    match /quiz_sessions/{docId} {
+      allow read: if hasAccount();
+      allow create, update: if hasAccount()
+                    && request.resource.data.keys().hasOnly(['circleId', 'section', 'startedAt'])
+                    && docId == request.resource.data.circleId + '__' + request.resource.data.section
+                    && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.section.trim().upper() == request.resource.data.section;
     }
 
     // --- LEARNING PATHS (kpractice carve-out) ---
@@ -211,12 +311,24 @@ service cloud.firestore {
     // period that just ended), not itself a grade, so any logged-in user
     // may write it, same posture as impostor_rooms above.
     match /leaderboard_history/{document=**} {
-      allow read, write: if isLoggedIn();
+      allow read: if isLoggedIn();
+      allow create, update: if hasAccount();
     }
 
     // --- THE MASTER CATCH-ALL (Curriculum & Other Apps) ---
-    match /{document=**} {
-      allow read: if isLoggedIn();
+    // Anyone signed in can read class material; only the teacher can change it.
+    // Rules add up: a collection with a stricter rule above has to be listed
+    // here too, or this one would open it back up. So does any NEW collection
+    // that holds something about a student.
+    function isPrivate(collection) {
+      return collection in [
+        'users', 'studentData', 'recuperaciones', 'reassessment_attempts', 'quiz_sessions',
+        'conversacion_notes', 'lectura_completions', 'seating_notes', 'lesson_plan_notes',
+        'song_submissions', 'chest_alerts', 'trade_listings', 'bookings'
+      ];
+    }
+    match /{collection}/{document=**} {
+      allow read: if (isLoggedIn() && !isPrivate(collection)) || isAdmin();
       allow write: if isAdmin();
     }
   }

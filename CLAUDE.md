@@ -178,6 +178,28 @@ reusing it for the normal finishing case wouldn't work anyway, since
 question has eventually been answered correctly (which is required to
 reach `handleNext`'s finishing branch at all) — it would always show 100%.
 
+## Landmine: Firestore rules (`firestore.rules`)
+
+- **Editing the file changes nothing by itself.** Scott publishes it by hand in
+  Firebase (Firestore → Rules). Never assume the live rules match the repo.
+- **Rules add up.** The last rule lets anyone signed in read any collection, so
+  a stricter rule above it does nothing unless the collection is also listed in
+  `isPrivate()`. Any new collection about students goes in that list.
+- **Students can only save where a rule says so.** A new student feature that
+  writes to a new collection works for Scott (admin) and silently fails for
+  every student. Trades, song tickets, table picks, Silla Azul scores and the
+  chest log were all broken this way until Dec 2026.
+- A student's query must filter on their own `uid`; a full
+  `getCachedCollection()` of a private collection is refused.
+- Buying in the Trade Market writes on the seller's profile, which the rules
+  allow only because `buyListing` sets `lastTradeId`. Keep it.
+- **Four other apps share this database**: the meeting scheduler
+  (`spanish-school` repo), Life Bricks, the staff calendar and `uaispe`. All of
+  them read `config` without a login. The scheduler saves each meeting as
+  `bookings` (private) plus `booking_slots` (public, only the time), and the
+  rules check the exact fields: add a field to its form and to
+  `isValidBooking()` together.
+
 ## Shared systems
 
 - **Public Schoology parent page, Dec 2026.** Scott wanted one page,
@@ -1535,7 +1557,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   State is `makeup: { status, note, requestedAt }` on the student's own
   `reassessment_attempts` doc, so no rules change was needed. A quiz only counts
   as missed once somebody in that section started it at `/examen`, which stamps
-  `examSection`; without that, a quiz given on paper would tell a whole class
+  `examSection` and writes a `quiz_sessions/{circleId}__{section}` record (a
+  student can't read a classmate's attempt, so their page checks that); without that, a quiz given on paper would tell a whole class
   they missed it. The older "Abrir Ahora" button only lists students who passed
   the recuperación gate, so it can't open a make-up.
 - **Page scenes** (`src/components/scenes/`): Ruta de Aprendizaje's mountain,

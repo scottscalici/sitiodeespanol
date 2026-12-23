@@ -1,6 +1,6 @@
-import { doc, getDoc, getDocs, setDoc, collection, query, where, limit } from 'firebase/firestore';
+import { doc, getDoc, getDocs, setDoc, collection, query, where } from 'firebase/firestore';
 import { db } from '../firebase';
-import { getCachedDoc, getCachedQuery } from './firestoreCache';
+import { getCachedDoc } from './firestoreCache';
 import { fetchGateCircles } from './evaluaciones';
 import { fetchClassSchedule, fetchScheduleOverrideForDate, mergeScheduleBlocks, isQuizStartWindowOpen } from './classSchedule';
 import { grantReassessmentOverride } from './reassessmentData';
@@ -68,13 +68,9 @@ const joinedAfter = (student, date) => typeof student.created_at === 'string' &&
 
 // Only a quiz that somebody in the section really took here can be missed. A
 // quiz given on paper or in Schoology instead would otherwise tell the whole
-// class they missed it. `examSection` is stamped when /examen is started.
-const sectionTookIt = async (circleId, section) => {
-  const key = `makeup:${circleId}:${section}`;
-  const run = () =>
-    getDocs(query(collection(db, 'reassessment_attempts'), where('circleId', '==', circleId), where('examSection', '==', section), limit(1)));
-  return (await getCachedQuery(key, run)).length > 0;
-};
+// class they missed it. Starting /examen leaves a quiz_sessions record, since a
+// student may not read a classmate's attempt.
+const sectionTookIt = async (circleId, section) => Boolean(await getCachedDoc('quiz_sessions', `${circleId}__${section}`));
 
 export const fetchAttempt = async (uid, circleId) => {
   const snap = await getDoc(doc(db, 'reassessment_attempts', `${uid}__${circleId}`));
