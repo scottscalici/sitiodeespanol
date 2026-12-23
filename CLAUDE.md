@@ -1282,6 +1282,10 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   `users.comidaCulturaLevel`. All damage must go through `damageMonster()`, and
   anything that aims must use `reachableMonsters()`: a tunnelling Ciguapa and a
   flying Duende are `untouchable`.
+  (9) Foods are earned by beating levels: `earnedAt` on a `PLANT_CATALOG` row,
+  worked out from `comidaCulturaLevel` through `hasFood()`, with nothing extra
+  saved. Four foods have no `earnedAt` and are the starters; keep
+  `DEFAULT_KINDS` in `comidaCulturaLoadout.js` to those. Admins have them all.
   **Matched to the original PvZ's values, same day.** Costs, recharges,
   firing rate, income, arming/chewing times and durability now equal the real
   game's, unscaled, because monsters already walk at its ~5s per square —

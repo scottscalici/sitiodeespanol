@@ -1620,6 +1620,37 @@ first N of `MONSTER_ORDER`:
 - Every food has a short `tip`, shown in the arsenal picker and at the top of the
   screen while it's armed, because Scott mixed up the Fajitas and the Salsa.
 
+## Foods earned by winning levels — Dec 23, 2026
+
+Scott's ask: earn new comida after levels, the way each level brings a new
+monster. Everybody starts with Burrito, Elote, Chile Explosivo and Molcajete;
+each of the other eight is earned by beating a level, in time for a monster it
+is good against:
+
+| Beat level | Food earned | Useful against |
+|---|---|---|
+| 1 | Mesa | Cucuy, and later La Patasola |
+| 2 | Taco Doble | Sombrerón's hat |
+| 3 | Piragua | La Cegua and El Cadejo, who run |
+| 4 | Quesadilla | El Cadejo |
+| 5 | Salsa Picante | La Llorona, who silences shooters |
+| 7 | Limón | El Duende, who can land in any row |
+| 8 | Fajitas | El Silbón, who gets tougher |
+| 10 | Nopal | La Carreta |
+
+Beating 6 and 9 earns no food (there are eight foods for ten wins).
+
+- The rule is `earnedAt` on a `PLANT_CATALOG` row; there is nothing extra to
+  save, because it is worked out from `users.comidaCulturaLevel`.
+- The win screen shows the food next to the next monster. It goes into the
+  arsenal by itself if there's an open box; otherwise the next level's start
+  screen tells the player to pick it.
+- The picker lists foods not earned yet, dimmed, with the level that earns them.
+- A saved arsenal drops any food the student hasn't earned. Admins have every
+  food, so a teacher account never sees one locked.
+- The test bot's win rates for all 11 levels came from using only the starter
+  foods, so no level depends on an earned one.
+
 ## Future food roster — PvZ reskin ideas, logged as Scott gives them
 
 Add to this list as he thinks of them; not built until picked up for a round.
