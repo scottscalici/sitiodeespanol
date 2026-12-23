@@ -1420,7 +1420,7 @@ the original" below. Not playtested by Scott yet.
 | Salsa Picante (`hotsauce`) | Jalapeño | 125 | 50s | 0.9s fuse, then kills everything in its lane; the spot reopens |
 | Nopal (`nopal`) | Spikeweed | 100 | 7.5s | 3 damage per second to anything standing on it; monsters walk over it and never eat it |
 | Fajitas (`fajita`) | Torchwood | 175 | 7.5s | Beans passing over it catch fire for double damage (once, no stacking). Ice melts and loses its chill, as in PvZ. No effect on lime juice |
-| Limón (`lime`) | Starfruit | 125 | 7.5s | 5 squirts: back, up, down, two forward diagonals — never straight ahead. Holds fire until something is in one of those paths |
+| Limón (`lime`) | Starfruit | 125 | 7.5s | 5 squirts: straight ahead, up, down, two forward diagonals (Starfruit shoots back, not ahead). Holds fire until something is in one of those paths |
 | Quesadilla (`quesadilla`) | Chomper | 150 | 7.5s | Swallows one monster whole, then 42s closed, chewing and defenseless |
 
 - **Art**: `placeholderArt.js` (now `art.js`) draws every new food, the bean, the ice, the
@@ -1576,6 +1576,13 @@ the patio near the street", and "I should only have a 9x5 grid".
   that took longer waits: 7.5s to 9s in the two calm stretches and 4.05s to
   4.7s in the final wave. A match is about 30 seconds longer.
 - The losing screen names whichever monster got in.
+
+## Lime fix (Dec 23, 2026)
+
+Scott reported the lime's sprays didn't work. It copied Starfruit exactly, which
+never shoots straight ahead, so it ignored a monster walking right at it. The
+five squirts are now straight ahead, up, down and two forward diagonals (the
+backward one is gone), and the drops are 1.5x bigger.
 
 ## Future food roster — PvZ reskin ideas, logged as Scott gives them
 

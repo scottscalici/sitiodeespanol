@@ -520,7 +520,7 @@ const FAJITA_COST = 175; // Torchwood
 const FIRE_DAMAGE_MULTIPLIER = 2;
 const FAJITA_IGNITE_LEAD = 20; // ignite just before the plate — a monster eating it is close enough to be hit before the bean crosses its center
 const LIME_COST = 125; // Starfruit
-const LIME_ANGLES = [180, 270, 90, -30, 30]; // back, up, down, and two forward diagonals — like Starfruit, never straight ahead
+const LIME_ANGLES = [0, 270, 90, -30, 30]; // straight ahead, up, down, and two forward diagonals. Starfruit shoots back instead of ahead, which looked broken: it ignored a monster walking right at it
 const QUESADILLA_COST = 150; // Chomper
 const QUESADILLA_BITE_RANGE = 75; // must stay above PLANT_CONTACT_MARGIN so it bites before it gets bitten
 const QUESADILLA_CHEW_MS = 42000;
@@ -1630,7 +1630,7 @@ export default class MainScene extends Phaser.Scene {
     this.projectiles.add(projectile);
     const angle = Phaser.Math.DegToRad(angleDeg);
     projectile.body.setVelocity(Math.cos(angle) * PROJECTILE_SPEED, Math.sin(angle) * PROJECTILE_SPEED);
-    if (kind === 'juice') projectile.setRotation(angle);
+    if (kind === 'juice') projectile.setRotation(angle).setScale(1.5);
     else projectile.body.setAngularVelocity(720);
     if (kind === 'ice') projectile.setTint(Phaser.Math.RND.pick(ICE_FLAVORS));
     return projectile;
