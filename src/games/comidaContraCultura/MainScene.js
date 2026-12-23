@@ -254,13 +254,16 @@ const PROJECTILE_DAMAGE = 3;
 // Stretched x1.5, Dec 22 (Scott's OK), to fit the slower economy that came
 // with the original game's values. The 20s opening pause and Oleada 1's
 // deliberate cluster are unchanged.
+//
+// `monsters` is the exact lineup of each stage (see MONSTER_KINDS), sent out in
+// shuffled order: every game has the same difficulty and shows every kind.
 const LEVEL_SCHEDULE = [
-  { kind: 'steady', count: 5, initialDelayMs: 20000, intervalMs: 15000 },
-  { kind: 'steady', count: 8, intervalMs: 7500 },
-  { kind: 'steady', count: 5, intervalMs: 200, label: '¡Oleada 1!' },
-  { kind: 'steady', count: 10, intervalMs: 7500 },
-  { kind: 'steady', count: 15, intervalMs: 4050, label: '¡Oleada Final!', final: true },
-];
+  { kind: 'steady', monsters: { chupacabras: 4, cucuy: 1 }, initialDelayMs: 20000, intervalMs: 15000 },
+  { kind: 'steady', monsters: { chupacabras: 5, cucuy: 2, sombreron: 1 }, intervalMs: 9000 },
+  { kind: 'steady', monsters: { chupacabras: 3, cucuy: 1, cadejo: 1 }, intervalMs: 200, label: '¡Oleada 1!' },
+  { kind: 'steady', monsters: { chupacabras: 5, cucuy: 2, cadejo: 1, silbon: 1, llorona: 1 }, intervalMs: 9000 },
+  { kind: 'steady', monsters: { chupacabras: 7, cucuy: 3, sombreron: 2, cadejo: 1, silbon: 1, llorona: 1 }, intervalMs: 4700, label: '¡Oleada Final!', final: true },
+].map((stage) => ({ ...stage, count: Object.values(stage.monsters).reduce((a, b) => a + b, 0) }));
 
 // Monster difficulty still scales with `this.wave` (unchanged formulas
 // below) — but `this.wave` now only ticks up twice, right as each of the
@@ -471,19 +474,33 @@ const MONSTER_DAMAGE_STAGES = [
 ];
 const CHILL_TINT = 0x7cc4ff;
 
-// El Cucuy, Dec 21 — Scott's ask: a second enemy type, "same as chupacabra
-// but with horns that gives it an extra 5 hp." Finally gives the staged-
-// damage visuals above a second enemy to actually show variety on (that
-// section's own comment flagged there was only ever one enemy type to
-// "practice" it on so far). Rather than a separate monster shape/kind,
-// El Cucuy is a per-spawn variant of the same Chupacabras — same body,
-// same combat/contact logic, same drawMonsterDamage() staging —
-// plus a flat HP bonus and its own horned drawings. CUCUY_CHANCE_PERCENT is a first
-// guess at how often one should show up (not confirmed with Scott) —
-// every spawn independently rolls against it, so it can appear from the
-// very first monster through the final wave, not gated to later waves.
-const CUCUY_CHANCE_PERCENT = 30;
-const CUCUY_HP_BONUS = 5;
+// Every kind of monster. All of them share the same walking, eating and damage
+// stages (art is `<kind>`, `<kind>-hurt`, `<kind>-weak`, and `<kind>-arm` for
+// the piece that falls off); a row only says what's different. LEVEL_SCHEDULE
+// decides which ones show up when.
+const MONSTER_KINDS = {
+  chupacabras: { name: 'El Chupacabras' },
+  cucuy: { name: 'El Cucuy', hpBonus: 5 },
+  sombreron: { name: 'El Sombrerón', hatHp: 55 }, // Conehead: the hat takes about 18 beans before he does
+  cadejo: { name: 'El Cadejo', speedFactor: 2 }, // Football Zombie's speed, ordinary HP
+  silbon: { name: 'El Silbón', artSize: 96 },
+  llorona: { name: 'La Llorona' },
+};
+// El Silbón gets tougher as he nears the house (Scott's rule): ordinary for the
+// first 3 columns, then 2x for the next 3, then 3x for the last 3. Counted
+// against his ordinary HP, by dividing the damage he takes.
+const SILBON_THIRDS = [
+  { minX: SLOT_XS[6] - LANE_SPACING / 2, toughness: 1, tint: 0xffffff },
+  { minX: SLOT_XS[3] - LANE_SPACING / 2, toughness: 2, tint: 0xffc48a },
+  { minX: -Infinity, toughness: 3, tint: 0xff8a7a },
+];
+const SILBON_WHISTLE_MS = 1400;
+// La Llorona's cry stops every shooter in her row.
+const LLORONA_FIRST_CRY_MS = 3000;
+const LLORONA_CRY_EVERY_MS = 9000;
+const LLORONA_SILENCE_MS = 3000;
+const SILENCED_TINT = 0x7f9fe0;
+const LAWN_RIGHT = SLOT_XS[8] + LANE_SPACING / 2;
 
 // Seven more PvZ reskins, Dec 22.
 const DOUBLE_TACO_COST = 200; // Repeater
@@ -567,6 +584,7 @@ export default class MainScene extends Phaser.Scene {
     this.bigWaveNumber = 0; // player-facing wave count — only the 2 labeled "flag" stages bump this
     this.scheduleIndex = 0; // which LEVEL_SCHEDULE stage we're currently spawning from
     this.stageSpawnIndex = 0; // how many monsters this stage has spawned so far
+    this.lineup = []; // the current stage's monsters still to come, shuffled
     this.allMonstersSpawned = false; // true once every stage's monsters have been queued
     this.pesos = 0;
     this.extraTimers = []; // one fire/grow timer per planted burrito/elote
@@ -574,6 +592,7 @@ export default class MainScene extends Phaser.Scene {
     this.activeLoadoutPicker = null;
     this.plants = []; // planted (slot) burritos/elotes a monster can stop and eat
     this.traps = []; // planted mines/smashers — single-use, see their own comment above
+    this.silencedUntil = new Array(LANE_COUNT).fill(0); // lane → when La Llorona's cry wears off
     this.rechargeUntil = {}; // kind → this.time.now value before which another can't be planted
     // Loadout sidebar state — see createLoadoutSidebar()/loadLoadout()/
     // renderLoadoutSidebar() below. Starts at these in-memory defaults;
@@ -1085,9 +1104,9 @@ export default class MainScene extends Phaser.Scene {
 
   plantShooter(slot, texture, fire) {
     const sprite = this.addFoodSprite(slot, texture);
-    const timer = this.time.addEvent({ delay: FIRE_INTERVAL_MS, loop: true, callback: () => fire(sprite) });
+    const timer = this.time.addEvent({ delay: FIRE_INTERVAL_MS, loop: true, callback: () => !this.isSilenced(slot.lane) && fire(sprite) });
     this.extraTimers.push(timer);
-    this.plants.push({ x: slot.x, lane: slot.lane, hp: PLANT_MAX_HP, rect: sprite, productionTimer: timer, slot });
+    this.plants.push({ x: slot.x, lane: slot.lane, hp: PLANT_MAX_HP, rect: sprite, productionTimer: timer, slot, shooter: true });
   }
 
   plantDoubleTaco(slot) {
@@ -1442,12 +1461,19 @@ export default class MainScene extends Phaser.Scene {
     return Math.min(MAX_MONSTER_SPEED, BASE_MONSTER_SPEED + (this.wave - 1) * SPEED_INCREMENT_PER_WAVE);
   }
 
-  spawnMonster() {
+  nextMonsterKind() {
+    if (this.stageSpawnIndex === 0 || !this.lineup.length) {
+      const { monsters } = LEVEL_SCHEDULE[this.scheduleIndex] || LEVEL_SCHEDULE.at(-1);
+      this.lineup = Phaser.Utils.Array.Shuffle(Object.entries(monsters).flatMap(([kind, n]) => new Array(n).fill(kind)));
+    }
+    return this.lineup.pop();
+  }
+
+  spawnMonster(kind = this.nextMonsterKind()) {
     if (this.gameOver) return;
+    const { hpBonus = 0, hatHp = 0, speedFactor = 1, artSize = MONSTER_ART_SIZE } = MONSTER_KINDS[kind];
     const lane = Phaser.Math.Between(0, LANE_COUNT - 1);
-    const hasHorns = Phaser.Math.Between(1, 100) <= CUCUY_CHANCE_PERCENT;
-    const monster = this.add.sprite(FIELD_X + 840, LANE_YS[lane], hasHorns ? 'cucuy' : 'chupacabras')
-      .setDisplaySize(MONSTER_ART_SIZE, MONSTER_ART_SIZE);
+    const monster = this.add.sprite(FIELD_X + 840, LANE_YS[lane], kind).setDisplaySize(artSize, artSize);
     monster.lane = lane;
     this.physics.add.existing(monster);
     // A body is sized in the texture's own pixels, then scaled with the
@@ -1455,19 +1481,19 @@ export default class MainScene extends Phaser.Scene {
     // damage stage is showing.
     const bodyRadius = MONSTER_RADIUS / monster.scaleX;
     monster.body.setCircle(bodyRadius, monster.width / 2 - bodyRadius, monster.height / 2 - bodyRadius);
-    // El Cucuy — a per-spawn variant, not a separate monster shape: same
-    // body/combat/damage-staging as a plain Chupacabras, just a flat HP
-    // bonus and its own horned art so it reads as tougher at a glance.
-    monster.hasHorns = hasHorns;
+    monster.kind = kind;
+    monster.hatHp = hatHp;
+    monster.toughness = 1;
+    monster.nextPowerAt = 0;
     monster.damageStage = 0;
     monster.stepOffset = Math.random() * 1000; // so a wave doesn't waddle in unison
-    monster.hp = this.currentMonsterHp() + (monster.hasHorns ? CUCUY_HP_BONUS : 0);
+    monster.hp = this.currentMonsterHp() + hpBonus;
     monster.maxHp = monster.hp;
     // Stored on the monster (not re-read from currentMonsterSpeed() later)
     // so that resuming after it finishes eating a plant always restores
     // THIS monster's own spawn-time speed, even if a later wave has since
     // escalated the "current" speed for newly-spawned monsters.
-    monster.speed = this.currentMonsterSpeed();
+    monster.speed = this.currentMonsterSpeed() * speedFactor;
     monster.attackingPlant = null;
     monster.attackCooldown = 0;
     monster.chilledUntil = 0;
@@ -1509,16 +1535,18 @@ export default class MainScene extends Phaser.Scene {
     // >= so HP landing exactly on a boundary still reads as the healthier
     // stage.
     const stage = Math.max(0, MONSTER_DAMAGE_STAGES.findIndex((s) => fraction >= s.minFraction));
-    const art = monster.hasHorns ? 'cucuy' : 'chupacabras';
-    monster.setTexture(art + MONSTER_DAMAGE_STAGES[stage].suffix);
+    let art = monster.kind + MONSTER_DAMAGE_STAGES[stage].suffix;
+    if (monster.hatHp > 0) art = monster.hatHp > MONSTER_KINDS[monster.kind].hatHp / 2 ? 'sombreron-hatted' : 'sombreron-hatted-torn';
+    monster.setTexture(art);
     if (monster.chilledUntil) monster.setTint(CHILL_TINT);
+    else if (monster.toughness > 1) monster.setTint(SILBON_THIRDS.find((t) => t.toughness === monster.toughness).tint);
     else monster.clearTint();
-    if (stage > monster.damageStage) this.dropArm(monster, `${art}-arm`);
+    if (stage > monster.damageStage) this.dropPiece(monster, `${monster.kind}-arm`);
     monster.damageStage = stage;
   }
 
-  dropArm(monster, texture) {
-    const arm = this.add.image(monster.x, monster.y, texture).setDisplaySize(46, 46);
+  dropPiece(monster, texture, size = 46) {
+    const arm = this.add.image(monster.x, monster.y, texture).setDisplaySize(size, size);
     this.tweens.add({ targets: arm, x: monster.x + 22, angle: 200, duration: 450 });
     this.tweens.add({ targets: arm, y: monster.y + 34, duration: 450, ease: 'Bounce.Out' });
     this.tweens.add({ targets: arm, alpha: 0, delay: 700, duration: 300, onComplete: () => arm.destroy() });
@@ -1528,6 +1556,56 @@ export default class MainScene extends Phaser.Scene {
   animateMonster(monster) {
     const t = (this.time.now + monster.stepOffset) * this.chillFactor(monster);
     monster.setAngle(monster.attackingPlant ? -4 + 6 * Math.sin(t / 70) : 4 * Math.sin(t / 190));
+  }
+
+  // The two monsters that act on their own while crossing the lawn.
+  updateMonsterPower(monster) {
+    if (monster.x > LAWN_RIGHT) return;
+    if (monster.kind === 'silbon') {
+      const { toughness } = SILBON_THIRDS.find((third) => monster.x >= third.minX);
+      if (toughness > monster.toughness) {
+        monster.toughness = toughness;
+        this.drawMonsterDamage(monster);
+        this.flashMessage(monster.x, monster.y + 45, `¡x${toughness}!`, '#fde047');
+      }
+      if (this.time.now >= monster.nextPowerAt) {
+        monster.nextPowerAt = this.time.now + SILBON_WHISTLE_MS;
+        this.showWhistle(monster);
+      }
+    } else if (monster.kind === 'llorona') {
+      if (!monster.nextPowerAt) monster.nextPowerAt = this.time.now + LLORONA_FIRST_CRY_MS;
+      if (this.time.now < monster.nextPowerAt) return;
+      monster.nextPowerAt = this.time.now + LLORONA_CRY_EVERY_MS;
+      this.silencedUntil[monster.lane] = this.time.now + LLORONA_SILENCE_MS;
+      this.showCry(monster);
+    }
+  }
+
+  isSilenced(lane) {
+    return this.time.now < this.silencedUntil[lane];
+  }
+
+  // Backwards, as in the legend: the whistle is big far away and faint up close.
+  showWhistle(monster) {
+    const size = Phaser.Math.Linear(10, 34, Phaser.Math.Clamp((monster.x - FIELD_X) / (LAWN_RIGHT - FIELD_X), 0, 1));
+    const note = this.add.image(monster.x - 30, monster.y - 30, 'note').setDisplaySize(size, size);
+    this.tweens.add({ targets: note, x: note.x - 40, y: note.y - 26, alpha: 0, angle: -20, duration: 1200, onComplete: () => note.destroy() });
+  }
+
+  showCry(monster) {
+    this.flashMessage(monster.x, monster.y + 45, '¡Ay, mis hijos!', '#bfdbfe');
+    for (let i = 0; i < 6; i++) {
+      const tear = this.add.image(monster.x - 20, monster.y - 14, 'tear').setDisplaySize(16, 16);
+      this.tweens.add({
+        targets: tear,
+        x: FIELD_X + 60,
+        y: monster.y + Phaser.Math.Between(-24, 24),
+        alpha: 0.2,
+        delay: i * 90,
+        duration: 700,
+        onComplete: () => tear.destroy(),
+      });
+    }
   }
 
   // Only fires while there's something ahead of it on the lane, so a planted
@@ -1607,7 +1685,14 @@ export default class MainScene extends Phaser.Scene {
   // damage through the exact same path a projectile hit already uses,
   // rather than a second copy of the kill-check/score/damage-redraw.
   damageMonster(monster, amount) {
-    monster.hp -= amount;
+    let damage = amount / monster.toughness;
+    if (monster.hatHp > 0) {
+      const absorbed = Math.min(monster.hatHp, damage);
+      monster.hatHp -= absorbed;
+      damage -= absorbed;
+      if (monster.hatHp <= 0) this.dropPiece(monster, 'sombrero', 72);
+    }
+    monster.hp -= damage;
     if (monster.hp <= 0) {
       monster.destroy();
       this.killCount += 1;
@@ -1642,6 +1727,11 @@ export default class MainScene extends Phaser.Scene {
 
     this.plants.filter((p) => p.kind === 'quesadilla').forEach((p) => this.updateQuesadilla(p));
 
+    this.plants.filter((p) => p.shooter).forEach((p) => {
+      if (this.isSilenced(p.lane)) p.rect.setTint(SILENCED_TINT);
+      else p.rect.clearTint();
+    });
+
     // Snapshotted before iterating — triggerMine()'s splash can destroy
     // several monsters in one pass (not just the one that stepped on
     // it), which would otherwise mutate the live Arcade Physics group
@@ -1652,6 +1742,7 @@ export default class MainScene extends Phaser.Scene {
       if (!monster.active) return; // destroyed earlier in this same pass, e.g. by another mine's splash
       if (monster.chilledUntil && this.time.now >= monster.chilledUntil) this.thawMonster(monster);
       this.animateMonster(monster);
+      this.updateMonsterPower(monster);
 
       if (monster.attackingPlant) {
         // Already stopped, chewing through a planted defense — tick its
@@ -1701,7 +1792,7 @@ export default class MainScene extends Phaser.Scene {
       // (an empty slot) or been destroyed — there's no longer a
       // permanent fixture carved out as an exception.
       if (!monster.attackingPlant && monster.x <= MONSTER_REACH_X) {
-        this.endGame();
+        this.endGame(monster);
       }
     });
 
@@ -1744,7 +1835,7 @@ export default class MainScene extends Phaser.Scene {
     this.add.image(text.x - text.width / 2 - 15, y, 'peso').setDisplaySize(20, 20);
   }
 
-  endGame() {
+  endGame(monster) {
     if (!this.stopGameplay()) return;
     const cx = FIELD_X + 400;
 
@@ -1754,7 +1845,7 @@ export default class MainScene extends Phaser.Scene {
     // here would wrongly restart the run if the player clicked a
     // loadout box while looking at the defeat screen.
     const overlay = this.addFieldShade(0.65).setInteractive({ useHandCursor: true });
-    this.add.text(cx, 255, '¡Un Chupacabras llegó a la casa de Abuela!', {
+    this.add.text(cx, 255, `¡${MONSTER_KINDS[monster.kind].name} llegó a la casa de Abuela!`, {
       fontSize: '26px',
       fontStyle: 'bold',
       color: '#ffffff',

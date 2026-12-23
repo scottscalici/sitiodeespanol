@@ -1556,6 +1556,27 @@ the patio near the street", and "I should only have a 9x5 grid".
   stop at the lawn's edge (it still hurts the whole row, as before).
 - Spawning, speed, targeting and the loss line are unchanged.
 
+## Four new monsters (Dec 23, 2026)
+
+| Monster | What it does |
+|---|---|
+| **El Sombrerón** | His hat takes 55 damage (about 18 beans, PvZ's cone) before he does; it tears at half, then flies off |
+| **El Cadejo** (black) | Twice as fast, ordinary HP |
+| **El Silbón** | Scott's rule: ordinary for the first 3 columns, 2x as tough for the next 3, 3x for the last 3. He reddens and shows "¡x2!" / "¡x3!". His whistle notes shrink as he gets closer, as in the legend |
+| **La Llorona** | From 3s after entering, then every 9s, her cry stops the shooters in her row for 3s (they turn blue). Elotes, traps and other rows carry on |
+
+- El Silbón's 2x and 3x are measured against his ordinary HP, not multiplied
+  together (that would be 6x). One table, `SILBON_THIRDS`.
+- One-hit foods (Molcajete, Quesadilla, Salsa, Chile) still beat all of them.
+- Each stage of the level now has an exact lineup in shuffled order instead of
+  random rolls, so every game has the same difficulty and shows every monster:
+  3 Sombrerones, 3 Cadejos, 2 Silbones and 2 Lloronas among the 43.
+- **Balance**: the same test player won 29/32 on the old level, 7/16 with a
+  first, heavier mix, and 47/56 as shipped. Besides fewer special monsters,
+  that took longer waits: 7.5s to 9s in the two calm stretches and 4.05s to
+  4.7s in the final wave. A match is about 30 seconds longer.
+- The losing screen names whichever monster got in.
+
 ## Future food roster — PvZ reskin ideas, logged as Scott gives them
 
 Add to this list as he thinks of them; not built until picked up for a round.
@@ -1565,26 +1586,19 @@ Add to this list as he thinks of them; not built until picked up for a round.
 - **Painted lawn background**: the drawn lawn is a stand-in; Scott expects an
   eventual real background image (load it under the key `'lawn'`, 800x500).
 
-## Future monster roster — ideas only, none built (Dec 23, 2026)
+## Future monster roster — not built yet
 
-Scott named the first four; the powers, and everything under "Claude's
-suggestions", are proposals he has not approved yet.
+Scott likes these ideas (Dec 23, 2026); confirm the round before building.
+**No white Cadejo** (Scott's call), so no lawn-mower rescue either.
 
-- **El Sombrerón** (Guatemala) — Conehead/Buckethead: the giant hat is armor
-  that gets knocked off before he takes damage himself.
-- **El Cadejo** (Central America) — black one: Football Zombie, a fast dog.
-  White one, who protects people in the legend: the lawn mower, a one-time
-  rescue at the house end of each row (the game has no such rescue today).
-- **El Silbón** (Venezuela/Colombia) — Pole Vaulter: long legs step over the
-  first food. His whistle sounds loud when far and faint when close.
-- **La Llorona** (Mexico and beyond) — her cry stops the foods in her row from
-  shooting for a few seconds.
-
-Claude's suggestions: La Patasola (Colombia, one leg: Pogo), La Carreta sin
-Bueyes (Costa Rica/Nicaragua: Zomboni, crushes foods, Nopal stops it), La
-Ciguapa (Dominican Republic, backward feet: Digger, attacks from the house
-side), El Duende (Bungee: steals one food), La Cegua (Costa Rica/Nicaragua:
-Newspaper Zombie, shows her horse face and speeds up when hurt).
+- **La Patasola** (Colombia) — Pogo: one leg, hops over foods.
+- **La Carreta sin Bueyes** (Costa Rica/Nicaragua) — Zomboni: crushes foods,
+  the Nopal stops it.
+- **La Ciguapa** (Dominican Republic) — Digger: backward feet, attacks from the
+  house side.
+- **El Duende** — Bungee: drops in and steals one food.
+- **La Cegua** (Costa Rica/Nicaragua) — Newspaper Zombie: shows her horse face
+  and speeds up when hurt.
 
 ## Later
 

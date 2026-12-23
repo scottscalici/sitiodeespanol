@@ -1275,14 +1275,19 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   (7) The lawn is exactly 9x5, ending at x 802; `assets/yard.svg` draws all the
   scenery around it (patio wall, gates, sidewalk, street, sky). Anything the
   player must click or read, like Abuela's coins, has to stay on the lawn.
+  (8) A monster is one `MONSTER_KINDS` row plus its art (`<kind>`, `-hurt`,
+  `-weak`, `-arm`); `LEVEL_SCHEDULE[].monsters` is each stage's exact lineup.
+  All damage must go through `damageMonster()`, which handles El Sombrerón's
+  hat and El Silbón's toughness.
   **Matched to the original PvZ's values, same day.** Costs, recharges,
   firing rate, income, arming/chewing times and durability now equal the real
   game's, unscaled, because monsters already walk at its ~5s per square —
   table and sources in the doc. Shared recharge tiers are
   `FAST_`/`SLOW_`/`VERY_SLOW_RECHARGE_MS`. **Economy and `LEVEL_SCHEDULE` are
   coupled**: slowing income without slowing spawns took a test bot from 10/10
-  wins to 0/16, and stretching the spawn waits x1.5 (shipped) brought it to 17/20. Change
-  one, re-check the other.
+  wins to 0/16, and stretching the spawn waits x1.5 (shipped) brought it to 17/20. Tougher
+  monsters count too: a few cost the bot half its wins until waits grew again.
+  Change one, re-check the others.
 
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's
