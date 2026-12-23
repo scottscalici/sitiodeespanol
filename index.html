@@ -14,9 +14,18 @@
     <!-- That script is Tailwind 3, which moves, turns and resizes things with
          `transform`. The site's own Tailwind 4 uses `translate`, `rotate` and
          `scale`. With both on, everything happened twice: `-translate-x-1/2`
-         pushed the Learning Path mountain off the screen. -->
+         pushed the Learning Path mountain off the screen. The two also write
+         gradients differently, which made the first and last colors see-through,
+         so Tailwind 4 sets the colors and both draw them its way. (Leaving
+         `backgroundImage` out would blank buttons with a gradient: Tailwind 3
+         clears every button's background.) -->
     <script>
-      if (window.tailwind) window.tailwind.config = { corePlugins: { transform: false, translate: false, rotate: false, skew: false, scale: false } };
+      if (window.tailwind) window.tailwind.config = {
+        corePlugins: { transform: false, translate: false, rotate: false, skew: false, scale: false, gradientColorStops: false },
+        theme: {
+          backgroundImage: Object.fromEntries([['none', 'none'], ...['t', 'tr', 'r', 'br', 'b', 'bl', 'l', 'tl'].map((to) => [`gradient-to-${to}`, 'linear-gradient(var(--tw-gradient-stops))'])]),
+        },
+      };
     </script>
 
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />

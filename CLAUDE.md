@@ -41,8 +41,9 @@ prune/update entries once they're stale rather than letting them pile up.
 `index.html` loads Tailwind 3 from `cdn.tailwindcss.com` (for the header colors
 typed into a theme) on top of the site's own Tailwind 4, and version 3 wins
 wherever they disagree. Moving, turning and resizing used to happen twice
-(`-translate-x-1/2` pushed the Learning Path mountain off the screen), so the
-script right after it turns those off in version 3; keep it. This sandbox can't
+(`-translate-x-1/2` pushed the Learning Path mountain off the screen), and
+gradients lost their first and last colors (white card corners, invisible
+titles), so the script right after it settles both; keep it. This sandbox can't
 reach that address, so a page tested here looks different from Scott's. Before
 trusting a screenshot, serve the script from the npm package `tailwindcss-cdn`
 (`package/tailwindcss.js`) in its place.
