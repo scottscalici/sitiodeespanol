@@ -5,6 +5,18 @@ import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { awardPoints, isAdminPreview } from '../utils/pointsHelper';
 import { QUESTION_TYPES, getItemCount } from '../shared/questionTypes';
+import { Library, Lanterns } from '../components/scenes/Library';
+
+// Whether a question's saved state holds a complete answer, right or wrong.
+// `first` is the state it opened with: an ordering question always has some
+// order, so it only counts once the student has moved something.
+const isAnswered = (state, first) => {
+  if (!state) return false;
+  if (state.order) return !!first?.order && state.order.join() !== first.order.join();
+  const filled = (v) => v !== null && v !== undefined && String(v).trim() !== '';
+  const value = state.selections ?? state.values ?? state.assignments ?? state.selectedIdx ?? state.selected ?? state.value ?? state.text ?? state.x;
+  return Array.isArray(value) ? value.length > 0 && value.every(filled) : filled(value);
+};
 
 // A reading card: a passage (text, optional images/audio) that stays
 // pinned beside its comprehension questions, all shown together (not paged
@@ -33,6 +45,8 @@ export default function ReadingCardEngine() {
   const [stackedLayout, setStackedLayout] = useState(false);
 
   const questionStatesRef = useRef({});
+  const firstStatesRef = useRef({});
+  const [answered, setAnswered] = useState({}); // question index -> lantern lit
   const [saveState, setSaveState] = useState('idle');
   const [pointsAwarded, setPointsAwarded] = useState(0);
   const [grade, setGrade] = useState(0);
@@ -122,6 +136,9 @@ export default function ReadingCardEngine() {
 
   const handleStateChange = (qIdx, state) => {
     questionStatesRef.current = { ...questionStatesRef.current, [qIdx]: state };
+    firstStatesRef.current[qIdx] ??= state;
+    const done = isAnswered(state, firstStatesRef.current[qIdx]);
+    setAnswered((prev) => (!!prev[qIdx] === done ? prev : { ...prev, [qIdx]: done }));
     scheduleSave(submitted);
   };
 
@@ -197,12 +214,16 @@ export default function ReadingCardEngine() {
   const passage = cardData.passage || {};
   const paragraphs = (passage.text || '').split(/\n\n+/).filter(Boolean);
 
+  const lit = questions.map((_, i) => submitted || !!answered[i]);
+
   return (
-    <div className="min-h-screen bg-slate-950 p-4 md:p-8">
-      <div className="max-w-6xl mx-auto">
-        <header className="flex flex-wrap justify-between items-center gap-3 mb-6">
+    <div className="min-h-screen px-4 md:px-8 pb-8 relative">
+      <Library warmth={lit.filter(Boolean).length / lit.length} />
+      <div className="relative z-10 max-w-6xl mx-auto">
+        <Lanterns lit={lit} label="Preguntas contestadas" />
+        <header className="flex flex-wrap justify-between items-center gap-3 my-5">
           <div>
-            <h1 className="text-xl font-black text-white">{cardData.title}</h1>
+            <h1 className="text-xl! m-0! font-black! tracking-normal! leading-tight! text-white!">{cardData.title}</h1>
             {submitted && (
               <p className="text-sm font-bold mt-1">
                 <span className="text-emerald-400">{grade}%</span>
@@ -236,7 +257,7 @@ export default function ReadingCardEngine() {
             className={
               stackedLayout
                 ? 'bg-white border border-slate-300 p-6 sm:p-8 rounded-2xl shadow-xl space-y-4'
-                : 'lg:col-span-5 bg-white border border-slate-300 p-6 sm:p-8 rounded-2xl shadow-xl h-fit lg:sticky lg:top-6 space-y-4 max-h-[80vh] overflow-y-auto'
+                : 'lg:col-span-5 bg-white border border-slate-300 p-6 sm:p-8 rounded-2xl shadow-xl h-fit lg:sticky lg:top-20 space-y-4 max-h-[80vh] overflow-y-auto'
             }
           >
             <h3 className="text-xs font-black uppercase tracking-widest text-slate-400 border-b border-slate-200 pb-3 text-left">

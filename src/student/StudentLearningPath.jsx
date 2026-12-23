@@ -3,6 +3,9 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { doc, getDoc, setDoc, arrayRemove } from 'firebase/firestore';
 import { db } from '../firebase.js';
 import WorkoutEngine from './WorkoutEngine';
+import StudentAvatar from '../components/StudentAvatar';
+import MountainScene, { SUMMIT_SPACE, BASE_SPACE } from '../components/scenes/MountainScene';
+import { Llama } from '../components/scenes/mountainArt';
 import { useAuth } from '../context/AuthContext';
 import { getWeekKey, getMonthKey, getTodayDateKey, bumpStreak, isAdminPreview } from '../utils/pointsHelper';
 import { computeChestAward } from '../utils/chests';
@@ -385,7 +388,22 @@ export default function StudentLearningPath() {
       y: PATH_TOP_PAD + reverseIdx * PATH_ROW_HEIGHT,
     };
   });
-  const pathLineD = pathItems.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`).join(' ');
+  // The trail winds up from the jungle floor through every stop. `trailWalked`
+  // is the stretch already climbed; past the last stop it goes to the summit.
+  const trailThrough = (stops) => stops.map((p, i) => {
+    if (i === 0) return `M${p.x},${p.y}`;
+    const middle = (stops[i - 1].y + p.y) / 2;
+    return `C${stops[i - 1].x},${middle} ${p.x},${middle} ${p.x},${p.y}`;
+  }).join(' ');
+  const trailhead = { x: 50, y: pathTotalHeight + BASE_SPACE };
+  const lastBend = [{ x: 44, y: 0 }, { x: 54, y: -62 }, { x: 47, y: -112 }];
+  const summit = { x: 50, y: 124 - SUMMIT_SPACE };
+  const currentStop = pathItems.findIndex((p) => p.isCurrent);
+  const atSummit = pathItems.length > 0 && activePodIndex >= pods.length;
+  const trailWhole = trailThrough([trailhead, ...pathItems, ...lastBend, summit]);
+  const trailWalked = trailThrough([trailhead, ...(atSummit ? [...pathItems, ...lastBend, summit] : pathItems.slice(0, currentStop + 1))]);
+  const climber = atSummit ? { x: 48, y: summit.y + 74 } : pathItems[currentStop];
+  const climberSide = atSummit || climber?.x <= 50 ? 1 : -1;
 
   if (isLoading) {
     return (
@@ -406,14 +424,14 @@ export default function StudentLearningPath() {
   }
 
   return (
-    <div className={`min-h-screen ${theme.bg} font-sans flex flex-col pb-20 transition-colors duration-500`}>
+    <div className="relative min-h-screen font-sans flex flex-col">
 
       {/* FIXED TOP PROGRESS & POINTS BAR */}
       <div className="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-200 p-4 shadow-sm">
         <div className="max-w-3xl mx-auto flex flex-col gap-4">
           <div className="flex flex-col md:flex-row md:justify-between md:items-end gap-2">
             <div>
-              <h1 className="text-xl font-black text-slate-800 flex items-center flex-wrap gap-2">
+              <h1 className="text-xl! m-0! tracking-normal! font-black! text-slate-800 flex items-center flex-wrap gap-2">
                 <span>{contentConfig.icon}</span>
                 {unitData?.title || 'Ruta de Aprendizaje'}
                 {isAdmin && <span className="text-xs bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full align-middle">ADMIN</span>}
@@ -470,27 +488,39 @@ export default function StudentLearningPath() {
         </div>
       </div>
 
-      {/* THE ZIGZAG PATH */}
-      <div className="flex-1 max-w-3xl mx-auto w-full px-4 pt-8 pb-6">
+      {/* THE ZIGZAG PATH, climbing a mountain from the jungle to the snow */}
+      <div className="flex-1 flex flex-col justify-end">
         {pods.length === 0 ? (
-          <div className="text-center py-20">
+          <div className={`flex-1 text-center py-20 ${theme.bg}`}>
             <span className="text-6xl">{contentConfig.icon}</span>
             <h2 className="text-2xl font-black text-slate-800 mt-4 uppercase tracking-tighter">Próximamente</h2>
             <p className="text-slate-500 font-medium mt-2">Esta unidad aún está en construcción.</p>
           </div>
         ) : (
-          <div className="relative w-full max-w-[420px] mx-auto" style={{ height: pathTotalHeight }}>
-            <svg width="100%" height={pathTotalHeight} viewBox={`0 0 100 ${pathTotalHeight}`} preserveAspectRatio="none" className="absolute inset-0 pointer-events-none">
-              <path d={pathLineD} fill="none" stroke="#e2e8f0" strokeWidth="3" strokeLinecap="round" strokeDasharray="0.5 5" vectorEffect="non-scaling-stroke" />
+          <div className="relative w-full px-4" style={{ paddingTop: SUMMIT_SPACE, paddingBottom: BASE_SPACE }}>
+          <MountainScene
+            height={SUMMIT_SPACE + pathTotalHeight + BASE_SPACE}
+            climbY={SUMMIT_SPACE + (climber?.y ?? pathTotalHeight)}
+            progress={progressPercent / 100}
+            done={atSummit || (totalSegments > 0 && progressPercent >= 100)}
+            paused={!!activeWorkoutSegment || !!feedbackModal}
+          />
+          <div className="relative z-10 w-full max-w-[420px] mx-auto" style={{ height: pathTotalHeight }}>
+            <svg width="100%" height={pathTotalHeight} viewBox={`0 0 100 ${pathTotalHeight}`} preserveAspectRatio="none" className="absolute inset-0 pointer-events-none overflow-visible" fill="none" strokeLinecap="round">
+              <path d={trailWhole} stroke="#6b4f35" strokeOpacity=".45" strokeWidth="26" vectorEffect="non-scaling-stroke" />
+              <path d={trailWhole} stroke="#d9bd8f" strokeWidth="19" vectorEffect="non-scaling-stroke" />
+              <path d={trailWhole} stroke="#b8935f" strokeWidth="3" strokeDasharray="1 14" vectorEffect="non-scaling-stroke" />
+              <path d={trailWalked} stroke="#f59e0b" strokeWidth="11" vectorEffect="non-scaling-stroke" />
+              <path d={trailWalked} stroke="#fde68a" strokeWidth="4" vectorEffect="non-scaling-stroke" />
             </svg>
 
             {pathItems.map((item) => {
               if (item.kind === 'checkpoint') {
                 const state = item.isCompleted ? 'done' : item.isLocked ? 'locked' : 'pending';
                 const styles = {
-                  done: { box: 'bg-amber-500', icon: 'text-white', label: 'text-amber-600', suffix: '· ¡Completo!' },
-                  locked: { box: 'bg-slate-200 border-4 border-slate-300', icon: 'text-slate-400', label: 'text-slate-400', suffix: '· Bloqueado' },
-                  pending: { box: 'bg-white border-4 border-amber-300', icon: 'text-amber-400', label: 'text-amber-500', suffix: '' },
+                  done: { box: 'bg-amber-500', icon: 'text-white', label: 'text-amber-700', suffix: '· ¡Completo!' },
+                  locked: { box: 'bg-slate-200 border-4 border-slate-300', icon: 'text-slate-400', label: 'text-slate-500', suffix: '· Bloqueado' },
+                  pending: { box: 'bg-white border-4 border-amber-300', icon: 'text-amber-400', label: 'text-amber-700', suffix: '' },
                 }[state];
                 return (
                   <div key={item.key}>
@@ -506,7 +536,7 @@ export default function StudentLearningPath() {
                       className={`absolute text-center text-[11px] font-black uppercase tracking-wide ${styles.label}`}
                       style={{ left: 0, right: 0, top: item.y + CHECKPOINT_SIZE / 2 + 8 }}
                     >
-                      Nivel {item.pIdx + 1} {styles.suffix}
+                      <span className="inline-block bg-white/95 rounded-full px-3 py-0.5 shadow">Nivel {item.pIdx + 1} {styles.suffix}</span>
                     </div>
                   </div>
                 );
@@ -553,6 +583,10 @@ export default function StudentLearningPath() {
                       )}
                     </div>
                   )}
+                  {/* Solid backing, so the trail doesn't show through its pulse. */}
+                  {item.isCurrent && (
+                    <div className="absolute rounded-full bg-white" style={{ left: `calc(${item.x}% - ${size / 2}px)`, top: item.y - size / 2, width: size, height: size }} />
+                  )}
                   <Tag
                     type={Tag === 'button' ? 'button' : undefined}
                     onClick={item.canClick ? () => setActiveWorkoutSegment(item.seg) : undefined}
@@ -568,9 +602,25 @@ export default function StudentLearningPath() {
               );
             })}
 
-            <div className="absolute text-center text-[11px] font-bold text-slate-400" style={{ left: 0, right: 0, top: pathTotalHeight - 24 }}>
-              — Inicio de la ruta —
+            {/* The student and their llama, walking up as they pass each stop. */}
+            {climber && (
+              <div
+                aria-hidden="true"
+                className="absolute pointer-events-none flex items-end transition-[left,top] duration-[1400ms] ease-in-out motion-reduce:transition-none"
+                style={{
+                  left: `calc(${climber.x}% + ${climberSide > 0 ? 50 : -146}px)`, top: climber.y - 30, width: 96, height: 66,
+                  flexDirection: climberSide > 0 ? 'row' : 'row-reverse',
+                }}
+              >
+                <span className="rounded-full ring-2 ring-white shadow-lg bg-white shrink-0"><StudentAvatar avatarConfig={userData?.avatarConfig} uid={userData?.uid} size={46} /></span>
+                <svg viewBox="-34 -94 78 96" className="w-12 h-16 -mx-0.5 shrink-0" style={{ transform: climberSide > 0 ? 'scaleX(-1)' : undefined }}><Llama /></svg>
+              </div>
+            )}
+
+            <div className="absolute text-center text-[11px] font-bold text-slate-600" style={{ left: 0, right: 0, top: pathTotalHeight - 24 }}>
+              <span className="inline-block bg-white/95 rounded-full px-3 py-0.5 shadow">Inicio de la ruta</span>
             </div>
+          </div>
           </div>
         )}
       </div>

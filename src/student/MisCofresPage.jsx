@@ -3,25 +3,27 @@ import { Link } from 'react-router-dom';
 import { doc, updateDoc, arrayUnion, arrayRemove, increment, addDoc, collection } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
-import { useActiveTheme } from '../context/ThemeContext';
-import { parseHeaderGradientStyle } from '../utils/parseHeaderGradient';
 import { getCachedCollection } from '../utils/firestoreCache';
 import { awardPoints } from '../utils/pointsHelper';
 import { getChestConfig, DEFAULT_CHEST_CONFIG, pickRandomItem, checkCollectionCompletion, makeTokenId, getPointsUntilNextChest, isDailyChestClaimedToday, buildDailyChest, getTodayDateKey } from '../utils/chests';
 import { isAccessoryActive } from '../utils/unlockableSeason';
 import { TIME_BOOST_SECONDS } from '../utils/timeBoost';
+import { TreasureCave, Chest, Rays } from '../components/scenes/TreasureCave';
 
 // Visual flourish by rarity RANK (array index), not a hardcoded id, since
 // tiers are fully admin-configurable (UnlockablesManager.jsx) — rank 0 is
 // whatever's currently rarest. The LAST tier (the guaranteed fallback) is
-// always styled plain, however many tiers exist above it.
+// always styled plain, however many tiers exist above it. `light` is the color
+// shining out of that chest and `power` how brightly.
 const RANK_STYLES = [
-  { emoji: '👑📦', border: 'border-amber-400', bg: 'bg-amber-400/10 hover:bg-amber-400/20' },
-  { emoji: '🌟📦', border: 'border-fuchsia-400', bg: 'bg-fuchsia-400/10 hover:bg-fuchsia-400/20' },
-  { emoji: '✨📦', border: 'border-violet-400', bg: 'bg-violet-400/10 hover:bg-violet-400/20' },
-  { emoji: '💠📦', border: 'border-sky-400', bg: 'bg-sky-400/10 hover:bg-sky-400/20' },
+  { light: '#ffc53d', power: 1, border: 'border-amber-400' },
+  { light: '#f05cf0', power: 0.8, border: 'border-fuchsia-400' },
+  { light: '#9b7bff', power: 0.62, border: 'border-violet-400' },
+  { light: '#45c1ff', power: 0.46, border: 'border-sky-400' },
 ];
-const DEFAULT_STYLE = { emoji: '📦', border: 'border-white/20', bg: 'bg-white/5 hover:bg-white/10' };
+const DEFAULT_STYLE = { light: '#ffe9c2', power: 0.22, border: 'border-white/20' };
+
+const SHAKE_MS = 1100; // how long a chest rattles before it opens
 
 // Teacher Alert Log (src/admin/managers/TeacherAlertLog.jsx) — a plain feed
 // for spotting unusual account activity, not a gameplay mechanic. Only the
@@ -51,9 +53,6 @@ function logChestAlertIfNeeded({ uid, studentName, course, section, rarity, item
 
 export default function MisCofresPage() {
   const { currentUser, userData, refreshUserData } = useAuth();
-  const { theme } = useActiveTheme() || {};
-  const pageBgClass = theme?.styles?.pageBackground || 'bg-slate-900';
-  const pageBgStyle = parseHeaderGradientStyle(pageBgClass);
 
   // The cosmetic (avatar_accessory), perk-token, and pet catalog items all
   // drop from chests the same way (rarity-pool + weight), so they share one
@@ -73,6 +72,10 @@ export default function MisCofresPage() {
   // clicked, not whenever the next poll happens to land.
   const [openedIds, setOpenedIds] = useState(() => new Set());
   const [claimingDaily, setClaimingDaily] = useState(false);
+  // The chest on stage, from the click until its prize is put away. `shaking`
+  // is only for show: the prize is already being saved while it rattles.
+  const [onStage, setOnStage] = useState(null); // that chest's rarity
+  const [shaking, setShaking] = useState(false);
 
   useEffect(() => {
     getCachedCollection('unlockables')
@@ -349,11 +352,19 @@ export default function MisCofresPage() {
     }
   };
 
+  const startOpening = (chest) => {
+    if (opening) return;
+    setOnStage(chest.rarity);
+    setShaking(true);
+    setTimeout(() => setShaking(false), window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : SHAKE_MS);
+    handleOpen(chest);
+  };
+  const stageLight = styleForTier(onStage);
+  const revealed = !!result && !shaking;
+
   return (
-    <div
-      className={`min-h-screen text-white font-sans relative ${pageBgStyle ? '' : pageBgClass}`}
-      style={pageBgStyle || undefined}
-    >
+    <div className="min-h-screen text-white font-sans relative">
+      <TreasureCave />
       <div className="w-full max-w-3xl mx-auto px-4 py-8 relative z-10">
         <Link
           to="/"
@@ -363,8 +374,8 @@ export default function MisCofresPage() {
           Volver al Dashboard
         </Link>
 
-        <h1 className="text-3xl sm:text-4xl font-black uppercase tracking-tighter mt-6 mb-2">Mis Cofres</h1>
-        <p className="text-sm text-slate-400 mb-8">
+        <h1 className="text-3xl! sm:text-4xl! font-black! text-white! uppercase tracking-tighter mt-6! mb-2!">Mis Cofres</h1>
+        <p className="text-sm text-slate-200 mb-8!">
           Gana un cofre por cada 100 puntos que consigas en un día. Entre más larga tu racha 🔥, mayor la probabilidad
           de que sea un cofre de nivel más raro.
         </p>
@@ -372,13 +383,13 @@ export default function MisCofresPage() {
         <div
           className={`mb-8 rounded-2xl p-5 border-2 flex items-center justify-between gap-4 ${
             dailyChestClaimedToday
-              ? 'border-white/10 bg-white/5'
-              : 'border-emerald-400 bg-emerald-400/10'
+              ? 'border-white/15 bg-slate-950/70'
+              : 'border-emerald-400 bg-emerald-950'
           }`}
         >
           <div>
             <p className="text-sm font-black uppercase tracking-widest">🎁 Cofre Diario Gratis</p>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-300">
               {dailyChestClaimedToday
                 ? 'Ya reclamaste el de hoy — vuelve mañana por otro.'
                 : 'Un cofre gratis cada día, sin importar tus puntos — no afecta el progreso hacia tu próximo cofre ganado.'}
@@ -388,14 +399,14 @@ export default function MisCofresPage() {
             type="button"
             disabled={dailyChestClaimedToday || claimingDaily}
             onClick={handleClaimDaily}
-            className="shrink-0 bg-emerald-500 hover:bg-emerald-400 disabled:bg-white/10 disabled:text-slate-500 text-slate-900 font-black uppercase tracking-widest text-xs px-4 py-2.5 rounded-xl transition-colors"
+            className="shrink-0 bg-emerald-500 hover:bg-emerald-400 disabled:bg-slate-700 disabled:text-slate-300 text-slate-900 font-black uppercase tracking-widest text-xs px-4 py-2.5 rounded-xl transition-colors"
           >
             {dailyChestClaimedToday ? 'Reclamado' : claimingDaily ? 'Reclamando...' : 'Reclamar'}
           </button>
         </div>
 
         {pendingChests.length === 0 ? (
-          <p className="text-slate-500 italic">
+          <p className="text-slate-300 italic">
             No tienes cofres por abrir todavía — te faltan{' '}
             <span className="text-white font-black not-italic">{getPointsUntilNextChest(userData)}</span> puntos para
             el próximo. ¡Sigue ganando puntos!
@@ -409,10 +420,10 @@ export default function MisCofresPage() {
                   key={chest.id}
                   type="button"
                   disabled={opening === chest.id}
-                  onClick={() => handleOpen(chest)}
-                  className={`flex flex-col items-center gap-2 rounded-2xl p-6 border-2 transition-all disabled:opacity-50 ${style.border} ${style.bg}`}
+                  onClick={() => startOpening(chest)}
+                  className={`flex flex-col items-center gap-3 rounded-2xl p-5 border-2 bg-slate-950/85 hover:bg-slate-900 hover:-translate-y-1 transition-all disabled:opacity-50 overflow-hidden ${style.border}`}
                 >
-                  <span className="text-5xl">{style.emoji}</span>
+                  <Chest light={style.light} power={style.power} />
                   <span className="text-xs font-black uppercase tracking-widest">
                     {opening === chest.id ? 'Abriendo...' : tierLabel(chest.rarity)}
                   </span>
@@ -423,10 +434,19 @@ export default function MisCofresPage() {
         )}
       </div>
 
-      {result && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" onClick={() => setResult(null)}>
+      {(shaking || opening || result) && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 flex flex-col items-center justify-center p-4 overflow-y-auto overflow-x-hidden"
+          onClick={() => revealed && setResult(null)}
+        >
+          {revealed && <Rays light={stageLight.light} power={stageLight.power} />}
+          <div className={`relative shrink-0 ${revealed ? 'mt-20 -mb-3' : 'chest-shaking'}`}>
+            <Chest light={stageLight.light} power={stageLight.power} open={revealed} size={revealed ? 150 : 210} />
+          </div>
+          {!revealed && <p role="status" className="relative mt-6 text-sm font-black uppercase tracking-widest">Abriendo...</p>}
+          {revealed && (
           <div
-            className="bg-slate-800 border border-white/10 rounded-2xl p-8 max-w-sm w-full text-center space-y-4"
+            className={`chest-prize relative bg-slate-800 border-2 ${stageLight.border} rounded-2xl p-6 sm:p-8 max-w-sm w-full text-center flex flex-col gap-4`}
             onClick={(e) => e.stopPropagation()}
           >
             <p className="text-xs font-black uppercase tracking-widest text-slate-400">
@@ -515,6 +535,7 @@ export default function MisCofresPage() {
               Cerrar
             </button>
           </div>
+          )}
         </div>
       )}
     </div>

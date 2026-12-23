@@ -1,88 +1,24 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { useActiveTheme } from '../context/ThemeContext';
-import { parseHeaderGradientStyle } from '../utils/parseHeaderGradient';
 import { getCachedCollection } from '../utils/firestoreCache';
+import Passport from '../components/scenes/Passport';
 
-// One page, two sections — country/cultural collections get the literal
-// "passport stamp" treatment (a flag, a name, locked/in-progress/complete),
-// holiday collections get their own section below styled as badges instead
-// of stamps (a Christmas-tree stamp in a passport reads as a metaphor
-// mismatch — a passport is countries you've visited, not seasons). Which
-// section a collection lands in is `collectionCategory` on its REWARD doc
-// (`'country'` default, `'holiday'` opts into the second section) —
-// authored in ChestRewardsManager.jsx's "Es la recompensa de esta
-// colección" checkbox section, not hardcoded here, so a future holiday or
-// country collection just needs that one field set, no code change.
+// A passport with one page per collection: countries first, then holidays,
+// whose stamps are cut differently. Which kind a collection is comes from
+// `collectionCategory` on its REWARD doc ('country' default, 'holiday'),
+// authored in ChestRewardsManager.jsx's "Es la recompensa de esta colección"
+// section, so a new collection needs no code change here.
+const ACCENTED = { espana: 'España', mexico: 'México', panama: 'Panamá', peru: 'Perú' };
 const humanizeSlug = (slug) =>
+  ACCENTED[slug] ||
   slug
     .split('_')
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join(' ');
 
-function CollectionCard({ collectionInfo, variant }) {
-  const { label, imageUrl, ownedCount, totalCount, rewardOwned, hasReward, pieces } = collectionInfo;
-  const complete = hasReward && rewardOwned;
-  const started = ownedCount > 0;
-
-  return (
-    <div
-      className={`relative rounded-2xl border-2 p-4 flex flex-col items-center gap-2 text-center transition-colors ${
-        complete
-          ? 'border-amber-400 bg-amber-400/10'
-          : started
-          ? 'border-white/20 bg-white/5'
-          : 'border-white/10 bg-white/5'
-      }`}
-    >
-      {complete && (
-        <span className="absolute -top-2 -right-2 text-2xl" title="¡Colección completa!">
-          {variant === 'passport' ? '🛂✅' : '✨'}
-        </span>
-      )}
-      <div
-        className={`w-16 h-16 rounded-full flex items-center justify-center bg-slate-950 border ${
-          complete ? 'border-amber-400' : 'border-white/10'
-        }`}
-      >
-        {imageUrl ? (
-          <img
-            src={imageUrl}
-            alt={label}
-            className={`w-11 h-11 object-contain ${started ? '' : 'opacity-30 grayscale'}`}
-          />
-        ) : (
-          <span className="text-2xl opacity-30">❓</span>
-        )}
-      </div>
-      <p className={`text-sm font-black uppercase tracking-wide ${complete ? 'text-amber-300' : 'text-white'}`}>
-        {label}
-      </p>
-      <p className="text-[11px] font-bold text-slate-400">
-        {ownedCount}/{totalCount} piezas
-        {!hasReward && <span className="block text-slate-600">(sin recompensa configurada todavía)</span>}
-      </p>
-      <div className="flex gap-1">
-        {pieces.map((p) => (
-          <span
-            key={p.id}
-            title={p.label}
-            className={`w-2.5 h-2.5 rounded-full ${p.owned ? 'bg-emerald-400' : 'bg-white/15'}`}
-          />
-        ))}
-      </div>
-      {complete && <p className="text-[10px] font-black uppercase tracking-widest text-amber-400">Completo</p>}
-    </div>
-  );
-}
-
 export default function ColeccionesPage() {
   const { userData } = useAuth();
-  const { theme } = useActiveTheme() || {};
-  const pageBgClass = theme?.styles?.pageBackground || 'bg-slate-900';
-  const pageBgStyle = parseHeaderGradientStyle(pageBgClass);
-
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -139,7 +75,8 @@ export default function ColeccionesPage() {
           : false;
         return {
           slug,
-          label: reward?.label || humanizeSlug(slug),
+          name: humanizeSlug(slug),
+          rewardLabel: reward?.label,
           imageUrl: reward?.imageUrl || pieces[0]?.imageUrl || null,
           category: reward?.collectionCategory || 'country',
           hasReward: !!reward,
@@ -151,11 +88,8 @@ export default function ColeccionesPage() {
             .map((p) => ({ ...p, owned: isPieceOwned(p) })),
         };
       })
-      .sort((a, b) => a.label.localeCompare(b.label));
+      .sort((a, b) => (a.category === 'holiday') - (b.category === 'holiday') || a.name.localeCompare(b.name));
   }, [items, userData]);
-
-  const countries = collections.filter((c) => c.category !== 'holiday');
-  const holidays = collections.filter((c) => c.category === 'holiday');
 
   if (loading) {
     return (
@@ -166,52 +100,21 @@ export default function ColeccionesPage() {
   }
 
   return (
-    <div
-      className={`min-h-screen text-white font-sans relative ${pageBgStyle ? '' : pageBgClass}`}
-      style={pageBgStyle || undefined}
-    >
-      <div className="w-full max-w-3xl mx-auto px-4 py-8 relative z-10">
-        <Link
-          to="/"
-          className="text-indigo-400 font-bold mb-8 inline-flex items-center gap-2 hover:text-indigo-300 transition-colors group"
-        >
-          <span className="text-xl leading-none group-hover:-translate-x-1 transition-transform">←</span>
-          Volver al Dashboard
-        </Link>
-
-        <h1 className="text-3xl sm:text-4xl font-black uppercase tracking-tighter mt-6 mb-2">Mi Pasaporte</h1>
-        <p className="text-sm text-slate-400 mb-8">
-          Reúne las 5 piezas de una colección abriendo cofres para ganar su recompensa.
-        </p>
-
-        <h2 className="text-lg font-black uppercase tracking-widest text-slate-200 mb-3 flex items-center gap-2">
-          <img
-            src="https://firebasestorage.googleapis.com/v0/b/senorplus-1926c.firebasestorage.app/o/site_assets%2Fpasaporte_icon.webp?alt=media&token=3afa1d40-349c-495d-93d5-5bcd7a62f5a3"
-            alt=""
-            className="w-6 h-6 rounded-sm object-cover"
-          /> Pasaporte
-        </h2>
-        {countries.length === 0 ? (
-          <p className="text-slate-500 italic text-sm mb-8">Todavía no hay colecciones de países.</p>
+    <div className="min-h-screen text-white font-sans relative">
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 z-0 pointer-events-none"
+        style={{ background: 'radial-gradient(ellipse at 50% 30%, rgba(255,214,150,.28), rgba(0,0,0,.5) 85%), repeating-linear-gradient(90deg, #5a3a22 0 3px, #7a5232 3px 118px, #6d4729 118px 121px, #83593a 121px 260px)' }}
+      />
+      <div className="relative z-10 px-4 py-5 overflow-x-clip">
+        <div className="max-w-4xl mx-auto flex items-center justify-between gap-4 mb-5">
+          <h1 className="text-2xl! sm:text-3xl! m-0! font-black! text-white! uppercase tracking-tight">Mi Pasaporte</h1>
+          <Link to="/" className="text-sm font-bold text-[#f8e7c0] hover:text-white bg-black/40 rounded-full px-4 py-2">← Volver</Link>
+        </div>
+        {collections.length === 0 ? (
+          <p className="text-center text-[#f8e7c0]">Todavía no hay colecciones.</p>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-10">
-            {countries.map((c) => (
-              <CollectionCard key={c.slug} collectionInfo={c} variant="passport" />
-            ))}
-          </div>
-        )}
-
-        <h2 className="text-lg font-black uppercase tracking-widest text-slate-200 mb-3 flex items-center gap-2">
-          <span>🎉</span> Festividades
-        </h2>
-        {holidays.length === 0 ? (
-          <p className="text-slate-500 italic text-sm">Todavía no hay colecciones de festividades.</p>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-            {holidays.map((c) => (
-              <CollectionCard key={c.slug} collectionInfo={c} variant="holiday" />
-            ))}
-          </div>
+          <Passport student={{ ...userData }} collections={collections} />
         )}
       </div>
     </div>

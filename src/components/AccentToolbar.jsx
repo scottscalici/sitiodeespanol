@@ -20,7 +20,7 @@ const CHARACTERS = ['á', 'é', 'í', 'ó', 'ú', 'ñ', 'ü', 'Á', 'É', 'Í', 
 
 export default function AccentToolbar({ onInsert }) {
   return (
-    <div className="bg-slate-800/60 border border-slate-700 rounded-xl p-3 mb-4">
+    <div className="bg-slate-800 border border-slate-700 rounded-xl p-3 mb-4">
       <div className="flex flex-wrap gap-1.5 mb-2">
         {CHARACTERS.map((char) => (
           <button

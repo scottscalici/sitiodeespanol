@@ -1526,6 +1526,18 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
       gets the bonus points for that attempt at all, even though the quiz
       genuinely finished — worth fixing if it ever comes up for real.
 
+- **Page scenes** (`src/components/scenes/`): Ruta de Aprendizaje's mountain,
+  the exam's night sky, Recuperación's tile mended with gold, Mis Cofres' cave,
+  Mi Pasaporte's book, the readings' lantern library. They are decoration only
+  and replace the theme's page background on those pages: `aria-hidden`, behind
+  the content (`relative z-10`), animated with transform/opacity only, and still
+  under `prefers-reduced-motion`. Stars and lanterns light for ANSWERED, never
+  for right, so keep them free of grading. In Mis Cofres the prize is already
+  saved while the chest rattles; the rattle must never delay or repeat
+  `handleOpen`. `GoldTile` needs one `<TileWall />` on the page (it holds the
+  drawing). Page titles need Tailwind's `!` (`text-xl! m-0!`), because
+  `index.css` styles `h1` globally, and full-width scenes need `fixed` or
+  `w-screen`, because `#root` is a 1126px column.
 - **Calentamiento forge** (`ForgeScene.jsx`, `forgeArt.jsx`,
   `ForgeCardDecorations.jsx`): the fire behind the calentamiento page, driven
   only by `heat` (pages moved past / total pages, never correct answers) and

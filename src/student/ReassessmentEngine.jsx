@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import AccentToolbar from '../components/AccentToolbar';
+import { NightSky, Constellation } from '../components/scenes/NightSky';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
@@ -35,10 +36,11 @@ import { fetchGateCircles } from '../utils/evaluaciones';
 // quiz taken cold via /examen never went through Recuperación, so "back"
 // means the Dashboard, not /recuperacion.
 const Shell = ({ children, hideNav = false, title = '🎯 Reevaluación', backTo = '/recuperacion' }) => (
-  <div className="min-h-screen bg-slate-950 p-4 md:p-8 text-white">
-    <div className="max-w-2xl mx-auto">
+  <div className="min-h-screen p-4 md:p-8 text-white">
+    <NightSky />
+    <div className="relative z-10 max-w-2xl mx-auto">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-xl font-black">{title}</h1>
+        <h1 className="text-xl! m-0! tracking-normal! font-black! text-white!">{title}</h1>
         {!hideNav && (
           <Link to={backTo} className="text-slate-400 hover:text-white font-bold text-xs bg-slate-800 px-4 py-2 rounded-xl border border-slate-700">
             ← Volver
@@ -106,6 +108,8 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
   const elLaNoun = requireGatePass ? 'la reevaluación' : 'el examen'; // "cargar ___"
   const estaEsteNoun = requireGatePass ? 'esta reevaluación' : 'este examen'; // "___ todavía no está configurada/o"
   const tuNoun = requireGatePass ? 'tu reevaluación' : 'tu examen'; // "___ terminó automáticamente"
+
+  const enNoun = requireGatePass ? 'reassessment' : 'exam';
 
   const [phase, setPhase] = useState('loading'); // loading | gate_locked | no_config | window_closed | ready | in_progress | finished
   const [windowInfo, setWindowInfo] = useState(null);
@@ -689,11 +693,11 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
           </p>
           <div className="bg-rose-950/40 border border-rose-800 rounded-xl p-4 text-left">
             <p className="text-rose-300 font-bold text-sm">
-              ⚠️ Do not leave this tab during the reassessment.
+              ⚠️ Do not leave this tab during the {enNoun}.
             </p>
             <p className="text-rose-400/90 text-xs mt-1">
               The first time you switch tabs, minimize, or click into another window, you'll get a warning. The
-              second time, your reassessment ends and submits automatically with whatever you've answered so far.
+              second time, your {enNoun} ends and submits automatically with whatever you've answered so far.
             </p>
           </div>
           {errorMessage && <p className="text-xs text-rose-400 font-bold">{errorMessage}</p>}
@@ -720,9 +724,14 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
             </span>
           </div>
           <p className="text-rose-400 font-bold text-[11px] mt-2 text-center">
-            ⚠️ Stay on this tab — a second time ends your reassessment automatically.
+            ⚠️ Stay on this tab — a second time ends your {enNoun} automatically.
           </p>
         </div>
+        <Constellation
+          lit={questions.map((_, idx) => !!(answers[idx] || '').trim())}
+          current={requireGatePass ? -1 : currentQuestionIndex}
+          label={`${questions.filter((_, idx) => (answers[idx] || '').trim()).length} de ${questions.length} preguntas respondidas`}
+        />
         <AccentToolbar onInsert={handleInsertAccent} />
         {showStrikeWarning && (
           <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center z-[200] p-4">
@@ -730,7 +739,7 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
               <div className="text-5xl mb-3">⚠️</div>
               <h3 className="text-xl font-black text-rose-600 mb-2">You left the tab</h3>
               <p className="text-sm text-slate-600 font-bold mb-6">
-                This is your one warning. If it happens again, your reassessment will end and submit automatically
+                This is your one warning. If it happens again, your {enNoun} will end and submit automatically
                 with whatever you've answered so far.
               </p>
               <button

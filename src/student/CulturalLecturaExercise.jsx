@@ -4,6 +4,7 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { extractDistractors, normalizeForCompare } from '../utils/lecturaDistractors';
+import { Library, Lanterns } from '../components/scenes/Library';
 
 // Anti-guessing gate: with a finite answer bank instead of free text, a
 // student could otherwise just click through all 7 slots in a few seconds.
@@ -129,9 +130,13 @@ export default function CulturalLecturaExercise({ lectura, lecturaId }) {
   const mm = Math.floor(remaining / 60);
   const ss = remaining % 60;
 
+  const lit = questions.map((_, i) => assignments[i] !== undefined);
+
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 p-4 sm:p-8 font-sans pb-24">
-      <div className="max-w-3xl mx-auto space-y-6">
+    <div className="min-h-screen text-slate-100 px-4 sm:px-8 font-sans pb-24 relative">
+      <Library warmth={lit.length ? lit.filter(Boolean).length / lit.length : 0} />
+      <div className="relative z-10 max-w-3xl mx-auto space-y-6">
+        <Lanterns lit={lit} label="Preguntas contestadas" />
         <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-slate-800 border border-slate-700 p-6 rounded-2xl shadow-xl gap-4">
           <div>
             <div className="flex items-center gap-2 mb-1">
@@ -139,7 +144,7 @@ export default function CulturalLecturaExercise({ lectura, lecturaId }) {
                 Lectura Cultural • Texto {lectura.text_id || ''}
               </span>
             </div>
-            <h1 className="text-2xl font-black uppercase tracking-tight text-white">
+            <h1 className="text-2xl! m-0! font-black! uppercase tracking-tight! leading-tight! text-white!">
               {lectura.subtitulo || 'Comprensión de Lectura'}
             </h1>
           </div>

@@ -8,6 +8,8 @@ import { fetchGateCircles } from '../utils/evaluaciones';
 import { fetchRecuperacionDoc, submitReflection, recordGateAttempt } from '../utils/recuperacionData';
 import { applyGateBypass, describeGateReduction } from '../utils/perkRedemption';
 import WorkoutEngine from './WorkoutEngine';
+import GoldTile from '../components/scenes/GoldTile';
+import TileWall from '../components/scenes/TileWall';
 
 // Same reasoning as Practice Hub's EMPTY_HISTORY constant: WorkoutEngine's
 // question-generation effect re-fires whenever its `history` prop reference
@@ -154,6 +156,12 @@ export default function Recuperacion() {
     setIsSubmittingReflection(false);
   };
 
+  // The broken tile: gathered by the reflection, repaired by practice.
+  const tileFor = (circle, d = docsByCircle[circle.id]) => ({
+    joined: !!d?.reflection || !!d?.passed,
+    mendedNow: d?.passed ? 1 : Math.min(0.94, (d?.bestScore || 0) / (circle.gateConfig.passThreshold || 90)),
+  });
+
   const startAttempt = () => {
     setSessionNonce((n) => n + 1);
     setPhase('session');
@@ -182,13 +190,14 @@ export default function Recuperacion() {
   const handleUseGateBypass = async (token) => {
     setIsApplyingPerk(true);
     setErrorMessage('');
+    const mendedBefore = tileFor(selectedCircle).mendedNow;
     try {
       const result = await applyGateBypass(uid, selectedCircle.id, token);
       if (!result.ok) {
         setErrorMessage('No se pudo aplicar la reducción — puede que ya hayas aprobado esta recuperación.');
       } else {
         setDocsByCircle((prev) => ({ ...prev, [selectedCircle.id]: result.doc }));
-        setFeedbackModal({ score: 100, passed: true, threshold: selectedCircle.gateConfig.passThreshold, viaBypass: true });
+        setFeedbackModal({ score: 100, passed: true, threshold: selectedCircle.gateConfig.passThreshold, viaBypass: true, mendedBefore });
       }
     } catch (err) {
       console.error('Error applying gate bypass:', err);
@@ -201,10 +210,11 @@ export default function Recuperacion() {
     setPhase('gate');
     setAppliedReduction(null);
     setErrorMessage('');
+    const mendedBefore = tileFor(selectedCircle).mendedNow;
     try {
       const updated = await recordGateAttempt(uid, selectedCircle.id, score, selectedCircle.gateConfig.passThreshold);
       setDocsByCircle((prev) => ({ ...prev, [selectedCircle.id]: updated }));
-      setFeedbackModal({ score, passed: score >= selectedCircle.gateConfig.passThreshold, threshold: selectedCircle.gateConfig.passThreshold });
+      setFeedbackModal({ score, passed: score >= selectedCircle.gateConfig.passThreshold, threshold: selectedCircle.gateConfig.passThreshold, mendedBefore });
     } catch (err) {
       console.error('Error recording gate attempt:', err);
       setErrorMessage('No se pudo guardar tu intento. Intenta de nuevo o avísale a tu profesor.');
@@ -255,17 +265,18 @@ export default function Recuperacion() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 p-4 sm:p-8">
-      <div className="max-w-3xl mx-auto">
+    <div className="min-h-screen p-4 sm:p-8 pb-28">
+      <TileWall />
+      <div className="relative z-10 max-w-3xl mx-auto">
         <div className="mb-8">
           <h1 className="text-3xl font-black text-slate-800">📋 Recuperación</h1>
-          <p className="text-sm font-bold text-slate-400 uppercase tracking-widest">Reflexiona, practica, y prepárate para repetir la evaluación</p>
+          <p className="text-sm font-bold text-amber-950/70 uppercase tracking-widest">Reflexiona, practica, y prepárate para repetir la evaluación</p>
         </div>
 
         {phase === 'list' && (
           <div className="space-y-3">
             {pastEntries.length === 0 && (
-              <div className="text-center py-20 text-slate-400 font-bold uppercase tracking-widest">
+              <div className="text-center py-20 text-amber-950/60 font-bold uppercase tracking-widest">
                 Todavía no hay evaluaciones con recuperación disponible.
               </div>
             )}
@@ -280,11 +291,12 @@ export default function Recuperacion() {
                   key={c.id}
                   className="w-full bg-white border border-slate-200 rounded-2xl p-5 shadow-sm hover:shadow-md hover:border-rose-300 transition-all flex items-center justify-between gap-4"
                 >
+                  <GoldTile {...tileFor(c)} size={60} className="-my-2 -mx-1" />
                   <button onClick={() => openCircle(c)} className="text-left flex-1">
                     <p className="text-xs font-black text-rose-600 uppercase tracking-widest mb-1">Día {c.evalDia}</p>
                     <p className="font-bold text-slate-800">{c.evalLabel}</p>
                   </button>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-col sm:flex-row items-end sm:items-center gap-2 text-center">
                     {passed ? (
                       <span className="text-[10px] font-black uppercase tracking-widest bg-emerald-100 text-emerald-800 px-3 py-1.5 rounded-full">
                         ✓ Aprobado ({bestScore}%)
@@ -318,6 +330,8 @@ export default function Recuperacion() {
             <button onClick={backToList} className="text-xs font-bold text-slate-400 hover:text-slate-600 mb-4">← Volver</button>
             <h2 className="text-xl font-black text-slate-800 mb-1">Reflexión — {selectedCircle.evalLabel}</h2>
             <p className="text-sm text-slate-500 font-bold mb-6">Completa esta reflexión antes de empezar a practicar.</p>
+            <GoldTile {...tileFor(selectedCircle)} size={150} className="mx-auto" />
+            <p className="text-center text-xs font-bold text-amber-800 mb-6!">Tu azulejo se rompió. Con la reflexión juntas las piezas, y con la práctica las reparas con oro.</p>
             <div className="space-y-5">
               {REFLECTION_PROMPTS.map((p) => (
                 <div key={p.key}>
@@ -358,6 +372,13 @@ export default function Recuperacion() {
               ) : (
                 `${selectedCircle.gateConfig.questionCount} preguntas`
               )} · {Math.round(selectedCircle.gateConfig.timeLimitSeconds / 60)} minutos · necesitas {selectedCircle.gateConfig.passThreshold}% para aprobar
+            </p>
+
+            <GoldTile {...tileFor(selectedCircle)} size={210} className="mx-auto" />
+            <p className="text-center text-xs font-bold text-amber-800 mb-5!">
+              {docsByCircle[selectedCircle.id]?.passed
+                ? '¡Azulejo reparado! Ahora vale más que antes de romperse.'
+                : 'Mientras mejor te salga la práctica, más grietas se llenan de oro.'}
             </p>
 
             {!docsByCircle[selectedCircle.id]?.passed && gateReductionTokens.length > 0 && !appliedReduction && (
@@ -430,7 +451,7 @@ export default function Recuperacion() {
         {feedbackModal && (
           <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
             <div className="bg-white rounded-2xl shadow-2xl p-8 max-w-sm w-full text-center border border-slate-200">
-              <div className="text-5xl mb-3">{feedbackModal.passed ? '🎉' : '💪'}</div>
+              {selectedCircle && <GoldTile {...tileFor(selectedCircle)} mendedBefore={feedbackModal.mendedBefore} size={170} className="mx-auto mb-1" />}
               <h3 className="text-xl font-black text-slate-800 mb-1">
                 {feedbackModal.passed ? '¡Aprobaste!' : 'Todavía no'}
               </h3>

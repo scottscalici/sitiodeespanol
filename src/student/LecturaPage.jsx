@@ -5,6 +5,7 @@ import { db } from '../firebase';
 import CulturalLecturaExercise from './CulturalLecturaExercise';
 import { RichText, IbPassage } from './ibText';
 import { SECTION_LABELS } from './ibLabels';
+import { Library, Lanterns } from '../components/scenes/Library';
 
 // Section types whose answer is a letter chosen from a list of options —
 // exactly gradable, no phrasing-variability problem. Multiple-choice questions
@@ -178,9 +179,20 @@ export default function LecturaPage() {
     });
   });
 
+  // One lantern per section, lit when every question in it has been answered
+  // (or, for the ones students check themselves, looked at).
+  const lit = (lectura.question_sections || []).map((section, sIdx) =>
+    submitted || (section.questions || []).every((_, qIdx) => {
+      const key = `${sIdx}_${qIdx}`;
+      return studentAnswers[key]?.length > 0 || revealed[key];
+    })
+  );
+
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 p-4 sm:p-8 font-sans pb-24">
-      <div className="max-w-5xl mx-auto space-y-8">
+    <div className="min-h-screen text-slate-100 px-4 sm:px-8 font-sans pb-24 relative">
+      <Library warmth={lit.length ? lit.filter(Boolean).length / lit.length : 0} />
+      <div className="relative z-10 max-w-5xl mx-auto space-y-6">
+        <Lanterns lit={lit} label="Secciones contestadas" />
         <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-slate-800 border border-slate-700 p-6 rounded-2xl shadow-xl gap-4">
           <div>
             <div className="flex items-center gap-2 mb-1">
@@ -189,7 +201,7 @@ export default function LecturaPage() {
               </span>
               <span className="text-xs font-mono text-slate-400">{lectura.test_id}</span>
             </div>
-            <h1 className="text-2xl font-black uppercase tracking-tight text-white">
+            <h1 className="text-2xl! m-0! font-black! uppercase tracking-tight! leading-tight! text-white!">
               {lectura.subtitulo || 'Comprensión de Lectura'}
             </h1>
           </div>
@@ -211,7 +223,7 @@ export default function LecturaPage() {
           <div
             className={
               layout === 'lado-a-lado'
-                ? `${lectura.numbering === 'lines' ? 'lg:col-span-6' : 'lg:col-span-5'} bg-slate-800 border border-slate-700 p-6 sm:p-8 rounded-2xl shadow-xl h-fit lg:sticky lg:top-6 space-y-4 max-h-[80vh] overflow-y-auto`
+                ? `${lectura.numbering === 'lines' ? 'lg:col-span-6' : 'lg:col-span-5'} bg-slate-800 border border-slate-700 p-6 sm:p-8 rounded-2xl shadow-xl h-fit lg:sticky lg:top-20 space-y-4 max-h-[80vh] overflow-y-auto`
                 : 'bg-slate-800 border border-slate-700 p-6 sm:p-8 rounded-2xl shadow-xl space-y-4'
             }
           >
