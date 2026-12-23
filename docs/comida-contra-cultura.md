@@ -1565,6 +1565,27 @@ Add to this list as he thinks of them; not built until picked up for a round.
 - **Painted lawn background**: the drawn lawn is a stand-in; Scott expects an
   eventual real background image (load it under the key `'lawn'`, 800x500).
 
+## Future monster roster — ideas only, none built (Dec 23, 2026)
+
+Scott named the first four; the powers, and everything under "Claude's
+suggestions", are proposals he has not approved yet.
+
+- **El Sombrerón** (Guatemala) — Conehead/Buckethead: the giant hat is armor
+  that gets knocked off before he takes damage himself.
+- **El Cadejo** (Central America) — black one: Football Zombie, a fast dog.
+  White one, who protects people in the legend: the lawn mower, a one-time
+  rescue at the house end of each row (the game has no such rescue today).
+- **El Silbón** (Venezuela/Colombia) — Pole Vaulter: long legs step over the
+  first food. His whistle sounds loud when far and faint when close.
+- **La Llorona** (Mexico and beyond) — her cry stops the foods in her row from
+  shooting for a few seconds.
+
+Claude's suggestions: La Patasola (Colombia, one leg: Pogo), La Carreta sin
+Bueyes (Costa Rica/Nicaragua: Zomboni, crushes foods, Nopal stops it), La
+Ciguapa (Dominican Republic, backward feet: Digger, attacks from the house
+side), El Duende (Bungee: steals one food), La Cegua (Costa Rica/Nicaragua:
+Newspaper Zombie, shows her horse face and speeds up when hurt).
+
 ## Later
 
 - Sprite sheets for true frame-by-frame animation (once more consistent
