@@ -9,6 +9,8 @@ import {
   deleteField,
   setDoc,
   getDocs,
+  query,
+  where,
   writeBatch,
   arrayUnion,
   arrayRemove,
@@ -19,7 +21,42 @@ import { getCachedCollection, invalidateCollectionCache, invalidateDocCache } fr
 import ImageUploadField from '../shared/ImageUploadField';
 import { getChestConfig, DEFAULT_CHEST_CONFIG } from '../../utils/chests';
 import { isAccessoryActive } from '../../utils/unlockableSeason';
+import { SLOT_IDS } from '../../utils/avatarCatalog';
 import { normalizeMD } from '../../utils/monthDay';
+
+// Every place a saved avatar keeps its own copy of an item's picture: the
+// field with the item's id, and the field with the picture next to it.
+const AVATAR_IMAGE_FIELDS = [
+  ['avatarConfig.accessoryId', 'avatarConfig.accessoryImageUrl'],
+  ['avatarConfig.petId', 'avatarConfig.petImageUrl'],
+  ['avatarConfig.backgroundId', 'avatarConfig.backgroundImageUrl'],
+  ...SLOT_IDS.map((slot) => [
+    `avatarConfig.slotAccessories.${slot}.id`,
+    `avatarConfig.slotAccessories.${slot}.imageUrl`,
+  ]),
+];
+
+const imageLoads = (url) =>
+  new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(true);
+    img.onerror = () => resolve(false);
+    img.src = url;
+  });
+
+// Avatars show the picture that was saved with them, so a replaced picture
+// has to be handed to everyone already wearing the item. Reads only those
+// people. The picture must load first: the address box saves on every key
+// press, and half an address would leave avatars with a broken image.
+const updateWornImages = async (itemId, newUrl) => {
+  if (!newUrl || !(await imageLoads(newUrl))) return;
+  await Promise.all(
+    AVATAR_IMAGE_FIELDS.map(async ([idField, imageField]) => {
+      const wearers = await getDocs(query(collection(db, 'users'), where(idField, '==', itemId)));
+      await Promise.all(wearers.docs.map((d) => updateDoc(d.ref, { [imageField]: newUrl })));
+    })
+  );
+};
 
 // Dedicated home for everything chest-droppable — avatar_accessory, pet, perk,
 // the chest tier/odds config, and cultural/holiday collections (pieces +
@@ -257,6 +294,7 @@ export default function ChestRewardsManager() {
       await updateDoc(doc(db, 'unlockables', item.id), { imageUrl: newUrl });
       invalidateCollectionCache('unlockables');
       setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, imageUrl: newUrl } : i)));
+      await updateWornImages(item.id, newUrl);
     } catch (error) {
       console.error('Error updating image:', error);
     }
@@ -599,7 +637,7 @@ export default function ChestRewardsManager() {
         <button
           type="button"
           onClick={() => setEditingImageId((prev) => (prev === item.id ? null : item.id))}
-          title="Reemplazar la imagen de este ítem (conserva el mismo id, no afecta a quien ya lo tenga)"
+          title="Reemplazar la imagen de este ítem (quien ya lo tenga lo conserva, y los avatares que lo llevan muestran la nueva imagen)"
           className="text-sky-400 hover:text-sky-300 text-[10px] font-black uppercase tracking-widest px-2 shrink-0"
         >
           🖼️ {editingImageId === item.id ? 'Cerrar' : 'Reemplazar imagen'}
@@ -878,7 +916,7 @@ export default function ChestRewardsManager() {
                         <button
                           type="button"
                           onClick={() => setEditingImageId((prev) => (prev === reward.id ? null : reward.id))}
-                          title="Reemplazar la imagen de esta recompensa (conserva el mismo id)"
+                          title="Reemplazar la imagen de esta recompensa (los avatares que la llevan muestran la nueva imagen)"
                           className="text-sky-400 hover:text-sky-300 text-[10px] font-black uppercase tracking-widest px-2 shrink-0"
                         >
                           🖼️ {editingImageId === reward.id ? 'Cerrar' : 'Reemplazar imagen'}

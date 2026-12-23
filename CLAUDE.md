@@ -2492,7 +2492,10 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
     Reemplazar imagen" toggle on every `avatar_accessory`/`pet` row (and on
     a collection's reward item, shown in its own separate block) expands an
     `ImageUploadField` bound to `handleUpdateImage(item, newUrl)`, which just
-    updates `imageUrl` on the SAME doc id. This is the answer to "can I
+    updates `imageUrl` on the SAME doc id. It also updates the copy of the
+    picture saved inside the avatar of everyone wearing the item
+    (`updateWornImages`); before that, replaced art kept showing the old picture
+    everywhere but `/mi-avatar`, which reads the catalog. This is the answer to "can I
     replace an item in a collection without deleting it" — swapping the
     artwork this way never orphans a student who already pulled/owns that
     piece (unlike delete-and-recreate, where a collection's required-pieces
