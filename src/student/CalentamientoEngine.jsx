@@ -23,6 +23,8 @@ import { vocabOnlyWarmupId } from '../utils/warmupBreakdown';
 import ForgeScene from '../components/ForgeScene';
 import { ForgeStamp } from '../components/ForgeCardDecorations';
 
+const sameText = (a, b) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase();
+
 export default function CalentamientoEngine({ onClose }) {
   const { courseId, targetDia } = useParams();
   const { userData, refreshUserData } = useAuth();
@@ -193,7 +195,11 @@ export default function CalentamientoEngine({ onClose }) {
             // brand new random verb set on a redo (see below).
             configBlocks: verbsData?.configBlocks || [],
             includeVosotros: verbsData?.includeVosotros || false,
-            sequence: vocabData?.sequence || [],
+            // One card per Spanish word. Matches are tracked by the word itself,
+            // so a repeated one can't be matched twice and the page never ends.
+            sequence: (vocabData?.sequence || []).filter(
+              (word, i, all) => all.findIndex((other) => sameText(other.palabra, word.palabra)) === i
+            ),
           });
           setIsTimerRunning(true);
         } else {
@@ -522,8 +528,10 @@ export default function CalentamientoEngine({ onClose }) {
       return;
     }
 
-    if (selectedCard.card.palabra === card.palabra) {
-      const newMatched = [...matchedPairs, card.palabra];
+    // Two different words can share an English meaning; either card is right.
+    if (sameText(selectedCard.card.traduccion, card.traduccion) || selectedCard.card.palabra === card.palabra) {
+      const spanishCard = side === 'es' ? card : selectedCard.card;
+      const newMatched = [...matchedPairs, spanishCard.palabra];
       setMatchedPairs(newMatched);
       setSelectedCard(null);
 

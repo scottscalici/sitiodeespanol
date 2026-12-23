@@ -1,53 +1,130 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react';
-import { Coal, Flame } from './forgeArt';
+import { Coal } from './forgeArt';
 
 const STYLES = `
+.forge-scene { --bed: calc(max(100vw, 1000px) * .1417); }
 .forge-scene > * { position: absolute; left: 0; right: 0; bottom: 0; }
 .forge-glow { height: 115%; background: linear-gradient(to top, #ff8a1e 0%, #f2560f 22%, rgba(190,42,8,.75) 52%, rgba(120,20,8,.35) 78%, rgba(90,16,8,0) 100%); transform: translateY(calc(100% - var(--forge-heat, 0) * 100%)); transition: transform 1.3s cubic-bezier(.2,.8,.3,1); }
-.forge-flames { height: 78%; display: flex; align-items: flex-end; transform: scaleY(var(--forge-flames, 0)); transform-origin: bottom; transition: transform 1.3s cubic-bezier(.2,1.3,.4,1); }
-.forge-flames svg { flex: 1; min-width: 0; margin-inline: -4%; overflow: visible; transform-origin: bottom; animation: forge-lick 1.5s ease-in-out infinite alternate; }
-.forge-coals { height: 19%; width: 100%; }
-.forge-hot { height: 19%; opacity: min(1, calc(var(--forge-heat, 0) * 2.2)); transition: opacity 1.3s; }
-.forge-hot svg { position: absolute; inset: 0; width: 100%; height: 100%; animation: forge-pulse 2.6s ease-in-out infinite alternate; }
-.forge-hot svg + svg { animation-delay: -1.4s; }
-.forge-scene.forge-paused *, .forge-scene.forge-cold .forge-hot svg, .forge-scene.forge-no-flames .forge-flames svg { animation-play-state: paused; }
-@keyframes forge-lick { 0% { transform: scale(1,.82) skewX(-2deg); } 50% { transform: scale(.95,1) skewX(2deg); } 100% { transform: scale(1.04,.88) skewX(-1deg); } }
-@keyframes forge-pulse { from { opacity: .82; } to { opacity: 1; } }
+.forge-scene > .forge-coals { left: min(0px, calc(50% - 500px)); right: auto; width: max(100%, 1000px); height: var(--bed); }
+.forge-coals svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.forge-hot { position: absolute; inset: 0; opacity: min(1, calc(var(--forge-heat, 0) * 2.2)); transition: opacity 1.3s; }
+.forge-flames ~ .forge-flames + .forge-coals .forge-hot svg { animation: forge-pulse 1.9s ease-in-out infinite alternate; }
+.forge-flames { transform: scaleY(var(--forge-flames, 0)); transform-origin: bottom; transition: transform 1.3s cubic-bezier(.2,1.3,.4,1); }
+.forge-flames > * { position: absolute; bottom: 0; }
+.forge-flames svg { position: absolute; bottom: 0; left: 0; width: 100%; height: 100%; overflow: visible; transform-origin: bottom; animation: forge-lick 1.4s ease-in-out infinite; }
+.forge-flames svg + svg { left: 24%; width: 52%; height: 58%; animation-name: forge-core; }
+.forge-flames svg.forge-wisp { opacity: 0; animation: forge-rise 1.4s ease-out infinite; }
+.forge-ember-light { height: calc(var(--bed) * 1.5); opacity: var(--forge-flames, 0); transition: opacity 1.3s; background: linear-gradient(to top, rgba(90,12,0,.4) 0%, rgba(140,30,0,.12) 30%, rgba(255,170,60,.42) 55%, rgba(255,150,40,.2) 75%, rgba(255,140,30,0) 100%); }
+.forge-scene.forge-paused *, .forge-scene.forge-cold .forge-hot svg { animation-play-state: paused; }
+.forge-scene.forge-no-flames .forge-flames { visibility: hidden; }
+@media (max-width: 640px) { .forge-flames > :nth-child(even) { display: none; } }
+@keyframes forge-lick { 0%, 100% { transform: scale(1,.84) skewX(-5deg); } 17% { transform: scale(.92,1.04) skewX(4deg); } 36% { transform: scale(1.06,.76) skewX(-3deg); } 58% { transform: scale(.95,1.1) skewX(7deg); } 79% { transform: scale(1.04,.88) skewX(-7deg); } }
+@keyframes forge-core { 0%, 100% { transform: scale(1,.9) skewX(5deg); } 22% { transform: scale(.85,1.2) skewX(-6deg); } 45% { transform: scale(1.08,.7) skewX(3deg); } 70% { transform: scale(.9,1.12) skewX(8deg); } }
+@keyframes forge-rise { 0% { transform: translateY(0) scale(.8,.5); opacity: 0; } 20% { opacity: .95; } 60% { opacity: .7; } 100% { transform: translateY(-190%) scale(.25,1.1) skewX(12deg); opacity: 0; } }
+@keyframes forge-pulse { from { opacity: .72; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .forge-scene * { animation: none !important; transition: none !important; } }
 `;
 
-// Laid out once with a fixed seed, so the coals never shuffle.
-const COALS = (() => {
-  let seed = 7;
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const coals = [];
-  for (let row = 0; row < 4; row++) {
-    for (let x = -30; x < 1240; x += 62) {
-      coals.push({
-        x: Math.round(x + random() * 30 + (row % 2) * 30),
-        y: Math.round(34 + row * 36 + random() * 14 - Math.sin((x / 1200) * Math.PI) * 14),
-        size: Math.round(38 + random() * 14),
-      });
-    }
-  }
-  return coals;
-})();
-const FLAME_HEIGHTS = [62, 90, 70, 100, 74, 95, 66, 88, 60];
+// Laid out once with a fixed seed, so nothing shuffles between renders.
+const seeded = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-const coalBed = (lit, half) => (
-  <svg key={`${lit}${half}`} className={lit ? '' : 'forge-coals'} viewBox="0 0 1200 170" preserveAspectRatio="xMidYMax slice">
-    {COALS.map((coal, i) => (half === undefined || i % 2 === half) && <Coal key={i} {...coal} index={i} lit={lit} />)}
-  </svg>
+// The bed is drawn in two halves, back and front, so flames can stand between
+// them. Its top edge is ragged, and nothing may crop it into a straight line.
+const COAL_ROWS = (() => {
+  const random = seeded(7);
+  return [0, 1, 2, 3].map((row) => {
+    const coals = [];
+    for (let x = -30; x < 1240; x += 58) {
+      const coal = {
+        x: Math.round(x + random() * 30 + (row % 2) * 28),
+        y: Math.round(14 + row * 31 + random() * 20 - Math.sin((x / 1200) * Math.PI) * 10),
+        size: Math.round(33 + random() * 14),
+      };
+      if (row > 0 || random() > 0.3) coals.push(coal);
+    }
+    return coals;
+  });
+})();
+const COAL_LAYERS = [COAL_ROWS.slice(0, 2).flat(), COAL_ROWS.slice(2).flat()];
+
+const TONGUES = [
+  'M50 0C46 40 78 62 82 110C88 160 72 200 50 200S12 162 20 118C24 92 40 84 38 58C37 38 44 20 50 0Z',
+  'M62 0C70 36 58 56 70 80C75 68 78 58 76 42C92 78 94 120 86 156C80 186 66 200 48 200C24 200 8 170 14 130C18 100 40 84 48 56C54 36 56 18 62 0Z',
+  'M36 0C28 34 44 58 30 84C24 72 22 64 24 50C8 84 6 122 14 158C20 186 34 200 52 200C76 200 92 170 86 130C82 100 60 84 52 56C46 36 42 18 36 0Z',
+];
+
+// Three rows of flames: `root` is where in the coal bed they stand (0 = bottom
+// of the screen, 1 = top of the bed), `tall` their height in % of the screen.
+const flameRow = (seed, count, root, tall, wide) => {
+  const random = seeded(seed);
+  return {
+    root,
+    flames: Array.from({ length: count }, (_, i) => ({
+      shape: TONGUES[i % 3],
+      left: ((i + 0.15 + random() * 0.7) / count) * 100,
+      height: tall * (0.55 + random() * 0.45),
+      width: wide * (0.8 + random() * 0.4),
+      delay: -random() * 2,
+      duration: 1 + random() * 0.8,
+    })),
+  };
+};
+const BACK_FLAMES = flameRow(11, 9, 0.62, 66, 13);
+const MIDDLE_FLAMES = flameRow(23, 8, 0.4, 38, 9.5);
+const FRONT_FLAMES = flameRow(37, 7, 0.08, 17, 5.5);
+
+// Every <svg> here is a separate moving layer, which is what costs time on a
+// slow computer: `tall` flames get their own flickering core and wisps, the
+// rest carry their core with them.
+const Flames = ({ row, tall = false }) => (
+  <div className="forge-flames" style={{ bottom: `calc(var(--bed) * ${row.root})`, height: '100%' }}>
+    {row.flames.map((f, i) => {
+      const timing = { animationDelay: `${f.delay}s`, animationDuration: `${f.duration}s` };
+      return (
+        <div key={i} style={{ left: `${f.left}%`, height: `${f.height}%`, width: `max(${f.width}vw, 64px)`, marginLeft: `calc(max(${f.width}vw, 64px) / -2)` }}>
+          <svg viewBox="0 0 100 200" preserveAspectRatio="none" style={timing}>
+            <path d={f.shape} fill="url(#forge-flame)" />
+            {!tall && <path d={f.shape} fill="url(#forge-flame-core)" transform="translate(24 84) scale(.52 .58)" />}
+          </svg>
+          {tall && (
+            <svg viewBox="0 0 100 200" preserveAspectRatio="none" style={{ ...timing, animationDuration: `${f.duration * 0.7}s` }}>
+              <path d={f.shape} fill="url(#forge-flame-core)" />
+            </svg>
+          )}
+          {tall && i % 2 === 0 && (
+            <svg className="forge-wisp" viewBox="0 0 100 200" preserveAspectRatio="none" style={{ ...timing, left: '34%', width: '32%', height: '26%', bottom: '62%' }}>
+              <path d={f.shape} fill="#ff8a1e" />
+            </svg>
+          )}
+        </div>
+      );
+    })}
+  </div>
 );
 
+const Coals = ({ coals }) => {
+  const bed = (lit) => (
+    <svg viewBox="0 -40 1200 170" preserveAspectRatio="none">
+      {coals.map((coal, i) => <Coal key={i} {...coal} index={i} lit={lit} />)}
+    </svg>
+  );
+  return (
+    <div className="forge-coals">
+      {bed(false)}
+      <div className="forge-hot">{bed(true)}</div>
+    </div>
+  );
+};
+
 const MAX_SPARKS = 90;
+const SPARK_SCALE = 0.5; // blurrier than the screen, but a quarter of the work
 const FRAME_MS = 30; // sparks don't need more than ~30 frames a second
 const wantsStill = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const flameSize = (heat, flamesFrom) => {
   if (heat >= 1) return 1;
   if (heat <= 0 || heat < flamesFrom) return 0;
-  return 0.36 + (0.45 * (heat - flamesFrom)) / (1 - flamesFrom);
+  return 0.5 + (0.35 * (heat - flamesFrom)) / (1 - flamesFrom);
 };
 
 // A blacksmith's forge filling the screen behind a page, cold and gray at
@@ -74,8 +151,8 @@ export default function ForgeScene({ heat = 0, flamesFrom = 0.5, paused = false,
     const engine = { heat: 0, paused: false, frame: null, last: 0 };
 
     const resize = () => layers.forEach(({ canvas }) => {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
+      canvas.width = window.innerWidth * SPARK_SCALE;
+      canvas.height = window.innerHeight * SPARK_SCALE;
     });
     const add = (layer, x, y, power) => {
       if (layer.sparks.length >= MAX_SPARKS) return;
@@ -92,7 +169,7 @@ export default function ForgeScene({ heat = 0, flamesFrom = 0.5, paused = false,
         s.life -= 0.008 * step;
         ctx.globalAlpha = Math.max(0, s.life);
         ctx.fillStyle = s.life > 0.6 ? '#ffe08a' : '#ff8a1e';
-        ctx.fillRect(s.x, s.y, s.size, s.size);
+        ctx.fillRect(s.x * SPARK_SCALE, s.y * SPARK_SCALE, s.size * SPARK_SCALE, s.size * SPARK_SCALE);
       });
     };
     const tick = (now) => {
@@ -102,7 +179,7 @@ export default function ForgeScene({ heat = 0, flamesFrom = 0.5, paused = false,
       if (elapsed >= FRAME_MS) {
         engine.last = now;
         const step = Math.min(elapsed, 60) / 16.7;
-        if (Math.random() < engine.heat * 0.35 * step) add(back, Math.random() * back.canvas.width, back.canvas.height * 0.86, 1.5 + engine.heat * 2.5);
+        if (Math.random() < engine.heat * 0.35 * step) add(back, Math.random() * window.innerWidth, window.innerHeight * 0.86, 1.5 + engine.heat * 2.5);
         layers.forEach((layer) => draw(layer, step));
       }
       if (engine.heat > 0 || layers.some((layer) => layer.dirty)) engine.frame = requestAnimationFrame(tick);
@@ -118,7 +195,7 @@ export default function ForgeScene({ heat = 0, flamesFrom = 0.5, paused = false,
     };
     engine.surge = (level) => {
       if (wantsStill()) return;
-      const { width, height } = back.canvas;
+      const { innerWidth: width, innerHeight: height } = window;
       for (let i = 0; i < 8; i++) {
         for (let n = 0; n < Math.ceil(level * 7); n++) add(back, (width * (i + 0.5)) / 8, height * 0.85, 4 + level * 6);
       }
@@ -187,29 +264,32 @@ export default function ForgeScene({ heat = 0, flamesFrom = 0.5, paused = false,
                 <rect x="79" y="46" width="71" height="4" />
               </g>
             </pattern>
+            {/* Both fade out at the foot, so a flame has no edge where it
+                leaves the coals, and share the coals' yellows and oranges. */}
+            <linearGradient id="forge-flame" x1="0" y1="1" x2="0" y2="0">
+              <stop offset="0" stopColor="#ffc04d" stopOpacity="0" />
+              <stop offset=".14" stopColor="#ffb03c" stopOpacity=".9" />
+              <stop offset=".45" stopColor="#f9730f" />
+              <stop offset="1" stopColor="#d8360a" stopOpacity=".85" />
+            </linearGradient>
+            <linearGradient id="forge-flame-core" x1="0" y1="1" x2="0" y2="0">
+              <stop offset="0" stopColor="#fff0b0" stopOpacity="0" />
+              <stop offset=".2" stopColor="#ffe791" stopOpacity=".95" />
+              <stop offset="1" stopColor="#ffa52e" stopOpacity=".7" />
+            </linearGradient>
           </defs>
           <rect width="100%" height="100%" fill="url(#forge-bricks)" />
         </svg>
         <div className="forge-glow" />
-        <div className="forge-flames">
-          {FLAME_HEIGHTS.map((height, i) => (
-            <svg
-              key={i}
-              viewBox="0 0 100 100"
-              preserveAspectRatio="none"
-              style={{ height: `${height}%`, animationDelay: `${-i * 0.37}s`, animationDuration: `${1.2 + (i % 4) * 0.25}s` }}
-            >
-              <Flame />
-            </svg>
-          ))}
-        </div>
-        {coalBed(false)}
-        {/* Two separate pictures, so the browser only fades them instead of
-            redrawing every coal each frame. */}
-        <div className="forge-hot">{[0, 1].map((half) => coalBed(true, half))}</div>
-        <canvas ref={backRef} />
+        <Flames row={BACK_FLAMES} tall />
+        <Coals coals={COAL_LAYERS[0]} />
+        <Flames row={MIDDLE_FLAMES} />
+        <Coals coals={COAL_LAYERS[1]} />
+        <Flames row={FRONT_FLAMES} />
+        <div className="forge-ember-light" />
+        <canvas ref={backRef} className="w-full h-full" />
       </div>
-      <canvas ref={frontRef} aria-hidden="true" className="fixed inset-0 z-20 pointer-events-none" />
+      <canvas ref={frontRef} aria-hidden="true" className="fixed inset-0 w-full h-full z-20 pointer-events-none" />
     </>
   );
 }

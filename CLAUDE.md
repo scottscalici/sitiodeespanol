@@ -1522,13 +1522,16 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   only by `heat` (pages moved past / total pages, never correct answers) and
   `flamesFrom` (the verbs-to-vocab change). It has no part in grading, points
   or saving. Pass `paused` while a modal covers the page, and give page content
-  `relative z-10`. The coals are two fading pictures, not one animation per
-  coal, to stay smooth on school computers. "Forjado" lands only when
+  `relative z-10`. Flames stand in rows between the two halves of the coal bed;
+  each moving `<svg>` is a layer that costs frames on slow computers, so
+  re-check speed before adding more. "Forjado" lands only when
   `saveState` is `'saved'`. On the Dashboard card, a theme's own picture for
   `calentamiento` replaces the forge picture (Scott's call).
   A day with vocab but no verb set is recorded in `progress.warmups` under
   `vocabOnlyWarmupId(course, dia)`; it lights the card but is not part of the
-  average or gradebook, which only count verb sets.
+  average or gradebook, which only count verb sets. A day's vocab list can
+  repeat a word; `CalentamientoEngine` drops repeats on load, since a repeat
+  used to leave the matching page impossible to finish.
 - **Dashboard daily-plan card redesigns — Tareas sticky note, Oraciones
   whiteboard, Video movie theatre, El Recreo arcade cabinet**
   (`src/student/Dashboard.jsx` for the first three; the fourth is the
