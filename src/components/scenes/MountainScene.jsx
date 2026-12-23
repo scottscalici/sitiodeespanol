@@ -162,8 +162,7 @@ const Life = memo(function Life({ slice }) {
   );
 });
 
-// A 57-stop path is over 7000px tall, too much for some computers to paint at
-// once (the mountain never appeared), so only the slices near the window are
+// A 57-stop path is over 7000px tall, so only the slices near the window are
 // drawn.
 const Mountain = memo(function Mountain({ height }) {
   const slices = useMemo(() => buildMountain(height), [height]);
@@ -186,7 +185,7 @@ const Mountain = memo(function Mountain({ height }) {
   }, [height]);
   const shown = slices.map((slice, i) => ({ slice, i })).filter(({ i }) => i >= near[0] && i <= near[1]);
   return (
-    <svg ref={box} className="absolute top-0 left-1/2 -translate-x-1/2 max-w-none" width={WIDTH} height={height} viewBox={`0 0 ${WIDTH} ${height}`}>
+    <svg ref={box} className="absolute top-0 max-w-none" style={{ left: `calc(50% - ${WIDTH / 2}px)` }} width={WIDTH} height={height} viewBox={`0 0 ${WIDTH} ${height}`}>
       {shown.map(({ slice, i }) => <Ground key={i} slice={slice} id={`mtn-slice-${i}`} />)}
       {shown.map(({ slice, i }) => <Life key={i} slice={slice} />)}
       <g transform={`translate(${WIDTH / 2} ${PEAK_Y + 6})`}><Flag /></g>
@@ -211,11 +210,11 @@ export default function MountainScene({ height, climbY, progress = 0, done = fal
       <style>{STYLES}</style>
       <div aria-hidden="true" className={`mtn-scene mtn-sky fixed inset-0 pointer-events-none ${paused ? 'mtn-paused' : ''}`}>
         <div className="mtn-dawn absolute inset-0" style={{ opacity: done ? 1 : progress * 0.35 }} />
-        {done && <div className="mtn-sun absolute left-1/2 top-[8%] -translate-x-1/2 w-[70vmin] h-[70vmin] rounded-full" style={{ background: 'radial-gradient(circle, #fff6d6 0 18%, rgba(255,214,120,.75) 30%, rgba(255,190,90,0) 70%)' }} />}
+        {done && <div className="mtn-sun absolute top-[8%] w-[70vmin] h-[70vmin] rounded-full" style={{ left: 'calc(50% - 35vmin)', background: 'radial-gradient(circle, #fff6d6 0 18%, rgba(255,214,120,.75) 30%, rgba(255,190,90,0) 70%)' }} />}
         <Range className="h-[46%]" fill="#8fb4d3" points="M0 300V170L90 96 150 140 250 40 330 130 420 84 520 170 620 60 720 150 800 104 900 20 1010 140 1090 90 1200 160V300Z" />
         <Range className="h-[34%]" fill="#6a94b5" points="M0 300V120L110 190 220 80 340 190 460 110 580 200 700 90 830 200 950 100 1070 190 1200 70V300Z" />
       </div>
-      <div aria-hidden="true" className={`mtn-scene absolute inset-y-0 left-1/2 -translate-x-1/2 w-screen overflow-hidden pointer-events-none ${paused ? 'mtn-paused' : ''}`}>
+      <div aria-hidden="true" className={`mtn-scene absolute inset-y-0 w-screen overflow-hidden pointer-events-none ${paused ? 'mtn-paused' : ''}`} style={{ left: 'calc(50% - 50vw)' }}>
         <Mountain height={height} />
         <div className="mtn-condor absolute left-[26%]" style={{ top: 150, width: 104, height: 46 }}><div><Condor /></div></div>
         <div

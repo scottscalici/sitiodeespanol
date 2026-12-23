@@ -11,6 +11,13 @@
          earlier pass here did) breaks any theme whose header class isn't
          already in the static safelist. -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- That script is Tailwind 3, which moves, turns and resizes things with
+         `transform`. The site's own Tailwind 4 uses `translate`, `rotate` and
+         `scale`. With both on, everything happened twice: `-translate-x-1/2`
+         pushed the Learning Path mountain off the screen. -->
+    <script>
+      if (window.tailwind) window.tailwind.config = { corePlugins: { transform: false, translate: false, rotate: false, skew: false, scale: false } };
+    </script>
 
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />

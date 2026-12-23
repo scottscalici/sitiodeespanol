@@ -36,6 +36,17 @@ prune/update entries once they're stale rather than letting them pile up.
 2. `npx vite build` — must come back clean.
 3. Only then commit + push.
 
+## Landmine: two copies of Tailwind run on the live site
+
+`index.html` loads Tailwind 3 from `cdn.tailwindcss.com` (for the header colors
+typed into a theme) on top of the site's own Tailwind 4, and version 3 wins
+wherever they disagree. Moving, turning and resizing used to happen twice
+(`-translate-x-1/2` pushed the Learning Path mountain off the screen), so the
+script right after it turns those off in version 3; keep it. This sandbox can't
+reach that address, so a page tested here looks different from Scott's. Before
+trusting a screenshot, serve the script from the npm package `tailwindcss-cdn`
+(`package/tailwindcss.js`) in its place.
+
 ## Landmine: no error boundary anywhere in the app
 
 There is no React error boundary at any level. An uncaught exception
@@ -1575,8 +1586,7 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   drawing). Page titles need Tailwind's `!` (`text-xl! m-0!`), because
   `index.css` styles `h1` globally, and full-width scenes need `fixed` or
   `w-screen`, because `#root` is a 1126px column.
-  The mountain draws only the 600px slices near the window: as one picture, a
-  57-stop path (7,500px tall) never appeared on Scott's computer.
+  The mountain draws only the 600px slices near the window.
 - **Calentamiento forge** (`ForgeScene.jsx`, `forgeArt.jsx`,
   `ForgeCardDecorations.jsx`): the fire behind the calentamiento page, driven
   only by `heat` (pages moved past / total pages, never correct answers) and
