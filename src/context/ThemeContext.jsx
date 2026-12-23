@@ -233,14 +233,18 @@ export function ThemeProvider({ children }) {
   // Dashboard.jsx) silently drops the preview and falls back to whatever
   // theme that OTHER day's real calendar date resolves to, which defeats
   // the entire point of "see exactly what this forced theme looks like."
+  //
+  // A student's own choice (Calma) wins for the same reason. The Dashboard
+  // shows the last class day on weekends and breaks, so skipping it here made
+  // the toggle look broken on every day without class.
   const resolveThemeForDate = useMemo(() => {
     return (dateStr) => {
-      if (previewTheme) return previewTheme;
+      if (previewTheme || manualTheme) return previewTheme || manualTheme;
       const md = toMD(dateStr);
       if (!md || !loaded) return null;
       return resolveActiveTheme(themes, md);
     };
-  }, [themes, loaded, previewTheme]);
+  }, [themes, loaded, previewTheme, manualTheme]);
 
   return (
     <ThemeContext.Provider
