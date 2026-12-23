@@ -74,14 +74,14 @@ function DuplicatesSection({ sectionKind, title, emptyText, breakdown, tiers, ti
   if (Object.keys(breakdown).length === 0) {
     return (
       <section className="bg-slate-800/60 border border-white/10 rounded-2xl p-5 mb-6">
-        <h2 className="text-lg font-black uppercase tracking-tight mb-3">{title}</h2>
+        <h2 className="text-white! text-lg font-black uppercase tracking-tight mb-3">{title}</h2>
         <p className="text-sm text-slate-500 italic">{emptyText}</p>
       </section>
     );
   }
   return (
     <section className="bg-slate-800/60 border border-white/10 rounded-2xl p-5 mb-6">
-      <h2 className="text-lg font-black uppercase tracking-tight mb-3">{title}</h2>
+      <h2 className="text-white! text-lg font-black uppercase tracking-tight mb-3">{title}</h2>
       <div className="space-y-4">
         {tiers.map((t) => {
           const items = breakdown[t.id];
@@ -254,7 +254,7 @@ export default function TradeMarketPage() {
           Volver al Dashboard
         </Link>
 
-        <h1 className="text-3xl sm:text-4xl font-black uppercase tracking-tighter mt-6 mb-2">Mercado de Intercambios</h1>
+        <h1 className="text-white! text-3xl sm:text-4xl font-black uppercase tracking-tighter mt-6 mb-2">Mercado de Intercambios</h1>
         <p className="text-sm text-slate-400 mb-6">
           Cada artículo o mascota repetido que ganas en un cofre es un duplicado — puedes gastar 5 duplicados de un
           nivel para subir de nivel, venderlos por 5 duplicados del nivel inferior, o intercambiar 1 duplicado del
@@ -297,7 +297,7 @@ export default function TradeMarketPage() {
         {/* MIS OFERTAS */}
         {myListings.length > 0 && (
           <section className="bg-slate-800/60 border border-white/10 rounded-2xl p-5 mb-6">
-            <h2 className="text-lg font-black uppercase tracking-tight mb-3">Mis Ofertas en Venta</h2>
+            <h2 className="text-white! text-lg font-black uppercase tracking-tight mb-3">Mis Ofertas en Venta</h2>
             <div className="space-y-2">
               {myListings.map((l) => (
                 <div key={l.id} className="flex items-center gap-3 text-sm">
@@ -325,7 +325,7 @@ export default function TradeMarketPage() {
 
         {/* MERCADO */}
         <section className="bg-slate-800/60 border border-white/10 rounded-2xl p-5">
-          <h2 className="text-lg font-black uppercase tracking-tight mb-3">Mercado</h2>
+          <h2 className="text-white! text-lg font-black uppercase tracking-tight mb-3">Mercado</h2>
           {loadingListings ? (
             <p className="text-sm text-slate-500 italic">Cargando...</p>
           ) : marketListings.length === 0 ? (

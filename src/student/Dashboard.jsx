@@ -12,6 +12,7 @@ import { getAssignedWarmups, getAssignedCuriosidades, buildWarmupBreakdown, weig
 import { getAssignedDominioTasks, isArchivedAndVisible, fetchUnitProgressMeta, getUnitSummary } from '../utils/learningPathProgress';
 import { isImageUrl } from '../utils/isImageUrl';
 import { formatDueDate } from '../utils/formatDueDate';
+import { withExtensions } from '../utils/homeworkExtension';
 import { loadGoogleFont } from '../utils/loadGoogleFont';
 
 // Components
@@ -421,7 +422,7 @@ const Dashboard = () => {
   // them out regardless of this state.
   const [tareaProgressMeta, setTareaProgressMeta] = useState({});
   useEffect(() => {
-    const tasks = (data?.tareas?.[course] || []).filter(
+    const tasks = withExtensions(data?.tareas?.[course], userData?.homeworkExtensions, course).filter(
       (t) => t.tipo === 'Dominio' && t.path_id && t.day_assigned <= liveDia && t.day_due >= liveDia
     );
     let cancelled = false;
@@ -431,7 +432,7 @@ const Dashboard = () => {
       })
       .catch((error) => console.error('Error fetching tarea progress meta:', error));
     return () => { cancelled = true; };
-  }, [course, liveDia, data?.tareas]);
+  }, [course, liveDia, data?.tareas, userData?.homeworkExtensions]);
 
   // --- CALCULATE MAX DAY SAFELY ---
   const maxAllowedDay = useMemo(() => {
@@ -467,7 +468,7 @@ const Dashboard = () => {
   }
 
   // --- TAREAS FILTERING ---
-  const safeTareas = data?.tareas?.[course] || [];
+  const safeTareas = withExtensions(data?.tareas?.[course], userData?.homeworkExtensions, course);
   const courseTasks = safeTareas.filter(
     (t) => t.day_assigned <= liveDia && t.day_due >= liveDia
   );
@@ -1316,6 +1317,7 @@ const Dashboard = () => {
                                   style={{ color: t.inkColor, transform: `rotate(${idx % 2 === 0 ? -2 : 1.5}deg)` }}
                                 >
                                   vence {formatDueDateForDia(t.day_due)}
+                                  {t.extended && ' · +1 clase'}
                                 </span>
                               </span>
                             </Tag>

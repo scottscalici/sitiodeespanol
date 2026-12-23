@@ -113,7 +113,7 @@ const SampleSentencesPage = () => {
           >
             Actividad
           </span>
-          <h1 className="text-xl font-black uppercase tracking-tight">{title}</h1>
+          <h1 className="text-white! text-xl font-black uppercase tracking-tight">{title}</h1>
           <p className="text-slate-500 text-[10px] font-bold uppercase tracking-widest mt-1 mb-4">
             {courseId?.toUpperCase()} · Día {targetDia}
           </p>

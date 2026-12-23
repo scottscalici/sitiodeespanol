@@ -8,6 +8,7 @@ import { awardPoints } from '../utils/pointsHelper';
 import { getChestConfig, DEFAULT_CHEST_CONFIG, pickRandomItem, checkCollectionCompletion, makeTokenId, getPointsUntilNextChest, isDailyChestClaimedToday, buildDailyChest, getTodayDateKey } from '../utils/chests';
 import { isAccessoryActive } from '../utils/unlockableSeason';
 import { TIME_BOOST_SECONDS } from '../utils/timeBoost';
+import { PERK_KINDS } from '../utils/perkKinds';
 import { TreasureCave, Chest, Rays } from '../components/scenes/TreasureCave';
 
 // Visual flourish by rarity RANK (array index), not a hardcoded id, since
@@ -471,7 +472,7 @@ export default function MisCofresPage() {
               </>
             ) : result.kind === 'perk' ? (
               <>
-                <span className="text-5xl block">🎟️</span>
+                <span className="text-5xl block">{PERK_KINDS[result.item.targetId]?.emoji || '🎟️'}</span>
                 <p className="text-xl font-black">
                   ¡Nuevo poder! {result.item.label}
                   {Number(result.item.tokenQty) > 1 && ` x${result.item.tokenQty}`}

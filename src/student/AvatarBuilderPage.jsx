@@ -259,7 +259,7 @@ export default function AvatarBuilderPage() {
           Volver al Dashboard
         </Link>
 
-        <h1 className="text-3xl sm:text-4xl font-black uppercase tracking-tighter mt-6 mb-8">Mi Avatar</h1>
+        <h1 className="text-white! text-3xl sm:text-4xl font-black uppercase tracking-tighter mt-6 mb-8">Mi Avatar</h1>
 
         {AVAILABLE_STYLES.length > 1 && (
           <div className="mb-8">

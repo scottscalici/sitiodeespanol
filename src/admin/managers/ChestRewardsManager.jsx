@@ -23,6 +23,7 @@ import { getChestConfig, DEFAULT_CHEST_CONFIG } from '../../utils/chests';
 import { isAccessoryActive } from '../../utils/unlockableSeason';
 import { SLOT_IDS } from '../../utils/avatarCatalog';
 import { normalizeMD } from '../../utils/monthDay';
+import { MULTI_TOKEN_KINDS } from '../../utils/perkKinds';
 
 // Every place a saved avatar keeps its own copy of an item's picture: the
 // field with the item's id, and the field with the picture next to it.
@@ -76,6 +77,8 @@ const PERK_KIND_OPTIONS = [
   { value: 'song_ticket', label: 'Boleto de Canción' },
   { value: 'time_boost', label: 'Boost de Tiempo (+30s)' },
   { value: 'gate_reduction', label: 'Reducción de Práctica (Recuperación)' },
+  { value: 'homework_extension', label: 'Extensión de Tarea (+1 clase)' },
+  { value: 'chancla', label: 'La Chancla de Abuela (Comida con Cultura)' },
 ];
 
 // gate_reduction's own 3 shapes — distinct from near_miss_pass (which fakes
@@ -532,7 +535,7 @@ export default function ChestRewardsManager() {
               ...(draft.type === 'perk' && draft.targetId === 'pass_card'
                 ? { passCardQty: Math.max(1, Number(draft.passCardQty) || 1) }
                 : {}),
-              ...(draft.type === 'perk' && draft.targetId === 'skip_segment'
+              ...(draft.type === 'perk' && MULTI_TOKEN_KINDS.includes(draft.targetId)
                 ? { tokenQty: Math.max(1, Number(draft.tokenQty) || 1) }
                 : {}),
               ...(draft.type === 'perk' && draft.targetId === 'time_boost'
@@ -699,7 +702,7 @@ export default function ChestRewardsManager() {
               />
             </>
           )}
-          {item.targetId === 'skip_segment' && (
+          {MULTI_TOKEN_KINDS.includes(item.targetId) && (
             <>
               · otorga
               <input
@@ -827,6 +830,17 @@ export default function ChestRewardsManager() {
             </label>
           )}
         </>
+      )}
+      {item.type === 'perk' && (
+        <label className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-slate-300 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={item.active !== false}
+            onChange={(e) => handleUpdateActive(item, e.target.checked)}
+            className="accent-indigo-500"
+          />
+          Sale en cofres
+        </label>
       )}
       <button onClick={() => handleDelete(item)} className="text-rose-400 hover:text-rose-300 text-xs font-bold px-2">
         Eliminar
@@ -1136,13 +1150,13 @@ export default function ChestRewardsManager() {
                     className={inputClass}
                   />
                 )}
-                {draft.type === 'perk' && draft.targetId === 'skip_segment' && (
+                {draft.type === 'perk' && MULTI_TOKEN_KINDS.includes(draft.targetId) && (
                   <input
                     type="number"
                     min="1"
                     value={draft.tokenQty}
                     onChange={(e) => setDraft((d) => ({ ...d, tokenQty: e.target.value }))}
-                    placeholder="Cuántos saltos otorga este cofre (ej. 1, 2)"
+                    placeholder="Cuántos otorga este cofre (ej. 1, 2)"
                     className={inputClass}
                   />
                 )}

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { fetchLoadout, saveLoadout, saveLevel, TOTAL_LOADOUT_SLOTS } from '../../utils/comidaCulturaLoadout';
+import { fetchLoadout, saveLoadout, saveLevel, spendChancla, TOTAL_LOADOUT_SLOTS } from '../../utils/comidaCulturaLoadout';
 import { preloadArt, createTextures } from './art';
 
 // Comida con Cultura (first called Comida contra Cultura) — first-step mechanics prototype (see
@@ -626,6 +626,12 @@ const foodEarnedAt = (level) => FOODS[level - 1];
 const LOADOUT_FIRST_Y = 70;
 const LOADOUT_SPACING_Y = 56;
 
+// La Chancla de Abuela: beats every monster on the board. Won only in chests, so
+// it takes two taps (the first one arms it for this long).
+const CHANCLA_Y = 574;
+const CHANCLA_ARMED_MS = 4000;
+const CHANCLA_FLIGHT_MS = 750;
+
 export default class MainScene extends Phaser.Scene {
   constructor() {
     super('MainScene');
@@ -645,6 +651,7 @@ export default class MainScene extends Phaser.Scene {
     this.levelChosen = !!data?.level;
     this.selectableLevel = Math.min(this.maxLevel, LEVEL_COUNT);
     this.isAdmin = false;
+    this.chanclas = []; // the ones this student has won and not thrown yet
     this.savedPicks = null; // the arsenal this student last chose by hand
     this.progressLoaded = false;
   }
@@ -685,6 +692,7 @@ export default class MainScene extends Phaser.Scene {
     this.add.rectangle(SIDEBAR_WIDTH / 2, 300, SIDEBAR_WIDTH, 600, 0x0f172a)
       .setStrokeStyle(2, 0x1e293b, 1);
     this.createLoadoutSidebar();
+    this.createChanclaButton();
     this.loadLoadout();
 
     // Slots are implied by the mow-stripe shading rather than drawn as boxes
@@ -774,6 +782,79 @@ export default class MainScene extends Phaser.Scene {
     });
   }
 
+  createChanclaButton() {
+    const x = SIDEBAR_WIDTH / 2;
+    this.chanclaArmedUntil = 0;
+    this.chanclaFlying = false;
+    this.chanclaFrame = this.add.rectangle(x, CHANCLA_Y, 88, 42, 0x1e293b)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => this.onChanclaClick());
+    this.chanclaIcon = this.add.image(x - 20, CHANCLA_Y, 'chancla').setDisplaySize(36, 36);
+    this.chanclaCount = this.add.text(x + 22, CHANCLA_Y, '', { fontSize: '16px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5);
+    this.renderChanclaButton();
+  }
+
+  // Admins can always throw one, to try it out.
+  hasChancla() {
+    return this.isAdmin || this.chanclas.length > 0;
+  }
+
+  renderChanclaButton() {
+    const armed = this.time.now < this.chanclaArmedUntil;
+    const ready = this.hasChancla();
+    this.chanclaFrame.setFillStyle(armed ? 0x9d174d : 0x1e293b, 1)
+      .setStrokeStyle(armed ? 3 : 2, armed ? 0xfde047 : (ready ? 0xec4899 : 0x475569), 1);
+    this.chanclaIcon.setAlpha(ready ? 1 : 0.35);
+    this.chanclaCount.setText(armed ? '¡Ya!' : (this.isAdmin ? '∞' : `x${this.chanclas.length}`)).setAlpha(ready ? 1 : 0.6);
+  }
+
+  onChanclaClick() {
+    if (this.gameOver || this.chanclaFlying) return;
+    const say = (text, color = '#fde047') => this.flashMessage(FIELD_X + 330, 240, text, color);
+    if (!this.hasChancla()) return say('La Chancla de Abuela sale en los cofres');
+    if (!this.battleStarted) return say('Lánzala durante la batalla');
+    if (this.monsters.getChildren().length === 0) return say('No hay monstruos ahora');
+    if (this.time.now >= this.chanclaArmedUntil) {
+      this.chanclaArmedUntil = this.time.now + CHANCLA_ARMED_MS;
+      return say('Toca otra vez para lanzar la chancla');
+    }
+    this.chanclaArmedUntil = 0;
+    return this.throwChancla();
+  }
+
+  throwChancla() {
+    this.chanclaFlying = true;
+    if (!this.isAdmin) {
+      const token = this.chanclas.shift();
+      spendChancla(this.uid, token).catch((err) => {
+        console.error('Comida con Cultura: failed to save the chancla', err);
+        this.chanclas.push(token);
+      });
+    }
+    this.abuela.setTexture('abuela-toss');
+    this.time.delayedCall(450, () => this.abuela.setTexture('abuela'));
+    const chancla = this.add.image(ABUELA_HAND.x, ABUELA_HAND.y, 'chancla').setDisplaySize(50, 50).setDepth(10);
+    this.tweens.add({ targets: chancla, displayWidth: 330, displayHeight: 330, duration: CHANCLA_FLIGHT_MS, ease: 'Quad.In' });
+    this.tweens.add({
+      targets: chancla,
+      x: FIELD_X + 360,
+      y: LANE_YS[MIDDLE_LANE],
+      angle: 720,
+      duration: CHANCLA_FLIGHT_MS,
+      onComplete: () => {
+        this.cameras.main.shake(250, 0.012);
+        this.tweens.add({ targets: chancla, alpha: 0, duration: 350, onComplete: () => chancla.destroy() });
+        this.chanclaFlying = false;
+        if (this.gameOver) return;
+        // Everyone, even whoever is underground or in the air.
+        this.monsters.getChildren().slice().forEach((monster) => {
+          this.showSmash(monster.x, monster.lane);
+          this.defeat(monster);
+        });
+      },
+    });
+  }
+
   // Reads the student's saved loadout (src/utils/comidaCulturaLoadout.js)
   // and renders it — async, so the sidebar briefly shows its neutral
   // "nothing yet" state (built by createLoadoutSidebar() above) until
@@ -781,10 +862,12 @@ export default class MainScene extends Phaser.Scene {
   // is already handled by fetchLoadout() itself, which just returns the
   // in-memory defaults with no Firestore read at all.
   async loadLoadout() {
-    const { picks, level, isAdmin } = await fetchLoadout(this.uid);
+    const { picks, level, isAdmin, chanclas } = await fetchLoadout(this.uid);
     this.progressLoaded = true;
     this.savedPicks = picks;
     this.isAdmin = isAdmin;
+    this.chanclas = chanclas;
+    this.renderChanclaButton();
     this.maxLevel = Math.max(this.maxLevel, Math.min(level, LEVEL_COUNT + 1));
     if (this.battleStarted) return;
     if (!this.levelChosen) this.level = Math.min(this.maxLevel, LEVEL_COUNT);
@@ -1246,7 +1329,7 @@ export default class MainScene extends Phaser.Scene {
       fontSize: '13px',
       fontStyle: 'bold',
       color,
-    }).setOrigin(0.5);
+    }).setOrigin(0.5).setDepth(30);
     this.tweens.add({
       targets: msg,
       alpha: 0,
@@ -2041,14 +2124,16 @@ export default class MainScene extends Phaser.Scene {
       if (monster.hatHp <= 0) this.dropPiece(monster, 'sombrero', 72);
     }
     monster.hp -= damage;
-    if (monster.hp <= 0) {
-      monster.destroy();
-      this.killCount += 1;
-      this.scoreText.setText(`Derrotados: ${this.killCount}`);
-      this.checkLevelCleared();
-    } else {
-      this.drawMonsterDamage(monster);
-    }
+    if (monster.hp <= 0) this.defeat(monster);
+    else this.drawMonsterDamage(monster);
+  }
+
+  defeat(monster) {
+    monster.marker?.destroy(); // a Duende still taking aim
+    monster.destroy();
+    this.killCount += 1;
+    this.scoreText.setText(`Derrotados: ${this.killCount}`);
+    this.checkLevelCleared();
   }
 
   // Win condition, Dec 2026 (replaces the old flat KILL_TARGET) — Scott's
@@ -2071,7 +2156,10 @@ export default class MainScene extends Phaser.Scene {
     // Re-rendered every frame once the battle's underway so a greyed-out
     // mine/smasher box's cooldown countdown actually ticks down live,
     // same as it used to show in the old per-slot menu.
-    if (this.battleStarted) this.renderLoadoutSidebar();
+    if (this.battleStarted) {
+      this.renderLoadoutSidebar();
+      this.renderChanclaButton();
+    }
 
     this.plants.filter((p) => p.kind === 'quesadilla').forEach((p) => this.updateQuesadilla(p));
 

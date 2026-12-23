@@ -13,6 +13,7 @@ import { getAssignedDominioTasks, buildGradedProgressNode } from '../utils/learn
 import { applyActiveMultiplier, multiplierFieldUpdate } from '../utils/perkMultiplier';
 import { applyStreakFreeze } from '../utils/perkStreakFreeze';
 import { nextSegmentPointer } from '../utils/perkRedemption';
+import { withExtensions } from '../utils/homeworkExtension';
 
 // A path is one content type from creation now — no more vocab/verbs/practical
 // branches bundled into a single document, so there's nothing to tab between.
@@ -71,7 +72,9 @@ export default function StudentLearningPath() {
 
   // --- STATE ---
   const [liveDia, setLiveDia] = useState(1);
-  const [assignedTasks, setAssignedTasks] = useState([]);
+  const [courseTasks, setAssignedTasks] = useState([]);
+  const extensions = userData?.homeworkExtensions;
+  const assignedTasks = useMemo(() => withExtensions(courseTasks, extensions, course), [courseTasks, extensions, course]);
   const [selectedPathId, setSelectedPathId] = useState('');
   const [unitData, setUnitData] = useState(null);
   const [isLoading, setIsLoading] = useState(true);

@@ -1,4 +1,4 @@
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { arrayRemove, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 
 // Comida con Cultura's arsenal and progress, kept on the student's own
@@ -12,13 +12,14 @@ export const TOTAL_LOADOUT_SLOTS = 9;
 
 // `picks` is null for a student who has never chosen.
 export const fetchLoadout = async (uid) => {
-  if (!uid) return { picks: null, level: 1, isAdmin: false };
+  if (!uid) return { picks: null, level: 1, isAdmin: false, chanclas: [] };
   const snap = await getDoc(doc(db, 'users', uid));
   const data = snap.data() || {};
   return {
     picks: Array.isArray(data.comidaCulturaLoadout) ? data.comidaCulturaLoadout : null,
     level: data.comidaCulturaLevel || 1,
     isAdmin: data.role === 'admin',
+    chanclas: (data.perkTokens || []).filter((t) => t.kind === 'chancla'),
   };
 };
 
@@ -42,3 +43,6 @@ export const saveLevel = async (uid, level) => {
   if (!uid) return;
   await setDoc(doc(db, 'users', uid), { comidaCulturaLevel: level }, { merge: true });
 };
+
+// La Chancla de Abuela only comes from chests: one `perkTokens` entry each.
+export const spendChancla = (uid, token) => updateDoc(doc(db, 'users', uid), { perkTokens: arrayRemove(token) });

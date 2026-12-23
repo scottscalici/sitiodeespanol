@@ -65,7 +65,7 @@ const ComidaContraCultura = () => {
         <span className="text-xl leading-none">←</span> Volver a El Recreo
       </Link>
 
-      <h1 className="text-3xl md:text-4xl font-black uppercase tracking-tight mb-2 text-center">
+      <h1 className="text-white! text-3xl md:text-4xl font-black uppercase tracking-tight mb-2 text-center">
         <img src={tacoArtUrl} alt="" className="inline-block w-12 h-12 mr-2 align-middle" />
         Comida con Cultura
       </h1>

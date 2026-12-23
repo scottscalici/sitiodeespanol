@@ -7,16 +7,8 @@ import { useActiveTheme } from '../context/ThemeContext';
 import { parseHeaderGradientStyle } from '../utils/parseHeaderGradient';
 import { redeemNearMissPass, listEligibleNearMissCircles, describeGateReduction } from '../utils/perkRedemption';
 import { buildMultiplierGrant } from '../utils/perkMultiplier';
-
-const KIND_LABELS = {
-  near_miss_pass: { emoji: '🎯', label: 'Pase de Casi-Aprobado' },
-  grade_bump: { emoji: '📈', label: 'Bono de Nota' },
-  skip_segment: { emoji: '⏭️', label: 'Saltar un Segmento' },
-  double_points: { emoji: '⚡', label: 'Bono de Puntos x2' },
-  streak_freeze: { emoji: '🧊', label: 'Congelar Racha' },
-  song_ticket: { emoji: '🎟️', label: 'Boleto de Canción' },
-  gate_reduction: { emoji: '🧮', label: 'Reducción de Práctica' },
-};
+import { PERK_KINDS } from '../utils/perkKinds';
+import HomeworkExtensionPicker from '../components/HomeworkExtensionPicker';
 
 export default function MisRecompensasPage() {
   const { currentUser, userData } = useAuth();
@@ -93,7 +85,7 @@ export default function MisRecompensasPage() {
           Volver al Dashboard
         </Link>
 
-        <h1 className="text-3xl sm:text-4xl font-black uppercase tracking-tighter mt-6 mb-2">Mis Recompensas</h1>
+        <h1 className="text-white! text-3xl sm:text-4xl font-black uppercase tracking-tighter mt-6 mb-2">Mis Recompensas</h1>
         <p className="text-sm text-slate-400 mb-8">Tus poderes ganados en cofres — úsalos cuando quieras.</p>
 
         {tokens.length === 0 && (userData?.passCards || 0) === 0 && (userData?.timeBoosts || 0) === 0 && (
@@ -106,7 +98,7 @@ export default function MisRecompensasPage() {
             or a Recuperación's gate practice, never shown or used here. */}
         {(userData?.passCards || 0) > 0 && (
           <div className="bg-slate-800/60 border border-white/10 rounded-2xl p-5 mb-6">
-            <h2 className="text-lg font-black uppercase tracking-tight mb-2 flex items-center gap-2">
+            <h2 className="text-white! text-lg font-black uppercase tracking-tight mb-2 flex items-center gap-2">
               <span>🎫</span> Pases <span className="text-xs text-slate-500 font-bold">×{userData.passCards}</span>
             </h2>
             <p className="text-sm text-slate-400">
@@ -121,7 +113,7 @@ export default function MisRecompensasPage() {
             next to the countdown clock during a speed round. */}
         {(userData?.timeBoosts || 0) > 0 && (
           <div className="bg-slate-800/60 border border-white/10 rounded-2xl p-5 mb-6">
-            <h2 className="text-lg font-black uppercase tracking-tight mb-2 flex items-center gap-2">
+            <h2 className="text-white! text-lg font-black uppercase tracking-tight mb-2 flex items-center gap-2">
               <span>⏱️</span> Boosts de Tiempo <span className="text-xs text-slate-500 font-bold">×{userData.timeBoosts}</span>
             </h2>
             <p className="text-sm text-slate-400">
@@ -134,14 +126,24 @@ export default function MisRecompensasPage() {
         <div className="space-y-6">
           {Object.entries(grouped).map(([kind, kindTokens]) => (
             <div key={kind} className="bg-slate-800/60 border border-white/10 rounded-2xl p-5">
-              <h2 className="text-lg font-black uppercase tracking-tight mb-3 flex items-center gap-2">
-                <span>{KIND_LABELS[kind]?.emoji}</span> {KIND_LABELS[kind]?.label || kind}
+              <h2 className="text-white! text-lg font-black uppercase tracking-tight mb-3 flex items-center gap-2">
+                <span>{PERK_KINDS[kind]?.emoji}</span> {PERK_KINDS[kind]?.label || kind}
                 <span className="text-xs text-slate-500 font-bold">×{kindTokens.length}</span>
               </h2>
 
               {kind === 'streak_freeze' && (
                 <p className="text-sm text-slate-400">
                   Armado — protegerá tu racha automáticamente si faltas un día. No necesitas hacer nada.
+                </p>
+              )}
+
+              {/* One at a time: each use needs its own homework. */}
+              {kind === 'homework_extension' && <HomeworkExtensionPicker token={kindTokens[0]} />}
+
+              {kind === 'chancla' && (
+                <p className="text-sm text-slate-300">
+                  Derriba a todos los monstruos que hay en el jardín. Se usa durante una batalla de{' '}
+                  <Link to="/recreo/comida-cultura" className="underline text-sky-300">Comida con Cultura</Link>.
                 </p>
               )}
 
