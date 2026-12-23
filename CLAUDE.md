@@ -234,8 +234,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
 - **`scripts/mexico/add.js`** holds the México collection (art included) and those
   two perks. The database is shared with the live site, so: the perks are saved
   with `active: false`, and must be switched on ("Sale en cofres" in Recompensas
-  de Cofres) once `main` has the code; **remind Scott when he merges**. Run it
-  only with his OK; check `unlockables` to see whether it has been.
+  de Cofres) once `main` has the code; **remind Scott when he merges**. Run
+  on Dec 23, 2026 with his OK, so México is already live.
 - **Pasapalabra games**: La Silla Azul, Una de Cuatro, Palabras Cruzadas and El
   Rosco. Rules are pure functions in `pasapalabraGame.js`; the shared look, clue
   loading, saving and countdown are in `src/components/pasapalabra/`. Each game is

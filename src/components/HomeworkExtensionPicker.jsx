@@ -8,7 +8,9 @@ import { formatDueDate } from '../utils/formatDueDate';
 // Where a student spends an Extensión de Tarea: pick the homework, confirm, done.
 export default function HomeworkExtensionPicker({ token }) {
   const { currentUser, userData, refreshUserData } = useAuth();
-  const course = userData?.course || 's2';
+  // An admin has no class: use the one being viewed on the Dashboard.
+  const viewing = userData?.role === 'admin' ? sessionStorage.getItem('adminViewCourse') || 's4' : 's2';
+  const course = userData?.course || viewing;
   const [homework, setHomework] = useState(null); // { tasks, liveDia, fechaByDia }
   const [chosen, setChosen] = useState(null);
   const [saving, setSaving] = useState(false);
