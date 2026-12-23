@@ -8,7 +8,7 @@ import { getCachedCollection, getCachedQuery, getCachedDoc } from '../utils/fire
 import { useActiveTheme, ThemeContext, ThemeStyleSync } from '../context/ThemeContext';
 import { parseHeaderGradientStyle } from '../utils/parseHeaderGradient';
 import { resolveCardTheme } from '../utils/resolveCardTheme';
-import { getAssignedWarmups, getAssignedCuriosidades, buildWarmupBreakdown, weightedAverageFromBreakdown } from '../utils/warmupBreakdown';
+import { getAssignedWarmups, getAssignedCuriosidades, buildWarmupBreakdown, weightedAverageFromBreakdown, vocabOnlyWarmupId } from '../utils/warmupBreakdown';
 import { getAssignedDominioTasks, isArchivedAndVisible, fetchUnitProgressMeta, getUnitSummary } from '../utils/learningPathProgress';
 import { isImageUrl } from '../utils/isImageUrl';
 import { formatDueDate } from '../utils/formatDueDate';
@@ -199,7 +199,11 @@ const Dashboard = () => {
   const viewedWarmup = warmupBreakdown.find(
     (b) => b.kind === 'calentamiento' && b.course === course && Number(b.dia) === Number(liveDia)
   );
-  const warmupDone = !!viewedWarmup?.completed;
+  // A day with only vocab has no verb set, so it isn't in the breakdown (or the
+  // average); its completion comes straight from the student's progress.
+  const warmupDone = viewedWarmup
+    ? viewedWarmup.completed
+    : !!userData?.progress?.warmups?.[vocabOnlyWarmupId(course, liveDia)]?.completed;
 
   // Calentamiento promedio: a calentamiento counts once its day's date has
   // arrived; a missed one counts as a 0 instead of being skipped, so this

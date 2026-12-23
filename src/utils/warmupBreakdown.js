@@ -1,3 +1,8 @@
+// Where a calentamiento on a day with vocab but no verb set is recorded, in
+// place of a verb set's doc id. One key per day: these days used to share a
+// single 'combined_warmup' key, so finishing one made all later ones look done.
+export const vocabOnlyWarmupId = (course, dia) => `${course}_dia${Number(dia)}_vocab`;
+
 // Shared "which calentamientos were assigned, and how did this student do
 // on each one" logic — used by both the teacher gradebook's per-student
 // breakdown popup and the student dashboard's own "Promedio" popup, so the

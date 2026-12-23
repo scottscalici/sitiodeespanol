@@ -1526,6 +1526,9 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   coal, to stay smooth on school computers. "Forjado" lands only when
   `saveState` is `'saved'`. On the Dashboard card, a theme's own picture for
   `calentamiento` replaces the forge picture (Scott's call).
+  A day with vocab but no verb set is recorded in `progress.warmups` under
+  `vocabOnlyWarmupId(course, dia)`; it lights the card but is not part of the
+  average or gradebook, which only count verb sets.
 - **Dashboard daily-plan card redesigns — Tareas sticky note, Oraciones
   whiteboard, Video movie theatre, El Recreo arcade cabinet**
   (`src/student/Dashboard.jsx` for the first three; the fourth is the

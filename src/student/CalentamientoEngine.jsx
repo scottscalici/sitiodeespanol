@@ -19,6 +19,7 @@ import { applyActiveMultiplier, multiplierFieldUpdate } from '../utils/perkMulti
 import { applyStreakFreeze } from '../utils/perkStreakFreeze';
 import { getCachedBucketedCollection } from '../utils/firestoreCache';
 import { generateVerbQuestions } from '../utils/verbQuestionGenerator';
+import { vocabOnlyWarmupId } from '../utils/warmupBreakdown';
 import ForgeScene from '../components/ForgeScene';
 import { ForgeStamp } from '../components/ForgeCardDecorations';
 
@@ -183,10 +184,10 @@ export default function CalentamientoEngine({ onClose }) {
             dia: targetDiaNum,
             course: formattedCourse,
             title: verbsData?.title || vocabData?.name || `Día ${targetDiaNum}`,
-            docId: mainDocId || 'combined_warmup',
+            docId: mainDocId || vocabOnlyWarmupId(formattedCourse, targetDiaNum),
             // Vocab is shared across verb-set redos for the same day, so its
             // own completion is tracked by this id, not the verb doc's id.
-            vocabDocId: vocabDocId || `${formattedCourse}_dia${targetDiaNum}_vocab`,
+            vocabDocId: vocabDocId || vocabOnlyWarmupId(formattedCourse, targetDiaNum),
             bakedQuestions: verbsData?.bakedQuestions || [],
             // The admin's original verb-group recipe — reused to draw a
             // brand new random verb set on a redo (see below).
@@ -754,7 +755,7 @@ export default function CalentamientoEngine({ onClose }) {
   }
 
   return (
-    <div className="min-h-screen bg-slate-900 text-white p-6 font-sans flex flex-col items-center pb-[24vh]">
+    <div className="min-h-screen bg-slate-900 text-white p-6 font-sans flex flex-col items-center pb-[24vh] overflow-x-clip">
       <ForgeScene
         ref={forgeRef}
         heat={forgeHeat}
@@ -922,7 +923,7 @@ export default function CalentamientoEngine({ onClose }) {
                 })}
             </div>
 
-            <div className="flex justify-between items-center pt-4 border-t border-slate-700">
+            <div className="flex flex-wrap justify-between items-center gap-3 pt-4 border-t border-slate-700">
               <button
                 onClick={() => handleCheckVerbs(currentModule)}
                 className="px-6 py-3 bg-sky-600 hover:bg-sky-700 text-white font-black rounded-xl text-xs uppercase tracking-widest shadow-md transition-all"
@@ -930,11 +931,11 @@ export default function CalentamientoEngine({ onClose }) {
                 Revisar Bloque
               </button>
 
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 {currentModule > 1 && (
                   <button
                     onClick={goToPreviousModule}
-                    className="px-6 py-3 bg-slate-700 hover:bg-slate-600 text-white font-black rounded-xl text-xs uppercase tracking-widest shadow-md transition-all"
+                    className="px-4 sm:px-6 py-3 bg-slate-700 hover:bg-slate-600 text-white font-black rounded-xl text-xs uppercase tracking-widest shadow-md transition-all"
                   >
                     ⬅ Anterior
                   </button>
@@ -942,7 +943,7 @@ export default function CalentamientoEngine({ onClose }) {
                 {completedModules >= currentModule && (
                   <button
                     onClick={() => setCurrentModule(currentModule + 1)}
-                    className="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-xs uppercase tracking-widest shadow-md transition-all animate-pulse"
+                    className="px-4 sm:px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-xs uppercase tracking-widest shadow-md transition-all animate-pulse"
                   >
                     Siguiente ➡
                   </button>
@@ -1084,7 +1085,7 @@ export default function CalentamientoEngine({ onClose }) {
                     <h3 className="text-2xl font-black text-emerald-400 uppercase tracking-tighter mb-6">
                       ¡Módulo Completado!
                     </h3>
-                    <div className="flex items-center justify-center gap-3">
+                    <div className="flex flex-wrap items-center justify-center gap-3">
                       {currentModule > 1 && (
                         <button
                           onClick={goToPreviousModule}
@@ -1208,7 +1209,7 @@ export default function CalentamientoEngine({ onClose }) {
               {saveState === 'error' && '⚠️ Hubo un problema guardando. Intenta de nuevo antes de salir.'}
             </p>
 
-            <div className="flex items-center justify-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-3">
               <button
                 onClick={goToPreviousModule}
                 className="px-6 py-4 bg-slate-700 hover:bg-slate-600 text-white font-black rounded-2xl uppercase tracking-widest text-xs transition-all"
