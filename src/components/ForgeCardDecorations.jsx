@@ -1,3 +1,5 @@
+import { Coal, Flame } from './forgeArt';
+
 // Shared flame glyph for the Calentamiento ("Forge") card — replaces the
 // stock 🔥 emoji fallback with a real vector icon. `lit` swaps it from a
 // banked-ember tone (not yet completed) to a bright, glowing one (today's/
@@ -56,6 +58,30 @@ export function ForgeHeatGauge({ hot = false, tall = 64 }) {
   );
 }
 
+// The daily plan card's forge: cold and gray until the warm-up is done, then
+// lit. The "Forjado" stamp is separate (ForgeStamp).
+export function ForgePicture({ lit = false, className = '' }) {
+  return (
+    <svg
+      viewBox="0 0 240 170"
+      role="img"
+      aria-label={lit ? 'Forja encendida: calentamiento completado' : 'Forja fría: calentamiento sin completar'}
+      className={className}
+    >
+      <rect width="240" height="170" fill={lit ? '#5a1d10' : '#3a414b'} />
+      <path d="M36 170V84a84 74 0 0 1 168 0v86Z" fill={lit ? '#8a3216' : '#59616d'} />
+      <path d="M58 170V90a62 56 0 0 1 124 0v80Z" fill={lit ? '#2a0d08' : '#1a1d22'} />
+      {lit && [[62, 60, 72], [96, 44, 88], [128, 66, 66]].map(([x, y, height]) => (
+        <svg key={x} x={x} y={y} width="50" height={height} viewBox="0 0 100 100" preserveAspectRatio="none">
+          <Flame />
+        </svg>
+      ))}
+      {[72, 98, 124, 150, 168].map((x, i) => <Coal key={x} x={x} y={142 + (i % 2) * 5} size={17} index={i} lit={lit} />)}
+      <rect x="26" y="154" width="188" height="16" fill={lit ? '#b5451c' : '#747d8a'} />
+    </svg>
+  );
+}
+
 // The forge's own "Completado" mark — echoes Curiosidad.jsx's rotated ink
 // stamp (same idea: a rotated, bordered badge that appears once something is
 // done, pointer-events-none so it never blocks the card underneath it), but
@@ -63,21 +89,29 @@ export function ForgeHeatGauge({ hot = false, tall = 64 }) {
 // with a glowing orange rim rather than a flat stamped rectangle. `className`
 // positions it (the caller places it outside any overflow-hidden ancestor so
 // it can overlap the card's edge the way Curiosidad's stamp overlaps its photo).
-export function ForgeStamp({ className = '' }) {
+// `landing` slams it down when it appears, for the end of the warm-up.
+export function ForgeStamp({ className = '', size = 92, landing = false }) {
   return (
-    <div className={`pointer-events-none select-none ${className}`} style={{ transform: 'rotate(-11deg)' }}>
+    <div className={`pointer-events-none select-none ${landing ? 'forge-stamp-landing' : ''} ${className}`} style={{ transform: 'rotate(-11deg)' }}>
+      {landing && (
+        <style>{`
+          .forge-stamp-landing { animation: forge-thunk .5s cubic-bezier(.5,0,.9,.4) .6s both; }
+          @keyframes forge-thunk { from { transform: rotate(-20deg) scale(3); opacity: 0; } 80% { transform: rotate(-11deg) scale(.94); opacity: 1; } to { transform: rotate(-11deg) scale(1); } }
+          @media (prefers-reduced-motion: reduce) { .forge-stamp-landing { animation: none; } }
+        `}</style>
+      )}
       <div
         className="rounded-full flex flex-col items-center justify-center gap-0.5"
         style={{
-          width: 92,
-          height: 92,
+          width: size,
+          height: size,
           background: 'radial-gradient(circle at 50% 42%, #78350f 0%, #451a03 65%, #1c0a01 100%)',
           border: '3px solid #c2410c',
           boxShadow: '0 0 0 3px #1c0a01, 0 0 18px rgba(249,115,22,0.55)',
         }}
       >
-        <ForgeFlameIcon lit size={16} />
-        <span className="text-[10px] font-black uppercase tracking-widest text-amber-200 leading-none">Forjado</span>
+        <ForgeFlameIcon lit size={size * 0.17} />
+        <span className="font-black uppercase tracking-widest text-amber-200 leading-none" style={{ fontSize: size * 0.109 }}>Forjado</span>
       </div>
     </div>
   );

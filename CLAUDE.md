@@ -1517,6 +1517,15 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
       gets the bonus points for that attempt at all, even though the quiz
       genuinely finished — worth fixing if it ever comes up for real.
 
+- **Calentamiento forge** (`ForgeScene.jsx`, `forgeArt.jsx`,
+  `ForgeCardDecorations.jsx`): the fire behind the calentamiento page, driven
+  only by `heat` (pages moved past / total pages, never correct answers) and
+  `flamesFrom` (the verbs-to-vocab change). It has no part in grading, points
+  or saving. Pass `paused` while a modal covers the page, and give page content
+  `relative z-10`. The coals are two fading pictures, not one animation per
+  coal, to stay smooth on school computers. "Forjado" lands only when
+  `saveState` is `'saved'`. On the Dashboard card, a theme's own picture for
+  `calentamiento` replaces the forge picture (Scott's call).
 - **Dashboard daily-plan card redesigns — Tareas sticky note, Oraciones
   whiteboard, Video movie theatre, El Recreo arcade cabinet**
   (`src/student/Dashboard.jsx` for the first three; the fourth is the

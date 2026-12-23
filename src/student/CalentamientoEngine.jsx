@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -19,10 +19,12 @@ import { applyActiveMultiplier, multiplierFieldUpdate } from '../utils/perkMulti
 import { applyStreakFreeze } from '../utils/perkStreakFreeze';
 import { getCachedBucketedCollection } from '../utils/firestoreCache';
 import { generateVerbQuestions } from '../utils/verbQuestionGenerator';
+import ForgeScene from '../components/ForgeScene';
+import { ForgeStamp } from '../components/ForgeCardDecorations';
 
 export default function CalentamientoEngine({ onClose }) {
   const { courseId, targetDia } = useParams();
-  const { userData } = useAuth();
+  const { userData, refreshUserData } = useAuth();
   const navigate = useNavigate();
   const [warmupData, setWarmupData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -78,7 +80,49 @@ export default function CalentamientoEngine({ onClose }) {
 
   // In-app feedback modal (replaces native alert() popups)
   const [feedbackModal, setFeedbackModal] = useState(null); // { tone, emoji, title, message }
-  const closeFeedbackModal = () => setFeedbackModal(null);
+  const closeFeedbackModal = () => {
+    setFeedbackModal(null);
+    popVerbSparks();
+  };
+
+  // The forge behind the page (see ForgeScene). It heats up when the student
+  // moves on to a page they hadn't reached, not when they check one, since the
+  // feedback modal covers the screen at that moment. Going back never cools it.
+  const forgeRef = useRef(null);
+  const [pagesDone, setPagesDone] = useState(0);
+  if (currentModule - 1 > pagesDone) setPagesDone(currentModule - 1);
+
+  const popSparks = (element, count) => {
+    const box = element.getBoundingClientRect();
+    forgeRef.current?.burst(box.left + box.width / 2, box.top, count);
+  };
+
+  // Verbs newly correct in the last check, waiting for the modal to close.
+  const verbSparksRef = useRef([]);
+  const popVerbSparks = () => {
+    verbSparksRef.current.forEach((index) => {
+      const box = document.querySelector(`[data-verb-index="${index}"]`);
+      if (box) popSparks(box, 6);
+    });
+    verbSparksRef.current = [];
+  };
+
+  // Each new vocab match pops sparks from both of its cards.
+  useLayoutEffect(() => {
+    const word = matchedPairs[matchedPairs.length - 1];
+    if (!word) return;
+    document.querySelectorAll('[data-match-word]').forEach((card) => {
+      if (card.dataset.matchWord === word) popSparks(card, 5);
+    });
+  }, [matchedPairs]);
+
+  // Without this, the dashboard card stays cold until the next 30s poll.
+  useEffect(() => {
+    return () => {
+      refreshUserData();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // When a student reopens an already-graded warmup and we have their
   // submitted answers saved, we ask whether they want to review/edit them
@@ -225,6 +269,9 @@ export default function CalentamientoEngine({ onClose }) {
         if (draft.firstAttemptErrors) setFirstAttemptErrors(draft.firstAttemptErrors);
         if (typeof draft.completedModules === 'number') setCompletedModules(draft.completedModules);
         if (typeof draft.currentModule === 'number') setCurrentModule(draft.currentModule);
+        // A draft is saved when a page is checked, before moving on from it.
+        const saved = draft.completedModules || 0;
+        setPagesDone(saved > 0 && saved === draft.currentModule ? saved - 1 : saved);
         // Pin the exact verb set this in-progress redo was already showing,
         // so restored verbInputs/verbResults line up with the right verbs.
         if (draft.sessionVerbs?.length) setSessionVerbs(draft.sessionVerbs);
@@ -305,6 +352,12 @@ export default function CalentamientoEngine({ onClose }) {
   const vocabPages = Math.ceil(bakedVocab.length / 10);
   const totalModules = verbPages + vocabPages + 1;
 
+  const totalPages = totalModules - 1;
+  const forgeHeat = totalPages > 0 ? Math.min(1, pagesDone / totalPages) : 1;
+  // Flames start with the move from verbs to vocab, or halfway on a day that
+  // only has one of them.
+  const flamesFrom = verbPages > 0 && vocabPages > 0 ? verbPages / totalPages : 0.5;
+
   // Admins reviewing content shouldn't have to actually answer/match
   // anything to click through a warmup — see the header's skip button.
   const isAdmin = userData?.role === 'admin';
@@ -384,6 +437,10 @@ export default function CalentamientoEngine({ onClose }) {
       // Mark this question as having been checked at least once.
       newCheckedOnce[globalIdx] = true;
     });
+
+    verbSparksRef.current = slice
+      .map((_, idx) => (pageIndex - 1) * 5 + idx)
+      .filter((i) => newResults[i] === 'correct' && verbResults[i] !== 'correct');
 
     setVerbResults(newResults);
     setCheckedOnce(newCheckedOnce);
@@ -697,9 +754,16 @@ export default function CalentamientoEngine({ onClose }) {
   }
 
   return (
-    <div className="min-h-screen bg-slate-900 text-white p-6 font-sans flex flex-col items-center pb-20">
+    <div className="min-h-screen bg-slate-900 text-white p-6 font-sans flex flex-col items-center pb-[24vh]">
+      <ForgeScene
+        ref={forgeRef}
+        heat={forgeHeat}
+        flamesFrom={flamesFrom}
+        paused={!!(feedbackModal || restartChoice)}
+      />
+
       {/* HEADER BAR */}
-      <header className="w-full max-w-4xl bg-slate-800 border border-slate-700 p-4 rounded-2xl flex justify-between items-center mb-6 shadow-md">
+      <header className="relative z-10 w-full max-w-3xl bg-slate-800 border border-slate-700 p-4 rounded-2xl flex justify-between items-center mb-6 shadow-md">
         <div>
           <span className="text-xs font-black text-sky-400 uppercase tracking-widest">
             Día {warmupData.dia} • {warmupData.course?.toUpperCase()}
@@ -741,7 +805,7 @@ export default function CalentamientoEngine({ onClose }) {
       </header>
 
       {/* MODULE CONTAINER */}
-      <main className="w-full max-w-4xl bg-slate-800 border border-slate-700 p-8 rounded-2xl shadow-xl min-h-[450px] flex flex-col justify-between">
+      <main className="relative z-10 w-full max-w-3xl bg-slate-800 border border-slate-700 p-8 rounded-2xl shadow-xl min-h-[450px] flex flex-col justify-between">
         {/* --- VERB PAGES --- */}
         {currentModule <= verbPages && (
           <div>
@@ -791,6 +855,7 @@ export default function CalentamientoEngine({ onClose }) {
                   return (
                     <div
                       key={globalIdx}
+                      data-verb-index={globalIdx}
                       className={`p-4 rounded-xl ${borderStyle} transition-all`}
                     >
                       <div className="flex justify-between items-center mb-1">
@@ -971,6 +1036,7 @@ export default function CalentamientoEngine({ onClose }) {
                         {slice.map((p, i) => (
                           <button
                             key={`es-${i}`}
+                            data-match-word={p.palabra}
                             onClick={() => handleMatchAttempt('es', p, slice.length, vocabPageIndex)}
                             disabled={matchedPairs.includes(p.palabra)}
                             className={`w-full p-3 border rounded-xl text-xs font-bold text-left transition-all
@@ -991,6 +1057,7 @@ export default function CalentamientoEngine({ onClose }) {
                         {shuffledEngAnswers.map((p, i) => (
                           <button
                             key={`en-${i}`}
+                            data-match-word={p.palabra}
                             onClick={() => handleMatchAttempt('en', p, slice.length, vocabPageIndex)}
                             disabled={matchedPairs.includes(p.palabra)}
                             className={`w-full p-3 border rounded-xl text-xs font-bold text-left transition-all
@@ -1045,6 +1112,13 @@ export default function CalentamientoEngine({ onClose }) {
             <h2 className="text-4xl font-black text-emerald-400 uppercase tracking-tighter">
               ¡Calentamiento Terminado!
             </h2>
+            {/* Lands only once the score is really saved, matching the stamp
+                on the dashboard card. The gap is held while saving. */}
+            {saveState !== 'error' && (
+              <div className="h-36 flex items-center justify-center">
+                {saveState === 'saved' && <ForgeStamp size={136} landing />}
+              </div>
+            )}
             <p className="text-slate-400 font-bold uppercase text-xs tracking-widest">
               Tiempo Total:{' '}
               <span className="text-sky-400 font-mono text-lg">
@@ -1232,4 +1306,4 @@ export default function CalentamientoEngine({ onClose }) {
       )}
     </div>
   );
-}
+}

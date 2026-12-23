@@ -38,7 +38,7 @@ import HallOfFameCard from '../components/HallOfFameCard';
 import PracticeCard from '../components/PracticeCard';
 import ReadingCard from '../components/ReadingCard';
 import VocabFlashcard from '../components/VocabFlashcard';
-import { ForgeFlameIcon, ForgeHeatGauge, ForgeStamp } from '../components/ForgeCardDecorations';
+import { ForgeHeatGauge, ForgePicture, ForgeStamp } from '../components/ForgeCardDecorations';
 
 // Derives a thumbnail for the Video movie-theatre card's screen when a
 // teacher never filled in `thumbnail_url` — the old TV-icon card could get
@@ -664,19 +664,23 @@ const Dashboard = () => {
                   <div className="absolute -bottom-8 -right-8 w-32 h-32 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
 
                   <div className="flex items-center gap-4">
-                    {/* Flame Badge */}
-                    <div className="w-16 h-16 shrink-0 rounded-2xl bg-white/15 backdrop-blur-sm flex items-center justify-center shadow-inner overflow-hidden">
-                      {isImageUrl(themeImage('calentamiento')) ? (
-                        <img src={themeImage('calentamiento')} alt="" className="w-full h-full object-cover" />
-                      ) : themeImage('calentamiento') ? (
-                        <span className="text-3xl drop-shadow">{themeImage('calentamiento')}</span>
-                      ) : (
-                        <ForgeFlameIcon lit={warmupDone} size={30} />
-                      )}
-                    </div>
-
-                    {/* Heat gauge — a forge thermometer, cold until today's/viewed day's warmup is done */}
-                    <ForgeHeatGauge hot={warmupDone} tall={64} />
+                    {/* The forge: cold until today's/viewed day's warmup is
+                        done, then lit. A holiday theme with its own picture for
+                        this card shows that instead, with the gauge beside it. */}
+                    {themeImage('calentamiento') ? (
+                      <>
+                        <div className="w-16 h-16 shrink-0 rounded-2xl bg-white/15 backdrop-blur-sm flex items-center justify-center shadow-inner overflow-hidden">
+                          {isImageUrl(themeImage('calentamiento')) ? (
+                            <img src={themeImage('calentamiento')} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            <span className="text-3xl drop-shadow">{themeImage('calentamiento')}</span>
+                          )}
+                        </div>
+                        <ForgeHeatGauge hot={warmupDone} tall={64} />
+                      </>
+                    ) : (
+                      <ForgePicture lit={warmupDone} className="w-20 sm:w-36 shrink-0 rounded-xl shadow-lg" />
+                    )}
 
                     {/* pr-20 reserves room for the absolutely-positioned
                         "Promedio" badge (a sibling outside this Link,
