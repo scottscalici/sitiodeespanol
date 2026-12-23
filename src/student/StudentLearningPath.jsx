@@ -388,20 +388,19 @@ export default function StudentLearningPath() {
       y: PATH_TOP_PAD + reverseIdx * PATH_ROW_HEIGHT,
     };
   });
-  // The trail winds up from the jungle floor through every stop. `trailWalked`
+  // The trail winds up from the first stop through every other. `trailWalked`
   // is the stretch already climbed; past the last stop it goes to the summit.
   const trailThrough = (stops) => stops.map((p, i) => {
     if (i === 0) return `M${p.x},${p.y}`;
     const middle = (stops[i - 1].y + p.y) / 2;
     return `C${stops[i - 1].x},${middle} ${p.x},${middle} ${p.x},${p.y}`;
   }).join(' ');
-  const trailhead = { x: 50, y: pathTotalHeight + BASE_SPACE };
   const lastBend = [{ x: 44, y: 0 }, { x: 54, y: -62 }, { x: 47, y: -112 }];
   const summit = { x: 50, y: 124 - SUMMIT_SPACE };
   const currentStop = pathItems.findIndex((p) => p.isCurrent);
   const atSummit = pathItems.length > 0 && activePodIndex >= pods.length;
-  const trailWhole = trailThrough([trailhead, ...pathItems, ...lastBend, summit]);
-  const trailWalked = trailThrough([trailhead, ...(atSummit ? [...pathItems, ...lastBend, summit] : pathItems.slice(0, currentStop + 1))]);
+  const trailWhole = trailThrough([...pathItems, ...lastBend, summit]);
+  const trailWalked = trailThrough(atSummit ? [...pathItems, ...lastBend, summit] : pathItems.slice(0, currentStop + 1));
   const climber = atSummit ? { x: 48, y: summit.y + 74 } : pathItems[currentStop];
   const climberSide = atSummit || climber?.x <= 50 ? 1 : -1;
 
@@ -617,7 +616,7 @@ export default function StudentLearningPath() {
               </div>
             )}
 
-            <div className="absolute text-center text-[11px] font-bold text-slate-600" style={{ left: 0, right: 0, top: pathTotalHeight - 24 }}>
+            <div className="absolute text-center text-[11px] font-bold text-slate-600" style={{ left: 0, right: 0, top: (pathItems[0]?.y ?? 0) + CURRENT_NODE_SIZE / 2 + 14 }}>
               <span className="inline-block bg-white/95 rounded-full px-3 py-0.5 shadow">Inicio de la ruta</span>
             </div>
           </div>

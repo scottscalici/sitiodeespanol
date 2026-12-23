@@ -1,4 +1,4 @@
-import { memo, useMemo } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Cloud, Condor, Flag, Llama } from './mountainArt';
 import { BANDS } from './mountainBands';
 import { seeded } from './seeded';
@@ -10,6 +10,7 @@ export const BASE_SPACE = 90;
 
 const WIDTH = 2600; // wider than any screen; centered, and cropped to fit
 const PEAK_Y = 96;
+const SLICE = 600; // a long path's mountain is drawn in pieces this tall
 const TRAIL_HALF = 235; // the mountain is never narrower than this beside the trail
 
 // The mountain is as wide as the window, which is wider than the site's column.
@@ -44,7 +45,17 @@ const bandAt = (y, height) => {
   return BANDS.findIndex((band) => climbed <= band.upTo);
 };
 
-// The whole mountain as flat facets, gathered into one path per color.
+// Where a side of the mountain (points going down) is at height `y`.
+const edgeAt = (points, y) => {
+  const i = points.findIndex((p) => p[1] >= y);
+  if (i < 0) return points[points.length - 1][0];
+  if (i === 0) return points[0][0];
+  const [a, b] = [points[i - 1], points[i]];
+  return a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1] || 1);
+};
+
+// The whole mountain as flat facets, gathered into one path per color in each
+// slice.
 const buildMountain = (height) => {
   const random = seeded(29);
   const middle = WIDTH / 2;
@@ -56,7 +67,16 @@ const buildMountain = (height) => {
     }
     return points;
   };
-  const outline = [[middle, PEAK_Y], ...side(1), [WIDTH + 200, height], [-200, height], ...side(-1).reverse()];
+  const right = [[middle, PEAK_Y], ...side(1), [WIDTH + 200, height]];
+  const left = [[middle, PEAK_Y], ...side(-1), [-200, height]];
+  const slices = Array.from({ length: Math.ceil(height / SLICE) }, (_, i) => {
+    // Each slice overlaps the next by a pixel, so no seam shows between them.
+    const top = Math.max(PEAK_Y, i * SLICE - 1);
+    const bottom = Math.min(height, (i + 1) * SLICE + 1);
+    const within = (points) => [[edgeAt(points, top), top], ...points.filter((p) => p[1] > top && p[1] < bottom), [edgeAt(points, bottom), bottom]];
+    return { top, bottom, outline: `M${[...within(right), ...within(left).reverse()].map((p) => p.map(Math.round)).join('L')}Z`, facets: {}, things: [], herd: [] };
+  });
+  const sliceAt = (y) => slices[Math.min(slices.length - 1, Math.max(0, Math.floor(y / SLICE)))];
 
   const cell = 92;
   const grid = [];
@@ -67,7 +87,6 @@ const buildMountain = (height) => {
     }
     grid.push(row);
   }
-  const facets = {};
   const addFacet = (a, b, c) => {
     const x = (a[0] + b[0] + c[0]) / 3;
     const y = (a[1] + b[1] + c[1]) / 3;
@@ -77,7 +96,11 @@ const buildMountain = (height) => {
     const ridge = middle + Math.sin(y / 260) * 60;
     const shade = Math.min(4, Math.max(0, Math.round((x < ridge ? 2.9 : 1.1) + (random() - 0.5) * 2.4)));
     const color = BANDS[band].colors[shade];
-    facets[color] = `${facets[color] || ''}M${a.map(Math.round)}L${b.map(Math.round)}L${c.map(Math.round)}Z`;
+    const [low, high] = [Math.min(a[1], b[1], c[1]) - 2, Math.max(a[1], b[1], c[1]) + 2];
+    slices.forEach(({ top, bottom, facets }) => {
+      if (high < top || low > bottom) return;
+      facets[color] = `${facets[color] || ''}M${a.map(Math.round)}L${b.map(Math.round)}L${c.map(Math.round)}Z`;
+    });
   };
   for (let r = 0; r < grid.length - 1; r++) {
     for (let i = 0; i < grid[r].length - 1; i++) {
@@ -108,26 +131,64 @@ const buildMountain = (height) => {
   const herd = [[-196, 0.6, '#e11d48'], [205, 0.52, '#2563eb'], [-330, 0.63, '#7c3aed']]
     .map(([x, climbed, blanket]) => ({ x: middle + x, y: height - climbed * (height - PEAK_Y), blanket, flip: x > 0 ? -1 : 1 }))
     .filter((l) => l.y > SUMMIT_SPACE + 60 && Math.abs(l.x - middle) < halfWidth(l.y, height) - 40);
-  things.sort((a, b) => a.y - b.y);
+  things.sort((a, b) => a.y - b.y).forEach((t) => sliceAt(t.y).things.push(t));
+  herd.forEach((l) => sliceAt(l.y).herd.push(l));
 
-  return { outline: `M${outline.map((p) => p.map(Math.round)).join('L')}Z`, facets: Object.entries(facets), things, herd };
+  return slices;
 };
 
-const Mountain = memo(function Mountain({ height }) {
-  const { outline, facets, things, herd } = useMemo(() => buildMountain(height), [height]);
+const Ground = memo(function Ground({ slice, id }) {
   return (
-    <svg className="absolute top-0 left-1/2 -translate-x-1/2 max-w-none" width={WIDTH} height={height} viewBox={`0 0 ${WIDTH} ${height}`}>
-      <clipPath id="mtn-outline"><path d={outline} /></clipPath>
-      <g clipPath="url(#mtn-outline)">
-        <path d={outline} fill="#7f8597" />
-        {facets.map(([color, d]) => <path key={color} d={d} fill={color} stroke={color} strokeWidth="1" />)}
+    <>
+      <clipPath id={id}><path d={slice.outline} /></clipPath>
+      <g clipPath={`url(#${id})`}>
+        <path d={slice.outline} fill="#7f8597" />
+        {Object.entries(slice.facets).map(([color, d]) => <path key={color} d={d} fill={color} stroke={color} strokeWidth="1" />)}
       </g>
-      {things.map(({ Thing, x, y, scale, flip }, i) => (
+    </>
+  );
+});
+
+const Life = memo(function Life({ slice }) {
+  return (
+    <>
+      {slice.things.map(({ Thing, x, y, scale, flip }, i) => (
         <g key={i} transform={`translate(${x} ${y}) scale(${(scale * flip).toFixed(2)} ${scale.toFixed(2)})`}><Thing /></g>
       ))}
-      {herd.map((l) => (
+      {slice.herd.map((l) => (
         <g key={l.blanket} transform={`translate(${l.x} ${l.y}) scale(${0.62 * l.flip} .62)`}><Llama blanket={l.blanket} /></g>
       ))}
+    </>
+  );
+});
+
+// A 57-stop path is over 7000px tall, too much for some computers to paint at
+// once (the mountain never appeared), so only the slices near the window are
+// drawn.
+const Mountain = memo(function Mountain({ height }) {
+  const slices = useMemo(() => buildMountain(height), [height]);
+  const box = useRef(null);
+  const [near, setNear] = useState([0, -1]);
+  useEffect(() => {
+    const look = () => {
+      const top = box.current?.getBoundingClientRect().top ?? 0;
+      const first = Math.max(0, Math.floor(-top / SLICE) - 1);
+      const last = Math.floor((window.innerHeight - top) / SLICE) + 1;
+      setNear((old) => (old[0] === first && old[1] === last ? old : [first, last]));
+    };
+    look();
+    window.addEventListener('scroll', look, { passive: true });
+    window.addEventListener('resize', look);
+    return () => {
+      window.removeEventListener('scroll', look);
+      window.removeEventListener('resize', look);
+    };
+  }, [height]);
+  const shown = slices.map((slice, i) => ({ slice, i })).filter(({ i }) => i >= near[0] && i <= near[1]);
+  return (
+    <svg ref={box} className="absolute top-0 left-1/2 -translate-x-1/2 max-w-none" width={WIDTH} height={height} viewBox={`0 0 ${WIDTH} ${height}`}>
+      {shown.map(({ slice, i }) => <Ground key={i} slice={slice} id={`mtn-slice-${i}`} />)}
+      {shown.map(({ slice, i }) => <Life key={i} slice={slice} />)}
       <g transform={`translate(${WIDTH / 2} ${PEAK_Y + 6})`}><Flag /></g>
     </svg>
   );

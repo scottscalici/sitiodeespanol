@@ -23,6 +23,8 @@ prune/update entries once they're stale rather than letting them pile up.
   it himself on his own schedule (e.g. he's mentioned his deployments
   reset on a cycle, so a merge that isn't time-sensitive can just sit on
   the preview branch for a few days with no urgency).
+  Each live deploy costs him money, so don't offer or ask to push live either;
+  the same goes for the scheduler and Life Bricks.
 
 ## Before every commit
 
@@ -1573,6 +1575,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   drawing). Page titles need Tailwind's `!` (`text-xl! m-0!`), because
   `index.css` styles `h1` globally, and full-width scenes need `fixed` or
   `w-screen`, because `#root` is a 1126px column.
+  The mountain draws only the 600px slices near the window: as one picture, a
+  57-stop path (7,500px tall) never appeared on Scott's computer.
 - **Calentamiento forge** (`ForgeScene.jsx`, `forgeArt.jsx`,
   `ForgeCardDecorations.jsx`): the fire behind the calentamiento page, driven
   only by `heat` (pages moved past / total pages, never correct answers) and
