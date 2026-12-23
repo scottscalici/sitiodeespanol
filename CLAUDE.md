@@ -2638,6 +2638,11 @@ An admin account with `adminPlayMode: true` is still structurally excluded
 from every leaderboard/Hall of Fame view regardless — those already filter
 `where('role', '==', 'student')`, so this needed no change at all.
 
+**The oldest accounts, Scott's included, have no `uid` stored in their
+`users` doc.** Pages check `userData.uid` before saving and skip silently
+without it, so `AuthContext` fills it in from the doc id (`profileFrom`). A
+script reading `users` directly must use the doc id too.
+
 There's no admin UI toggle for this yet — it's set directly on a user doc
 (a one-off script was used to flip it on Scott's own account). If a second
 admin ever wants the same experience, the same one-field write is all

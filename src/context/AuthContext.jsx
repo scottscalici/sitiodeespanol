@@ -18,6 +18,11 @@ export function useAuth() {
   return useContext(AuthContext);
 }
 
+// The oldest accounts have no `uid` stored in their own doc. Pages check
+// `userData.uid` before saving and silently skip the save without it, so it's
+// always filled in from the doc's real id.
+const profileFrom = (docSnap) => ({ ...docSnap.data(), uid: docSnap.id });
+
 export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null);
   const [userData, setUserData] = useState(null); // Stores their Firestore profile (role, points, etc.)
@@ -77,7 +82,7 @@ const register = async (email, password, firstName, lastName, course, section) =
     if (!currentUser) return;
     try {
       const docSnap = await getDoc(doc(db, 'users', currentUser.uid));
-      if (docSnap.exists()) setUserData(docSnap.data());
+      if (docSnap.exists()) setUserData(profileFrom(docSnap));
     } catch (error) {
       console.error('Error refreshing user profile:', error);
     }
@@ -96,7 +101,7 @@ const register = async (email, password, firstName, lastName, course, section) =
         const fetchUserData = async () => {
           try {
             const docSnap = await getDoc(docRef);
-            if (docSnap.exists()) setUserData(docSnap.data());
+            if (docSnap.exists()) setUserData(profileFrom(docSnap));
           } catch (error) {
             console.error('Error fetching user profile:', error);
           }

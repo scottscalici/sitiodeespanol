@@ -87,11 +87,22 @@ const Dashboard = () => {
     setManualTheme,
   } = useActiveTheme() || {};
   const isAdmin = userData?.role === 'admin';
-  const [activeCourse, setActiveCourse] = useState(isAdmin ? 's4' : (userData?.course || 's2'));
+  const [activeCourse, setActiveCourse] = useState(
+    isAdmin ? sessionStorage.getItem('adminViewCourse') || 's4' : userData?.course || 's2'
+  );
   // Lets an admin see the Dashboard exactly as a real student in one of
   // these three sections would (course + A/B cycle together) — admin-only,
   // see PREVIEW_SECTIONS/onPreviewSection below and Header.jsx's toggle.
-  const [previewSectionId, setPreviewSectionId] = useState(null);
+  const [previewSectionId, setPreviewSectionId] = useState(
+    () => (isAdmin && sessionStorage.getItem('adminViewSection')) || null
+  );
+  // Kept for this browser tab, so coming back from an activity shows the class
+  // it was opened from instead of jumping to s4.
+  useEffect(() => {
+    if (!isAdmin) return;
+    sessionStorage.setItem('adminViewCourse', activeCourse);
+    sessionStorage.setItem('adminViewSection', previewSectionId || '');
+  }, [isAdmin, activeCourse, previewSectionId]);
   const previewSection = isAdmin ? PREVIEW_SECTIONS.find((p) => p.id === previewSectionId) : null;
   const onPreviewSection = (id) => {
     const next = id === previewSectionId ? null : id;
