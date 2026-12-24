@@ -39,6 +39,7 @@ import Anuncios from '../components/Anuncios';
 import MarketCard from '../components/mercado/MarketCard';
 import CafeCard from '../components/cafe/CafeCard';
 import RadioCard from '../components/radio/RadioCard';
+import OtrosDias from '../components/OtrosDias';
 import StadiumCard from '../components/estadio/StadiumCard';
 import PracticeCard from '../components/PracticeCard';
 import ReadingCard from '../components/ReadingCard';
@@ -199,6 +200,9 @@ const Dashboard = () => {
   // the first match (see the Oraciones whiteboard card below, which merges
   // every matching set into one card instead of silently dropping extras).
   const [sentenceSets, setSentenceSets] = useState([]);
+  // The ones from earlier días, for the "De otros días" panel.
+  const [pastSentences, setPastSentences] = useState([]);
+  const [pastLecturas, setPastLecturas] = useState([]);
   // Oraciones whiteboard: starts wiped clean each día; the eraser-wipe
   // reveal (hover on desktop, first tap on touch — see the card's own
   // onMouseEnter/onClick below) sets this true.
@@ -358,6 +362,7 @@ const Dashboard = () => {
         const courseData = masterData?.[course] || {};
         const readingsForToday = courseData[liveDia.toString()] || [];
         setActiveLecturas(readingsForToday);
+        setPastLecturas(Object.entries(courseData).filter(([dia]) => Number(dia) < liveDia).flatMap(([dia, ids]) => ids.map((id) => ({ id, to: `/lectura/${id}`, dia: Number(dia) }))));
       } catch (error) {
         console.error('Error fetching lecturas sequence:', error);
       }
@@ -378,6 +383,13 @@ const Dashboard = () => {
           (set.assignments || []).some((a) => a.course === course && Number(a.dia) === Number(liveDia))
         );
         setSentenceSets(matching.map((s) => ({ id: s.id, title: s.title || 'Oraciones' })));
+        setPastSentences(
+          allSets.flatMap((s) =>
+            (s.assignments || [])
+              .filter((a) => a.course === course && Number(a.dia) < Number(liveDia))
+              .map((a) => ({ to: `/practica/oraciones/${course}/${a.dia}?set=${s.id}`, title: s.title || 'Oraciones', dia: Number(a.dia) }))
+          )
+        );
       } catch (error) {
         console.error('Error checking sentence sets:', error);
       }
@@ -563,6 +575,17 @@ const Dashboard = () => {
   const activeReadingCards = readingCards.filter(
     (rc) => rc.course === course && Number(rc.dia) === liveDia && !rc.excused
   );
+
+  // Earlier videos, sentences and readings, newest first. These have no page of
+  // their own that keeps them all, unlike the songs or the conversations.
+  const newestFirst = (list) => [...list].sort((a, b) => b.dia - a.dia);
+  const pastVideos = (data?.activities || [])
+    .filter((a) => a.type === 'video' && a.url)
+    .map((a) => ({ href: a.url, title: a.title, dia: Number((course === 's4' ? a.s4_dias : a.s2_dias)?.[0]) }))
+    .filter((v, i, all) => v.dia > 0 && v.dia < liveDia && all.findIndex((o) => o.href === v.href) === i);
+  const pastReadings = readingCards
+    .filter((rc) => rc.course === course && !rc.excused && Number(rc.dia) > 0 && Number(rc.dia) < liveDia)
+    .map((rc) => ({ to: `/lectura/tarjeta/${rc.id}`, title: rc.title, dia: Number(rc.dia) }));
 
   // One-stop per-card resolution (background/border/text/heading colors,
   // corner decoration, overlay) — see resolveCardTheme.js. Keeping this as
@@ -910,7 +933,7 @@ const Dashboard = () => {
                 );
               })()}
   
-              <CafeCard conversations={activeConversaciones} dia={liveDia} cardTheme={cardTheme('conversacion')} image={themeImage('conversacion')} />
+              {activeConversaciones.length > 0 && <CafeCard conversations={activeConversaciones} dia={liveDia} cardTheme={cardTheme('conversacion')} image={themeImage('conversacion')} />}
 
               {/* 📺 VIDEO — MOVIE THEATRE: curtain-reveal screen, merging
                   every video assigned today onto one card (was previously
@@ -1060,7 +1083,7 @@ const Dashboard = () => {
                 />
               ))}
   
-              <MusicaCard song={dailySong} dia={liveDia} cardTheme={cardTheme('musica')} image={themeImage('musica')} />
+              {dailySong && <MusicaCard song={dailySong} dia={liveDia} cardTheme={cardTheme('musica')} image={themeImage('musica')} />}
               <RadioCard dia={liveDia} />
 
               <ActivityGrid activities={data?.activities} liveDia={liveDia} course={course} />
@@ -1101,6 +1124,27 @@ const Dashboard = () => {
   
               {/* 🔥 DESTACADO */}
               <Destacado destacado={activeDestacados} fecha={fechaByDia[liveDia]} />
+
+              <OtrosDias
+                dia={liveDia}
+                today={{
+                  conversacion: activeConversaciones.length > 0,
+                  musica: !!dailySong,
+                  video: activeVideos.length > 0,
+                  oraciones: sentenceSets.length > 0,
+                  lectura:
+                    activeLecturas.length > 0 ||
+                    activeReadingCards.length > 0 ||
+                    (data?.activities || []).some((a) => a.type === 'lectura' && (course === 's4' ? a.s4_dias : a.s2_dias)?.includes(liveDia)),
+                  curiosidad: activeCuriosidades.length > 0,
+                  destacado: activeDestacados.length > 0,
+                }}
+                earlier={{
+                  video: newestFirst(pastVideos),
+                  oraciones: newestFirst(pastSentences),
+                  lectura: newestFirst([...pastReadings, ...pastLecturas]),
+                }}
+              />
             </div>
   
             {/* RIGHT: SIDEBAR */}

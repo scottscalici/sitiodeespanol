@@ -13,13 +13,12 @@ const Vinyl = () => (
   </svg>
 );
 
-// The day's song. On a day without one it opens the record shop, where every
-// song the class has done stays on the wall.
+// The day's song. Without one, the card doesn't show.
 export default function MusicaCard({ song, dia, cardTheme, image }) {
-  const picture = song?.imagen || (isImageUrl(image) ? image : null);
+  const picture = song.imagen || (isImageUrl(image) ? image : null);
   return (
     <Link
-      to={song ? `/musica/${song.id}` : '/musica'}
+      to={`/musica/${song.id}`}
       className="group relative block overflow-hidden rounded-2xl bg-gradient-to-br from-purple-600 via-purple-800 to-slate-900 p-5 shadow-xl transition-all hover:shadow-2xl hover:-translate-y-1"
       style={cardTheme.style}
     >
@@ -31,27 +30,27 @@ export default function MusicaCard({ song, dia, cardTheme, image }) {
 
       <div className="flex items-center gap-4">
         <div className="w-20 h-20 shrink-0 rounded-xl overflow-hidden shadow-lg bg-purple-950">
-          {song && picture ? (
+          {picture ? (
             <img src={picture} alt={song.titulo} className="w-full h-full object-cover" />
-          ) : song && image ? (
+          ) : image ? (
             <div className="w-full h-full flex items-center justify-center text-4xl drop-shadow">{image}</div>
           ) : (
             <Vinyl />
           )}
         </div>
         <div className="min-w-0 flex-1 pr-8">
-          <span className="block text-xs font-black uppercase tracking-widest text-purple-300 mb-1">{song ? `Música: Día ${dia}` : 'Música'}</span>
-          <h2 className="text-xl font-black text-white truncate" style={{ color: cardTheme.headingColor }}>{song ? song.titulo : 'Tienda de Discos'}</h2>
-          <p className="text-base text-purple-200 truncate" style={{ color: cardTheme.textColor }}>{song ? song.artista : 'Las canciones de tu clase'}</p>
+          <span className="block text-xs font-black uppercase tracking-widest text-purple-300 mb-1">Música: Día {dia}</span>
+          <h2 className="text-xl font-black text-white truncate" style={{ color: cardTheme.headingColor }}>{song.titulo}</h2>
+          <p className="text-base text-purple-200 truncate" style={{ color: cardTheme.textColor }}>{song.artista}</p>
         </div>
       </div>
 
       {/* Fake "Now Playing" progress bar */}
       <div className="mt-5 flex items-center gap-3">
         <div className="flex-1 h-1 rounded-full bg-white/20 overflow-hidden">
-          {song && <div className="h-full w-1/4 rounded-full bg-white/70 group-hover:bg-white transition-colors" />}
+          <div className="h-full w-1/4 rounded-full bg-white/70 group-hover:bg-white transition-colors" />
         </div>
-        <span className="text-xs font-bold text-purple-300 uppercase tracking-widest">{song ? 'Escuchar' : 'Ver los discos'}</span>
+        <span className="text-xs font-bold text-purple-300 uppercase tracking-widest">Escuchar</span>
         <div className="w-9 h-9 shrink-0 rounded-full bg-white flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform">
           <svg viewBox="0 0 24 24" className="w-4 h-4 fill-purple-700 ml-0.5"><path d="M8 5v14l11-7z" /></svg>
         </div>

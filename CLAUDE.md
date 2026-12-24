@@ -1700,6 +1700,11 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   section's first goes by when the beans were placed (`completedAt`), worked out from
   classmates' profiles, not by who opened the page first. Won prizes are in
   `progress.loteria[tabla]`. The page gives them by itself; the home ticket only announces.
+- **Home page: a card only shows on a day that has one** (Scott, Dec 24, 2026). Evaluación,
+  calentamiento, grammar and vocabulary always show, vocabulary right under grammar. The rest
+  hide, and `OtrosDias.jsx` ("De otros días", folded, last on the main strip) links to what
+  the class already had: a page where there is one, else the last three videos, sentences or
+  readings. A new daily card needs a row there, with `today` telling it when to hide.
 - **Stadium** (`/estadio/:course`, and `/salon-de-la-fama/:course` opens the same page at
   its trophies): leaderboard and hall of fame in one, from `useStandings(course)`. Top
   three of the week, month and year on the home card, top ten on the page (all three at once,
@@ -1720,8 +1725,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
 - **Listening clips are a radio** (`/radio`, `components/radio/`, `utils/radio.js`, from
   `audio_clips`). The needle's distance from the station is how many questions were tried,
   right or wrong (`progress.radio[id].contestadas`); a clip without questions tunes in when
-  heard to the end (`escuchada`). No points, no grade, and never any effect on the sound. The
-  home card stays hidden until the course has a clip. `pais` picks the station's capital.
+  heard to the end (`escuchada`). No points, no grade, and never any effect on the sound.
+  `pais` picks the station's capital.
 - **Calentamiento forge** (`ForgeScene.jsx`, `forgeArt.jsx`,
   `ForgeCardDecorations.jsx`): the fire behind the calentamiento page, driven
   only by `heat` (pages moved past / total pages, never correct answers) and
