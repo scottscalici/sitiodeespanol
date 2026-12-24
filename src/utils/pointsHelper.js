@@ -56,7 +56,7 @@ export const bumpStreak = (data = {}) => {
 // leaderboard_history, the first time anyone in that course earns points in
 // the following period (see awardPoints below) — otherwise that period's
 // standings are lost the moment weekly_points/monthly_points reset. Reads
-// straight from users (same equality-only query LeaderboardCard uses, so no
+// straight from users (same equality-only query useStandings.js uses, so no
 // composite index is needed) rather than orderBy, sorting client-side.
 // Idempotent: setDoc on an id keyed by period+key+course, skipped entirely
 // if that id already exists, so a second student rolling into the new

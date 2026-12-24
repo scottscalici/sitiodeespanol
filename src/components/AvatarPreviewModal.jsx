@@ -1,11 +1,11 @@
 import StudentAvatar from './StudentAvatar';
 
 // A larger look at one student's avatar, opened by clicking their (small)
-// avatar in a list like LeaderboardCard — same backdrop/card convention as
+// avatar in a list like the stadium — same backdrop/card convention as
 // the app's other modals (e.g. CalentamientoEngine.jsx's feedback modal):
 // backdrop click closes, the card itself stops that click from bubbling.
 // The backdrop's own click also stops propagation — some callers (e.g.
-// HallOfFameCard) nest the avatar button inside their own clickable
+// a list) nest the avatar button inside their own clickable
 // card, and without this a backdrop click would close the modal AND
 // immediately trigger that outer card's own click-to-navigate.
 export default function AvatarPreviewModal({ avatarConfig, uid, name, onClose }) {

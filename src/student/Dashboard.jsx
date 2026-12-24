@@ -36,8 +36,7 @@ import ImageCards from '../components/ImageCards';
 import LecturaCard from '../components/LecturaCard';
 import ResourceHub from '../components/ResourceHub';
 import Anuncios from '../components/Anuncios';
-import LeaderboardCard from '../components/LeaderboardCard';
-import HallOfFameCard from '../components/HallOfFameCard';
+import StadiumCard from '../components/estadio/StadiumCard';
 import PracticeCard from '../components/PracticeCard';
 import ReadingCard from '../components/ReadingCard';
 import VocabFlashcard from '../components/VocabFlashcard';
@@ -579,7 +578,7 @@ const Dashboard = () => {
   return (
     // A nested provider so every card below (Header, Countdown, Curiosidad,
     // Estructura, Evaluacion, LecturaCard, GamesSidebar, ResourceHub,
-    // LeaderboardCard, LearningPathTile, PracticeHubTile — all read
+    // StadiumCard, LearningPathTile, PracticeHubTile — all read
     // useActiveTheme() themselves) picks up the VIEWED DAY's theme instead
     // of today's, with no prop drilling needed. resolvedThemeId/manualThemeId/
     // setManualTheme/isPreviewing are passed straight through from the root
@@ -1297,8 +1296,7 @@ const Dashboard = () => {
                 </div>
               )}
               <PracticeHubTile course={course} />
-              <LeaderboardCard course={course} />
-              <HallOfFameCard course={course} />
+              <StadiumCard course={course} />
               <div className="pt-6 border-t border-slate-200 space-y-6">
                 {/* 🟢 FIXED RESOURCE HUB PROP */}
                 <ResourceHub course={course} />

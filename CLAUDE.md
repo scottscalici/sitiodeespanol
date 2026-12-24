@@ -1657,6 +1657,10 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   done, never the score. One without questions gets its bean by hand, saved in
   `progress.frijoles`: never write it to `progress.curiosidades`, which counts for the
   grade. `progress.tablas` remembers the beans already seen, so only new lines celebrate.
+- **Stadium** (`/estadio/:course`, and `/salon-de-la-fama/:course` opens the same page at
+  its trophies): leaderboard and hall of fame in one, from `useStandings(course)`. Top
+  three on the home card, top ten on the page; a student's own place shows only to them.
+  Numbers flip only if they changed since this browser last showed them (`lastSeen.js`).
 - **Calentamiento forge** (`ForgeScene.jsx`, `forgeArt.jsx`,
   `ForgeCardDecorations.jsx`): the fire behind the calentamiento page, driven
   only by `heat` (pages moved past / total pages, never correct answers) and

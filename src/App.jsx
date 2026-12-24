@@ -62,7 +62,7 @@ const SillaAzulPage = React.lazy(() => import('./student/SillaAzulPage'));
 const RoscoPage = React.lazy(() => import('./student/RoscoPage'));
 const PalabrasCruzadasPage = React.lazy(() => import('./student/PalabrasCruzadasPage'));
 const UnaDeCuatroPage = React.lazy(() => import('./student/UnaDeCuatroPage'));
-const HallOfFamePage = React.lazy(() => import('./student/HallOfFamePage'));
+const EstadioPage = React.lazy(() => import('./student/EstadioPage'));
 const AvatarBuilderPage = React.lazy(() => import('./student/AvatarBuilderPage'));
 const MisCofresPage = React.lazy(() => import('./student/MisCofresPage'));
 const ColeccionesPage = React.lazy(() => import('./student/ColeccionesPage'));
@@ -282,7 +282,8 @@ function AuthenticatedApp({ loading, user, role }) {
             <Route path="/conexiones-culturales" element={<ConexionesCulturalesPage />} />
             <Route path="/fotos-azar" element={<FotosAzarPage />} />
             <Route path="/practica/conectores" element={<ConectoresEngine />} />
-            <Route path="/salon-de-la-fama/:courseId" element={<HallOfFamePage />} />
+            <Route path="/estadio/:courseId" element={<EstadioPage />} />
+            <Route path="/salon-de-la-fama/:courseId" element={<EstadioPage />} />
 
 
             {/* 🔴 SECURE ADMIN ROUTES */}
