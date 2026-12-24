@@ -770,6 +770,20 @@ const Dashboard = () => {
               {/* 🏗️ ESTRUCTURA — its own "Índice" button lives in the card's header */}
               <Estructura estructura={data?.estructura?.[course] || []} liveDia={liveDia} course={course} />
 
+              {/* 📖 VOCABULARY — handwritten flip flashcard, see
+                  VocabFlashcard.jsx. Always renders something here — when
+                  nothing is assigned for today, it falls back to pointing
+                  straight at the index instead of the whole section
+                  disappearing for a day or two; on a chapter-transition day
+                  it shows both chapters as one staggered stack. Right under the
+                  grammar card because students look things up in it so often. */}
+              <VocabFlashcard
+                bundleIds={activeVocabBundles}
+                bundleDetails={vocabBundleDetails}
+                isAdmin={isAdmin}
+                course={course}
+              />
+
               {/* ✍️ ORACIONES — WHITEBOARD WIDGET: wipe-and-write reveal.
                   Every matching sentence_sets doc for today merges onto one
                   board (was previously first-match-only, silently dropping
@@ -1048,19 +1062,6 @@ const Dashboard = () => {
   
               <MusicaCard song={dailySong} dia={liveDia} cardTheme={cardTheme('musica')} image={themeImage('musica')} />
               <RadioCard dia={liveDia} />
-
-              {/* 📖 VOCABULARY — handwritten flip flashcard, see
-                  VocabFlashcard.jsx. Always renders something here — when
-                  nothing is assigned for today, it falls back to pointing
-                  straight at the index instead of the whole section
-                  disappearing for a day or two; on a chapter-transition day
-                  it shows both chapters as one staggered stack. */}
-              <VocabFlashcard
-                bundleIds={activeVocabBundles}
-                bundleDetails={vocabBundleDetails}
-                isAdmin={isAdmin}
-                course={course}
-              />
 
               <ActivityGrid activities={data?.activities} liveDia={liveDia} course={course} />
   
