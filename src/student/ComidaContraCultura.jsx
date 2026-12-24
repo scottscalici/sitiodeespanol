@@ -60,27 +60,26 @@ const ComidaContraCultura = () => {
   }, [currentUser]);
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white flex flex-col items-center py-10 px-4">
-      <Link to="/recreo" className="text-indigo-400 font-bold mb-6 inline-flex items-center gap-2 hover:text-indigo-300 transition-colors self-start md:self-center">
-        <span className="text-xl leading-none">←</span> Volver a El Recreo
-      </Link>
+    <div className="min-h-screen bg-slate-950 text-white flex flex-col items-center p-4">
+      <div className="mb-3 grid w-full max-w-[970px] items-center justify-items-center gap-x-4 gap-y-1 sm:grid-cols-[1fr_auto_1fr]">
+        <Link to="/recreo" className="text-indigo-300 font-bold inline-flex items-center gap-2 hover:text-indigo-200 transition-colors justify-self-start">
+          <span className="text-xl leading-none">←</span> El Recreo
+        </Link>
+        <h1 className="text-white! text-2xl! m-0! font-black uppercase tracking-tight text-center">
+          <img src={tacoArtUrl} alt="" className="inline-block w-10 h-10 mr-2 align-middle" />
+          Comida con Cultura
+        </h1>
+        <p className="m-0 text-slate-300 text-sm font-medium text-center sm:col-span-3">
+          Planta tu comida y detén a los monstruos antes de que lleguen a la casa de Abuela.
+        </p>
+      </div>
 
-      <h1 className="text-white! text-3xl md:text-4xl font-black uppercase tracking-tight mb-2 text-center">
-        <img src={tacoArtUrl} alt="" className="inline-block w-12 h-12 mr-2 align-middle" />
-        Comida con Cultura
-      </h1>
-      <p className="text-slate-400 text-sm font-medium mb-6 text-center max-w-lg">
-        Prototipo — arma tu arsenal, planta tu comida y detén a los monstruos antes de que lleguen a la casa de Abuela.
-      </p>
-
-      {/* w-full + max-w + a fixed aspect-ratio is what actually makes FIT
-          scaling work on a phone — Phaser scales the canvas to match
-          WHATEVER SIZE THIS DIV IS, so without an explicit responsive
-          size here it would just stay at its native GAME_WIDTH x
-          GAME_HEIGHT regardless of the scale config above. 970/600 must
-          stay in sync with GAME_WIDTH/GAME_HEIGHT above — Tailwind needs
-          a literal class string, not a computed one, to pick this up. */}
-      <div ref={containerRef} className="w-full max-w-[970px] aspect-[970/600] rounded-xl overflow-hidden shadow-2xl border-2 border-slate-800" />
+      {/* Phaser fits the canvas to this div, so its size is the game's size. The
+          whole board has to fit on the screen (a Chromebook's is short): never
+          wider than its height allows, 7.5rem being everything above and below
+          it. On a sideways phone it takes the full height instead. 970/600 are
+          GAME_WIDTH/GAME_HEIGHT; Tailwind needs them written out. */}
+      <div ref={containerRef} className="w-full max-w-[min(970px,calc((100dvh-7.500rem)*970/600))] [@media(max-height:480px)]:max-w-[calc((100dvh-1rem)*970/600)] aspect-[970/600] rounded-xl overflow-hidden shadow-2xl border-2 border-slate-800" />
     </div>
   );
 };
