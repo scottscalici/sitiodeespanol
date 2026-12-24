@@ -4,6 +4,7 @@ import { db } from '../../firebase';
 import { getCachedCollection, invalidateCollectionCache, invalidateDocCache, getBucketId, repairSplitBucketFields } from '../../utils/firestoreCache';
 import { VERB_TENSES as TENSES, VERB_SUBJECTS as SUBJECTS } from '../../utils/verbTenses';
 import { inferVerbTags } from '../../utils/verbTagInference';
+import { FREQ_LEVELS, PATTERNS, autoPatterns, patternLabel, tensePatterns, verbFreq } from '../../utils/verbPatterns';
 import { Link, useSearchParams } from 'react-router-dom';
 
 const slugify = (palabra) =>
@@ -187,6 +188,17 @@ export default function VerbEditor() {
     }));
   };
 
+  // The labels for the open tense. Changing them saves the teacher's own list
+  // for that tense; going back to automatic removes it.
+  const shownPatterns = draft ? tensePatterns(draft, activeTense) : {};
+  const setTenseTags = (list) =>
+    setDraft((d) => {
+      const tenseTags = { ...d.tenseTags };
+      if (list) tenseTags[activeTense] = list;
+      else delete tenseTags[activeTense];
+      return { ...d, tenseTags };
+    });
+
   const handleSave = async () => {
     if (!draft?.palabra?.trim()) {
       setStatus('❌ Falta la palabra (infinitivo).');
@@ -221,6 +233,7 @@ export default function VerbEditor() {
           },
         },
         tenses: cleanedTenses,
+        freq: verbFreq(draft),
         tags: [...new Set((draft.tags || []).map((t) => t.trim().toLowerCase()).filter(Boolean))],
         lastUpdated: new Date().toISOString(),
       };
@@ -574,6 +587,26 @@ export default function VerbEditor() {
                 </div>
               </div>
 
+              {/* HOW COMMON */}
+              <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 flex flex-wrap items-center gap-3">
+                <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">Qué tan común</span>
+                {FREQ_LEVELS.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    aria-pressed={verbFreq(draft) === f.id}
+                    onClick={() => setDraft({ ...draft, freq: f.id })}
+                    className={`px-4 py-2 rounded-lg border text-xs font-bold ${
+                      verbFreq(draft) === f.id
+                        ? 'bg-amber-600 border-amber-600 text-white'
+                        : 'bg-slate-800 border-slate-600 text-slate-300 hover:bg-slate-700'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+
               {/* TAGS */}
               <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6">
                 <div className="flex justify-between items-center mb-2">
@@ -662,6 +695,47 @@ export default function VerbEditor() {
                       </button>
                     );
                   })}
+                </div>
+
+                <div className="mb-5 p-3 bg-slate-800/60 border border-slate-700 rounded-xl">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[11px] font-bold text-slate-400">En este tiempo practica:</span>
+                    {Object.entries(shownPatterns).map(([id, who]) => (
+                      <span key={id} className="flex items-center gap-1.5 bg-slate-900 border border-slate-600 text-amber-300 text-xs font-bold pl-3 pr-1 py-1 rounded-full">
+                        {patternLabel(id)}
+                        {who.length < 5 && (
+                          <span className="text-slate-400 font-normal">
+                            ({SUBJECTS.filter((s) => who.includes(s.id) && s.id !== 'vosotros').map((s) => s.label.split(' / ')[0]).join(', ')})
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          aria-label={`Quitar ${patternLabel(id)}`}
+                          onClick={() => setTenseTags(Object.keys(shownPatterns).filter((x) => x !== id))}
+                          className="w-6 h-6 text-slate-500 hover:text-rose-400 font-black"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                    {Object.keys(shownPatterns).length === 0 && <span className="text-xs text-slate-500 italic">nada</span>}
+                    <select
+                      value=""
+                      aria-label="Añadir una etiqueta a este tiempo"
+                      onChange={(e) => setTenseTags([...Object.keys(shownPatterns), e.target.value])}
+                      className="bg-slate-900 border border-slate-600 text-slate-300 rounded-lg p-1.5 text-xs"
+                    >
+                      <option value="">+ Añadir</option>
+                      {PATTERNS.filter((p) => !shownPatterns[p.id]).map((p) => (
+                        <option key={p.id} value={p.id}>{p.label}</option>
+                      ))}
+                    </select>
+                    {draft.tenseTags?.[activeTense] && (
+                      <button type="button" onClick={() => setTenseTags(null)} className="text-xs font-bold text-amber-400 underline">
+                        Volver a automático ({Object.keys(autoPatterns(draft, activeTense)).map(patternLabel).join(', ')})
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <div className="space-y-3">

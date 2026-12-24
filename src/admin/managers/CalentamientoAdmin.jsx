@@ -7,7 +7,9 @@ import {
   generateVerbQuestions,
   formatSubjectAndTranslation as formatSubjectAndTranslationShared,
 } from '../../utils/verbQuestionGenerator';
-import { VERB_TENSES } from '../../utils/verbTenses';
+import { VERB_TENSES, VERB_SUBJECTS } from '../../utils/verbTenses';
+import { FREQ_MIXES, conceptsForTense, patternLabel, tensePatterns, verbFreq } from '../../utils/verbPatterns';
+import ConceptPicker from './ConceptPicker';
 
 export default function CalentamientoAdmin() {
   const [calId, setCalId] = useState('cal_s2_d26');
@@ -20,10 +22,6 @@ export default function CalentamientoAdmin() {
   const [savedPractices, setSavedPractices] = useState([]);
   const [selectedGroup, setSelectedGroup] = useState('');
   const [selectedVerb, setSelectedVerb] = useState('');
-  // Tags picked for the ad-hoc "build a block from tags" adder — a verb
-  // must have ALL selected tags (narrows, rather than a plain "any tag"
-  // match that would only ever widen the list).
-  const [selectedTags, setSelectedTags] = useState([]);
   const [configBlocks, setConfigBlocks] = useState([]);
 
   // Master verb map cache for preview & baking
@@ -122,41 +120,48 @@ export default function CalentamientoAdmin() {
     setSelectedGroup('');
   };
 
-  // Every tag any loaded verb currently has, for the tag-picker pills.
-  const allKnownTags = useMemo(() => {
-    const set = new Set();
-    Object.values(masterVerbsMap).forEach((v) => (v.tags || []).forEach((t) => set.add(t)));
-    return [...set].sort();
-  }, [masterVerbsMap]);
+  const allVerbs = useMemo(
+    () => Object.values(masterVerbsMap).sort((a, b) => (a.palabra || '').localeCompare(b.palabra || '', 'es')),
+    [masterVerbsMap]
+  );
 
-  const toggleTagFilter = (tag) => {
-    setSelectedTags((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]));
-  };
-
-  const matchingTaggedVerbs = useMemo(() => {
-    if (selectedTags.length === 0) return [];
-    return Object.values(masterVerbsMap).filter((v) =>
-      selectedTags.every((t) => (v.tags || []).includes(t))
-    );
-  }, [masterVerbsMap, selectedTags]);
-
-  // Builds a block straight from the current tag selection — no need to
-  // first save a named verbGroups document just to try a combination once.
-  const handleAddTagBlock = () => {
-    if (matchingTaggedVerbs.length === 0) return;
+  // One block per concept, so each one is sure to come up. The generator draws
+  // from the whole library by `pattern` and `mix`; `allowedVerbs` is only what
+  // an older copy of the site uses when a student repeats the warm-up, so it
+  // leaves out the levels this mix hardly ever asks.
+  const handleAddConcepts = (picks) => {
     setConfigBlocks([
       ...configBlocks,
-      {
-        label: selectedTags.join(' + '),
-        tense: 'presente',
-        allowedVerbs: matchingTaggedVerbs.map((v) => v.id),
-        count: 5,
-        specificVerb: 'any',
-        targetSubject: 'any',
-      },
+      ...picks.map(({ concept, count, tense, mix }) => {
+        const weights = FREQ_MIXES.find((m) => m.id === mix).weights;
+        const usual = concept.verbs.filter((v) => weights[verbFreq(v) - 1] >= 20);
+        return {
+          label: concept.label,
+          pattern: concept.id,
+          mix,
+          tense,
+          allowedVerbs: (usual.length ? usual : concept.verbs).map((v) => v.id),
+          count,
+          specificVerb: 'any',
+          targetSubject: 'any',
+        };
+      }),
     ]);
-    setSelectedTags([]);
   };
+
+  const conceptVerbs = (block) =>
+    conceptsForTense(allVerbs, block.tense).find((c) => c.id === block.pattern)?.verbs || [];
+  // The persons that show a concept: only "yo" for -gar in the pretérito.
+  const conceptSubjects = (block) => {
+    const who = new Set(conceptVerbs(block).flatMap((v) => tensePatterns(v, block.tense)[block.pattern] || []));
+    return VERB_SUBJECTS.filter((s) => who.has(s.id) && (includeVosotros || s.id !== 'vosotros'));
+  };
+  // What a question in the preview practices, in the person it asks.
+  const questionConcepts = (q) =>
+    Object.entries(tensePatterns(masterVerbsMap[q.palabra] || {}, q.tense))
+      .filter(([, who]) => who.includes(q.rawSubject))
+      .map(([id]) => patternLabel(id))
+      .join(' · ');
 
   // Adds a single verb (not a whole group) as its own one-verb block — for
   // the occasional verb a teacher wants to fill in outside the group system.
@@ -203,16 +208,9 @@ export default function CalentamientoAdmin() {
   // below — kept under this name so that call site didn't need to change.
   const formatSubjectAndTranslation = formatSubjectAndTranslationShared;
 
-  // A question built from configBlocks carries its own `allowedVerbs`, which
-  // is what the swap-verb dropdown below normally lists. A loaded/imported
-  // question (no configBlocks involved — e.g. anything from the bulk
-  // uploader, or hand-authored JSON) has none, so that dropdown used to
-  // render with nothing to pick. This falls back to every verb across every
-  // saved verbGroup tagged for the question's own tense — the same
-  // group-based way a teacher already thinks about "what else fits here."
-  // A verb picked this way still needs real tenses[q.tense] data in
-  // Firestore to produce a real answer — handlePreviewEdit already falls
-  // back to '???' when it doesn't, same as it always has for any verb swap.
+  // The verbs this question's own block draws from, listed first in the
+  // swap-verb menu (every verb comes after them). A loaded question has no
+  // block, so it falls back to the verb groups saved for its tense.
   const verbOptionsForTense = (tense) => {
     const ids = new Set();
     verbGroups.forEach((g) => {
@@ -225,6 +223,9 @@ export default function CalentamientoAdmin() {
     const generated = generateVerbQuestions(configBlocks, masterVerbsMap, { includeVosotros });
     setPreviewQuestions(generated);
     setEditingPreviewIndex(null); // Reset any open edits
+    if (generated.length < totalVerbsCount) {
+      alert(`Salieron ${generated.length} de ${totalVerbsCount} preguntas: algún bloque no tiene verbos para ese tiempo y sujeto.`);
+    }
   };
 
   // --- INLINE PREVIEW EDITOR ---
@@ -667,10 +668,12 @@ export default function CalentamientoAdmin() {
             </span>
           </div>
 
+          <ConceptPicker verbs={allVerbs} onAdd={handleAddConcepts} />
+
           <div className="flex flex-col sm:flex-row gap-4 mt-4">
             <div className="max-w-md flex-1">
               <label className="block text-xs font-black text-slate-500 uppercase mb-1">
-                Añadir Grupo desde la Base de Datos
+                O Añadir un Grupo Guardado
               </label>
               <select
                 value={selectedGroup}
@@ -696,64 +699,14 @@ export default function CalentamientoAdmin() {
                 className="w-full p-2.5 border rounded-xl font-bold bg-slate-50"
               >
                 <option value="">-- Selecciona un Verbo --</option>
-                {Object.values(masterVerbsMap)
-                  .sort((a, b) => (a.palabra || '').localeCompare(b.palabra || ''))
-                  .map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.palabra}
-                    </option>
-                  ))}
+                {allVerbs.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.palabra}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
-
-          {allKnownTags.length > 0 && (
-            <div className="mt-4 p-4 bg-slate-50 rounded-xl border border-slate-200">
-              <div className="flex justify-between items-center mb-2">
-                <label className="block text-xs font-black text-slate-500 uppercase">
-                  O Construir Bloque por Etiquetas
-                </label>
-                {selectedTags.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedTags([])}
-                    className="text-[10px] font-bold text-slate-400 hover:text-slate-600 underline"
-                  >
-                    Limpiar
-                  </button>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-2 mb-3">
-                {allKnownTags.map((tag) => {
-                  const active = selectedTags.includes(tag);
-                  return (
-                    <button
-                      key={tag}
-                      type="button"
-                      onClick={() => toggleTagFilter(tag)}
-                      className={`text-[11px] font-bold px-3 py-1 rounded-full border transition-colors ${
-                        active
-                          ? 'bg-amber-500 border-amber-500 text-white'
-                          : 'bg-white border-slate-300 text-slate-500 hover:border-slate-400'
-                      }`}
-                    >
-                      {tag}
-                    </button>
-                  );
-                })}
-              </div>
-              {selectedTags.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleAddTagBlock}
-                  disabled={matchingTaggedVerbs.length === 0}
-                  className="px-4 py-2 bg-amber-500 hover:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed text-white font-black rounded-xl text-xs uppercase tracking-wider shadow-sm"
-                >
-                  + Añadir Bloque ({matchingTaggedVerbs.length} verbo{matchingTaggedVerbs.length === 1 ? '' : 's'})
-                </button>
-              )}
-            </div>
-          )}
 
           <div className="space-y-3 mt-4">
             <h3 className="text-xs font-black text-slate-400 uppercase tracking-wider">
@@ -761,7 +714,7 @@ export default function CalentamientoAdmin() {
             </h3>
             {configBlocks.length === 0 && (
               <p className="text-slate-400 text-xs italic">
-                Selecciona un grupo arriba para empezar a configurar bloques.
+                Elige conceptos, un grupo o un verbo arriba para empezar.
               </p>
             )}
 
@@ -775,7 +728,9 @@ export default function CalentamientoAdmin() {
                     {block.label}
                   </p>
                   <p className="text-[10px] text-slate-400">
-                    {block.allowedVerbs.length} verbo{block.allowedVerbs.length === 1 ? '' : 's'}
+                    {block.pattern
+                      ? FREQ_MIXES.find((m) => m.id === block.mix)?.label
+                      : `${block.allowedVerbs.length} verbo${block.allowedVerbs.length === 1 ? '' : 's'}`}
                   </p>
                 </div>
                 <div>
@@ -784,6 +739,7 @@ export default function CalentamientoAdmin() {
                   </label>
                   <select
                     value={block.tense}
+                    disabled={Boolean(block.pattern)}
                     onChange={(e) =>
                       updateBlockConfig(idx, 'tense', e.target.value)
                     }
@@ -821,7 +777,7 @@ export default function CalentamientoAdmin() {
                     className="w-full p-1.5 border rounded-lg text-xs font-bold bg-white"
                   >
                     <option value="any">Cualquiera</option>
-                    {block.allowedVerbs.map((v) => (
+                    {(block.pattern ? conceptVerbs(block).map((v) => v.id) : block.allowedVerbs).map((v) => (
                       <option key={v} value={v}>
                         {v}
                       </option>
@@ -839,15 +795,26 @@ export default function CalentamientoAdmin() {
                     }
                     className="w-full p-1.5 border rounded-lg text-xs font-bold bg-white"
                   >
-                    <option value="any">Mix (70/30 Singulares)</option>
-                    <option value="yo">Yo</option>
-                    <option value="tú">Tú</option>
-                    <option value="él_ella_ud">Él / Ella / Ud.</option>
-                    <option value="nosotros">Nosotros</option>
-                    {includeVosotros && (
-                      <option value="vosotros">Vosotros</option>
+                    {block.pattern ? (
+                      <>
+                        <option value="any">Donde se nota</option>
+                        {conceptSubjects(block).map((s) => (
+                          <option key={s.id} value={s.id}>{s.label}</option>
+                        ))}
+                      </>
+                    ) : (
+                      <>
+                        <option value="any">Mix (70/30 Singulares)</option>
+                        <option value="yo">Yo</option>
+                        <option value="tú">Tú</option>
+                        <option value="él_ella_ud">Él / Ella / Ud.</option>
+                        <option value="nosotros">Nosotros</option>
+                        {includeVosotros && (
+                          <option value="vosotros">Vosotros</option>
+                        )}
+                        <option value="ellos_ellas_uds">Ellos / Uds.</option>
+                      </>
                     )}
-                    <option value="ellos_ellas_uds">Ellos / Uds.</option>
                   </select>
                 </div>
                 <div className="flex gap-1 justify-end">
@@ -967,7 +934,12 @@ export default function CalentamientoAdmin() {
                           onChange={(e) => handlePreviewEdit(i, 'palabra', e.target.value)}
                           className="w-1/2 p-1 bg-slate-800 text-white font-black uppercase rounded outline-none border border-slate-600"
                         >
-                          {(q.allowedVerbs?.length ? q.allowedVerbs : verbOptionsForTense(q.tense)).map(v => <option key={v} value={v}>{v}</option>)}
+                          <optgroup label="De este bloque">
+                            {[...new Set([q.palabra, ...(q.allowedVerbs?.length ? q.allowedVerbs : verbOptionsForTense(q.tense))])].map(v => <option key={v} value={v}>{v}</option>)}
+                          </optgroup>
+                          <optgroup label="Todos los verbos">
+                            {allVerbs.map(v => <option key={v.id} value={v.id}>{v.palabra}</option>)}
+                          </optgroup>
                         </select>
                       </div>
                       <button 
@@ -990,6 +962,7 @@ export default function CalentamientoAdmin() {
                       <p className="text-emerald-400 font-mono font-bold mt-1.5 bg-emerald-950/30 p-1.5 rounded-lg inline-block border border-emerald-900/50">
                         ➡ {q.forma}
                       </p>
+                      <p className="text-[10px] text-amber-300/80 mt-1">{questionConcepts(q)}</p>
                     </>
                   )}
                 </div>

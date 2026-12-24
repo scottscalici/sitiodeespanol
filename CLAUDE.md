@@ -1963,6 +1963,16 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   as free text, graded leniently. Reach for `[[forma|infinitivo]]`
   whenever the point is drilling a specific conjugation (as every
   subjuntivo/mandatos/por-para sentence pod does), not `[[respuesta]]`.
+- **Verb labels per tense** (`utils/verbPatterns.js`, Dec 24, 2026): `tensePatterns(verb, tense)`
+  gives what a verb practices in a tense AND the persons that show it (`{ gar: ['yo'] }` for
+  llegar in the pretérito). They are worked out from the saved forms, never stored; only a
+  teacher's change in the Verb Editor is saved (`tenseTags[tense]`, replaces the automatic
+  list). `freq` on each verb is how common it is: 1 very, 2 common, 3 less. In the
+  Calentamiento builder, "Construir por concepto" (`ConceptPicker.jsx`) makes blocks with
+  `pattern` and `mix`, which `generateVerbQuestions` draws from the WHOLE library, so a new
+  verb is included by itself. Exams, retakes, circles and paths don't use this: they keep
+  their verb groups, and circles and paths keep their own copy of the verbs. Affirmative
+  nosotros for ir is taught as *vamos* / *vámonos*, never *vayamos* (Scott's call).
 - **Informal (tú) commands in verb data**: `imperativo_afirmativo` /
   `imperativo_negativo` are real tense slots on a verb doc
   (`src/utils/verbTenses.js`), each a per-subject map including `tú`, and

@@ -1,3 +1,5 @@
+import { tensePatterns, pickByFrequency } from './verbPatterns';
+
 // Shared verb-question generator, extracted from CalentamientoAdmin.jsx so
 // the student engine can re-run the exact same random draw (using a
 // warmup's saved configBlocks) to produce a fresh verb set on a redo,
@@ -91,6 +93,35 @@ export const formatSubjectAndTranslation = (rawSubject, rawEnglish, tense) => {
   return { sp, en };
 };
 
+// One verb and person for a "concept" block (block.pattern, e.g. -gar in the
+// pretérito): any verb in the library that has the concept, asked in a person
+// that shows it. `used` keeps a verb from coming up twice in one tense until
+// the concept has no others left ("detener" and "detenerse" count as one).
+const drawConcept = (block, verbs, used, includeVosotros) => {
+  const askable = verbs
+    .map((verb) => {
+      const who = (tensePatterns(verb, block.tense)[block.pattern] || []).filter(
+        (s) => (block.targetSubject === 'any' ? includeVosotros || s !== 'vosotros' : s === block.targetSubject)
+      );
+      return { verb, base: `${block.tense} ${verb.palabra.replace(/se$/, '')}`, who };
+    })
+    .filter((x) => x.who.length > 0 && (block.specificVerb === 'any' || !block.specificVerb || x.verb.palabra === block.specificVerb));
+
+  let open = askable.filter((x) => !used.has(x.base));
+  if (open.length === 0) {
+    open = askable
+      .map((x) => ({ ...x, who: x.who.filter((s) => !used.has(`${x.base} ${s}`)) }))
+      .filter((x) => x.who.length > 0);
+  }
+  if (open.length === 0) open = askable;
+  const verb = pickByFrequency(open.map((x) => x.verb), block.mix);
+  if (!verb) return null;
+  const { base, who } = open.find((x) => x.verb === verb);
+  const rawSubject = getRandomSubject('any', who, true);
+  used.add(base).add(`${base} ${rawSubject}`);
+  return { verb, rawSubject };
+};
+
 // --- GENERATE A FRESH RANDOM SET OF VERB QUESTIONS FROM configBlocks ---
 // `withoutReplacement` (opt-in, default false to keep every existing caller's
 // behavior — a calentamiento's own bake, and a redo's re-run of its saved
@@ -101,6 +132,7 @@ export const formatSubjectAndTranslation = (rawSubject, rawEnglish, tense) => {
 // config, so the same verb CAN still appear under a different tense/group.
 export const generateVerbQuestions = (configBlocks, masterVerbsMap, { includeVosotros = false, withoutReplacement = false } = {}) => {
   let finalizedQuestions = [];
+  const usedConceptVerbs = new Set();
 
   for (const block of configBlocks || []) {
     let pool = (block.allowedVerbs || []).map((vId) => masterVerbsMap[vId]).filter(Boolean);
@@ -109,15 +141,19 @@ export const generateVerbQuestions = (configBlocks, masterVerbsMap, { includeVos
       pool = pool.filter((v) => v.palabra === block.specificVerb);
     }
 
+    if (block.pattern) pool = Object.values(masterVerbsMap);
+
     for (let i = 0; i < block.count && pool.length > 0; i++) {
+      const concept = block.pattern ? drawConcept(block, pool, usedConceptVerbs, includeVosotros) : null;
+      if (block.pattern && !concept) break;
       const randomIndex = Math.floor(Math.random() * pool.length);
-      const randomVerb = pool[randomIndex];
-      if (withoutReplacement) pool = pool.filter((_, idx) => idx !== randomIndex);
+      const randomVerb = concept?.verb || pool[randomIndex];
+      if (withoutReplacement && !concept) pool = pool.filter((_, idx) => idx !== randomIndex);
       const chosenTense = block.tense;
 
       const tenseMap = randomVerb.tenses?.[chosenTense] || {};
       const availableSubjects = Object.keys(tenseMap);
-      const rawSubject = getRandomSubject(block.targetSubject, availableSubjects, includeVosotros);
+      const rawSubject = concept?.rawSubject || getRandomSubject(block.targetSubject, availableSubjects, includeVosotros);
 
       // No saved conjugation for this verb+tense+subject (either this draw
       // landed on a person that doesn't apply, or the verb has nothing at
