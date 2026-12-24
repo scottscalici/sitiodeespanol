@@ -1,21 +1,26 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { getCachedCollection, getCachedDoc } from '../utils/firestoreCache';
 import { useAuth } from '../context/AuthContext';
 import { resolveCategoryColor } from '../utils/grammarCategoryColors';
-import useDone from '../hooks/useDone';
-import Drawer from '../components/imprenta/Drawer';
-import NoteSheets from '../components/imprenta/NoteSheets';
-import { WoodTitle } from '../components/imprenta/TypeLine';
-import PrintShop from '../components/scenes/PrintShop';
 
-// The type cabinet: a drawer for each category of grammar_pages. A drawer opens the
-// category's landing note when there is one, otherwise GrammarCategoryPage. Typing in
-// the search box shows the matching notes instead.
+// A category-gallery front door to every authored grammar_pages note — the
+// grammar counterpart to VocabIndexPage, but cards instead of a flat list:
+// tap a category and land on its own page (that category's landing note
+// when one exists, rendered as a Rolodex of its subtopics by
+// GrammarNoteViewer; otherwise GrammarCategoryPage's plain Rolodex
+// fallback). Typing in the search box temporarily swaps the gallery for a
+// flat title-match list, so a known note is still one search away.
 //
 // A course with its own curated sequence (config/grammar_sequences, edited
 // from GrammarNotesManager) lands on that ordered list by default instead
-// of the alphabetical cabinet: see viewMode below.
+// of this alphabetical gallery — see viewMode below. Tile/tag color is
+// plain solid backgroundColor, not a gradient class — a gradient card
+// rendered invisible (white-on-white) for at least one real browser, likely
+// because Tailwind v4's gradient CSS relies on newer oklab
+// color-interpolation that doesn't paint everywhere; a solid color has no
+// such dependency, and it's also what lets a custom hex (resolveCategoryColor)
+// apply the same way as the old fixed classes did.
 
 export default function GrammarIndexPage() {
   const { userData } = useAuth() || {};
@@ -26,8 +31,6 @@ export default function GrammarIndexPage() {
   // param (same pattern as the theme system's ?previewThemeId=). A real
   // student never sets this, so they always fall back to their own profile.
   const course = searchParams.get('course') || userData?.course;
-
-  const { done: imprenta } = useDone('imprenta');
 
   const [pages, setPages] = useState([]);
   const [categoryColors, setCategoryColors] = useState({});
@@ -86,21 +89,19 @@ export default function GrammarIndexPage() {
     const map = {};
     pages.forEach((p) => {
       const cat = p.category || 'General';
-      if (!map[cat]) map[cat] = { name: cat, notes: 0, printed: 0, landing: null };
+      if (!map[cat]) map[cat] = { name: cat, notes: 0, landing: null };
       if (p.type === 'landing') map[cat].landing = p;
-      // A landing page can be a whole note itself.
-      if (p.type !== 'landing' || p.blocks?.length) map[cat].notes += 1;
-      if (imprenta[p.id]?.impresa) map[cat].printed += 1;
+      else map[cat].notes += 1;
     });
     return Object.values(map).sort((a, b) => a.name.localeCompare(b.name));
-  }, [pages, imprenta]);
+  }, [pages]);
 
   const categoriesByName = useMemo(() => new Map(categories.map((c) => [c.name, c])), [categories]);
   const pagesById = useMemo(() => new Map(pages.map((p) => [p.id, p])), [pages]);
 
   // The sequence is usually categories, not individual notes — a category's
   // bar leads wherever its tile already leads on the alphabetical index (its
-  // landing note, or the plain fallback category page), so a
+  // landing note's Rolodex, or the plain fallback category page), so a
   // category with zero notes yet is still a safe, clickable "coming soon"
   // rather than a broken link. An entry whose id doesn't match any category
   // but does match an exact grammar_pages id instead links straight to that
@@ -134,62 +135,126 @@ export default function GrammarIndexPage() {
       .sort((a, b) => (a.title || a.id).localeCompare(b.title || b.id));
   }, [pages, search]);
 
-  const detailOf = (cat) =>
-    cat && [cat.notes === 1 ? '1 nota' : `${cat.notes} notas`, cat.printed > 0 && (cat.printed === 1 ? '1 impresa' : `${cat.printed} impresas`)].filter(Boolean).join(', ');
-  const guide = viewMode === 'sequence';
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <h2 className="text-xl font-bold animate-pulse text-slate-400 uppercase tracking-widest">Cargando Índice de Gramática...</h2>
+      </div>
+    );
+  }
 
   return (
-    <div className="relative min-h-screen font-sans text-white">
-      <PrintShop />
-      <div className="relative z-10 mx-auto w-full max-w-5xl px-4 pt-6 pb-32 text-left">
-        <Link to="/" className="inline-block py-2 font-bold text-white">← Volver al Dashboard</Link>
-        <header className="mt-6 mb-7 flex flex-wrap items-end justify-between gap-5">
+    <div className="min-h-screen bg-slate-50 p-4 sm:p-8 font-sans text-slate-800 pb-24">
+      <div className="max-w-4xl mx-auto">
+        <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4 bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
           <div>
-            <WoodTitle max={3}>Gramática</WoodTitle>
-            <p className="mt-4! text-lg text-amber-100">{guide ? 'Los temas de tu clase, en orden.' : 'Un cajón para cada tema.'}</p>
+            <p className="text-xs font-black text-indigo-500 uppercase tracking-widest mb-1">Referencia</p>
+            <h1 className="text-3xl font-black text-slate-800 uppercase tracking-tight">
+              {viewMode === 'sequence' ? '🧭 Guía de Gramática' : '📚 Índice de Gramática'}
+            </h1>
+            <p className="text-sm font-medium text-slate-500 mt-1">
+              {viewMode === 'sequence' ? `${sequenceRows.length} temas en orden` : `${categories.length} categorías`}
+            </p>
           </div>
-          {mySequence.length > 0 && (
-            <button type="button" onClick={() => setViewMode(guide ? 'alphabetical' : 'sequence')} className="min-h-11 rounded-lg bg-[#f8efd9] px-4 py-2 font-bold text-stone-900 hover:bg-white">
-              {guide ? 'Ver todos los temas' : 'Ver la guía de mi clase'}
-            </button>
-          )}
+          <div className="flex items-center gap-3">
+            {mySequence.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setViewMode((v) => (v === 'sequence' ? 'alphabetical' : 'sequence'))}
+                className="text-indigo-600 hover:text-indigo-800 font-bold text-sm bg-indigo-50 hover:bg-indigo-100 px-5 py-2.5 rounded-xl transition-colors"
+              >
+                {viewMode === 'sequence' ? '📚 Índice Completo (Apuntes Variados)' : '🧭 Ver Mi Guía'}
+              </button>
+            )}
+            <Link to="/" className="text-slate-500 hover:text-slate-800 font-bold text-sm bg-slate-100 hover:bg-slate-200 px-5 py-2.5 rounded-xl transition-colors">
+              Volver al Inicio ↗
+            </Link>
+          </div>
         </header>
 
         <input
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          aria-label="Buscar una nota"
-          placeholder="Buscar una nota"
-          className="mb-7 w-full rounded-lg border-2 border-[#c39a4a] bg-[#fffdf7] px-4 py-3 text-lg text-stone-900 outline-none placeholder:text-stone-600 focus:ring-4 focus:ring-[#c39a4a]/50"
+          placeholder="Buscar una nota específica..."
+          className="w-full bg-white border-2 border-slate-200 rounded-xl px-4 py-3 text-sm font-medium outline-none focus:border-indigo-400 mb-6"
         />
 
-        {loading ? (
-          <p className="text-lg text-amber-100">Abriendo la imprenta…</p>
-        ) : search.trim() ? (
-          searchResults.length ? <NoteSheets notes={searchResults.map((page) => ({ id: page.id, title: page.title || page.id, page }))} /> : <p className="text-lg text-amber-100">No hay ninguna nota con ese nombre.</p>
+        {myChapters.length > 0 && !search.trim() && (
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 mb-6">
+            <p className="text-xs font-black text-slate-400 uppercase tracking-widest mb-3">📖 Por Capítulo</p>
+            <div className="flex flex-wrap gap-2">
+              {myChapters.map((ci) => (
+                <Link
+                  key={ci.id}
+                  to={`/gramatica/capitulo/${course}/${ci.chapter}`}
+                  className="px-4 py-2 rounded-xl text-sm font-black uppercase tracking-wide bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition-colors"
+                >
+                  Cap. {ci.chapter}
+                  {ci.title && <span className="font-medium normal-case tracking-normal"> · {ci.title}</span>}
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {search.trim() ? (
+          searchResults.length === 0 ? (
+            <div className="text-center py-20 text-slate-400 font-bold uppercase tracking-widest">No se encontraron notas.</div>
+          ) : (
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 divide-y divide-slate-100">
+              {searchResults.map((page) => (
+                <Link
+                  key={page.id}
+                  to={`/gramatica/${encodeURIComponent(page.id)}`}
+                  className="flex items-center justify-between gap-4 px-5 py-3 hover:bg-slate-50 transition-colors"
+                >
+                  <p className="font-black text-slate-800 truncate">{page.title || page.id}</p>
+                  <span
+                    className="shrink-0 text-[10px] font-bold uppercase tracking-widest text-white px-3 py-1.5 rounded-full"
+                    style={{ backgroundColor: resolveCategoryColor(page.category || 'General', categoryColors) }}
+                  >
+                    {page.category || 'General'}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          )
+        ) : viewMode === 'sequence' ? (
+          sequenceRows.length === 0 ? (
+            <div className="text-center py-20 text-slate-400 font-bold uppercase tracking-widest">No se encontraron notas.</div>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {sequenceRows.map((row) => (
+                <Link
+                  key={row.name}
+                  to={row.href}
+                  className="rounded-xl shadow-sm px-5 py-4 flex items-center hover:-translate-y-0.5 hover:shadow-md transition-all"
+                  style={{ backgroundColor: resolveCategoryColor(row.name, categoryColors) }}
+                >
+                  <p className="flex-1 font-black text-white uppercase tracking-tight truncate">{row.title}</p>
+                </Link>
+              ))}
+            </div>
+          )
+        ) : categories.length === 0 ? (
+          <div className="text-center py-20 text-slate-400 font-bold uppercase tracking-widest">No se encontraron notas.</div>
         ) : (
-          <>
-            {myChapters.length > 0 && (
-              <nav aria-label="Por capítulo" className="mb-7 flex flex-wrap gap-2">
-                {myChapters.map((ci) => (
-                  <Link key={ci.id} to={`/gramatica/capitulo/${course}/${ci.chapter}`} className="min-h-11 rounded-lg px-4 py-2.5 font-bold text-white ring-2 ring-white/50 hover:bg-white/10">
-                    Capítulo {ci.chapter}{ci.title && `: ${ci.title}`}
-                  </Link>
-                ))}
-              </nav>
-            )}
-            {(guide ? sequenceRows : categories).length === 0 && <p className="text-lg text-amber-100">Todavía no hay notas.</p>}
-            <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 min-[430px]:grid-cols-2 md:grid-cols-3">
-              {guide
-                ? sequenceRows.map((row, i) => (
-                    <li key={row.name}><Drawer to={row.href} number={i + 1} name={row.title} detail={detailOf(categoriesByName.get(row.name))} color={resolveCategoryColor(row.name, categoryColors)} /></li>
-                  ))
-                : categories.map((cat) => (
-                    <li key={cat.name}><Drawer to={cat.landing ? `/gramatica/${encodeURIComponent(cat.landing.id)}` : `/gramatica/categoria/${encodeURIComponent(cat.name)}`} name={cat.name} detail={detailOf(cat)} color={resolveCategoryColor(cat.name, categoryColors)} /></li>
-                  ))}
-            </ul>
-          </>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+            {categories.map((cat) => (
+              <Link
+                key={cat.name}
+                to={cat.landing ? `/gramatica/${encodeURIComponent(cat.landing.id)}` : `/gramatica/categoria/${encodeURIComponent(cat.name)}`}
+                className="rounded-2xl shadow-sm p-5 flex flex-col justify-between h-32 text-white hover:-translate-y-1 hover:shadow-lg transition-all"
+                style={{ backgroundColor: resolveCategoryColor(cat.name, categoryColors) }}
+              >
+                <span className="font-black uppercase tracking-tight text-lg leading-tight">{cat.name}</span>
+                <span className="text-[10px] font-bold uppercase tracking-widest text-white/80">
+                  {cat.notes} {cat.notes === 1 ? 'nota' : 'notas'}
+                </span>
+              </Link>
+            ))}
+          </div>
         )}
       </div>
     </div>

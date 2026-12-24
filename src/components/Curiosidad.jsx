@@ -5,7 +5,7 @@ import { resolveCardTheme } from '../utils/resolveCardTheme';
 import { CardCornerDecoration, CardOverlay } from './CardDecorations';
 import { tornEdgeClipPath } from '../utils/tornPaperEdge';
 import { resolveOverrideMain, resolveOverrideAccent } from '../utils/resolveOverrideColor';
-import { darkenHex } from '../utils/color';
+import { darkenHex, inkOn } from '../utils/color';
 import LoteriaTicket from './loteria/LoteriaTicket';
 
 // Easy to flip: 'bottom' (torn along the bottom edge only, the rest of the
@@ -70,7 +70,7 @@ const Curiosidad = ({ curiosidades = [], userData }) => {
               style={{ clipPath, backgroundColor: backingColor, transform: backingTransform }}
             />
             <article
-              className={`relative pb-8 ${TORN_EDGE_SIDES === 'all' ? 'pt-10' : ''}`}
+              className={`relative pb-14 ${TORN_EDGE_SIDES === 'all' ? 'pt-10' : ''}`}
               style={{ clipPath, backgroundColor: paperColor }}
             >
               <CardOverlay overlay={cardTheme.overlay} />
@@ -101,7 +101,7 @@ const Curiosidad = ({ curiosidades = [], userData }) => {
                 )}
 
                 {/* Headline */}
-                <h2 className="text-center text-2xl sm:text-3xl font-black text-stone-900 leading-tight tracking-tight mb-5">
+                <h2 className="text-center text-2xl sm:text-3xl font-black leading-tight tracking-tight mb-5" style={{ color: inkOn(paperColor) }}>
                   {title}
                 </h2>
 
@@ -118,7 +118,7 @@ const Curiosidad = ({ curiosidades = [], userData }) => {
                     </Link>
                   )}
                 </div>
-                <LoteriaTicket />
+                <LoteriaTicket color={bannerColor} />
               </div>
 
               {/* Completion stamp — stays visible (and the card stays fully

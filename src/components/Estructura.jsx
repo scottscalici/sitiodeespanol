@@ -7,11 +7,6 @@ import { CardCornerDecoration, CardOverlay } from './CardDecorations';
 import { renderFormattedText } from '../utils/formattedText';
 import { syllabify } from '../utils/syllabify';
 import { buildDictionaryEntries } from '../utils/gramaticaDictionaryEntries';
-import useDone from '../hooks/useDone';
-import { practiceOf, progressOf } from '../utils/imprenta';
-import Stamp from './shared/Stamp';
-import Tray from './imprenta/Tray';
-import TypeLine from './imprenta/TypeLine';
 import { loadGoogleFont } from '../utils/loadGoogleFont';
 
 const normalizeGrammarId = (raw) => raw.trim().toLowerCase().replace(/\s+/g, '_');
@@ -52,17 +47,16 @@ const GramaticaLabel = () => {
 // a generated syllable line, numbered senses (introducing before
 // reviewing, per buildDictionaryEntries), and a footer cross-reference
 // line to any specific subtopic notes linked for this category.
-const DictionaryEntry = ({ entry, printed, pagesById }) => (
-  <article className="relative text-left bg-white border border-stone-200 rounded-xl p-5 shadow-sm">
+const DictionaryEntry = ({ entry }) => (
+  <article className="bg-white border border-stone-200 rounded-xl p-5 shadow-sm">
     <div className="flex flex-wrap items-baseline gap-2 mb-2">
       <Link
         to={entry.landingPageId
           ? `/gramatica/${encodeURIComponent(entry.landingPageId)}`
           : `/gramatica/categoria/${encodeURIComponent(entry.category)}`}
-        aria-label={entry.category}
-        className="hover:brightness-110"
+        className="font-serif font-black text-xl text-stone-800 hover:text-red-700 transition-colors"
       >
-        <TypeLine text={entry.category} wood className="text-xl sm:text-2xl" />
+        {entry.category}
       </Link>
       <span className="font-serif text-base text-stone-400">
         {syllabify(entry.category)}
@@ -80,16 +74,17 @@ const DictionaryEntry = ({ entry, printed, pagesById }) => (
     </ol>
 
     {entry.crossRefs.length > 0 && (
-      <div className="mt-4 grid gap-2 border-t border-stone-200 pt-4 sm:grid-cols-2">
-        {entry.crossRefs.map((ref) => {
-          const { total, count, printed: ready } = progressOf(pagesById.get(ref.id), printed[ref.id]);
-          return (
-            <Link key={ref.id} to={`/gramatica/${encodeURIComponent(ref.id)}`} className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-sm bg-[#fdfaf0] px-3 py-2 text-left text-stone-900 shadow-sm ring-1 ring-stone-300 hover:bg-white hover:ring-red-600">
-              <span className="font-serif text-lg leading-tight font-bold">{ref.title}</span>
-              {ready ? <span className="font-bold text-red-700">Impreso</span> : total > 0 && <Tray total={total} count={count} />}
-            </Link>
-          );
-        })}
+      <div className="mt-3 pt-3 border-t border-stone-100 font-serif text-sm text-stone-500 flex flex-wrap gap-x-4 gap-y-1">
+        {entry.crossRefs.map((ref) => (
+          <Link
+            key={ref.id}
+            to={`/gramatica/${encodeURIComponent(ref.id)}`}
+            className="hover:text-red-700 transition-colors"
+          >
+            <span className="italic text-stone-400 mr-1">V.</span>
+            {ref.title}
+          </Link>
+        ))}
       </div>
     )}
   </article>
@@ -143,14 +138,6 @@ const Estructura = ({ estructura = [], liveDia, course }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [estructura, liveDia, pagesById]);
 
-  // Stamped once every note linked today that has practice has been printed.
-  const { done: printed } = useDone('imprenta');
-  const toPrint = todaysLessons
-    .flatMap((l) => (l.enlaces || '').split(','))
-    .map(normalizeGrammarId)
-    .filter((id) => practiceOf(pagesById.get(id)).length);
-  const allPrinted = toPrint.length > 0 && toPrint.every((id) => printed[id]?.impresa);
-
   // Always render this card — even with nothing assigned for today, a
   // student should always find grammar notes in the same spot and be able
   // to reach the index, rather than the whole card vanishing for a day or
@@ -179,7 +166,6 @@ const Estructura = ({ estructura = [], liveDia, course }) => {
       <div className="relative flex justify-between items-center gap-3">
         <div className="min-w-0 flex items-center gap-3">
           <GramaticaLabel />
-          {allPrinted && <Stamp ink="#b91c1c" className="ml-2">Impreso</Stamp>}
         </div>
         <Link
           to={`/gramatica${course ? `?course=${course}` : ''}`}
@@ -191,9 +177,8 @@ const Estructura = ({ estructura = [], liveDia, course }) => {
       </div>
 
       {!hasLessonsToday && (
-        <p className="relative text-stone-600">
-          Hoy la imprenta está cerrada: no hay notas nuevas.{' '}
-          <Link to={`/gramatica${course ? `?course=${course}` : ''}`} className="font-bold text-red-700 underline underline-offset-4">Repasa una que ya viste</Link>.
+        <p className="relative text-sm text-stone-500 italic">
+          No hay notas nuevas asignadas hoy — usa el índice para repasar cualquier tema ya visto.
         </p>
       )}
 
@@ -207,7 +192,7 @@ const Estructura = ({ estructura = [], liveDia, course }) => {
             return (
               <div key={idx} className="flex flex-col gap-4">
                 {entries.map((entry) => (
-                  <DictionaryEntry key={entry.category} entry={entry} printed={printed} pagesById={pagesById} />
+                  <DictionaryEntry key={entry.category} entry={entry} />
                 ))}
               </div>
             );

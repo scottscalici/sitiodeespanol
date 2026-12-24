@@ -1,10 +1,7 @@
-import { useState, useEffect, useMemo } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { getCachedCollection, getCachedDoc } from '../utils/firestoreCache';
 import { resolveCategoryColor } from '../utils/grammarCategoryColors';
-import NoteSheets from '../components/imprenta/NoteSheets';
-import { WoodTitle } from '../components/imprenta/TypeLine';
-import PrintShop from '../components/scenes/PrintShop';
 
 // A curated, ordered subset of grammar_pages for one course+chapter — see
 // GrammarChapterIndexManager.jsx (the admin editor that builds the
@@ -15,6 +12,7 @@ import PrintShop from '../components/scenes/PrintShop';
 // but in the admin's chosen order rather than alphabetical.
 export default function GrammarChapterIndexPage() {
   const { course: courseParam, chapter: chapterParam } = useParams();
+  const navigate = useNavigate();
   // Unlike GrammarIndexPage, course is already part of this page's own URL
   // (not read from the student's profile) — an admin's ?course= preview
   // override on GrammarIndexPage is baked into the chapter link it builds,
@@ -92,40 +90,80 @@ export default function GrammarChapterIndexPage() {
     });
   }, [activeIndex, pagesById, pages]);
 
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <h2 className="text-xl font-bold animate-pulse text-slate-400 uppercase tracking-widest">Cargando Capítulo...</h2>
+      </div>
+    );
+  }
+
   return (
-    <div className="relative min-h-screen font-sans text-white">
-      <PrintShop />
-      <div className="relative z-10 mx-auto w-full max-w-4xl px-4 pt-6 pb-32 text-left">
-        <Link to="/gramatica" className="inline-block py-2 font-bold text-white">← Todos los temas</Link>
-        <div className="mt-6"><WoodTitle max={2.6}>{activeIndex?.title || `Capítulo ${chapterParam}`}</WoodTitle></div>
-        {activeIndex?.title && <p className="mt-4! text-lg text-amber-100">Capítulo {chapterParam}</p>}
+    <div className="min-h-screen bg-slate-50 p-4 sm:p-8 font-sans text-slate-800 pb-24">
+      <div className="max-w-4xl mx-auto">
+        <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4 bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+          <div>
+            <p className="text-xs font-black text-indigo-500 uppercase tracking-widest mb-1">
+              {course?.toUpperCase()} — Capítulo {chapterParam}
+            </p>
+            <h1 className="text-3xl font-black text-slate-800 uppercase tracking-tight">
+              {activeIndex?.title || `Capítulo ${chapterParam}`}
+            </h1>
+          </div>
+          <Link to="/gramatica" className="text-slate-500 hover:text-slate-800 font-bold text-sm bg-slate-100 hover:bg-slate-200 px-5 py-2.5 rounded-xl transition-colors">
+            📚 Índice Completo
+          </Link>
+        </header>
 
         {chaptersForCourse.length > 1 && (
-          <nav aria-label="Capítulos" className="mt-6 flex flex-wrap gap-2">
-            {chaptersForCourse.map((ci) => {
-              const here = String(ci.chapter) === String(chapterParam);
-              return (
-                <Link key={ci.id} to={`/gramatica/capitulo/${course}/${ci.chapter}`} aria-current={here ? 'page' : undefined} className={`min-h-11 rounded-lg px-4 py-2.5 font-bold ${here ? 'bg-[#f8efd9] text-stone-900' : 'text-white ring-2 ring-white/50 hover:bg-white/10'}`}>
-                  Capítulo {ci.chapter}
-                </Link>
-              );
-            })}
-          </nav>
+          <div className="flex flex-wrap gap-2 mb-6">
+            {chaptersForCourse.map((ci) => (
+              <button
+                key={ci.id}
+                type="button"
+                onClick={() => navigate(`/gramatica/capitulo/${course}/${ci.chapter}`)}
+                className={`px-4 py-2 rounded-xl text-sm font-black uppercase tracking-wide transition-colors ${
+                  String(ci.chapter) === String(chapterParam)
+                    ? 'bg-indigo-600 text-white'
+                    : 'bg-white text-slate-500 border border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                Cap. {ci.chapter}
+              </button>
+            ))}
+          </div>
         )}
 
-        {loading ? (
-          <p className="mt-8! text-lg text-amber-100">Abriendo la imprenta…</p>
-        ) : !activeIndex ? (
-          <p className="mt-8! text-lg text-amber-100">Todavía no hay notas para este capítulo.</p>
+        {!activeIndex ? (
+          <div className="text-center py-20 text-slate-400 font-bold uppercase tracking-widest">
+            Todavía no hay un índice para este capítulo.
+          </div>
         ) : (
-          groups.map((group) => (
-            <section key={group.categoryName} className="mt-9">
-              <h2 className="m-0! mb-6! text-2xl! font-black! text-white!">
-                <Link to={group.href} className="border-b-4 pb-1 text-white hover:border-white!" style={{ borderColor: resolveCategoryColor(group.categoryName, categoryColors) }}>{group.categoryName}</Link>
-              </h2>
-              <NoteSheets notes={group.notes.map((page) => ({ id: page.id, title: page.title || page.id, page }))} />
-            </section>
-          ))
+          <div className="space-y-6">
+            {groups.map((group) => (
+              <div key={group.categoryName} className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <Link
+                  to={group.href}
+                  className="block px-5 py-3 text-white font-black uppercase tracking-tight hover:opacity-90 transition-opacity"
+                  style={{ backgroundColor: resolveCategoryColor(group.categoryName, categoryColors) }}
+                >
+                  {group.categoryName}
+                </Link>
+                <div className="divide-y divide-slate-100">
+                  {group.notes.map((note) => (
+                    <Link
+                      key={note.id}
+                      to={`/gramatica/${encodeURIComponent(note.id)}`}
+                      className="flex items-center justify-between gap-4 px-5 py-3 hover:bg-slate-50 transition-colors"
+                    >
+                      <p className="font-bold text-slate-700 truncate">{note.title || note.id}</p>
+                      <span className="text-slate-300">→</span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
         )}
       </div>
     </div>

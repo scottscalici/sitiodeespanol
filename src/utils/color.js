@@ -13,3 +13,15 @@ export const darkenHex = (hex, amount = 0.35) => {
   };
   return `#${channel(0)}${channel(2)}${channel(4)}`;
 };
+
+// Black or white, whichever reads better on a color.
+export const inkOn = (hex, dark = '#1c1917') => {
+  const clean = (hex || '').replace('#', '');
+  const full = clean.length === 3 ? [...clean].map((c) => c + c).join('') : clean;
+  if (!/^[\da-f]{6}$/i.test(full)) return dark;
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const v = parseInt(full.slice(i, i + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.2 ? dark : '#ffffff';
+};

@@ -1646,8 +1646,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   `{ texto, respuestas }`. Saving one in the editor converts it. `pais` is optional.
   `useClassDays()` says which días the student's own section has had (for the teacher,
   the section previewed on the Dashboard); use it for anything a class "has done".
-  Covers are the song's own `imagen` with title and artist over it; drawn ones are only the
-  fallback. `normalizeSong()` also turns a GitHub "blob" link into the real picture.
+  Covers are the song's own `imagen`, as a cardboard sleeve with title and artist over it;
+  drawn ones are only the fallback. `normalizeSong()` also turns a GitHub "blob" link into the real picture.
 - **Destacado del Día is a postcard** (`src/components/postales/`), and `/postales` is
   the student's stack. Turning one over the first time marks it read in
   `progress.postales[id]`. The front shows the item's `titulo` (all 160 have one; a new
@@ -1656,7 +1656,7 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   `fetchBundle()` (`src/utils/bundles.js`) reads the one-document collections.
 - **Curiosidades lotería** (`/curiosidades`, `loteria.js`): 16 curiosidades to a tabla, in
   class order, arranged differently (but always the same) for each student. A bean means
-  done, never the score. The home card's ticket shows the student's real tabla (`useTablas`). One without questions gets its bean by hand, saved in
+  done, never the score. The home card's ticket shows the student's real tabla (`useTablas`), in the card's color. One without questions gets its bean by hand, saved in
   `progress.frijoles`: never write it to `progress.curiosidades`, which counts for the
   grade. `progress.tablas` remembers the beans already seen, so only new lines celebrate.
 - **Stadium** (`/estadio/:course`, and `/salon-de-la-fama/:course` opens the same page at
@@ -1664,15 +1664,12 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   three of the week, month and year on the home card, top ten on the page (all three at once,
   Scott's request); a student's own place shows only to them.
   Numbers flip only if they changed since this browser last showed them (`lastSeen.js`).
-- **Grammar notes print shop** (`imprenta.js`, `components/imprenta/`): each practice in a
-  note sets a line of type with its own answer; the last one prints the page. Saved in
-  `progress.imprenta[noteId]` as `{ lineas, impresa }`. Wrong answers count (it's
-  practice), and there are no points. A note without practice shows no press.
-  The whole section shares the look: `Drawer` (a category on the index), `NoteSheets` (notes
-  on category, chapter and landing pages, with how far the student is), `WoodTitle`, `Tray`.
 - **The market** (`/mercado`, `components/mercado/`): each open offer is a stall. Offers are
   read by status (`fetchOpenListings`, `fetchMySales`), never the whole collection. What a
   student was already told ("se vendió", a stall opening) is kept in `lastSeen.js`.
+- **Grammar keeps its own look.** Scott tried a print-shop version (Dec 24, 2026: wood type,
+  drawers, pages that print) and had it removed as change for its own sake. The home card
+  stays the dictionary entries.
 - **Conversación café** (`components/cafe/`, `useCoffee.js`, in `ActivityPage` and its
   projector view): opening a conversation serves one coffee; it goes down over three minutes
   and tapping another topic refills it. In a timed one the cup follows the page's own clock.

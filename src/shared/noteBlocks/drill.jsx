@@ -26,7 +26,7 @@ const inputClass = (result, revealed) => {
   return result.correct ? 'border-emerald-400 bg-emerald-50 text-emerald-800' : 'border-rose-400 bg-rose-50 text-rose-800';
 };
 
-export const Renderer = ({ block, onPracticed }) => {
+export const Renderer = ({ block }) => {
   const rows = block.rows || [];
   const [values, setValues] = useState(() => rows.map(() => ''));
   const [results, setResults] = useState(() => rows.map(() => null));
@@ -39,9 +39,7 @@ export const Renderer = ({ block, onPracticed }) => {
   };
 
   const handleVerificar = () => {
-    const checked = rows.map((row, i) => checkAnswerLeniently(values[i] || '', row.answer, !!block.requireAccents));
-    setResults(checked);
-    if (checked.every((r) => r.correct)) onPracticed?.();
+    setResults(rows.map((row, i) => checkAnswerLeniently(values[i] || '', row.answer, !!block.requireAccents)));
   };
 
   const handleRevelar = () => {
@@ -59,7 +57,7 @@ export const Renderer = ({ block, onPracticed }) => {
 
   return (
     <div className="bg-emerald-50 border border-emerald-100 rounded-lg p-3">
-      <p className="text-sm font-bold text-emerald-800 mb-2">{block.title || 'Practica rápida'}</p>
+      <p className="text-[9px] font-black text-emerald-600 uppercase tracking-widest mb-2">🧠 {block.title || 'Practica rápida'}</p>
       <table className="w-full text-sm border-collapse">
         <thead>
           <tr>
