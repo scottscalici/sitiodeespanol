@@ -1,11 +1,31 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getArcadeTileImages, ARCADE_TILE_FALLBACK_IMAGES } from '../utils/arcadeTiles';
-import { PASAPALABRA_GAMES, fetchVisibility } from '../utils/pasapalabraAccess';
+import { PASAPALABRA_GAMES, SWITCHED_GAMES, fetchVisibility } from '../utils/pasapalabraAccess';
+import BeisbolTile from '../components/arcade/BeisbolTile';
 import ComidaTile from '../components/arcade/ComidaTile';
 import { useActiveTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { parseHeaderGradientStyle } from '../utils/parseHeaderGradient';
+
+const SCENE_GAMES = [
+  {
+    game: 'comida_cultura',
+    Art: ComidaTile,
+    blurb: 'Los monstruos de las leyendas vienen por la casa de Abuela. ¡Defiéndela con comida!',
+    frame: 'hover:border-lime-500 hover:shadow-[0_0_30px_rgba(132,204,22,0.3)]',
+    ink: 'group-hover:text-lime-400',
+    badge: 'text-lime-400 border-lime-500/50',
+  },
+  {
+    game: 'beisbol',
+    Art: BeisbolTile,
+    blurb: 'Elige tu lanzamiento, responde en español y batea a tiempo. ¡Mándala a la bahía!',
+    frame: 'hover:border-orange-500 hover:shadow-[0_0_30px_rgba(249,115,22,0.3)]',
+    ink: 'group-hover:text-orange-400',
+    badge: 'text-orange-400 border-orange-500/50',
+  },
+];
 
 const RecreoHub = () => {
   const [tileImages, setTileImages] = useState({});
@@ -264,31 +284,33 @@ const RecreoHub = () => {
               </Link>
             ))}
 
-          {/* 13. COMIDA CON CULTURA — its own scene, unless a picture is uploaded. Has a
-              switch next to the Pasapalabra ones. */}
-          {(visibleGames.comida_cultura || userData?.role === 'admin') && (
-          <Link to="/recreo/comida-cultura" className="group relative bg-slate-800 border-2 border-slate-700 rounded-2xl p-6 hover:border-lime-500 transition-all duration-300 hover:shadow-[0_0_30px_rgba(132,204,22,0.3)] hover:-translate-y-2 overflow-hidden">
-            <div className="absolute top-4 right-4 z-20 bg-slate-900 text-lime-400 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border border-lime-500/50" style={monoLabelStyle}>
-              {visibleGames.comida_cultura ? 'Nuevo' : 'Solo admin'}
-            </div>
-            <div className="w-full h-48 mb-6 flex items-center justify-center overflow-hidden rounded-xl" style={archedTileStyle}>
-              {imageFor('comida_cultura') ? (
-                <img
-                  src={imageFor('comida_cultura')}
-                  alt="Comida con Cultura"
-                  className="w-full h-full object-contain group-hover:scale-110 transition-transform duration-500"
-                />
-              ) : (
-                <ComidaTile />
-              )}
-            </div>
-            <h2 className="text-3xl text-white font-black uppercase tracking-tight mb-2 group-hover:text-lime-400 transition-colors">Comida con Cultura</h2>
-            <p className="text-slate-400 text-sm font-medium mb-8">Los monstruos de las leyendas vienen por la casa de Abuela. ¡Defiéndela con comida!</p>
-            <div className="text-lime-500 font-black uppercase text-xs tracking-widest flex items-center gap-2" style={monoLabelStyle}>
-              JUGAR <span className="group-hover:translate-x-2 transition-transform">→</span>
-            </div>
-          </Link>
-          )}
+          {/* 13-14. Games with their own scene, unless a picture is uploaded. Their
+              switches are next to the Pasapalabra ones. */}
+          {SCENE_GAMES
+            .filter(({ game }) => visibleGames[game] || userData?.role === 'admin')
+            .map(({ game, Art, blurb, frame, ink, badge }) => (
+              <Link key={game} to={SWITCHED_GAMES[game].path} className={`group relative bg-slate-800 border-2 border-slate-700 rounded-2xl p-6 transition-all duration-300 hover:-translate-y-2 overflow-hidden ${frame}`}>
+                <div className={`absolute top-4 right-4 z-20 bg-slate-900 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border ${badge}`} style={monoLabelStyle}>
+                  {visibleGames[game] ? 'Nuevo' : 'Solo admin'}
+                </div>
+                <div className="w-full h-48 mb-6 flex items-center justify-center overflow-hidden rounded-xl" style={archedTileStyle}>
+                  {imageFor(game) ? (
+                    <img
+                      src={imageFor(game)}
+                      alt={SWITCHED_GAMES[game].name}
+                      className="w-full h-full object-contain group-hover:scale-110 transition-transform duration-500"
+                    />
+                  ) : (
+                    <Art />
+                  )}
+                </div>
+                <h2 className={`text-3xl text-white font-black uppercase tracking-tight mb-2 transition-colors ${ink}`}>{SWITCHED_GAMES[game].name}</h2>
+                <p className="text-slate-400 text-sm font-medium mb-8">{blurb}</p>
+                <div className={`font-black uppercase text-xs tracking-widest flex items-center gap-2 ${badge}`} style={monoLabelStyle}>
+                  JUGAR <span className="group-hover:translate-x-2 transition-transform">→</span>
+                </div>
+              </Link>
+            ))}
 
         </div>
       </div>

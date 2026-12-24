@@ -244,6 +244,17 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   has a switch there too (off; Scott, Dec 24, 2026: students don't play it yet), so the
   chest's Chancla should wait for it. In Una de Cuatro only the right answer is swapped
   after each question (`replaceAnswer`): the other three words must stay where they are.
+- **Béisbol** (`/juegos/beisbol`, solo; Dec 24, 2026): no Phaser, just drawings moved by
+  the browser. Rules are pure functions in `games/beisbol/rules.js`, questions in
+  `questions.js`, drawings in `art.jsx`, movement in `Field.jsx`. Scott's rule: a right
+  answer always reaches base, and swinging on time only adds a base, so quick fingers never
+  beat knowing the Spanish. Pitches get harder by help given: sencillo reads Spanish, doble
+  chooses it, triple reads a Spanish definition (`definiciones.nivel2[0]`), jonrón types it.
+  Chapters come from `vocab_master` up to the class's own day. An opponent is one object
+  like `BALLENAS`; its numbers were tuned by simulating thousands of games (half right wins
+  about a third), so simulate again after changing them. Hidden until its switch is on; the
+  scores live in `pasapalabra_scores`, so no rules change. Next, if asked: more teams, and
+  a class version on the projector with the same rules.
 - **Quién necesita ayuda** (`/admin-ayuda`, logic in `classHelp.js`): last 30 days
   per section, counted on that section's own A/B class days. Words come from
   `users.missedWords` (written by `WorkoutEngine` at the end of a workout, no part
