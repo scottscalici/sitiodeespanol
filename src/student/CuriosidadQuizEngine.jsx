@@ -360,6 +360,11 @@ export default function CuriosidadQuizEngine() {
           {saveState === 'saved' && '✅ Progreso guardado'}
           {saveState === 'error' && '⚠️ Hubo un problema guardando. Intenta de nuevo antes de salir.'}
         </p>
+        {saveState === 'saved' && (
+          <button onClick={() => navigate('/curiosidades')} className="px-8 py-4 bg-amber-300 hover:bg-amber-200 text-stone-950 font-black rounded-2xl shadow-lg">
+            Poner el frijol en mi tabla
+          </button>
+        )}
         <button
           onClick={handleReturnHome}
           className="px-8 py-4 bg-sky-600 hover:bg-sky-700 text-white font-black rounded-2xl shadow-lg uppercase tracking-widest text-xs transition-transform hover:scale-105"

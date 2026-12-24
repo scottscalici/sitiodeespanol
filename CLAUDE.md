@@ -1652,6 +1652,11 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   item without it falls back to its country). Marks like this one, which give no points
   or grade, go through `useDone(field)`: one small write, seen at once by every page.
   `fetchBundle()` (`src/utils/bundles.js`) reads the one-document collections.
+- **Curiosidades lotería** (`/curiosidades`, `loteria.js`): 16 curiosidades to a tabla, in
+  class order, arranged differently (but always the same) for each student. A bean means
+  done, never the score. One without questions gets its bean by hand, saved in
+  `progress.frijoles`: never write it to `progress.curiosidades`, which counts for the
+  grade. `progress.tablas` remembers the beans already seen, so only new lines celebrate.
 - **Calentamiento forge** (`ForgeScene.jsx`, `forgeArt.jsx`,
   `ForgeCardDecorations.jsx`): the fire behind the calentamiento page, driven
   only by `heat` (pages moved past / total pages, never correct answers) and

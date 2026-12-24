@@ -106,8 +106,8 @@ const Curiosidad = ({ curiosidades = [], userData }) => {
 
                 {/* Interactive quiz entry point — only shown once this curiosidad
                     actually has questions attached (see CuriosidadQuestionsModal) */}
-                {item.questions?.length > 0 && (
-                  <div className="flex justify-center">
+                <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
+                  {item.questions?.length > 0 && (
                     <Link
                       to={`/curiosidad-quiz/${item.id}`}
                       className="inline-flex items-center gap-2 text-white font-black uppercase tracking-widest text-xs px-6 py-3 rounded-xl shadow-sm transition-transform hover:-translate-y-0.5"
@@ -115,8 +115,11 @@ const Curiosidad = ({ curiosidades = [], userData }) => {
                     >
                       🧠 Ponte a prueba
                     </Link>
-                  </div>
-                )}
+                  )}
+                  <Link to="/curiosidades" className="py-2 font-bold text-stone-700 underline underline-offset-4 hover:text-stone-950">
+                    Mi tabla de lotería
+                  </Link>
+                </div>
               </div>
 
               {/* Completion stamp — stays visible (and the card stays fully
