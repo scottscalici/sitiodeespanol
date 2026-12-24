@@ -2163,7 +2163,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   per team, hints that cost time, a teacher view, a few points once, no grade. First room:
   the Reyes Magos' lost gifts. Also floated: La Cocina de Abuela (cook what customers order
   in Spanish, harder through grammar) and word or verb shields on Comida con Cultura's
-  monsters.
+  monsters. **Scott plans to make one for the midterm by mid-January 2027, and that one may
+  become the template**, so start from his, not from this list.
 - **Pasapalabra clue bank — more themes Scott wants eventually** (Dec 2026,
   after building out `escritores`, the five continent/environment animal
   themes, `navidad`, and `deportistas` in one session): he explicitly said
