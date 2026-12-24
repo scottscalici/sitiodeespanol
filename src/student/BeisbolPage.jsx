@@ -5,13 +5,19 @@ import StudentAvatar from '../components/StudentAvatar';
 import { useGameRun } from '../components/pasapalabra/useGameRun';
 import { useAuth } from '../context/AuthContext';
 import Field from '../games/beisbol/Field';
-import { say } from '../games/beisbol/lines';
-import { LineScore, PitchMenu, Question, Review } from '../games/beisbol/Panel';
+import { callThrow, say } from '../games/beisbol/lines';
+import { LineScore, PitchMenu, Question, Review, ThrowPad } from '../games/beisbol/Panel';
 import { TENSES, isRight, makeDealer } from '../games/beisbol/questions';
-import { BALLENAS, HITS, field as playField, hit, miss, newGame, otherTeamBats, score } from '../games/beisbol/rules';
+import { BALLENAS, HITS, between, field as playField, newGame, otherTeamBats, playRuns, score, slowness, swingAt, timing } from '../games/beisbol/rules';
 import useLineup, { fetchItems } from '../games/beisbol/useLineup';
 
-const ON_TIME_MS = 130;
+const THINKING_MS = 1200; // extra time when the call has to be worked out
+const ARROWS = { ArrowRight: 1, ArrowUp: 2, ArrowLeft: 3, ArrowDown: 4 };
+const swingText = (swung, off) => {
+  if (swung === 'perfect') return '¡Justo a tiempo!';
+  if (swung === 'none') return 'No bateaste';
+  return `${swung === 'good' ? 'Un poco' : 'Muy'} ${off < 0 ? 'temprano' : 'tarde'}`;
+};
 const MIN_ITEMS = 12;
 const EMPTY = [false, false, false];
 const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
@@ -32,7 +38,10 @@ const CSS = `
 @media (prefers-reduced-motion: no-preference) {
   .bb-fans { animation: bb-fans 1.4s ease-in-out infinite alternate; }
   .bb-fans-1 { animation-delay: -.7s; }
+  .beisbol-bar { transition: transform .2s linear; }
 }
+.beisbol-left { animation: beisbol-left linear forwards; }
+@keyframes beisbol-left { to { transform: scaleX(0); } }
 @keyframes bb-fans { to { transform: translateY(-3px); } }
 `;
 
@@ -65,7 +74,7 @@ const Setup = ({ chapters, onStart }) => {
   return (
     <div>
       <h1 className="m-0! text-3xl! font-black! leading-tight! tracking-tight! text-[#2b1608]!">Béisbol en Samaná</h1>
-      <p className="mb-3 mt-1 text-sm leading-snug">Elige tu lanzamiento, responde y batea a tiempo. Si aciertas, siempre llegas a base. El segundo error es un out.</p>
+      <p className="mb-3 mt-1 text-sm leading-snug">Responde rápido y la pelota viene más lenta. Después, batea a tiempo con la barra espaciadora o el botón. Como en el béisbol, un buen batazo también puede ser un out, pero saber la respuesta te da mucha ventaja.</p>
       <div className="mb-3 grid grid-cols-2 gap-2">
         {[['words', 'Vocabulario'], ['verbs', 'Verbos']].map(([id, name]) => (
           <button key={id} type="button" aria-pressed={kind === id} onClick={() => setKind(id)} className="beisbol-choice py-2 font-black">{name}</button>
@@ -128,7 +137,8 @@ export default function BeisbolPage() {
   const { currentUser, userData } = useAuth();
   const { status, chapters } = useLineup();
   const { saveRun, pointsFlash, ...run } = useGameRun('beisbol');
-  // 'setup' | 'pitch' | 'question' | 'swing' | 'running' | 'missed' | 'change' | 'fieldQuestion' | 'fielded' | 'over'
+  // 'setup' | 'pitch' | 'question' | 'swing' | 'running' | 'missed'
+  // | 'change' | 'fieldQuestion' | 'catching' | 'throw' | 'fielded' | 'over'
   const [step, setStep] = useState('setup');
   const [game, setGame] = useState(null);
   const [kind, setKind] = useState('words');
@@ -142,6 +152,8 @@ export default function BeisbolPage() {
   const dealer = useRef(null);
   const field = useRef(null);
   const swing = useRef(null); // answers the pitch in the air
+  const throwTo = useRef(null); // answers the announcer's call
+  const askedAt = useRef(0);
   const here = useRef(true);
 
   useEffect(() => {
@@ -193,6 +205,7 @@ export default function BeisbolPage() {
   const pickPitch = (bases) => {
     setAsked(bases);
     setQuestion(dealer.current.deal(bases));
+    askedAt.current = performance.now();
     setStep('question');
   };
 
@@ -202,69 +215,135 @@ export default function BeisbolPage() {
   };
 
   const answer = async (given) => {
-    if (!isRight(question, given)) {
-      const { out, game: next } = miss(game);
-      recordMiss();
-      setGame({ ...game, strikes: game.strikes + 1, outs: game.outs + (out ? 1 : 0) }); // the lights
-      setNote({ out, next });
-      setCall(say(out ? 'out' : 'strike'));
-      setScreen(out ? '¡OUT!' : 'STRIKE');
-      setStep('missed');
-      field.current.miss();
-      return;
-    }
-    const total = correct + 1;
-    setCorrect(total);
-    setCall(say('swing'));
+    const right = isRight(question, given);
+    // A wrong answer gets the fastest pitch there is.
+    const slow = right ? slowness(performance.now() - askedAt.current, question.level) : 1;
+    const pitchMs = between(BALLENAS.pitchMs, slow);
+    const total = correct + (right ? 1 : 0);
+    if (right) setCorrect(total);
+    else recordMiss();
+    setNote({ right });
+    setCall(say(slow < 0.15 ? 'slow' : slow > 0.8 ? 'fast' : 'swing'));
+    setScreen(`${between(BALLENAS.kmh, slow)} km/h`);
     setStep('swing');
-    const pitch = await field.current.pitch(BALLENAS.pitchMs);
+
+    const pitch = await field.current.pitch(pitchMs);
     if (!here.current) return;
     const swungAt = await new Promise((done) => {
       swing.current = () => {
         // A tap left over from answering isn't a swing.
-        if (pitch.currentTime > BALLENAS.pitchMs * 0.35) done(pitch.currentTime);
+        if (pitch.currentTime > pitchMs * 0.35) done(pitch.currentTime);
       };
       pitch.finished.then(() => done(null), () => {}); // no swing
     });
     swing.current = null;
-    const off = swungAt === null ? null : swungAt - BALLENAS.pitchMs;
-    const onTime = off !== null && Math.abs(off) <= ON_TIME_MS;
+    const off = swungAt === null ? null : swungAt - pitchMs;
+    const swung = timing(off, pitchMs);
+    const result = swingAt(game, asked, right, swung);
+    const when = swingText(swung, off);
+
+    if (result.kind === 'strike') {
+      setGame({ ...game, strikes: game.strikes + 1, outs: game.outs + (result.out ? 1 : 0) }); // the lights
+      setScreen(result.out ? '¡OUT!' : 'STRIKE');
+      setCall(say(result.out ? 'struckOut' : right ? 'whiff' : 'strike'));
+      if (off !== null) field.current.whiff();
+      if (!right) {
+        setNote({ next: result.game, text: result.out ? 'Tercer strike: el bateador está fuera.' : 'Strike. Uno más y es un out.' });
+        setStep('missed');
+        return;
+      }
+      setNote({ timing: when, name: result.out ? 'Out' : 'Strike', text: result.out ? 'Era el tercer strike.' : 'Sabías la respuesta. ¡Otra vez!' });
+      setStep('running');
+      await wait(1500);
+      if (here.current) goOn(result.game, total);
+      return;
+    }
     if (off < 0) await wait(-off);
     if (!here.current) return;
 
-    const result = hit(game, asked, onTime);
+    // Nobody knows yet if it will be caught.
+    setNote({ timing: when, name: '¡La pelota vuela!' });
+    setCall(say('flying'));
     setStep('running');
-    setNote({ onTime, timing: off === null ? 'Contacto suave' : onTime ? (asked < 4 ? '¡Justo a tiempo! Una base más' : '¡Justo a tiempo!') : off < 0 ? 'Un poco temprano' : 'Un poco tarde', name: HITS[result.bases - 1].name, runs: result.runs });
-    setScreen(`¡${HITS[result.bases - 1].name.toUpperCase()}!`);
-    setCall(say(result.bases));
+    if (result.kind === 'caught') {
+      await field.current.caught();
+      if (!here.current) return;
+      setNote({ timing: when, name: '¡La atrapan!', text: 'Buen batazo, pero es un out.' });
+      setCall(say('caught'));
+      setScreen('¡OUT!');
+      setGame({ ...game, outs: game.outs + 1 });
+      await wait(1500);
+      if (here.current) goOn(result.game, total);
+      return;
+    }
+
+    const { name } = HITS[result.bases - 1];
+    const scored = result.runs === 0 ? '' : result.runs === 1 ? 'Entra 1 carrera.' : `Entran ${result.runs} carreras.`;
+    const error = result.kind === 'error';
     const flying = field.current.hit(result.bases);
-    await wait(250);
+    await wait(550);
     if (!here.current) return;
+    setNote({ timing: when, name: error ? '¡Error de la Ballena!' : `¡${name}!`, text: `${error ? 'Se le cae la pelota y llegas a primera. ' : result.farther ? '¡Una base más! ' : ''}${scored}` });
+    setScreen(error ? '¡ERROR!' : `¡${name.toUpperCase()}!`);
+    setCall(say(error ? 'error' : result.bases));
     await Promise.all([flying, field.current.run(game.bases, result.bases)]);
     if (!here.current) return;
     // The turn at bat may be over, but the runs count on the board right away.
     setGame({ ...result.game, phase: 'bat', batter: game.batter, strikes: game.strikes });
-    if (result.runs) setCall(say(result.bases === 4 ? 4 : 'scored'));
+    if (result.runs && !error) setCall(say(result.bases === 4 ? 4 : 'scored'));
     await wait(900);
-    if (here.current) goOn(result.game, total);
+    if (!here.current) return;
+    if (error) {
+      setNote({ next: result.game, text: '¡Qué suerte! Pero vale la pena repasarla.' });
+      setStep('missed');
+    } else goOn(result.game, total);
   };
 
   const startFielding = () => {
     setQuestion(dealer.current.deal(2));
+    askedAt.current = performance.now();
     setCall(say('field'));
     setStep('fieldQuestion');
   };
 
-  const answerField = (given) => {
-    const right = isRight(question, given);
-    const total = correct + (right ? 1 : 0);
-    if (right) setCorrect(total);
-    else recordMiss();
-    setNote({ right, next: playField(game, right), total });
-    setCall(say(right ? 'caught' : 'dropped'));
-    setScreen(right ? '¡OUT!' : `+${game.play}`);
+  const endPlay = (how, total, order) => {
+    const runs = playRuns(game, how);
+    setNote({ how, order, runs, next: playField(game, how), total });
+    setCall(order ? { es: order.es, en: order.en } : say('dropped'));
+    setScreen(how === 'out' ? '¡OUT!' : runs ? `+${runs}` : 'A SALVO');
     setStep('fielded');
-    field.current.fielded(right);
+    if (how !== 'out') field.current.advance(runs);
+  };
+
+  const answerField = async (given) => {
+    const slow = slowness(performance.now() - askedAt.current, question.level);
+    if (!isRight(question, given)) {
+      recordMiss();
+      setStep('catching');
+      await field.current.fielded(false);
+      if (here.current) endPlay('dropped', correct);
+      return;
+    }
+    const total = correct + 1;
+    setCorrect(total);
+    setStep('catching');
+    await field.current.fielded(true);
+    if (!here.current) return;
+    const order = callThrow(game.inning);
+    const ms = between(BALLENAS.throwMs, slow) + (order.thinking ? THINKING_MS : 0);
+    setNote({ order, ms });
+    setCall({ es: order.es, en: '' });
+    setStep('throw');
+    const thrown = await new Promise((done) => {
+      throwTo.current = done;
+      setTimeout(() => done(null), ms);
+    });
+    throwTo.current = null;
+    if (!here.current) return;
+    const out = thrown === order.base;
+    setStep('catching');
+    if (thrown) await field.current.throwTo(thrown, out);
+    if (here.current) endPlay(out ? 'out' : 'safe', total, { ...order, thrown });
   };
 
   const afterField = () => {
@@ -280,13 +359,16 @@ export default function BeisbolPage() {
     setStep('pitch');
   };
 
-  // 1 to 4 choose, and the space bar swings.
+  // 1 to 4 choose, the space bar swings and the arrows throw.
   useEffect(() => {
     const onKey = (e) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       if (step === 'swing' && (e.key === ' ' || e.key === 'Enter')) {
         e.preventDefault();
         swing.current?.();
+      } else if (step === 'throw' && ARROWS[e.key]) {
+        e.preventDefault();
+        throwTo.current?.(ARROWS[e.key]);
       } else if (/^[1-4]$/.test(e.key) && e.target.tagName !== 'INPUT') {
         e.preventDefault(); // or the 4 lands in the box that opens
         document.querySelector(`.beisbol [data-key="${e.key}"]`)?.click();
@@ -305,8 +387,10 @@ export default function BeisbolPage() {
     );
   }
 
-  const totals = game && score(game);
-  const theirTurn = ['change', 'fieldQuestion', 'fielded'].includes(step);
+  // After a play in the field, its runs show at once.
+  const shown = step === 'fielded' ? { ...game, them: note.next.them } : game;
+  const totals = game && score(shown);
+  const theirTurn = ['change', 'fieldQuestion', 'catching', 'throw', 'fielded'].includes(step);
   const again = <p className="m-0 text-sm">La respuesta correcta:</p>;
   const right = question && <p className="mb-3 mt-1 text-xl font-black leading-snug">{question.review.spanish} <span className="block text-base font-bold">{question.review.english}</span></p>;
 
@@ -328,39 +412,40 @@ export default function BeisbolPage() {
                 message={screen || (totals ? `${totals.us} – ${totals.them}` : '¡A JUGAR!')}
                 small={screen ? '' : game ? (game.inning > 3 ? 'ENTRADA EXTRA' : `ENTRADA ${game.inning}`) : 'COQUÍES – BALLENAS'}
                 onTap={() => swing.current?.()}
+                onBase={step === 'throw' ? (base) => throwTo.current?.(base) : null}
               />
             </div>
             <div className="min-h-[58px] border-t-4 border-[#2b1608] bg-[#10324a] px-4 py-1.5 sm:py-2 text-white" aria-live="polite">
               <p className="m-0 text-sm font-black leading-snug sm:text-base">{call?.es || 'Los Coquíes visitan a las Ballenas de Samaná.'}</p>
-              <p lang="en" className="m-0 text-xs text-sky-100">{call?.en || 'The Coquíes visit the Ballenas of Samaná.'}</p>
+              <p lang="en" className="m-0 min-h-4 text-xs text-sky-100">{call ? call.en : 'The Coquíes visit the Ballenas of Samaná.'}</p>
             </div>
           </div>
 
           <div className="rounded-2xl border-4 border-[#2b1608] bg-[#fdf3dc] p-3 sm:p-4">
             {step !== 'setup' && (
               <div className="mb-2 border-b-[3px] border-[#2b1608] pb-2 sm:mb-3">
-                <LineScore game={game} avatar={<StudentAvatar avatarConfig={userData?.avatarConfig} uid={currentUser?.uid} size={32} />} />
+                <LineScore game={shown} avatar={<StudentAvatar avatarConfig={userData?.avatarConfig} uid={currentUser?.uid} size={32} />} />
               </div>
             )}
 
             {step === 'setup' && <Setup chapters={chapters} onStart={begin} />}
             {step === 'pitch' && <PitchMenu kind={kind} onPick={pickPitch} />}
-            {step === 'question' && <Question question={question} onAnswer={answer} />}
+            {step === 'question' && <Question question={question} onAnswer={answer} rival={BALLENAS} />}
 
             {step === 'swing' && (
               <div className="text-center">
-                <p className="m-0 text-xl font-black">¡Correcto!</p>
-                <p className="mb-3 mt-1 text-sm">Batea cuando la pelota llegue al plato. Un batazo a tiempo vale una base más.</p>
+                <p role="status" className="m-0 text-xl font-black">{note.right ? '¡Correcto!' : 'No es correcto'}</p>
+                <p className="mb-3 mt-1 text-sm">{note.right ? 'Batea cuando la pelota llegue al plato.' : 'Viene una recta muy rápida. ¡Batea de todos modos!'}</p>
                 <button type="button" onPointerDown={() => swing.current?.()} className="beisbol-go w-full touch-manipulation py-8! text-3xl!">¡BATEA!</button>
-                <p className="m-0 mt-2 hidden text-xs sm:block">También puedes usar la barra espaciadora.</p>
+                <p className="m-0 mt-2 hidden text-xs sm:block">O usa la barra espaciadora.</p>
               </div>
             )}
 
             {step === 'running' && (
               <div className="text-center" role="status">
                 <p className="m-0 text-sm font-bold">{note.timing}</p>
-                <p className="m-0 text-3xl font-black">¡{note.name}!</p>
-                {note.runs > 0 && <p className="m-0 mt-1 font-bold">{note.runs === 1 ? 'Entra 1 carrera' : `Entran ${note.runs} carreras`}</p>}
+                <p className="m-0 text-3xl font-black">{note.name}</p>
+                {note.text && <p className="m-0 mt-1 text-sm font-bold">{note.text}</p>}
               </div>
             )}
 
@@ -368,7 +453,7 @@ export default function BeisbolPage() {
               <div role="status">
                 {again}
                 {right}
-                <p className="mb-3 mt-0 text-sm font-bold">{note.out ? 'Segundo error: el bateador está fuera.' : 'Strike. Un error más y es un out.'}</p>
+                <p className="mb-3 mt-0 text-sm font-bold">{note.text}</p>
                 <button type="button" autoFocus onClick={() => goOn(note.next, correct)} className="beisbol-go w-full">Seguir</button>
               </div>
             )}
@@ -376,16 +461,23 @@ export default function BeisbolPage() {
             {step === 'change' && (
               <div>
                 <p className="m-0 font-black">{game.free === 0 ? 'Las Ballenas tienen corredores en las bases.' : `Las Ballenas anotan ${runsText(game.free)} y siguen con corredores en las bases.`}</p>
-                <p className="mb-3 mt-1 text-sm">Responde bien para atrapar la pelota. Si fallas, anotan {game.play} más.</p>
+                <p className="mb-3 mt-1 text-sm">Responde bien para atrapar la pelota. Luego lee lo que grita el locutor y tírala a esa base con las flechas o tocándola. Si se te cae, anotan {game.play} más.</p>
                 <button type="button" autoFocus onClick={startFielding} className="beisbol-go w-full">¡A defender!</button>
               </div>
             )}
 
-            {step === 'fieldQuestion' && <Question question={question} onAnswer={answerField} />}
+            {step === 'fieldQuestion' && <Question question={question} onAnswer={answerField} rival={BALLENAS} fielding />}
+
+            {step === 'catching' && <p role="status" className="m-0 py-4 text-center text-xl font-black">{note?.order ? '¡Ahí va el tiro!' : '¡Ahí viene la pelota!'}</p>}
+
+            {step === 'throw' && <ThrowPad order={note.order} ms={note.ms} onThrow={(base) => throwTo.current?.(base)} />}
 
             {step === 'fielded' && (
               <div role="status">
-                {note.right ? <p className="mb-3 mt-0 text-xl font-black">¡Correcto! ¡Qué atrapada!</p> : <>{again}{right}<p className="mb-3 mt-0 text-sm font-bold">Anotan {runsText(game.play)}.</p></>}
+                {note.how === 'dropped' && <>{again}{right}</>}
+                {note.how !== 'dropped' && <p className="m-0 text-xl font-black">{note.how === 'out' ? '¡Out! ¡Qué tiro!' : note.order.thrown ? 'La tiraste a otra base' : 'Se acabó el tiempo'}</p>}
+                {note.how !== 'dropped' && <p className="mb-2 mt-1 text-sm"><b>{note.order.es}</b> {note.order.en}</p>}
+                <p className="mb-3 mt-0 text-sm font-bold">{note.runs ? `Las Ballenas anotan ${runsText(note.runs)}.` : 'No entra ninguna carrera.'}</p>
                 <button type="button" autoFocus onClick={afterField} className="beisbol-go w-full">Seguir</button>
               </div>
             )}

@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { HITS, INNINGS, OUTS, battersIn, score } from './rules';
+import { useEffect, useRef, useState } from 'react';
+import { HITS, INNINGS, OUTS, battersIn, between, score, slowness } from './rules';
 
 const Lights = ({ label, on, of, color }) => (
   <span className="flex items-center gap-1.5" aria-label={`${label}: ${on} de ${of}`}>
@@ -104,15 +104,58 @@ const Typed = ({ accents, onAnswer }) => {
   );
 };
 
-export const Question = ({ question, onAnswer }) => (
+// Fills up while the student thinks, and says what it costs: a faster pitch, or
+// less time to throw.
+const Speed = ({ question, rival, fielding }) => {
+  const [at, setAt] = useState(0);
+  useEffect(() => {
+    const start = performance.now();
+    const id = setInterval(() => setAt(slowness(performance.now() - start, question.level)), 200);
+    return () => clearInterval(id);
+  }, [question]);
+  return (
+    <div className="mb-2">
+      <p className="m-0 mb-1 flex justify-between text-xs font-bold">
+        <span>{fielding ? 'Tiempo para tirar' : 'Velocidad del lanzamiento'}</span>
+        <span className="tabular-nums">{fielding ? `${(between(rival.throwMs, at) / 1000).toFixed(1).replace('.', ',')} segundos` : `${between(rival.kmh, at)} km/h`}</span>
+      </p>
+      <div aria-hidden="true" className="h-3 overflow-hidden rounded-full border-2 border-[#2b1608] bg-white">
+        <div className="beisbol-bar h-full origin-left" style={{ transform: `scaleX(${fielding ? 1 - at * 0.8 : 0.12 + at * 0.88})`, background: at < 0.4 ? '#22a35a' : at < 0.8 ? '#f59e0b' : '#dc2626' }} />
+      </div>
+    </div>
+  );
+};
+
+const PAD = [[2, '↑', 'Segunda', 'col-start-2 row-start-1'], [3, '←', 'Tercera', 'col-start-1 row-start-2'], [1, '→', 'Primera', 'col-start-3 row-start-2'], [4, '↓', 'Casa (plato)', 'col-start-2 row-start-3']];
+
+// Where to throw, laid out like the field. The bar is the time left.
+export const ThrowPad = ({ order, ms, onThrow }) => (
   <div>
+    <p role="status" className="m-0 mb-2 text-center text-2xl font-black leading-tight">{order.es}</p>
+    <div aria-hidden="true" className="mb-3 h-3 overflow-hidden rounded-full border-2 border-[#2b1608] bg-white">
+      <div className="beisbol-left h-full origin-left bg-[#dc2626]" style={{ animationDuration: `${ms}ms` }} />
+    </div>
+    <div className="mx-auto grid max-w-[330px] grid-cols-3 gap-1.5">
+      {PAD.map(([base, arrow, name, place]) => (
+        <button key={base} type="button" onPointerDown={() => onThrow(base)} className={`beisbol-choice touch-manipulation py-2 text-center ${place}`}>
+          <span aria-hidden="true" className="block text-xl font-black leading-none">{arrow}</span>
+          <span className="text-sm font-bold">{name}</span>
+        </button>
+      ))}
+    </div>
+  </div>
+);
+
+export const Question = ({ question, onAnswer, rival, fielding }) => (
+  <div>
+    <Speed key={question.id} question={question} rival={rival} fielding={fielding} />
     <p className="m-0 text-xs font-bold">
       {question.ask}
       {question.again && <span className="ml-2 rounded-full bg-amber-300 px-2 py-0.5">Otra oportunidad</span>}
     </p>
     <p className={`my-2 font-black leading-snug ${question.long ? 'text-base sm:text-lg' : 'text-xl sm:text-2xl'}`}>{question.prompt}</p>
     {question.options ? (
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
+      <div className={`grid gap-2 sm:grid-cols-2 lg:grid-cols-1 ${question.options.every((o) => o.length <= 17) ? 'grid-cols-2' : 'grid-cols-1'}`}>
         {question.options.map((option, i) => (
           <button key={option} type="button" data-key={i + 1} onClick={() => onAnswer(option)} className="beisbol-choice flex items-center gap-2 px-3 py-2 text-left font-bold">
             <span aria-hidden="true" className="hidden w-4 text-xs opacity-60 sm:inline">{i + 1}</span>

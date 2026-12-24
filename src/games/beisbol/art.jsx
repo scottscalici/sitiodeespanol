@@ -101,6 +101,8 @@ export const Whale = ({ armRef, holding = 'ball', flip = false }) => (
           <g transform="translate(-66 -106)"><Bat /></g>
           <path d="M-22 -66C-48 -62 -80 -84 -80 -112C-58 -118 -36 -100 -16 -90Z" fill={WHALE} {...line} />
         </>
+      ) : holding === 'none' ? (
+        <path d="M-58 -96C-86 -88 -92 -60 -78 -44C-64 -48 -54 -66 -54 -84Z" fill={WHALE} {...line} />
       ) : (
         <>
           <path d="M-54 -98C-84 -112 -104 -140 -98 -162C-76 -162 -54 -136 -48 -112Z" fill={WHALE} {...line} />
