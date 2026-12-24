@@ -64,7 +64,7 @@ const examFlags = (attempts, since) =>
 
 const examMisses = (attempt) =>
   (attempt.questions || []).flatMap((q, i) => {
-    if (gradeQuestionCredit(q, attempt.answers?.[i], attempt.manualOverrides, i) > 0) return [];
+    if (gradeQuestionCredit(q, attempt.answers?.[i], attempt.manualOverrides, i).credit > 0) return [];
     if (q.type === 'vocab_recall') return [{ w: q.forma.split(', ')[0], en: q.prompt }];
     const infinitive = q.palabra || q.infinitive;
     return infinitive && q.tense ? [{ w: infinitive, en: '', t: q.tense }] : [];

@@ -11,9 +11,11 @@ import { osaDistance } from './textDistance';
 // official, auto-graded attempt whose score the gradebook reads.
 const docId = (uid, circleId) => `${uid}__${circleId}`;
 
-const stripLeadingArticle = (s) => s.toLowerCase().trim().replace(/^(el|la|los|las|un|una|unos|unas)\s+/i, '');
+// Punctuation is never what a vocab word is testing: "guau" is "¡Guau!".
+const stripPunctuation = (s) => s.toLowerCase().replace(/[()¡!¿?.,;:…"“”«»]/g, '').replace(/\s*\/\s*/g, '/').replace(/\s+/g, ' ').trim();
+const stripLeadingArticle = (s) => s.replace(/^(el\/la|los\/las|un\/una|unos\/unas|el|la|los|las|un|una|unos|unas)\s+/i, '');
 const stripAccents = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
-const normalizeVocabAnswer = (s) => stripAccents(stripLeadingArticle(s)).replace(/\s+/g, ' ').trim();
+const normalizeVocabAnswer = (s) => stripAccents(stripLeadingArticle(s));
 
 // Scoped to `vocab_recall` questions only (Scott's own ask: "on
 // reassessment vocab quizzes" — verb conjugation and sentence-discernment
@@ -40,29 +42,35 @@ const normalizeVocabAnswer = (s) => stripAccents(stripLeadingArticle(s)).replace
 // on) rather than a bare comma-split, which used to leave a masc/fem
 // suffix like "lleno/a" never matching a student's perfectly correct
 // "lleno" or "llena" — see CLAUDE.md for the real report this came from.
+// Practice shows the word as it's stored ("mojado/a"), so typing exactly that
+// has to count too.
 export const gradeVocabRecallAnswer = (userStr, correctStr) => {
-  const candidates = generateAcceptedVariants(correctStr || '');
+  const asShown = (correctStr || '').split(/[;,](?![^(]*\))/);
+  const candidates = [...generateAcceptedVariants(correctStr || ''), ...asShown].map(stripPunctuation).filter(Boolean);
   const userTrimmed = (userStr || '').trim();
-  if (!userTrimmed || candidates.length === 0) return { credit: 0, reason: 'blank' };
+  const userClean = stripPunctuation(userTrimmed);
+  if (!userClean || candidates.length === 0) return { credit: 0, reason: 'blank' };
 
   // Someone who writes two of the accepted answers ("el carro, el coche") knows
   // the word. Every part has to be right.
-  const parts = userTrimmed.split(/[,;/]/).map((p) => p.trim()).filter(Boolean);
-  if (parts.length > 1 && parts.every((p) => gradeVocabRecallAnswer(p, correctStr).credit === 1)) {
-    return { credit: 1, reason: 'exact' };
-  }
+  // Commas go first, because a slash can be part of one answer ("costero/a").
+  const allRight = [/[,;]/, /[,;/]/].some((separator) => {
+    const parts = userTrimmed.split(separator).map((p) => p.trim()).filter(Boolean);
+    return parts.length > 1 && parts.every((p) => gradeVocabRecallAnswer(p, correctStr).credit === 1);
+  });
+  if (allRight) return { credit: 1, reason: 'exact' };
 
   let best = { credit: 0, reason: 'wrong' };
   for (const candidate of candidates) {
-    if (userTrimmed.toLowerCase() === candidate.toLowerCase()) return { credit: 1, reason: 'exact' };
+    if (userClean === candidate) return { credit: 1, reason: 'exact' };
 
-    if (stripLeadingArticle(userTrimmed) === stripLeadingArticle(candidate)) {
+    if (stripLeadingArticle(userClean) === stripLeadingArticle(candidate)) {
       best = { credit: 1, reason: 'article' };
       continue;
     }
     if (best.credit >= 0.5) continue;
 
-    const userNorm = normalizeVocabAnswer(userTrimmed);
+    const userNorm = normalizeVocabAnswer(userClean);
     const candNorm = normalizeVocabAnswer(candidate);
     if (userNorm === candNorm) {
       best = { credit: 0.5, reason: 'accent' };

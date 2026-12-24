@@ -33,6 +33,15 @@ export const generateAcceptedVariants = (correctStr) => {
   const parts = correctStr.split(/[;,](?![^(]*\))/).map((p) => p.trim());
 
   parts.forEach((part) => {
+    // A list in parentheses is a choice: "lavar (el suelo, los platos)" also
+    // takes "lavar el suelo" and "lavar los platos".
+    const list = part.match(/^(.*?)\(([^()]*,[^()]*)\)(.*)$/);
+    if (list) {
+      list[2].split(',').forEach((item) => {
+        variants.add(`${list[1]}${item.trim()}${list[3]}`.replace(/\s+/g, ' ').trim());
+      });
+    }
+
     let withParens = part.replace(/[()]/g, '');
     let withoutParens = part.replace(/\(.*?\)/g, '').replace(/\s+/g, ' ').trim();
 
@@ -85,6 +94,13 @@ export const generateAcceptedVariants = (correctStr) => {
           // "pegajoso/a".split('/') is ["pegajoso", "a"].
           if (masc === expBase && fem === expBase) {
             expBase.split('/').forEach((w) => variants.add(w.trim()));
+            // A tight slash after a phrase can swap only its ending: "pagar al
+            // contado/en efectivo" is also "pagar en efectivo".
+            const swap = expBase.match(/^([^/()]*[^/()\s])\/([^/()\s][^/()]*)$/);
+            if (swap) {
+              const words = swap[1].split(/\s+/);
+              for (let k = 1; k < words.length; k++) variants.add(`${words.slice(0, k).join(' ')} ${swap[2].trim()}`);
+            }
           } else {
             // Both kinds of slash at once, e.g. "costero/a / de la costa": the
             // tight one is gender (already expanded above), the spaced one

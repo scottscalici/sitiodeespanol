@@ -3158,6 +3158,13 @@ The site-wide lockout flag this writes alongside itself lives on `users/{uid}.ac
 - A single-letter spelling slip (one insert/delete/substitute, or one adjacent-letter transposition, e.g. `autopitsa` for `autopista`) is **also half credit**, via an optimal-string-alignment (restricted Damerau-Levenshtein) edit distance, gated to words ≥4 characters post-normalization so a 2-3 letter word can't accidentally full-credit a genuinely different short word. Two+ edits, or a different word entirely, stays 0 — Scott's own call that a reassessment is allowed to stay strict past a single near-miss, and he explicitly okayed punting on finer-grained spelling leniency if it got too complicated (it didn't).
 `gradeAnswers` now sums FRACTIONAL credit (a vocab question can contribute 0, 0.5, or 1) rather than a plain correct-count — only the rounded `score` percentage is read anywhere outside this file (`ReassessmentEngine.jsx`'s 3 finalize branches, `TeacherRecuperacionTab.jsx`'s `endReassessmentNow` glitch-recovery path), so this is safe; the `correct` field in `gradeAnswers`'s own return value is no longer necessarily an integer, by design. `ReassessmentEngine.jsx`'s own "finished" results screen (what the STUDENT sees after submitting) now shows a half-credit vocab answer in amber, distinct from full-credit emerald and zero-credit rose.
 
+**Rule for typed vocab grading:** punctuation never costs points, and typing a
+word exactly as practice shows it ("mojado/a", "lavar (el suelo, los platos)")
+is full credit. After changing `gradeVocabRecallAnswer` or
+`generateAcceptedVariants`, check that every `vocabulary` word still passes both
+ways, and replay past `reassessment_attempts`. `gradeQuestionCredit` returns an
+object, so compare its `.credit`.
+
 **Fixed landmine: `gradeVocabRecallAnswer` never expanded a masc/fem or
 article slash in `forma`, so a perfectly correct answer like `lleno`
 scored 0 against a `forma` of `lleno/a`.** Reported by Scott reviewing
