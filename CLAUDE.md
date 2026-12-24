@@ -2153,6 +2153,17 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
 
 ## Planned ideas — noted, not started (don't build without confirming first)
 
+- **Monthly escape room** (Dec 24, 2026: Scott likes it, not ready yet; don't start or
+  bring it up until he does). One template, five locks where understanding the Spanish is
+  the puzzle: a note saying where things are, verb forms whose letters spell a word,
+  commands to follow, a voicemail with numbers, and objects matching the chapter's words.
+  Each month changes only the story, the room picture, and the chapter and tense, with the
+  locks filled in from the word and verb lists for him to check. Proposed, not confirmed:
+  teams of 2 to 4 on one Chromebook (or alone if absent), about 20 minutes, different codes
+  per team, hints that cost time, a teacher view, a few points once, no grade. First room:
+  the Reyes Magos' lost gifts. Also floated: La Cocina de Abuela (cook what customers order
+  in Spanish, harder through grammar) and word or verb shields on Comida con Cultura's
+  monsters.
 - **Pasapalabra clue bank — more themes Scott wants eventually** (Dec 2026,
   after building out `escritores`, the five continent/environment animal
   themes, `navidad`, and `deportistas` in one session): he explicitly said
