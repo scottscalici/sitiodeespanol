@@ -1673,6 +1673,11 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   "La cuenta" lists the topics. Saved in `progress.cafe[id]` as `{ temas, cuenta }`. A bill
   names a prompt by the topic before its colon ("Las redes sociales: ¿qué…"). `/conversaciones`
   lists the ones the class has had; undated ones (the IB oral passages) are not listed there.
+- **Listening clips are a radio** (`/radio`, `components/radio/`, `utils/radio.js`, from
+  `audio_clips`). The needle's distance from the station is how many questions were tried,
+  right or wrong (`progress.radio[id].contestadas`); a clip without questions tunes in when
+  heard to the end (`escuchada`). No points, no grade, and never any effect on the sound. The
+  home card stays hidden until the course has a clip. `pais` picks the station's capital.
 - **Calentamiento forge** (`ForgeScene.jsx`, `forgeArt.jsx`,
   `ForgeCardDecorations.jsx`): the fire behind the calentamiento page, driven
   only by `heat` (pages moved past / total pages, never correct answers) and
@@ -3548,7 +3553,7 @@ Leaving `thumbnail_url` blank is fine — the Dashboard's Video movie-theatre ca
 ### `audio_clips`
 **Keyed by:** admin-chosen id via `AudioManager.jsx`'s grid (`writeBatch`/`batch.set(ref, data, {merge:true})` per row — same pattern as `videos`, new collection added alongside it as a sibling day-sequencer, not a rewrite of any existing tool).
 **Required fields:** `title` (string), `audio_url` (string — via the existing-but-previously-unused `AudioUploadField`/`AudioPickerModal` shared components, `src/admin/shared/`)
-**Optional fields:** `dia` (number|null), `tags` (string[] — course scoping, `'s2'`/`'s4'`/etc., identical convention to `videos.tags`), `description` (string), `thumbnail_url` (string, via `ImageUploadField`), `questions` (array — shared question-type engine, same optional pattern as `musica.questions`, managed via its own `AudioQuestionsModal.jsx`, default `[]`)
+**Optional fields:** `dia` (number|null), `pais` (string, e.g. `"Colombia"` → "Radio Bogotá"), `tags` (string[] — course scoping, `'s2'`/`'s4'`/etc., identical convention to `videos.tags`), `description` (string), `thumbnail_url` (string, via `ImageUploadField`), `questions` (array — shared question-type engine, same optional pattern as `musica.questions`, managed via its own `AudioQuestionsModal.jsx`, default `[]`)
 **Example:**
 ```json
 { "title": "Entrevista: un día típico", "audio_url": "https://.../entrevista.mp3", "dia": 14, "tags": ["s2"], "description": "Escucha y responde.", "thumbnail_url": "", "questions": [{ "type": "multiple_choice", "prompt": "¿A qué hora se despierta?", "options": ["6:00", "7:00", "8:00"], "answer": "7:00" }] }

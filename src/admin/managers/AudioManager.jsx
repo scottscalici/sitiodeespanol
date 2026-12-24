@@ -3,6 +3,7 @@ import { collection, getDocs, writeBatch, doc, getDoc, updateDoc } from 'firebas
 import { db } from '../../firebase';
 import ImageUploadField from '../shared/ImageUploadField';
 import AudioUploadField from '../shared/AudioUploadField';
+import { invalidateCollectionCache } from '../../utils/firestoreCache';
 import AudioQuestionsModal from './AudioQuestionsModal';
 
 const AudioManager = () => {
@@ -62,6 +63,7 @@ const AudioManager = () => {
       dia: '',
       title: '',
       description: '',
+      pais: '',
       thumbnail_url: '',
       audio_url: '',
       tags: activeFilter !== 'all' ? [activeFilter] : ['s2'], // Default tag to current filter
@@ -97,12 +99,14 @@ const AudioManager = () => {
     setIsSaving(true);
     try {
       const batch = writeBatch(db);
+      const savedIds = {};
 
       items.forEach((item) => {
         let docRef;
         // If it's a new item, let Firebase auto-generate the document ID
         if (item.id.startsWith('new_')) {
           docRef = doc(collection(db, 'audio_clips'));
+          savedIds[item.id] = docRef.id;
         } else {
           docRef = doc(db, 'audio_clips', item.id);
         }
@@ -117,11 +121,11 @@ const AudioManager = () => {
       });
 
       await batch.commit();
+      invalidateCollectionCache('audio_clips');
       alert('¡Audios guardados exitosamente!');
 
-      // Clean up the temporary IDs by doing a quick visual refresh
-      const cleanItems = items.map((item) => (item.id.startsWith('new_') ? { ...item, id: 'guardado_refresca_pagina' } : item));
-      setItems(cleanItems);
+      // A new clip takes its real id, so that saving again updates it.
+      setItems((prev) => prev.map((item) => (savedIds[item.id] ? { ...item, id: savedIds[item.id] } : item)));
     } catch (error) {
       console.error('Error saving batch:', error);
       alert('Error al guardar.');
@@ -137,6 +141,7 @@ const AudioManager = () => {
   const handleSaveQuestions = async (clipId, finalizedQuestions) => {
     if (!clipId.startsWith('new_')) {
       await updateDoc(doc(db, 'audio_clips', clipId), { questions: finalizedQuestions });
+      invalidateCollectionCache('audio_clips');
     }
     setItems((prev) => prev.map((item) => (item.id === clipId ? { ...item, questions: finalizedQuestions } : item)));
   };
@@ -252,6 +257,13 @@ const AudioManager = () => {
                     onChange={(e) => handleInputChange(item.id, 'description', e.target.value)}
                     className="w-full bg-white border border-slate-200 focus:ring-1 focus:ring-purple-500 rounded-md p-2 text-[10px] outline-none transition-all text-slate-500 shadow-sm"
                     placeholder="Descripción (opcional)"
+                  />
+                  <input
+                    type="text"
+                    value={item.pais || ''}
+                    onChange={(e) => handleInputChange(item.id, 'pais', e.target.value)}
+                    className="w-full bg-white border border-slate-200 focus:ring-1 focus:ring-purple-500 rounded-md p-2 text-[10px] outline-none transition-all text-slate-500 shadow-sm"
+                    placeholder="País (la radio dice Radio + su capital)"
                   />
                 </div>
 

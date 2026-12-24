@@ -33,7 +33,9 @@ export const mainCountry = (place) => {
   if (first !== first.toUpperCase() || /^EE/.test(first)) return first;
   return first.toLowerCase().replace(/(^|\s)(\p{L})/gu, (m, gap, letter) => gap + letter.toUpperCase());
 };
-export const countryColors = (place) => {
+// "🇪🇸 ESPAÑA / EE.UU." -> "espana", the key other lists of countries use.
+export const countryKey = (place) => {
   const name = plain(mainCountry(place));
-  return COLORS[ALSO[name] || name] || null;
+  return ALSO[name] || name;
 };
+export const countryColors = (place) => COLORS[countryKey(place)] || null;

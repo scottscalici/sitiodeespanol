@@ -71,6 +71,7 @@ const CARD_KEYS = [
   { key: 'recreo', label: 'El Recreo' },
   { key: 'leaderboard', label: 'Tabla de Líderes' },
   { key: 'mercado', label: 'Mercado de Intercambios' },
+  { key: 'audio', label: 'Audio (la radio)' },
   { key: 'faq', label: 'Preguntas Frecuentes (pill del encabezado)' },
 ];
 

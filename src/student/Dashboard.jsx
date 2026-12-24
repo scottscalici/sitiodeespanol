@@ -38,6 +38,7 @@ import ResourceHub from '../components/ResourceHub';
 import Anuncios from '../components/Anuncios';
 import MarketCard from '../components/mercado/MarketCard';
 import CafeCard from '../components/cafe/CafeCard';
+import RadioCard from '../components/radio/RadioCard';
 import StadiumCard from '../components/estadio/StadiumCard';
 import PracticeCard from '../components/PracticeCard';
 import ReadingCard from '../components/ReadingCard';
@@ -1046,6 +1047,7 @@ const Dashboard = () => {
               ))}
   
               <MusicaCard song={dailySong} dia={liveDia} cardTheme={cardTheme('musica')} image={themeImage('musica')} />
+              <RadioCard dia={liveDia} />
 
               {/* 📖 VOCABULARY — handwritten flip flashcard, see
                   VocabFlashcard.jsx. Always renders something here — when
