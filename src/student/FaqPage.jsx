@@ -198,6 +198,22 @@ const FaqPage = () => {
           </p>
         </div>
 
+        {/* QUIZ DAY */}
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4 text-left text-slate-600 leading-relaxed">
+          <h2 className="text-2xl font-black text-slate-900">What happens on quiz day?</h2>
+          <ol className="m-0 list-decimal space-y-2 pl-6 marker:font-black marker:text-slate-900">
+            <li>Your boarding pass (<strong>tarjeta de embarque</strong>) shows up on the Evaluaciones card, with a countdown to the start.</li>
+            <li>When the quiz opens, click <strong>Comenzar examen</strong>. You only have a few minutes to start, and the card shows how long is left.</li>
+            <li>The next page tells you how many questions there are and how much time you get. The clock starts when you click start, and you can't pause it.</li>
+            <li>On a typed quiz, you see one question at a time. You can go back, and there are buttons for accents and ñ.</li>
+            <li>Before you turn it in, you're asked if you're sure. After that, you can't change anything. If time runs out, it's sent with what you have.</li>
+            <li>You see your score and the correct answers right away.</li>
+          </ol>
+          <p><strong>Stay on the quiz.</strong> The first time you switch tabs or click into another window, you get a warning. The second time, your quiz ends and is sent with what you've answered so far.</p>
+          <p><strong>If it's an oral quiz</strong>, there's nothing to open on the site. We do it together in class, and your score shows up on the board if the class passes.</p>
+          <p><strong>If you were absent</strong>, a message appears when you're back on the site. Use it to let me know you're ready, and I'll open the quiz for you.</p>
+        </div>
+
         {/* GRADING */}
         <div className="space-y-4">
           <div>
