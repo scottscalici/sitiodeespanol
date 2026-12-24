@@ -28,12 +28,16 @@ const lyricsText = (letras) => {
   });
 };
 
+// A picture's page on GitHub ("…/blob/…") is not the picture.
+const pictureUrl = (url) => (typeof url === 'string' ? url.replace(/^https:\/\/github\.com\/([^/]+\/[^/]+)\/blob\//, 'https://raw.githubusercontent.com/$1/') : '');
+
 export const normalizeSong = (data) => {
   const oldVideo = data.video?.type === 'youtube' && data.video.id ? `https://www.youtube.com/watch?v=${data.video.id}` : '';
   const oldTrack = getSpotifyId(data.spotify);
   return {
     ...data,
     course: toArray(data.course),
+    imagen: pictureUrl(data.imagen),
     dias: toArray(data.dias).map(Number).filter((d) => !Number.isNaN(d)),
     youtube_url: data.youtube_url || oldVideo,
     spotify_url: data.spotify_url || (oldTrack ? `https://open.spotify.com/track/${oldTrack}` : ''),

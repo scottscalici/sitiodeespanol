@@ -1,10 +1,10 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { shortDate } from '../../utils/examFlights';
 import { countryColors } from '../../utils/countries';
 import { songColors } from '../../utils/songs';
 
-// Four sleeve designs. Each is only shapes in the song's two colors, with the
-// title over them, so a new song has its cover as soon as it is written down.
+// Four designs for songs without a picture: shapes in the song's two colors.
 const ART = [
   ([, b]) => (
     <>
@@ -36,22 +36,35 @@ const titleSize = (title) => {
   return Math.min(title.length <= 10 ? 19 : title.length <= 22 ? 14 : 11.5, 132 / longest);
 };
 
+const Flag = ({ colors, className }) => (
+  <span aria-hidden="true" className={`absolute right-[7%] flex h-[7%] w-[20%] ring-1 ring-black/40 ${className}`}>
+    {colors.map((color, i) => <span key={i} className="flex-1" style={{ background: color }} />)}
+  </span>
+);
+
+// The cover: the song's own picture with its title and artist over it. A song
+// without a picture (or with one that doesn't load) gets a drawn cover.
 function Sleeve({ song }) {
+  const [failed, setFailed] = useState(false);
+  const photo = song.imagen && !failed;
   const colors = songColors(song);
   const flag = countryColors(song.pais);
   const title = song.titulo || 'Sin título';
   return (
     <div className="relative aspect-square overflow-hidden rounded-[3px] text-left" style={{ background: colors[0], containerType: 'inline-size', boxShadow: '0 6px 14px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.14)' }}>
-      <svg aria-hidden="true" viewBox="0 0 200 200" className="absolute inset-0 w-full h-full">{ART[hash(title) % ART.length](colors)}</svg>
-      <div className="absolute inset-0 flex flex-col p-[7%]" style={{ background: `linear-gradient(${colors[0]} 34%, transparent 72%)` }}>
-        <span className="font-black leading-[1.02] tracking-tight text-white break-words" style={{ fontSize: `${titleSize(title)}cqw` }}>{title}</span>
-        <span className="mt-[4%] font-bold text-white" style={{ fontSize: 'max(12px, 7.500cqw)' }}>{song.artista}</span>
-      </div>
-      {flag && (
-        <span aria-hidden="true" className="absolute right-[7%] bottom-[7%] flex h-[7%] w-[20%] ring-1 ring-black/30">
-          {flag.map((color, i) => <span key={i} className="flex-1" style={{ background: color }} />)}
-        </span>
+      {photo ? (
+        <img src={song.imagen} alt="" loading="lazy" onError={() => setFailed(true)} className="absolute inset-0 h-full w-full object-cover object-[50%_25%]" />
+      ) : (
+        <svg aria-hidden="true" viewBox="0 0 200 200" className="absolute inset-0 w-full h-full">{ART[hash(title) % ART.length](colors)}</svg>
       )}
+      <div
+        className={`absolute inset-0 flex flex-col p-[7%] ${photo ? 'justify-end' : ''}`}
+        style={{ background: photo ? 'linear-gradient(transparent 30%, rgb(0 0 0 / .65) 58%, rgb(0 0 0 / .9))' : `linear-gradient(${colors[0]} 34%, transparent 72%)` }}
+      >
+        <span className="font-black leading-[1.02] tracking-tight text-white break-words" style={{ fontSize: `${titleSize(title) * (photo ? 0.85 : 1)}cqw` }}>{title}</span>
+        <span className="mt-[3%] font-bold text-white" style={{ fontSize: 'max(12px, 7.500cqw)' }}>{song.artista}</span>
+      </div>
+      {flag && <Flag colors={flag} className={photo ? 'top-[7%]' : 'bottom-[7%]'} />}
     </div>
   );
 }

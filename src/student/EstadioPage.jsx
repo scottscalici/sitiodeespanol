@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import useStandings, { PERIODS } from '../hooks/useStandings';
@@ -19,6 +19,11 @@ const points = (n) => `${n.toLocaleString('es')} puntos`;
 const periodName = (w) => (w.period === 'weekly' ? `Semana del ${formatWeekLabel(w.key)}` : formatMonthLabel(w.key));
 const idOf = (w) => `${w.period}-${w.key}`;
 const WEEKS_SHOWN = 6;
+const WIDE = window.matchMedia('(min-width: 1024px)');
+const onWide = (redraw) => {
+  WIDE.addEventListener('change', redraw);
+  return () => WIDE.removeEventListener('change', redraw);
+};
 
 const Plaque = ({ children }) => (
   <div className="w-full rounded-sm bg-gradient-to-b from-[#f2d88a] to-[#c89b38] px-3 py-2 text-center text-[#3c2606] shadow-md ring-1 ring-[#7d5a14]">{children}</div>
@@ -76,6 +81,42 @@ const Records = ({ title, winners }) => {
   );
 };
 
+const topThree = (win) => win.top.map((s) => `${s.name} (${s.points.toLocaleString('es')})`).join(', ');
+
+// One panel of the scoreboard: the week, the month or the year.
+const Table = ({ period: { key, title }, rows, last, now, courseId, me, ...avatarProps }) => {
+  const mine = rows.find((r) => r.uid === me);
+  return (
+    <section>
+      <h2 className="text-xl! font-black! text-[#f4cf5d]! m-0!">{title}</h2>
+      <p className="mb-3! text-[#cfe0c9]">{key === 'weekly' ? formatWeekLabel(now) : key === 'monthly' ? formatMonthLabel(now) : 'Todos los puntos'}</p>
+      <Scoreboard
+        id={`estadio:${courseId}:${key}`}
+        rows={rows.slice(0, 10)}
+        me={me}
+        {...avatarProps}
+        empty={
+          <div className="rounded bg-black/25 px-4 py-8 text-center">
+            <p className="text-4xl font-black">0 – 0</p>
+            <p className="mt-2! text-lg font-bold">¡Saque inicial!</p>
+            <p>Todavía nadie tiene puntos. Los primeros pueden ser tuyos.</p>
+          </div>
+        }
+      />
+      {mine?.place > 10 && (
+        <p className="mt-3! rounded bg-[#f4cf5d] px-3 py-2.5 font-bold text-stone-950">
+          Tú: puesto {mine.place}, con {points(mine.points)}. Solo tú ves esto.
+        </p>
+      )}
+      {!rows.length && last && (
+        <p className="mt-4!">
+          Resultado final, {periodName(last).toLowerCase()}: <strong className="text-[#f4cf5d]">{topThree(last)}</strong>
+        </p>
+      )}
+    </section>
+  );
+};
+
 // The club: the scoreboard on the pitch, and under the stand, the trophy room
 // (which is also where /salon-de-la-fama opens).
 export default function EstadioPage() {
@@ -83,6 +124,8 @@ export default function EstadioPage() {
   const { pathname } = useLocation();
   const { currentUser } = useAuth();
   const { loading, tables, streaks, winners, avatars, now } = useStandings(courseId);
+  // Side by side when there's room for the three; otherwise one at a time.
+  const wide = useSyncExternalStore(onWide, () => WIDE.matches);
   const [period, setPeriod] = useState('weekly');
   const [preview, setPreview] = useState(null);
   const [allWeeks, setAllWeeks] = useState(false);
@@ -106,11 +149,8 @@ export default function EstadioPage() {
     );
   }
 
-  const table = tables[period];
-  const mine = table.findIndex((r) => r.uid === currentUser?.uid);
   const weeks = winners.filter((w) => w.period === 'weekly');
   const months = winners.filter((w) => w.period === 'monthly');
-  const last = winners.find((w) => w.period === period);
   const leader = tables.total[0];
   const isNew = (w) => Boolean(seenWins) && !seenWins.includes(idOf(w));
   const shared = { avatars, onAvatar: setPreview };
@@ -120,44 +160,26 @@ export default function EstadioPage() {
       <style>{STYLES}</style>
       <div aria-hidden="true" className="absolute inset-y-0 w-screen" style={{ left: 'calc(50% - 50vw)', background: 'repeating-linear-gradient(90deg, #00000022 0 3px, transparent 3px 120px), linear-gradient(#52301c, #2e190e)' }} />
       <OldStadium />
-      <div className="relative z-10 mx-auto w-full max-w-5xl px-4 pt-5 pb-16 text-left">
+      <div className="relative z-10 mx-auto w-full max-w-6xl px-4 pt-5 pb-16 text-left">
         <Link to="/" className="font-bold text-white [text-shadow:0_1px_4px_rgb(0_0_0/.6)]">← Volver al Dashboard</Link>
 
-        <section className="mx-auto mt-8 max-w-xl">
+        <section className="mx-auto mt-8 max-w-xl lg:max-w-none">
           <div className="relative z-10 rounded-xl border-8 border-[#e9dfc4] bg-[#16382a] p-4 text-[#fbf3dc] shadow-2xl sm:p-6">
-            <h1 className="text-center text-3xl! sm:text-4xl! font-black! tracking-tight! text-[#fbf3dc]! m-0!">Marcador</h1>
-            <p className="mb-4! text-center text-[#cfe0c9]">{period === 'weekly' ? `Semana del ${formatWeekLabel(now.weekly)}` : period === 'monthly' ? formatMonthLabel(now.monthly) : 'Todo el año'}</p>
-            <div className="mb-4 grid grid-cols-3 gap-1.5">
-              {PERIODS.map((p) => (
-                <button key={p.key} type="button" onClick={() => setPeriod(p.key)} aria-pressed={p.key === period} className={`min-h-11 rounded px-1 font-bold leading-tight ${p.key === period ? 'bg-[#fbf3dc] text-stone-950' : 'bg-black/25 hover:bg-black/40'}`}>
-                  {p.label}
-                </button>
+            <h1 className="text-center text-3xl! sm:text-4xl! font-black! tracking-tight! text-[#fbf3dc]! m-0! mb-4!">Marcador</h1>
+            {!wide && (
+              <div className="mb-4 grid grid-cols-3 gap-1.5">
+                {PERIODS.map((p) => (
+                  <button key={p.key} type="button" onClick={() => setPeriod(p.key)} aria-pressed={p.key === period} className={`min-h-11 rounded px-1 font-bold leading-tight ${p.key === period ? 'bg-[#fbf3dc] text-stone-950' : 'bg-black/25 hover:bg-black/40'}`}>
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="grid gap-5 lg:grid-cols-3 xl:gap-7">
+              {PERIODS.filter((p) => wide || p.key === period).map((p) => (
+                <Table key={p.key} period={p} rows={tables[p.key]} last={winners.find((w) => w.period === p.key)} now={now[p.key]} courseId={courseId} me={currentUser?.uid} {...shared} />
               ))}
             </div>
-            <Scoreboard
-              key={period}
-              id={`estadio:${courseId}:${period}`}
-              rows={table.slice(0, 10)}
-              me={currentUser?.uid}
-              {...shared}
-              empty={
-                <div className="rounded bg-black/25 px-4 py-8 text-center">
-                  <p className="text-4xl font-black">0 – 0</p>
-                  <p className="mt-2! text-lg font-bold">¡Saque inicial!</p>
-                  <p>Todavía nadie tiene puntos. Los primeros pueden ser tuyos.</p>
-                </div>
-              }
-            />
-            {mine > 9 && (
-              <p className="mt-3! rounded bg-[#f4cf5d] px-3 py-2.5 font-bold text-stone-950">
-                Tú: puesto {mine + 1}, con {points(table[mine].points)}. Solo tú ves esto.
-              </p>
-            )}
-            {!table.length && last && (
-              <p className="mt-4! text-center">
-                Resultado final, {periodName(last).toLowerCase()}: <strong className="text-[#f4cf5d]">{last.top.map((s) => `${s.name} (${s.points.toLocaleString('es')})`).join(', ')}</strong>
-              </p>
-            )}
           </div>
           <div aria-hidden="true" className="mx-auto flex w-3/5 justify-between">
             <span className="h-14 w-4 bg-[#d8ccab]" />
@@ -165,7 +187,7 @@ export default function EstadioPage() {
           </div>
         </section>
 
-        <div ref={room} className="mt-6 scroll-mt-4 space-y-12">
+        <div ref={room} className="mx-auto mt-6 max-w-5xl scroll-mt-4 space-y-12">
           {streaks.length > 0 && (
             <section className="mx-auto max-w-xl rounded-xl bg-black/30 p-5">
               <h2 className="mb-3! text-xl! font-black! text-white!">Rachas más largas</h2>

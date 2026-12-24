@@ -5,9 +5,9 @@ import { getCachedCollection, getCachedQuery } from '../utils/firestoreCache';
 import { getMonthKey, getWeekKey } from '../utils/pointsHelper';
 
 export const PERIODS = [
-  { key: 'weekly', label: 'Semana' },
-  { key: 'monthly', label: 'Mes' },
-  { key: 'total', label: 'Todo el año' },
+  { key: 'weekly', label: 'Semana', title: 'Esta semana' },
+  { key: 'monthly', label: 'Mes', title: 'Este mes' },
+  { key: 'total', label: 'Todo el año', title: 'Todo el año' },
 ];
 const FIELDS = { weekly: ['weekly_points', 'weekKey'], monthly: ['monthly_points', 'monthKey'] };
 const nameOf = (s) => [s.firstName, s.lastName ? `${s.lastName.trim().charAt(0).toUpperCase()}.` : ''].filter(Boolean).join(' ') || 'Estudiante';
@@ -52,7 +52,7 @@ export default function useStandings(course) {
     // Former students use the site too, but they aren't in the class.
     const students = data.users.filter((s) => !s.independent);
     const pointsIn = (s, period) => (period === 'total' ? s.total_points || s.current_path_points || 0 : s[FIELDS[period][1]] === now[period] ? s[FIELDS[period][0]] || 0 : 0);
-    const rows = (points) => students.map((s) => ({ uid: s.id, name: nameOf(s), points: points(s) })).filter((s) => s.points > 0).sort(byPoints);
+    const rows = (points) => students.map((s) => ({ uid: s.id, name: nameOf(s), points: points(s) })).filter((s) => s.points > 0).sort(byPoints).map((s, i) => ({ ...s, place: i + 1 }));
     const archived = data.history.filter((h) => h.course === course);
     return {
       loading: false,

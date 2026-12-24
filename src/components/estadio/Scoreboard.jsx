@@ -13,25 +13,22 @@ const Flaps = ({ value, changed }) => <SplitFlap text={String(value)} still={!ch
 
 // The painted tin scoreboard. `id` names what it shows: the board remembers the
 // last table this browser saw, and only the numbers that are new since then turn.
-export default function Scoreboard({ id, rows, me, avatars, onAvatar, empty, unit = 'Puntos' }) {
+// Each row brings its own `place`, so a list can skip from 3 to 12.
+export default function Scoreboard({ id, rows, me, avatars, onAvatar, empty }) {
   const [before] = useState(() => lastSeen(id));
-  const shown = JSON.stringify(Object.fromEntries(rows.map((r, i) => [r.uid, [i + 1, r.points]])));
+  const shown = JSON.stringify(Object.fromEntries(rows.map((r) => [r.uid, [r.place, r.points]])));
   useEffect(() => saveSeen(id, JSON.parse(shown)), [id, shown]);
 
   if (!rows.length) return empty;
   return (
     <div className="scoreboard">
       <style>{STYLES}</style>
-      <div aria-hidden="true" className="flex justify-between px-2 pb-1 text-sm font-bold text-[#cfe0c9]">
-        <span>Nombre</span>
-        <span>{unit}</span>
-      </div>
       <ol className="m-0 list-none space-y-1.5 p-0">
-        {rows.map((row, i) => {
+        {rows.map((row) => {
           const old = before?.[row.uid];
           return (
             <li key={row.uid} className={`flex items-center gap-2.5 rounded px-2 py-1.5 ${row.uid === me ? 'bg-[#f4cf5d] text-stone-950' : 'bg-black/25 text-[#fbf3dc]'}`}>
-              <Flaps value={i + 1} changed={before && old?.[0] !== i + 1} />
+              <Flaps value={row.place} changed={before && old?.[0] !== row.place} />
               {onAvatar && (
                 <button type="button" onClick={() => onAvatar(row)} aria-label={`Ver el avatar de ${row.name}`} className="shrink-0 rounded-full p-1.5 -m-1.5">
                   <StudentAvatar avatarConfig={avatars[row.uid]} uid={row.uid} size={30} />

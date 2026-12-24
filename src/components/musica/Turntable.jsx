@@ -69,13 +69,21 @@ export const Turntable = memo(function Turntable({ song, state }) {
                 <circle key={r} r={r} fill="none" stroke="#fff" strokeOpacity={i % 3 ? 0.06 : 0.14} strokeWidth={i % 3 ? 1.5 : 1} />
               ))}
               <circle r="50" fill={main} />
-              <path d="M-50 0A50 50 0 0 0 50 0Z" fill={second} />
+              {song.imagen ? (
+                <>
+                  <clipPath id={`${id}label`}><circle r="50" /></clipPath>
+                  <image href={song.imagen} x="-50" y="-50" width="100" height="100" preserveAspectRatio="xMidYMin slice" clipPath={`url(#${id}label)`} />
+                  <circle r="41" fill="none" stroke="#000" strokeOpacity=".75" strokeWidth="18" />
+                </>
+              ) : (
+                <path d="M-50 0A50 50 0 0 0 50 0Z" fill={second} />
+              )}
               <circle r="50" fill="none" stroke="#000" strokeOpacity=".35" />
               <path id={`${id}top`} d="M-37 0A37 37 0 0 1 37 0" fill="none" />
               <path id={`${id}low`} d="M-42 0A42 42 0 0 0 42 0" fill="none" />
               <g fontSize="8.500" fontWeight="800" textAnchor="middle" letterSpacing=".4">
                 <text fill="#fff"><textPath href={`#${id}top`} startOffset="50%">{short(song.titulo || '', 20)}</textPath></text>
-                <text fill="#1a1210"><textPath href={`#${id}low`} startOffset="50%">{short(song.artista || '', 22)}</textPath></text>
+                <text fill={song.imagen ? '#fff' : '#1a1210'}><textPath href={`#${id}low`} startOffset="50%">{short(song.artista || '', 22)}</textPath></text>
               </g>
               <circle r="4" fill="#d8d2c4" />
             </svg>
