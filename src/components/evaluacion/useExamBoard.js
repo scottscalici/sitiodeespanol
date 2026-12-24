@@ -5,10 +5,10 @@ import { getCachedCollection, getCachedDoc, getCachedQuery } from '../../utils/f
 import { fetchGateCircles } from '../../utils/evaluaciones';
 import { fetchClassSchedule, fetchScheduleOverrideForDate, isQuizStartWindowOpen, mergeScheduleBlocks } from '../../utils/classSchedule';
 import { fetchAttempt } from '../../utils/makeupQuizzes';
-import { fetchClassRecord, fetchClassRecords, isMatchingQuiz, isOralQuiz, sectionKey, windowAfter, writtenMeeting } from '../../utils/classQuizzes';
+import { fetchClassRecord, fetchClassRecords, isMatchingQuiz, isOralQuiz, isVocabQuiz, sectionKey, windowAfter, writtenMeeting } from '../../utils/classQuizzes';
 import { buildFlights, circleForFlight, flightStatus } from '../../utils/examFlights';
 import { guessPath } from '../../utils/examPath';
-import { pathStatus } from '../../utils/pathStatus';
+import { checkpointsOf, pathStatus, vocabCheckpoints } from '../../utils/pathStatus';
 
 const UPCOMING_SHOWN = 2;
 const ATTEMPT_CHECK_MS = 30000;
@@ -182,6 +182,13 @@ export default function useExamBoard({ evals, liveDia, course, cal, section, sec
       cancelled = true;
     };
   }, [pathKey]);
+  // The goals set for this quiz, or the automatic ones of a vocab quiz.
+  const goalsFor = (flight, path) => {
+    if (checkpointsOf(flight.config, path).length) return flight.config;
+    if (!isVocabQuiz(flight.label, flight.config)) return null;
+    const quizzes = flights.filter((f) => f.circle && !f.followUp && Number(f.dia) <= Number(flight.circle.evalDia) && isVocabQuiz(f.label, f.config));
+    return { path: { checkpoints: vocabCheckpoints(quizzes.map((f) => ({ dia: f.dia, segment: f.circle.segment })), path) } };
+  };
   const withPath = (flight) => {
     if (!flight.circle) return { path: null, pace: null };
     const chosen = chosenFor(flight);
@@ -191,7 +198,7 @@ export default function useExamBoard({ evals, liveDia, course, cal, section, sec
     if (!path) return { path: null, pace: null };
     return {
       path: { pathId, title: path.title || '' },
-      pace: chosen && flight.when === 'future' ? pathStatus({ config: flight.config, path, node: progress?.[pathId], calendar: cal, section, today }) : null,
+      pace: flight.when === 'future' ? pathStatus({ config: goalsFor(flight, path), path, node: progress?.[pathId], calendar: cal, section, today }) : null,
     };
   };
 

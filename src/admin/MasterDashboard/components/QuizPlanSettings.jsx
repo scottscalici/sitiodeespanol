@@ -3,6 +3,7 @@ import { getCachedDoc } from '../../../utils/firestoreCache';
 import { isOralQuiz, isVocabQuiz } from '../../../utils/classQuizzes';
 import { guessPath, podsTeaching } from '../../../utils/examPath';
 import { shortDate } from '../../../utils/examFlights';
+import { vocabCheckpoints } from '../../../utils/pathStatus';
 
 const select = 'bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-sm font-bold text-white';
 const Choice = ({ name, value, options, onChange }) => (
@@ -59,6 +60,9 @@ export default function QuizPlanSettings({ circle, config, plan, onChange }) {
 
   const vocab = isVocabQuiz(circle.evalLabel, config);
   const delivery = plan.delivery || (isOralQuiz({ course: circle.course, label: circle.evalLabel, config }) ? 'oral' : 'written');
+  // What students are measured against when no goal is set here.
+  const goalPath = path || suggested?.path;
+  const [goal] = vocab && goalPath && !checkpoints.length ? vocabCheckpoints([{ dia: circle.evalDia, segment: circle.segment }], goalPath) : [];
   const setPath = (id) => onChange({ ...plan, path: id ? { pathId: id, checkpoints: [] } : null });
   const setCheckpoints = (list) => onChange({ ...plan, path: { pathId, checkpoints: list } });
   const addCheckpoint = () => {
@@ -119,8 +123,14 @@ export default function QuizPlanSettings({ circle, config, plan, onChange }) {
           {pods.length > 0 && (
             <button type="button" onClick={addCheckpoint} className="mt-2 rounded-lg px-3 py-2 text-sm font-bold bg-slate-700 hover:bg-slate-600 text-white">+ Agregar meta</button>
           )}
-          {!checkpoints.length && <p className="m-0 mt-2 text-xs text-slate-400">Sin metas, los estudiantes ven el enlace a la ruta pero ningún estado.</p>}
+          {!checkpoints.length && !goal && <p className="m-0 mt-2 text-xs text-slate-400">Sin metas, los estudiantes ven el enlace a la ruta pero ningún estado.</p>}
         </div>
+      )}
+      {goal && (
+        <p className="m-0 text-xs text-slate-400">
+          Meta automática: terminar «{goalPath.pods.find((p) => p.id === goal.podId).title}» el Día {goal.dia}
+          {dias.find(([dia]) => dia === goal.dia) ? ` (${dias.find(([dia]) => dia === goal.dia)[1].join(' · ')})` : ''}, la clase antes del examen. Una meta tuya la reemplaza.
+        </p>
       )}
     </div>
   );

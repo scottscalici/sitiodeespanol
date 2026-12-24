@@ -1485,11 +1485,15 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
       so don't add reads to that timer. "Estudiar" opens
       `/practice-hub?circulo=<circleId>`. "Ver tarjeta" (admin) rehearses exam day
       on screen only.
-    - **Status before exam day** (`pathStatus.js`) comes only from the checkpoints
-      saved with the quiz: `path: { pathId, checkpoints: [{ dia, podId }] }`, where
-      each class uses its own A/B date for that día. No path or no checkpoint means
-      no status, never a guess. Without a chosen path the card still links the
-      assigned one that teaches the same words (`examPath.js`).
+    - **Status before exam day** (`pathStatus.js`) compares the student's place in the
+      quiz's Learning Path with goals. Scott's rule: every two pods of a vocab path are
+      one section, done by the class before that section's quiz. Vocab quizzes get those
+      goals automatically (`vocabCheckpoints()`, by matching words, so they follow a moved
+      quiz), earlier sections included. Grammar paths vary, so a grammar quiz has a status
+      only if goals are saved with it: `path: { pathId, checkpoints: [{ dia, podId }] }`,
+      which also replaces a vocab quiz's automatic ones. The path must be assigned in
+      Tareas; without a chosen one the card uses the assigned path that teaches the same
+      words (`examPath.js`).
     - **Oral quizzes** (`classQuizzes.js`). Spanish 4 vocab quizzes from Jan 4, 2027
       are oral unless `delivery: 'written'`; anything else is written unless
       `delivery: 'oral'`. Only absent fields use the default. The teacher answers

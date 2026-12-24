@@ -1,5 +1,6 @@
 import { classMeetings } from './classQuizzes';
 import { shortDate } from './examFlights';
+import { podsTeaching } from './examPath';
 
 // A student's status for an exam, from their own place in its Learning Path and
 // the checkpoints the teacher set. A checkpoint is { dia, podId }: that pod
@@ -20,6 +21,16 @@ export const checkpointsOf = (config, path) =>
     .map((c) => ({ dia: Number(c.dia), podId: c.podId, podIndex: (path?.pods || []).findIndex((p) => p.id === c.podId) }))
     .filter((c) => c.dia && c.podIndex >= 0)
     .sort((a, b) => a.dia - b.dia || a.podIndex - b.podIndex);
+
+// The goals of a vocab path nobody set by hand: each section's pods are done by
+// the class before that section's quiz. `quizzes` = [{ dia, segment }], the
+// vocab quizzes up to the one being shown, so falling behind on an earlier
+// section counts too. Grammar paths don't follow a pattern: no automatic goals.
+export const vocabCheckpoints = (quizzes, path) =>
+  quizzes.flatMap(({ dia, segment }) => {
+    const last = podsTeaching(segment, path).pods.at(-1);
+    return last === undefined ? [] : [{ dia: Number(dia) - 1, podId: path.pods[last].id }];
+  });
 
 const steps = (n) => (n === 1 ? 'Te falta 1 paso' : `Te faltan ${n} pasos`);
 
