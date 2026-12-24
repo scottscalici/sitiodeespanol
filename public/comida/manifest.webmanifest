@@ -1,0 +1,18 @@
+{
+  "id": "/comida/",
+  "name": "Comida con Cultura",
+  "short_name": "Comida",
+  "lang": "es",
+  "start_url": "/comida/",
+  "scope": "/comida/",
+  "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "icons": [
+    { "src": "/comida/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/comida/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/comida/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
