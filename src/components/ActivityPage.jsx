@@ -4,9 +4,11 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useGymData } from '../hooks/useGymData';
 import { useAuth } from '../context/AuthContext';
-import useCafe from '../hooks/useCafe';
-import CafeTable from './cafe/CafeTable';
-import PracticedButton from './cafe/PracticedButton';
+import useCoffee from '../hooks/useCoffee';
+import { topicsOf } from '../utils/cafe';
+import CoffeeTable from './cafe/CoffeeTable';
+import Cup from './cafe/Cup';
+import Topic from './cafe/Topic';
 import CafeStreet from './scenes/CafeStreet';
 import Eslabones from './Eslabones';
 
@@ -299,7 +301,13 @@ const ConversacionLayout = ({ activity }) => {
   const isAdmin = userData?.role === 'admin';
   const canSee = (field) => isAdmin || !!raw.visibilidad?.[field];
   const [projectorMode, setProjectorMode] = useState(false);
-  const cafe = useCafe(activity.id, raw);
+  const coffee = useCoffee(activity.id);
+  const topics = topicsOf(raw);
+  const [topic, setTopic] = useState(null);
+  const talkAbout = (key) => {
+    setTopic(key);
+    coffee.refill();
+  };
 
   const baseSegments = (raw.presentation_segments || '')
     .split(',')
@@ -398,6 +406,7 @@ const ConversacionLayout = ({ activity }) => {
     } else {
       clearTimer();
       setPhase('end');
+      coffee.refill();
     }
   };
 
@@ -421,6 +430,9 @@ const ConversacionLayout = ({ activity }) => {
 
   const spoken = phase === 'speak' ? (segments[segIndex] ?? 0) - seconds : 0;
   const isOvertime = phase === 'speak' && seconds < 0;
+  // While the page's own clock runs, the cup empties with it.
+  const timedLevel = phase === 'prep' ? seconds / prepSeconds : phase === 'speak' ? Math.max(0, seconds / (segments[segIndex] || 1)) : phase === 'end' ? null : 1;
+  const coffeeLevel = timedLevel ?? coffee.level;
   const isOnTarget = phase === 'speak' && spoken >= 180 && seconds >= 0;
 
   // Notes — persisted per student per activity, so returning to the same
@@ -493,9 +505,10 @@ const ConversacionLayout = ({ activity }) => {
   const askQuestion = (level) => {
     const pool = raw.preguntas?.[level] || [];
     if (pool.length === 0) return;
-    const q = pickRandomQuestion(pool);
+    const others = pool.filter((q) => q !== currentQuestion);
     setActiveLevel(level);
-    setCurrentQuestion(q);
+    setCurrentQuestion(pickRandomQuestion(others.length ? others : pool));
+    coffee.refill();
   };
 
   const hasPromptBox = raw.escenario || (raw.instrucciones || []).some((i) => i) || (raw.modelo && canSee('modelo'));
@@ -509,7 +522,7 @@ const ConversacionLayout = ({ activity }) => {
     (raw.expansion_tema || []).length > 0 || (raw.banco_palabras || []).length > 0;
 
   return (
-    <div className={cafe.prompts.length ? 'grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]' : 'mx-auto max-w-5xl'}>
+    <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
     <div className="min-w-0 bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden animate-fade-in">
       {isOpenFormat ? (
         // Simple style (no timer configured) — a clean, OneNote-plain
@@ -905,9 +918,6 @@ const ConversacionLayout = ({ activity }) => {
             {phase === 'end' && (
               <>
                 <p className="text-emerald-400 text-lg font-black uppercase tracking-widest">Presentación Terminada</p>
-                {cafe.prompts[0]?.key === 'presentacion' && (
-                  <PracticedButton dark {...cafe.button('presentacion')} />
-                )}
               </>
             )}
 
@@ -973,12 +983,9 @@ const ConversacionLayout = ({ activity }) => {
             timed IA-prep style keeps the level-button random-draw below. */}
         {phase === 'end' && raw.preguntas && (
           isOpenFormat ? (
-            <ul className="flex flex-col gap-4 text-left list-none p-0 m-0">
-              {cafe.prompts.filter((p) => p.level).map((p) => (
-                <li key={p.key} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-slate-200 pb-4 last:border-0">
-                  <p className="text-xl text-slate-900 leading-relaxed flex-1 basis-60 min-w-0">{p.text}</p>
-                  <PracticedButton {...cafe.button(p.key)} />
-                </li>
+            <ul className="-mx-4 flex flex-col gap-1 text-left list-none p-0 m-0">
+              {topics.filter((t) => t.level).map((t) => (
+                <li key={t.key}><Topic text={t.text} active={topic === t.key} onTalk={() => talkAbout(t.key)} className="text-xl" /></li>
               ))}
             </ul>
           ) : (
@@ -1012,14 +1019,9 @@ const ConversacionLayout = ({ activity }) => {
               {currentQuestion && (
                 <div className="bg-slate-800 rounded-xl p-6 text-center">
                   <p className="text-white text-lg font-bold leading-relaxed">{currentQuestion}</p>
-                  <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
-                    {cafe.prompts.filter((p) => p.level === activeLevel && p.text === currentQuestion).slice(0, 1).map((p) => (
-                      <PracticedButton key={p.key} dark {...cafe.button(p.key)} />
-                    ))}
-                    <button onClick={() => askQuestion(activeLevel)} className="min-h-11 px-4 text-slate-200 hover:text-white font-bold underline underline-offset-4">
-                      Otra pregunta
-                    </button>
-                  </div>
+                  <button onClick={() => askQuestion(activeLevel)} className="mt-3 min-h-11 px-4 text-slate-200 hover:text-white font-bold underline underline-offset-4">
+                    Otra pregunta
+                  </button>
                 </div>
               )}
             </div>
@@ -1037,17 +1039,16 @@ const ConversacionLayout = ({ activity }) => {
               Preguntas de Apoyo
               {isAdmin && !raw.visibilidad?.preguntas_apoyo && <TeacherOnlyBadge />}
             </h4>
-            <ol className="grid md:grid-cols-2 gap-x-8 gap-y-6 list-decimal list-inside">
+            <ol className="m-0 grid gap-x-6 gap-y-2 p-0 list-none md:grid-cols-2">
               {raw.preguntas_apoyo.map((qa, i) => (
-                <li key={i} className="text-slate-800 font-bold leading-relaxed">
-                  {qa.pregunta}
+                <li key={i} className="text-slate-800 font-bold">
+                  <Topic text={`${i + 1}. ${qa.pregunta}`} active={topic === `a-${i}`} onTalk={() => talkAbout(`a-${i}`)} />
                   {canSee('preguntas_apoyo') && qa.respuesta && (
                     <p className="mt-1 ml-5 text-violet-700 font-medium text-sm not-italic flex items-start gap-1">
                       <span className="shrink-0">💡</span>
                       <span>{qa.respuesta}</span>
                     </p>
                   )}
-                  <div className="mt-2"><PracticedButton {...cafe.button(`a-${i}`)} /></div>
                 </li>
               ))}
             </ol>
@@ -1060,7 +1061,8 @@ const ConversacionLayout = ({ activity }) => {
         <div className="fixed inset-0 z-[200] bg-white flex flex-col p-6 sm:p-10">
           <div className="flex items-center justify-between gap-4 mb-6 shrink-0">
             <h2 className="text-xl sm:text-2xl font-black text-slate-800 tracking-tight truncate">{activity.title}</h2>
-            <div className="flex gap-2 shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="-my-4 mr-2 h-28 w-28 rounded-full bg-[#1d4a3a] p-2"><Cup kind={coffee.kind} level={coffeeLevel} pour={coffee.pour} className="h-full w-full" /></div>
               <button
                 onClick={() => document.documentElement.requestFullscreen?.()}
                 className="px-5 py-2 rounded-xl text-xs font-black uppercase tracking-widest text-slate-500 border-2 border-slate-200 hover:bg-slate-50 transition-colors"
@@ -1097,14 +1099,12 @@ const ConversacionLayout = ({ activity }) => {
                 // the Incluye checklist or vocab bank (those are for the
                 // teacher's own planning view, not the board).
                 (() => {
-                  const allQuestions = ['1', '2', '3'].flatMap((lvl) => raw.preguntas?.[lvl] || []);
-                  if (allQuestions.length === 0) return null;
+                  const questions = topics.filter((t) => t.level);
+                  if (questions.length === 0) return null;
                   return (
-                    <ul className="flex flex-col gap-5 text-left">
-                      {allQuestions.map((q, i) => (
-                        <li key={i} className="text-xl sm:text-2xl font-semibold text-slate-800 leading-snug text-left">
-                          {q}
-                        </li>
+                    <ul className="m-0 flex flex-col gap-1 p-0 text-left list-none">
+                      {questions.map((t) => (
+                        <li key={t.key}><Topic text={t.text} active={topic === t.key} onTalk={() => talkAbout(t.key)} className="text-xl font-semibold sm:text-2xl" /></li>
                       ))}
                     </ul>
                   );
@@ -1168,11 +1168,9 @@ const ConversacionLayout = ({ activity }) => {
         </div>
       )}
     </div>
-    {cafe.prompts.length > 0 && (
-      <div className="xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto">
-        <CafeTable title={activity.title} prompts={cafe.prompts} cafe={cafe} />
-      </div>
-    )}
+    <div className="xl:sticky xl:top-4">
+      <CoffeeTable coffee={coffee} level={coffeeLevel} timed={phase === 'prep' ? 'tu preparación' : phase === 'speak' ? 'tu presentación' : null} />
+    </div>
     </div>
   );
 };

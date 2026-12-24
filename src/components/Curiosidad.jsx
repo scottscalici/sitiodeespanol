@@ -6,6 +6,7 @@ import { CardCornerDecoration, CardOverlay } from './CardDecorations';
 import { tornEdgeClipPath } from '../utils/tornPaperEdge';
 import { resolveOverrideMain, resolveOverrideAccent } from '../utils/resolveOverrideColor';
 import { darkenHex } from '../utils/color';
+import LoteriaTicket from './loteria/LoteriaTicket';
 
 // Easy to flip: 'bottom' (torn along the bottom edge only, the rest of the
 // card stays a clean rectangle) or 'all' (torn the whole way around, like
@@ -116,10 +117,8 @@ const Curiosidad = ({ curiosidades = [], userData }) => {
                       🧠 Ponte a prueba
                     </Link>
                   )}
-                  <Link to="/curiosidades" className="py-2 font-bold text-stone-700 underline underline-offset-4 hover:text-stone-950">
-                    Mi tabla de lotería
-                  </Link>
                 </div>
+                <LoteriaTicket />
               </div>
 
               {/* Completion stamp — stays visible (and the card stays fully

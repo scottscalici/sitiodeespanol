@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import useClassDays from '../hooks/useClassDays';
 import useDone from '../hooks/useDone';
-import { fetchBundle } from '../utils/bundles';
+import useTablas from '../hooks/useTablas';
 import { longDate } from '../utils/examFlights';
-import { dealTablas, FRAME, linesOf, shortTitle, TABLA_SIZE } from '../utils/loteria';
+import { FRAME, linesOf, shortTitle } from '../utils/loteria';
 import Bean from '../components/loteria/Bean';
 import LoteriaCard from '../components/loteria/LoteriaCard';
 import Kermes from '../components/scenes/Kermes';
@@ -24,52 +23,27 @@ const BUTTON = 'inline-block rounded-xl px-6 py-3.5 text-center font-black';
 // The student's lotería: today's curiosidad, and a tabla of the ones their class
 // has had. A bean means done, whatever the score.
 export default function LoteriaPage() {
-  const { userData, refreshUserData } = useAuth();
-  const { course, days, today, ready } = useClassDays();
-  // Curiosidades without questions have no quiz to finish, so the student places
-  // that bean. Kept apart from progress.curiosidades, which feeds the grade.
-  const beans = useDone('frijoles');
+  const { refreshUserData } = useAuth();
+  const { today, had, tablas, started, latest, hasBean, placeBean, loaded: dealt } = useTablas();
   // The beans each tabla had the last time it was seen, so only new ones land.
   const seen = useDone('tablas');
-  const [items, setItems] = useState(null);
   const [fresh, setFresh] = useState(false); // the profile was read again: a quiz may have just ended
   const [openId, setOpenId] = useState(null);
   const [tabla, setTabla] = useState(null);
   const [news, setNews] = useState({ beans: [], lines: [] });
   const top = useRef(null);
-  const quizzes = userData?.progress?.curiosidades;
-  const placed = beans.done;
-  const hasBean = (id) => Boolean(quizzes?.[id]?.completed || placed[id]);
 
   useEffect(() => {
-    fetchBundle('curiosidades')
-      .then(setItems)
-      .catch((err) => {
-        console.error('Error loading the curiosidades:', err);
-        setItems([]);
-      });
     Promise.resolve(refreshUserData()).finally(() => setFresh(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const all = useMemo(
-    () =>
-      (items || [])
-        .map((item) => ({ ...item, dia: Number(item[`${course}_dia`]) }))
-        .filter((item) => item.dia > 0)
-        .map((item) => ({ ...item, fecha: days.get(item.dia) }))
-        .sort((a, b) => a.dia - b.dia || a.id.localeCompare(b.id)),
-    [items, course, days]
-  );
-  const tablas = useMemo(() => dealTablas(all, userData?.uid), [all, userData?.uid]);
-  const had = all.filter((item) => item.fecha);
-  const started = Math.ceil(had.length / TABLA_SIZE);
-  const current = tabla ?? Math.max(0, started - 1);
+  const current = tabla ?? latest;
   const cells = tablas[current] || [];
   const inTabla = cells.filter((c) => c?.fecha);
   const withBean = inTabla.filter((c) => hasBean(c.id)).map((c) => c.id);
   const lines = linesOf(cells, hasBean);
-  const loaded = ready && items !== null && fresh;
+  const loaded = dealt && fresh;
 
   const todays = had.filter((item) => item.fecha === today);
   const featured = had.find((i) => i.id === openId) || todays.find((i) => !hasBean(i.id)) || todays[0] || null;
@@ -126,7 +100,7 @@ export default function LoteriaPage() {
                     </Link>
                   ) : (
                     !hasBean(featured.id) && (
-                      <button type="button" onClick={() => beans.mark(featured.id, new Date().toISOString())} className={`${BUTTON} bg-amber-300 text-stone-950 hover:bg-amber-200`}>
+                      <button type="button" onClick={() => placeBean(featured.id)} className={`${BUTTON} bg-amber-300 text-stone-950 hover:bg-amber-200`}>
                         Ya la vi: poner un frijol
                       </button>
                     )

@@ -1646,6 +1646,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   `{ texto, respuestas }`. Saving one in the editor converts it. `pais` is optional.
   `useClassDays()` says which días the student's own section has had (for the teacher,
   the section previewed on the Dashboard); use it for anything a class "has done".
+  Covers are the song's own `imagen` with title and artist over it; drawn ones are only the
+  fallback. `normalizeSong()` also turns a GitHub "blob" link into the real picture.
 - **Destacado del Día is a postcard** (`src/components/postales/`), and `/postales` is
   the student's stack. Turning one over the first time marks it read in
   `progress.postales[id]`. The front shows the item's `titulo` (all 160 have one; a new
@@ -1654,12 +1656,13 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   `fetchBundle()` (`src/utils/bundles.js`) reads the one-document collections.
 - **Curiosidades lotería** (`/curiosidades`, `loteria.js`): 16 curiosidades to a tabla, in
   class order, arranged differently (but always the same) for each student. A bean means
-  done, never the score. One without questions gets its bean by hand, saved in
+  done, never the score. The home card's ticket shows the student's real tabla (`useTablas`). One without questions gets its bean by hand, saved in
   `progress.frijoles`: never write it to `progress.curiosidades`, which counts for the
   grade. `progress.tablas` remembers the beans already seen, so only new lines celebrate.
 - **Stadium** (`/estadio/:course`, and `/salon-de-la-fama/:course` opens the same page at
   its trophies): leaderboard and hall of fame in one, from `useStandings(course)`. Top
-  three on the home card, top ten on the page; a student's own place shows only to them.
+  three of the week, month and year on the home card, top ten on the page (all three at once,
+  Scott's request); a student's own place shows only to them.
   Numbers flip only if they changed since this browser last showed them (`lastSeen.js`).
 - **Grammar notes print shop** (`imprenta.js`, `components/imprenta/`): each practice in a
   note sets a line of type with its own answer; the last one prints the page. Saved in
@@ -1668,11 +1671,12 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
 - **The market** (`/mercado`, `components/mercado/`): each open offer is a stall. Offers are
   read by status (`fetchOpenListings`, `fetchMySales`), never the whole collection. What a
   student was already told ("se vendió", a stall opening) is kept in `lastSeen.js`.
-- **Conversación café** (`components/cafe/`, `useCafe.js`, inside `ActivityPage`): a student
-  marks a prompt as practiced (optional, nothing checks it) and the waiter brings something;
-  "La cuenta" lists the topics. Saved in `progress.cafe[id]` as `{ temas, cuenta }`. A bill
-  names a prompt by the topic before its colon ("Las redes sociales: ¿qué…"). `/conversaciones`
-  lists the ones the class has had; undated ones (the IB oral passages) are not listed there.
+- **Conversación café** (`components/cafe/`, `useCoffee.js`, in `ActivityPage` and its
+  projector view): opening a conversation serves one coffee; it goes down over three minutes
+  and tapping another topic refills it. In a timed one the cup follows the page's own clock.
+  Scott asked for just coffees: no table of food, no bill, and nothing is saved (only the
+  student's usual, in their browser). `/conversaciones` lists the ones the class has had;
+  undated ones (the IB oral passages) are not listed there.
 - **Listening clips are a radio** (`/radio`, `components/radio/`, `utils/radio.js`, from
   `audio_clips`). The needle's distance from the station is how many questions were tried,
   right or wrong (`progress.radio[id].contestadas`); a clip without questions tunes in when

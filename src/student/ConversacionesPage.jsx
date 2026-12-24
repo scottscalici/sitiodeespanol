@@ -2,15 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import CafeStreet from '../components/scenes/CafeStreet';
 import useClassDays from '../hooks/useClassDays';
-import useDone from '../hooks/useDone';
-import { promptsOf } from '../utils/cafe';
+import { topicsOf } from '../utils/cafe';
 import { longDate } from '../utils/examFlights';
 import { getCachedCollection } from '../utils/firestoreCache';
 
 // Every conversation this student's class has had, newest first, on the café's menu.
 export default function ConversacionesPage() {
   const { course, days, ready } = useClassDays();
-  const { done } = useDone('cafe');
   const [docs, setDocs] = useState(null);
   useEffect(() => {
     getCachedCollection('conversaciones')
@@ -45,16 +43,14 @@ export default function ConversacionesPage() {
           ) : (
             <ul className="m-0 mt-6 list-none divide-y-2 divide-dashed divide-[#d3bf86] p-0">
               {past.map((c) => {
-                const prompts = promptsOf(c);
-                const mine = done[c.id];
-                const count = (mine?.temas || []).filter((k) => prompts.some((p) => p.key === k)).length;
+                const topics = topicsOf(c).length;
                 return (
                   <li key={c.id}>
                     <Link to={c.externalLink || `/actividad/conversacion/${c.id}`} className="block py-4 hover:bg-amber-50">
                       <span className="block text-xl font-bold leading-snug break-words underline decoration-[#1d4a3a] underline-offset-4">{c.titulo}</span>
                       <span className="mt-1 block text-stone-700">
                         {longDate(c.fecha)}
-                        {prompts.length > 0 && `. ${count ? `Practicaste ${count} de ${prompts.length} temas` : prompts.length === 1 ? '1 tema' : `${prompts.length} temas`}`}
+                        {topics > 0 && `. ${topics === 1 ? '1 tema' : `${topics} temas`}`}
                       </span>
                     </Link>
                   </li>
