@@ -1,3 +1,4 @@
+import { fetchAssignedLecturas } from '../utils/lecturas';
 import { useState, useEffect } from 'react';
 import { getCachedCollection, getCachedDoc, getCachedBucketedCollection } from '../utils/firestoreCache';
 
@@ -46,7 +47,7 @@ export const useRawLessonPlanData = (refreshKey) => {
           calentamientos, vocabWarmups, practiceCards, sentenceSets,
           curiosidades, tareasDoc, evaluacionesDoc, gramaticaDoc, anuncios,
           destacados, videos, conversaciones, musica, cultura,
-          lecturasMasterDoc, lecturas, audioClips,
+          lecturasMasterDoc, audioClips,
           senordle, atandoCabos, eslabones,
         ] = await Promise.all([
           getCachedCollection('calentamientos'),
@@ -64,7 +65,6 @@ export const useRawLessonPlanData = (refreshKey) => {
           getCachedCollection('musica'),
           getCachedCollection('culture'),
           getCachedDoc('curriculum_tracks', 'lecturas_master'),
-          getCachedCollection('lecturas'),
           getCachedCollection('audio_clips'),
           // Recreo (Señordle/Atando Cabos/Eslabones) — these games key by real
           // calendar date, not día number, so nothing here feeds
@@ -77,7 +77,7 @@ export const useRawLessonPlanData = (refreshKey) => {
         ]);
 
         if (cancelled) return;
-        const lecturasById = Object.fromEntries(lecturas.map((l) => [l.id, l]));
+        const lecturasById = await fetchAssignedLecturas(lecturasMasterDoc);
 
         setRaw({
           calendarMap, rawDatesMap,

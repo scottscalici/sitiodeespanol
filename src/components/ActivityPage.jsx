@@ -54,7 +54,6 @@ const ActivityPage = () => {
         {/* 🔀 THE TRAFFIC COP */}
         {type === 'conversacion' && <ConversacionLayout activity={activityData} />}
         {type === 'eslabones' && <Eslabones gameData={activityData.raw} />}
-        {type === 'video' && <VideoLayout activity={activityData} />}
         {type === 'musica' && <MusicaLayout activity={activityData} />}
         {type === 'lectura' && <LecturaLayout activity={activityData} />}
         {type === 'cultura' && <CulturaLayout activity={activityData} />}
@@ -217,59 +216,6 @@ const CulturaLayout = ({ activity }) => {
         {raw.contenido && (
           <div className="mt-8 prose prose-emerald max-w-none">
              <p className="text-slate-600 text-lg leading-relaxed">{raw.contenido}</p>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-};
-
-// --- LAYOUT: VIDEO 🎬 ---
-const VideoLayout = ({ activity }) => {
-  const { raw } = activity;
-  
-  return (
-    <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden animate-fade-in">
-      <div className="relative w-full bg-slate-900" style={{ paddingTop: '56.25%' }}> 
-        <iframe
-          className="absolute top-0 left-0 w-full h-full"
-          src={activity.url} 
-          title={activity.title}
-          frameBorder="0"
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-          allowFullScreen
-        ></iframe>
-      </div>
-      
-      <div className="p-6 md:p-8">
-        <div className="flex items-center gap-3 mb-3">
-          <span className="text-[10px] font-black uppercase tracking-widest text-white bg-red-600 px-3 py-1 rounded-full">
-            {raw.is_short ? "Cortometraje" : "Video"}
-          </span>
-          {raw.isNew && (
-            <span className="text-[10px] font-black uppercase tracking-widest text-amber-700 bg-amber-100 px-3 py-1 rounded-full">
-              Nuevo
-            </span>
-          )}
-          <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">
-            Día {raw.dia}
-          </span>
-        </div>
-        
-        <h1 className="text-3xl md:text-4xl font-black text-slate-800 leading-tight mb-4">
-          {activity.title}
-        </h1>
-        
-        {activity.subtitle && (
-          <p className="text-lg text-slate-600 leading-relaxed max-w-3xl">
-            {activity.subtitle}
-          </p>
-        )}
-
-        {raw.internal_notes && (
-          <div className="mt-8 p-4 bg-indigo-50 border-l-4 border-indigo-500 rounded-r-lg">
-            <p className="text-xs font-black text-indigo-800 uppercase tracking-widest mb-1">Nota Interna:</p>
-            <p className="text-sm font-medium text-indigo-900">{raw.internal_notes}</p>
           </div>
         )}
       </div>

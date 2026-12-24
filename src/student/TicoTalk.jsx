@@ -1,336 +1,279 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import VideoPicture from '../components/video/VideoPicture';
 import { useAuth } from '../context/AuthContext';
+import useDone from '../hooks/useDone';
+import { lastSeen, saveSeen } from '../utils/lastSeen';
+import { youtubeWorks } from '../utils/playerScripts';
 import { awardPoints } from '../utils/pointsHelper';
+import { fetchClips, fetchSheet, joinClips } from '../utils/ticotalk';
+import { videoPictures, videoSource } from '../utils/videos';
 
-const MIN_WATCH_SECONDS = 8; // must dwell this long, or the whole clip if it's shorter
-const POINTS_PER_VIDEO = 1;
+const WATCH_SECONDS = 8; // for the clip's point (or the whole clip, if it's shorter)
+const POINTS = 1;
+const SEEN = 'tico:vistos';
+const PAID = 'tico:pagados';
+const REACTIONS = ['¡Qué risa!', '¡Qué rico!', '¡No me digas!', '¡Pura vida!', '¡Qué padre!'];
+const RING = 2 * Math.PI * 21;
 
-const TicoTalk = () => {
-  const { currentUser } = useAuth();
-  const [videoDatabase, setVideoDatabase] = useState([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
+const STYLES = `
+.tico-feed { scrollbar-width: none; overscroll-behavior: contain; }
+.tico-feed::-webkit-scrollbar { display: none; }
+.tico-ring { animation: tico-ring linear both; animation-play-state: var(--ring); }
+@keyframes tico-ring { from { stroke-dashoffset: ${RING}; } to { stroke-dashoffset: 0; } }
+.tico-word { animation: tico-word 1.9s cubic-bezier(.2,.8,.3,1) both; }
+@keyframes tico-word { 0% { opacity: 0; transform: translate(-50%, 40px) rotate(var(--tilt)) scale(.5); } 18% { opacity: 1; transform: translate(-50%, 0) rotate(var(--tilt)) scale(1.08); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -190px) rotate(var(--tilt)); } }
+.tico-heart { animation: tico-heart .35s cubic-bezier(.2,1.8,.4,1) both; }
+@keyframes tico-heart { from { transform: scale(.6); } }
+@media (prefers-reduced-motion: reduce) { .tico-ring, .tico-heart { animation-duration: .01s; } .tico-word { animation: tico-still 1.6s both; } @keyframes tico-still { 0%, 90% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, 0); } } }
+`;
 
-  // Heart Animation State
-  const [showBigHeart, setShowBigHeart] = useState(false);
-  const [likedVideos, setLikedVideos] = useState({});
+const player = (clip, source, sound) => {
+  if (source.kind !== 'youtube') return source.url;
+  const from = clip.start ? `&start=${clip.start}` : '';
+  const to = clip.end ? `&end=${clip.end}` : '';
+  return `${source.url}?autoplay=1&mute=${sound ? 0 : 1}&playsinline=1&rel=0&loop=1&playlist=${source.id}${from}${to}`;
+};
 
-  // Sound: starts muted (required for reliable autoplay), stays unmuted for
-  // the rest of the session once the student turns it on once.
-  const [hasUnmuted, setHasUnmuted] = useState(false);
-
-  const lastTapRef = useRef(0); // For tracking double-taps on mobile
-  const touchStartYRef = useRef(0);
-  const videoEnteredAtRef = useRef(Date.now());
-
-  // Your Apps Script URL
-  const jsonUrl = "https://script.google.com/macros/s/AKfycbyL_siaRKlrOAtyrbE5v-53PH0gRJDhS9LFEAdUH3zB3czS10DzGc6tlwo7YovNBoGi/exec";
+// One clip, as tall as the screen. Only the one being watched has a player in it; the
+// others show their picture. Drive's player keeps every touch to itself, so the
+// caption and the strip above the video are where a finger can swipe.
+function Clip({ clip, active, liked, onLike, onSeen, onPaid, paid, sound, onSound }) {
+  const { source } = clip;
+  const [words, setWords] = useState([]);
+  const [here, setHere] = useState(!document.hidden);
+  const [arrived, setArrived] = useState(false);
+  const length = clip.end ? clip.end - (clip.start || 0) : WATCH_SECONDS;
+  const seconds = Math.max(1, Math.min(WATCH_SECONDS, length));
+  const left = useRef(seconds * 1000);
 
   useEffect(() => {
-    const fetchVideos = async () => {
-      try {
-        const response = await fetch(jsonUrl + '?v=' + new Date().getTime());
-        if (!response.ok) throw new Error("Could not load the JSON file.");
-        let data = await response.json();
-
-        // Shuffle the array so the feed is different every time!
-        data = data.sort(() => Math.random() - 0.5);
-
-        setVideoDatabase(data);
-        setLoadError(data.length === 0);
-        setLoading(false);
-      } catch (error) {
-        console.error("Error loading FYP database:", error);
-        setLoadError(true);
-        setLoading(false);
-      }
+    const change = () => setHere(!document.hidden);
+    document.addEventListener('visibilitychange', change);
+    return () => document.removeEventListener('visibilitychange', change);
+  }, []);
+  // Counts only the time this clip is on the screen.
+  useEffect(() => {
+    if (!active) return;
+    onSeen(clip.id);
+    if (paid || !here) return;
+    const start = Date.now();
+    const timer = setTimeout(() => onPaid(clip.id), left.current);
+    return () => {
+      clearTimeout(timer);
+      left.current -= Date.now() - start;
     };
-    fetchVideos();
+  }, [active, here, paid, clip.id, onSeen, onPaid]);
+
+  const say = (word) => setWords((now) => [...now.slice(-3), { word, key: Date.now(), at: 30 + Math.random() * 40, tilt: Math.random() * 14 - 7 }]);
+  const pictures = clip.pictures;
+
+  return (
+    <section className="tico-clip relative flex h-dvh snap-start snap-always flex-col items-center justify-center overflow-hidden pt-28 pb-3 lg:flex-row lg:gap-8 lg:pt-20 lg:pb-6" aria-label={clip.title}>
+      <div aria-hidden="true" className="absolute inset-0 overflow-hidden opacity-40">
+        <VideoPicture pictures={pictures} className="h-full w-full scale-125 object-cover blur-2xl" />
+      </div>
+      <div className="relative aspect-[9/16] min-h-0 max-w-[calc(100vw-1.5rem)] flex-1 overflow-hidden rounded-2xl bg-black shadow-2xl ring-1 ring-white/20 lg:h-full lg:max-w-none lg:flex-none">
+        {!(active && arrived) && (
+          <VideoPicture pictures={pictures} className="absolute inset-0 h-full w-full object-cover">
+            <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-b from-[#0d5c63] to-[#04222b] p-6 text-center text-3xl leading-tight font-black">{clip.title}</div>
+          </VideoPicture>
+        )}
+        {active && (source.kind === 'file' ? (
+          <video src={source.url} autoPlay loop playsInline controls muted={!sound} onLoadedData={() => setArrived(true)} className="absolute inset-0 h-full w-full bg-black object-contain" aria-label={clip.title} />
+        ) : (
+          <iframe key={sound ? 'on' : 'off'} src={player(clip, source, sound)} title={clip.title} onLoad={() => setArrived(true)} className="absolute inset-0 h-full w-full border-0" style={{ opacity: arrived ? 1 : 0 }} allow="autoplay; fullscreen; encrypted-media" allowFullScreen />
+        ))}
+        <div className="absolute inset-x-0 top-0 h-14" /> {/* swipes from here too, and covers Drive's own button */}
+        {words.map((w) => (
+          <span key={w.key} className="tico-word pointer-events-none absolute bottom-1/4 rounded-xl bg-[#ffd84d] px-4 py-2 text-2xl font-black whitespace-nowrap text-stone-900 shadow-xl" style={{ left: `${w.at}%`, '--tilt': `${w.tilt}deg` }}>{w.word}</span>
+        ))}
+      </div>
+
+      <div className="relative z-10 flex w-full max-w-[min(100vw,28rem)] flex-col gap-2 px-3 pt-3 text-left lg:w-80 lg:gap-5 lg:p-0">
+        <div className="flex items-center gap-3 lg:flex-col lg:items-start">
+          <div className="min-w-0 flex-1">
+            <h2 className="m-0! line-clamp-2 text-lg! leading-tight! font-black! tracking-tight! break-words text-white! lg:line-clamp-none lg:text-3xl!">{clip.title}</h2>
+            {clip.cat && <p className="m-0! font-bold text-[#7be0d6] lg:mt-1! lg:text-lg">#{clip.cat}</p>}
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {source.kind !== 'drive' && (
+              <button type="button" onClick={onSound} aria-pressed={sound} aria-label={sound ? 'Quitar el sonido' : 'Poner el sonido'} className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-white/15 hover:bg-white/30">
+                <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.500" strokeLinecap="round" strokeLinejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" />{sound ? <path d="M16.500 8.500a5 5 0 010 7M19 6a9 9 0 010 12" /> : <path d="M17 9.500l5 5M22 9.500l-5 5" />}</svg>
+              </button>
+            )}
+            <button type="button" onClick={onLike} aria-pressed={liked} aria-label={liked ? 'Quitar de favoritos' : 'Guardar en favoritos'} className="relative flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-white/15 hover:bg-white/30">
+              <svg viewBox="0 0 48 48" aria-hidden="true" className="absolute inset-0 -rotate-90" fill="none" strokeWidth="4">
+                {paid ? (
+                  <circle cx="24" cy="24" r="21" stroke="#ffd84d" />
+                ) : active && (
+                  <circle className="tico-ring" cx="24" cy="24" r="21" stroke="#ffd84d" strokeLinecap="round" strokeDasharray={RING} style={{ animationDuration: `${seconds}s`, '--ring': here ? 'running' : 'paused' }} />
+                )}
+              </svg>
+              <svg key={liked} viewBox="0 0 24 24" aria-hidden="true" className={`relative h-7 w-7 ${liked ? 'tico-heart' : ''}`} fill={liked ? '#ff4d67' : 'none'} stroke={liked ? '#ff4d67' : 'currentColor'} strokeWidth="2.200" strokeLinejoin="round"><path d="M12 20.500S3 15 3 8.800A4.800 4.800 0 0112 6.500a4.800 4.800 0 019 2.300C21 15 12 20.500 12 20.500z" /></svg>
+            </button>
+            {paid && active && <span className="text-lg font-black text-[#ffd84d]">+{POINTS}</span>}
+          </div>
+        </div>
+        <div className="flex gap-2 overflow-x-auto pb-1 lg:flex-wrap" role="group" aria-label="Reacciona en español">
+          {REACTIONS.map((word) => (
+            <button key={word} type="button" onClick={() => say(word)} className="min-h-11 shrink-0 cursor-pointer rounded-full bg-white/15 px-4 font-bold whitespace-nowrap hover:bg-white hover:text-stone-900">{word}</button>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const shuffled = (list) => {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+};
+
+export default function TicoTalk() {
+  const { currentUser } = useAuth();
+  const uid = currentUser?.uid;
+  const { done: likes, mark } = useDone('tico');
+  const [clips, setClips] = useState(null);
+  const [youtube, setYoutube] = useState(null); // null until a clip needs to know
+  const [tab, setTab] = useState('');
+  const [saved, setSaved] = useState([]); // the favorites, as they were when the tab opened
+  const [active, setActive] = useState(null);
+  const [sound, setSound] = useState(false);
+  const today = new Date().toLocaleDateString('en-CA');
+  const [paid, setPaid] = useState(() => {
+    const was = lastSeen(PAID);
+    return was?.day === today ? was.ids : [];
+  });
+  const feed = useRef(null);
+
+  useEffect(() => {
+    let gone = false;
+    const seen = new Set(lastSeen(SEEN) || []);
+    // New ones first, in another order every time.
+    const deal = (list) => {
+      const mixed = shuffled(list.filter((c) => c.tico).map((c) => ({ ...c, title: c.title || 'Video', source: videoSource(c.url) })).filter((c) => c.source).map((c) => ({ ...c, pictures: videoPictures(c.source) })));
+      return [...mixed.filter((c) => !seen.has(c.id)), ...mixed.filter((c) => seen.has(c.id))];
+    };
+    (async () => {
+      const known = await fetchClips().catch(() => []);
+      if (!gone && known.length) setClips(deal(known));
+      // Whatever the teacher added to the Sheet since then goes at the end.
+      const sheet = await fetchSheet().catch((err) => {
+        console.error('Error loading the Sheet:', err);
+        return [];
+      });
+      if (gone) return;
+      const more = joinClips(known, sheet).slice(known.length);
+      setClips((now) => [...(now || []), ...deal(more)]);
+    })();
+    return () => {
+      gone = true;
+    };
   }, []);
 
-  // Award points per video, but only once it's actually been watched — either
-  // for MIN_WATCH_SECONDS, or for its own full (known) length if that's
-  // shorter. Measured by timing how long the student dwelt on it before
-  // navigating away, via this effect's cleanup.
+  const asksYouTube = clips?.some((c) => c.source.kind === 'youtube');
   useEffect(() => {
-    if (loading || videoDatabase.length === 0) return;
-    videoEnteredAtRef.current = Date.now();
-    const video = videoDatabase[currentIndex];
-    const knownClipLength = (video?.start != null && video?.end != null)
-      ? Number(video.end) - Number(video.start)
-      : null;
-    const requiredSeconds = knownClipLength != null
-      ? Math.min(MIN_WATCH_SECONDS, knownClipLength)
-      : MIN_WATCH_SECONDS;
+    if (asksYouTube) youtubeWorks().then(setYoutube);
+  }, [asksYouTube]);
 
-    return () => {
-      const dwellSeconds = (Date.now() - videoEnteredAtRef.current) / 1000;
-      if (dwellSeconds >= requiredSeconds && currentUser?.uid) {
-        awardPoints(currentUser.uid, POINTS_PER_VIDEO).catch((err) => console.error('Error awarding TicoTalk points:', err));
-      }
-    };
-  }, [currentIndex, loading, videoDatabase, currentUser]);
+  // Where the school blocks YouTube, its clips don't take up a turn.
+  const usable = useMemo(() => (clips || []).filter((c) => c.source.kind !== 'youtube' || youtube), [clips, youtube]);
+  const cats = useMemo(() => [...new Set(usable.map((c) => c.cat).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')), [usable]);
+  const list = useMemo(() => (tab === '♥' ? usable.filter((c) => saved.includes(c.id)) : tab ? usable.filter((c) => c.cat === tab) : usable), [usable, tab, saved]);
 
-  // --- SWIPE LOGIC (functional updates so a stale closure — e.g. from the
-  // keyboard listener below — can never read an out-of-date currentIndex) ---
-  const handleNext = () => {
-    setCurrentIndex(prev => (prev < videoDatabase.length - 1 ? prev + 1 : 0));
-  };
-  const handlePrev = () => {
-    setCurrentIndex(prev => (prev > 0 ? prev - 1 : videoDatabase.length - 1));
-  };
-
-  const handleTouchStart = (e) => { touchStartYRef.current = e.changedTouches[0].screenY; };
-  const handleTouchEnd = (e) => {
-    const touchEndY = e.changedTouches[0].screenY;
-    const delta = touchStartYRef.current - touchEndY;
-    if (delta > 60) handleNext(); // Swiped Up
-    else if (delta < -60) handlePrev(); // Swiped Down
-  };
-
-  // Keyboard nav for desktop — ArrowDown/Up mirror swipe up/down.
   useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === 'ArrowDown') handleNext();
-      else if (e.key === 'ArrowUp') handlePrev();
+    if (!list.length) return;
+    const root = feed.current;
+    const watch = new IntersectionObserver((entries) => entries.forEach((e) => e.isIntersecting && setActive(e.target.dataset.id)), { root, threshold: 0.6 });
+    root.querySelectorAll('[data-id]').forEach((el) => watch.observe(el));
+    return () => watch.disconnect();
+  }, [list]);
+
+  const go = (way) => {
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    feed.current?.scrollBy({ top: way * feed.current.clientHeight, behavior: still ? 'auto' : 'smooth' });
+  };
+  useEffect(() => {
+    const press = (e) => {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      e.preventDefault();
+      go(e.key === 'ArrowDown' ? 1 : -1);
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [videoDatabase.length]);
+    window.addEventListener('keydown', press);
+    return () => window.removeEventListener('keydown', press);
+  }, []);
 
-  // --- DOUBLE TAP LOGIC ---
-  const handleVideoTap = () => {
-    const now = Date.now();
-    const DOUBLE_PRESS_DELAY = 300;
-    
-    if (now - lastTapRef.current < DOUBLE_PRESS_DELAY) {
-      // It's a double tap!
-      triggerHeart();
-    }
-    lastTapRef.current = now;
-  };
-
-  const triggerHeart = () => {
-    // Show big heart
-    setShowBigHeart(true);
-    // Mark this specific video index as "liked" for the sidebar button
-    setLikedVideos(prev => ({ ...prev, [currentIndex]: true }));
-    
-    // Hide big heart after 800ms
-    setTimeout(() => {
-      setShowBigHeart(false);
-    }, 800);
-  };
-
-// --- VIDEO PARSER ---
-const renderIframe = (videoObj) => {
-  if (!videoObj) return null;
-
-  // Force lowercase to prevent accidental typos in your Google Sheet like "Drive" vs "drive"
-  const platform = (videoObj.platform || "").toLowerCase();
-  let finalId = videoObj.video_id || "";
-  const url = videoObj.url || "";
-
-  // 1. If there IS a URL, try to extract the ID from it (for YT, TT, IG)
-  if (url) {
-    if (platform === "youtube") {
-      const ytMatch = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([^&]{11})/);
-      if (ytMatch) finalId = ytMatch[1];
-    } else if (platform === "tiktok") {
-      const ttMatch = url.match(/video\/(\d+)/);
-      if (ttMatch) finalId = ttMatch[1];
-    }
-  }
-
-  // 2. Render based on the platform! (No longer trapped inside the URL check)
-  if (platform === "drive") {
-    return (
-      <iframe 
-        src={`https://drive.google.com/file/d/${finalId}/preview`} 
-        className="w-full h-full" 
-        frameBorder="0" 
-        allow="autoplay; fullscreen" 
-        allowFullScreen
-      ></iframe>
-    );
-  }
-
-  if (platform === "youtube") {
-    let timeParams = "";
-    if (videoObj.start) timeParams += `&start=${videoObj.start}`;
-    if (videoObj.end) timeParams += `&end=${videoObj.end}`;
-    // Added loop=1 and playlist=finalId so YouTube shorts loop infinitely like TikTok!
-    return (
-      <iframe
-        src={`https://www.youtube.com/embed/${finalId}?autoplay=1&mute=${hasUnmuted ? 0 : 1}&playsinline=1&loop=1&playlist=${finalId}${timeParams}`}
-        className="w-full h-full pointer-events-none" 
-        frameBorder="0" 
-        allow="autoplay; encrypted-media" 
-        allowFullScreen
-      ></iframe>
-    );
-  }
-
-  if (platform === "tiktok") {
-    return (
-      <iframe 
-        src={`https://www.tiktok.com/embed/v2/${finalId}`} 
-        className="w-full h-full pointer-events-none" 
-        frameBorder="0" 
-        allow="fullscreen; autoplay; encrypted-media;"
-      ></iframe>
-    );
-  }
-
-  // Fallback if the platform is completely unrecognized
-  return (
-    <div className="w-full h-full flex items-center justify-center bg-slate-800 text-slate-400 p-4 text-center font-bold">
-      Plataforma '{platform || "desconocida"}' no soportada
-    </div>
+  const [onSeen, onPaid] = useMemo(
+    () => [
+      (id) => saveSeen(SEEN, [...new Set([...(lastSeen(SEEN) || []), id])].slice(-600)),
+      (id) => {
+        const was = lastSeen(PAID);
+        const ids = was?.day === today ? was.ids : [];
+        if (ids.includes(id)) return;
+        saveSeen(PAID, { day: today, ids: [...ids, id] });
+        setPaid([...ids, id]);
+        if (uid) awardPoints(uid, POINTS).catch((err) => console.error('Error awarding TicoTalk points:', err));
+      },
+    ],
+    [today, uid]
   );
-};
+  const pick = (next) => {
+    if (next === '♥') setSaved(usable.filter((c) => likes[c.id]).map((c) => c.id));
+    setTab(next);
+    feed.current?.scrollTo(0, 0);
+  };
+  const waiting = clips === null || (!usable.length && asksYouTube && youtube === null);
+
   return (
-    <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center p-4 font-sans relative overflow-hidden">
-      
-      {/* Background Ambient Glow */}
-      <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-cyan-500/20 rounded-full blur-[100px]"></div>
-      <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-fuchsia-500/20 rounded-full blur-[100px]"></div>
-
-      {/* Back Button */}
-      <div className="absolute top-6 left-6 z-50">
-        <Link to="/recreo" className="text-white bg-white/10 hover:bg-white/20 backdrop-blur-md px-4 py-2 rounded-full font-bold transition-all text-sm flex items-center gap-2">
-          ← Salir
-        </Link>
-      </div>
-
-      {/* THE PHONE FRAME */}
-      <div className="w-full max-w-[380px] aspect-[9/16] max-h-[85vh] bg-black rounded-[2rem] border-[6px] border-slate-800 relative overflow-hidden shadow-2xl ring-1 ring-white/10">
-        
-        {/* Header Overlay */}
-        <div className="absolute top-4 left-4 z-20 pointer-events-none drop-shadow-md">
-          <h2 className="text-white text-xl font-black tracking-tight">Tico Talk</h2>
-          <p className="text-slate-300 text-[10px] font-bold uppercase tracking-widest mt-0.5">FYP (Fluidez y Práctica)</p>
+    <div className="fixed inset-0 z-10 bg-[#04171d] text-white">
+      <style>{STYLES}</style>
+      <header className="absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-[#04171d] via-[#04171d]/85 to-transparent px-3 pt-3 pb-4 text-left lg:flex lg:items-center lg:gap-5 lg:px-5">
+        <div className="flex items-center gap-4">
+          <Link to="/recreo" className="inline-flex min-h-11 items-center rounded-full bg-white/15 px-4 font-bold hover:bg-white/30">← Salir</Link>
+          <h1 className="m-0! text-2xl! leading-none! font-black! tracking-tight! text-white!">Tico<span className="text-[#ff6b5e]">Talk</span></h1>
         </div>
-
-        {loading ? (
-          <div className="w-full h-full flex items-center justify-center">
-            <p className="text-white font-bold animate-pulse">Sintonizando...</p>
-          </div>
-        ) : loadError || videoDatabase.length === 0 ? (
-          <div className="w-full h-full flex flex-col items-center justify-center gap-3 p-8 text-center">
-            <span className="text-4xl">📡</span>
-            <p className="text-white font-bold">No se pudieron cargar los videos.</p>
-            <p className="text-slate-400 text-sm">Intenta de nuevo en un momento.</p>
-          </div>
-        ) : (
-          <div className="w-full h-full relative touch-none"
-               onTouchStart={handleTouchStart}
-               onTouchEnd={handleTouchEnd}
-               onClick={handleVideoTap}>
-            
-            {/* The Feed Track (Moves up and down based on index) */}
-            <div 
-              className="w-full h-full transition-transform duration-500 ease-in-out"
-              style={{ transform: `translateY(-${currentIndex * 100}%)` }}
-            >
-              {videoDatabase.map((video, idx) => (
-                <div key={idx} className="w-full h-full bg-black flex flex-col items-center justify-center relative">
-                  
-                  {/* Cinematic Black Wrapper for the Video */}
-                  <div className="w-full h-full flex items-center justify-center">
-                    {/* STRICT MEMORY MODE: Only render the exact current video. Destroys ghost audio and lag. */}
-                    {currentIndex === idx ? (
-                      renderIframe(video)
-                    ) : (
-                      <div className="w-full h-full bg-black flex items-center justify-center">
-                        {/* Placeholder to keep the spacing perfect while off-screen */}
-                        <div className="w-8 h-8 border-4 border-slate-800 border-t-rose-500 rounded-full animate-spin"></div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Optional: Hashtag / Caption overlay at the bottom */}
-                  <div className="absolute bottom-6 left-4 right-16 z-20 pointer-events-none">
-                    <h3 className="text-white font-bold text-sm drop-shadow-md">{video.title || "Video de FYP"}</h3>
-                    <p className="text-cyan-400 font-bold text-xs mt-1 drop-shadow-md">#{video.category || "Cultura"}</p>
-                  </div>
-                </div>
-              ))}
+        <nav aria-label="Qué ver" className="mt-2 flex min-w-0 gap-2 overflow-x-auto lg:mt-0" style={{ scrollbarWidth: 'none' }}>
+          {[['', 'Para ti'], ['♥', 'Favoritos'], ...cats.map((c) => [c, c])].map(([key, name]) => (
+            <button key={key} type="button" aria-pressed={tab === key} onClick={() => pick(key)} className={`min-h-11 shrink-0 cursor-pointer rounded-full px-4 font-bold whitespace-nowrap ${tab === key ? 'bg-white text-stone-900' : 'bg-white/15 hover:bg-white/30'}`}>{name}</button>
+          ))}
+        </nav>
+      </header>
+      {list.length ? (
+        <div ref={feed} key={tab} className="tico-feed h-dvh snap-y snap-mandatory overflow-y-auto">
+          {list.map((clip) => (
+            <div key={clip.id} data-id={clip.id} className="snap-start">
+              <Clip clip={clip} active={active === clip.id} liked={!!likes[clip.id]} onLike={() => mark(clip.id, likes[clip.id] ? null : new Date().toISOString())} paid={paid.includes(clip.id)} onSeen={onSeen} onPaid={onPaid} sound={sound} onSound={() => setSound(!sound)} />
             </div>
-
-            {/* SWIPE ZONES — Drive-hosted clips load in a cross-origin iframe
-                that swallows every touch over its whole area, so the outer
-                container's touch handlers never fire there. These two strips
-                sit above the iframe and catch swipe gestures; the middle is
-                left uncovered so Drive's own play button stays tappable. */}
-            <div
-              className="absolute inset-x-0 top-0 h-[28%] z-10 touch-none"
-              onTouchStart={handleTouchStart}
-              onTouchEnd={handleTouchEnd}
-              onClick={handleVideoTap}
-            ></div>
-            <div
-              className="absolute inset-x-0 bottom-0 h-[28%] z-10 touch-none"
-              onTouchStart={handleTouchStart}
-              onTouchEnd={handleTouchEnd}
-              onClick={handleVideoTap}
-            ></div>
-
-            {/* FLOATING ACTION BAR (Right Side) */}
-            <div className="absolute bottom-16 right-4 z-30 flex flex-col gap-6 items-center">
-              
-              {/* Heart Button */}
-              <button 
-                onClick={(e) => { e.stopPropagation(); triggerHeart(); }}
-                className="flex flex-col items-center gap-1 transition-transform active:scale-90"
-              >
-                <div className={`w-10 h-10 rounded-full flex items-center justify-center bg-white/10 backdrop-blur-md transition-colors ${likedVideos[currentIndex] ? 'text-red-500' : 'text-white'}`}>
-                  <span className="text-2xl leading-none mt-1">
-                    {likedVideos[currentIndex] ? '❤️' : '🤍'}
-                  </span>
-                </div>
-              </button>
-
-              {/* Sound Toggle */}
-              <button
-                onClick={(e) => { e.stopPropagation(); setHasUnmuted(prev => !prev); }}
-                className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-md text-white flex items-center justify-center transition-transform active:scale-90"
-              >
-                <span className="text-xl">{hasUnmuted ? '🔊' : '🔇'}</span>
-              </button>
-
-              {/* Previous Button */}
-              <button
-                onClick={(e) => { e.stopPropagation(); handlePrev(); }}
-                className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-md text-white flex items-center justify-center transition-transform active:scale-90"
-              >
-                <span className="text-xl">⬆️</span>
-              </button>
-
-              {/* Next Button (Visible fallback for desktop users) */}
-              <button
-                onClick={(e) => { e.stopPropagation(); handleNext(); }}
-                className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-md text-white flex items-center justify-center transition-transform active:scale-90"
-              >
-                <span className="text-xl">⬇️</span>
-              </button>
-            </div>
-
-            {/* GIANT POP-UP HEART (Double Tap Animation) */}
-            <div className={`absolute inset-0 flex items-center justify-center pointer-events-none transition-all duration-500 z-50 
-              ${showBigHeart ? 'opacity-100 scale-100' : 'opacity-0 scale-50 translate-y-12'}`}>
-              <div className="text-9xl drop-shadow-[0_0_30px_rgba(239,68,68,0.8)]">
-                ❤️
-              </div>
-            </div>
-
-          </div>
-        )}
-      </div>
+          ))}
+        </div>
+      ) : (
+        <div className="flex h-dvh flex-col items-center justify-center gap-3 p-8 text-center text-xl font-bold">
+          {waiting ? (
+            <p>Buscando videos…</p>
+          ) : tab === '♥' ? (
+            <p>Todavía no tienes favoritos. Toca el corazón de un video para guardarlo aquí.</p>
+          ) : (
+            <>
+              <p>No hay videos ahora.</p>
+              <button type="button" onClick={() => window.location.reload()} className="min-h-11 cursor-pointer rounded-full bg-[#ffd84d] px-5 text-stone-900">Intentar otra vez</button>
+            </>
+          )}
+        </div>
+      )}
+      {list.length > 1 && (
+        <div className="absolute right-5 bottom-5 z-20 hidden gap-2 lg:flex">
+          {[[-1, 'Video anterior', 'M5 15l7-7 7 7'], [1, 'Video siguiente', 'M5 9l7 7 7-7']].map(([way, label, d]) => (
+            <button key={way} type="button" onClick={() => go(way)} aria-label={label} className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-white text-stone-900 hover:bg-[#ffd84d]">
+              <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="3.500" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
-};
-
-export default TicoTalk;
+}

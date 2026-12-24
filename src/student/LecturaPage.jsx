@@ -6,6 +6,8 @@ import CulturalLecturaExercise from './CulturalLecturaExercise';
 import { RichText, IbPassage } from './ibText';
 import { SECTION_LABELS } from './ibLabels';
 import { Library, Lanterns } from '../components/scenes/Library';
+import BackToShelf from '../components/biblioteca/BackToShelf';
+import useDone from '../hooks/useDone';
 
 // Section types whose answer is a letter chosen from a list of options —
 // exactly gradable, no phrasing-variability problem. Multiple-choice questions
@@ -96,6 +98,7 @@ export default function LecturaPage() {
   const [studentAnswers, setStudentAnswers] = useState({});
   const [revealed, setRevealed] = useState({});
   const [submitted, setSubmitted] = useState(false);
+  const { done, mark } = useDone('lecturas');
 
   useEffect(() => {
     const fetchLectura = async () => {
@@ -213,9 +216,7 @@ export default function LecturaPage() {
             >
               {layout === 'lado-a-lado' ? '📱 Vista Apilada' : '💻 Vista Lado a Lado'}
             </button>
-            <Link to="/" className="text-slate-400 hover:text-white font-bold text-xs bg-slate-700 px-4 py-2 rounded-xl border border-slate-600 transition-colors">
-              ← Volver al Dashboard
-            </Link>
+            <BackToShelf className="text-slate-400 hover:text-white font-bold text-xs bg-slate-700 px-4 py-2 rounded-xl border border-slate-600 transition-colors" />
           </div>
         </header>
 
@@ -494,7 +495,10 @@ export default function LecturaPage() {
 
             {!submitted ? (
               <button
-                onClick={() => setSubmitted(true)}
+                onClick={() => {
+                  setSubmitted(true);
+                  if (!done[lecturaId]) mark(lecturaId, new Date().toISOString());
+                }}
                 className="w-full py-4 bg-cyan-600 hover:bg-cyan-500 text-white font-black uppercase tracking-widest text-xs rounded-2xl shadow-lg transition-all active:scale-95"
               >
                 Comprobar Respuestas

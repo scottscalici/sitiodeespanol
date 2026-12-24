@@ -1,8 +1,7 @@
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useActiveTheme } from '../context/ThemeContext';
 import useClassClips from '../hooks/useClassClips';
-import { getCachedDoc } from '../utils/firestoreCache';
 import { resolveCardTheme } from '../utils/resolveCardTheme';
 import { CardCornerDecoration, CardOverlay } from './CardDecorations';
 import Cup from './cafe/Cup';
@@ -59,25 +58,9 @@ const Tabla = () => (
   </Art>
 );
 
-// A reading's title is in its own document, read only once the panel is open.
-function Reading({ id }) {
-  const [title, setTitle] = useState('Lectura');
-  useEffect(() => {
-    getCachedDoc('lecturas', id)
-      .then((d) => d?.subtitulo && setTitle(d.subtitulo))
-      .catch((err) => console.error('Error loading lectura:', err));
-  }, [id]);
-  return title;
-}
-
-const Earlier = ({ to, href, id, title, dia }) => {
-  const text = <>{id ? <Reading id={id} /> : title} <span className="font-normal whitespace-nowrap">(Día {dia})</span></>;
-  return href ? (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={LINK}>{text}</a>
-  ) : (
-    <Link to={to} className={LINK}>{text}</Link>
-  );
-};
+const Earlier = ({ to, title, dia }) => (
+  <Link to={to} className={LINK}>{title} <span className="font-normal whitespace-nowrap">(Día {dia})</span></Link>
+);
 
 // What today doesn't have, folded away at the end of the day's cards: a page for the
 // ones that keep everything, or the last few links for the ones that don't.
@@ -93,9 +76,10 @@ export default function OtrosDias({ dia, today, earlier }) {
     { key: 'conversacion', name: 'conversaciones', art: <Cup closed className="h-full w-full -translate-y-2 scale-150" />, line: 'El café está cerrado hoy', to: '/conversaciones', link: 'Conversaciones anteriores' },
     { key: 'musica', name: 'música', art: <Disc />, line: 'Hoy no hay canción nueva', to: '/musica', link: 'Tienda de Discos' },
     past.length > 0 && !mine.some((c) => Number(c.dia) === Number(dia)) && { key: 'audio', name: 'audios', art: <Radio off className="h-full w-full" />, line: 'La radio está apagada', to: '/radio', link: 'Audios anteriores' },
-    { key: 'video', name: 'videos', art: <Curtain />, line: 'Hoy no hay función', list: earlier.video },
+    { key: 'video', name: 'videos', art: <Curtain />, line: 'Hoy no hay función', to: '/cine', link: 'Entrar al cine' },
     { key: 'oraciones', name: 'oraciones', art: <Board />, line: 'La pizarra está limpia', list: earlier.oraciones },
-    { key: 'lectura', name: 'lecturas', art: <Book />, line: 'Hoy no hay lectura', list: earlier.lectura },
+    // Always here: the library is for any day.
+    { key: 'biblioteca', name: 'lecturas', art: <Book />, line: today.lectura ? 'Hay muchas lecturas más' : 'Hoy no hay lectura', to: '/biblioteca', link: 'Ir a la Biblioteca' },
     { key: 'curiosidad', name: 'curiosidades', art: <Tabla />, line: 'Hoy no hay carta nueva', to: '/curiosidades', link: 'Mi tabla de lotería' },
     { key: 'destacado', name: 'postales', art: <Postcards />, line: 'Hoy no llegó ninguna postal', to: '/postales', link: 'Mis postales' },
   ].filter((r) => r && !today[r.key] && (r.to || r.list.length));
@@ -136,7 +120,7 @@ export default function OtrosDias({ dia, today, earlier }) {
                     <Link to={r.to} className={LINK}>{r.link}</Link>
                   ) : (
                     <div className="flex flex-col items-start divide-y divide-slate-200">
-                      {r.list.slice(0, SHOWN).map((e) => <Earlier key={e.to || e.href} {...e} />)}
+                      {r.list.slice(0, SHOWN).map((e) => <Earlier key={e.to} {...e} />)}
                     </div>
                   )}
                 </div>

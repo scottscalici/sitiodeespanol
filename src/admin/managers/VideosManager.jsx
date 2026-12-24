@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { collection, getDocs, writeBatch, doc, getDoc } from 'firebase/firestore';
 import { db } from '../../firebase';
-import { toYoutubeEmbedUrl } from '../../utils/youtube';
+import { playableUrl, videoSource } from '../../utils/videos';
 import ImageUploadField from '../shared/ImageUploadField';
 
 const VideosManager = () => {
@@ -86,7 +86,7 @@ const VideosManager = () => {
           return { ...item, [field]: arr };
         }
         if (field === 'video_url') {
-          return { ...item, [field]: toYoutubeEmbedUrl(value) };
+          return { ...item, [field]: playableUrl(value) };
         }
         return { ...item, [field]: value };
       }
@@ -98,12 +98,14 @@ const VideosManager = () => {
     setIsSaving(true);
     try {
       const batch = writeBatch(db);
+      const newIds = {}; // the row's temporary id -> its real one, so a second save doesn't add it again
       
       items.forEach(item => {
         let docRef;
         // If it's a new item, let Firebase auto-generate the document ID
         if (item.id.startsWith('new_')) {
           docRef = doc(collection(db, 'videos'));
+          newIds[item.id] = docRef.id;
         } else {
           docRef = doc(db, 'videos', item.id);
         }
@@ -120,8 +122,7 @@ const VideosManager = () => {
       await batch.commit();
       alert("¡Videos guardados exitosamente!");
       
-      // Clean up the temporary IDs by doing a quick visual refresh
-      const cleanItems = items.map(item => item.id.startsWith('new_') ? {...item, id: 'guardado_refresca_pagina'} : item);
+      const cleanItems = items.map(item => newIds[item.id] ? { ...item, id: newIds[item.id] } : item);
       setItems(cleanItems);
       
     } catch (error) {
@@ -196,7 +197,7 @@ const VideosManager = () => {
           <div className="col-span-3">Título</div>
           <div className="col-span-3">Thumbnail (Previa & URL)</div>
           <div className="col-span-2">Tags (s2, s4, cultura)</div>
-          <div className="col-span-2 text-center">Video ID / URL</div>
+          <div className="col-span-2 text-center">Enlace del video</div>
         </div>
 
         <div className="divide-y divide-slate-100">
@@ -281,8 +282,9 @@ const VideosManager = () => {
                     value={item.video_url || item.id || ''}
                     onChange={(e) => handleInputChange(item.id, 'video_url', e.target.value)}
                     className="w-full bg-white border border-slate-200 focus:ring-2 focus:ring-purple-500 rounded-md p-2 text-[10px] font-mono text-purple-600 outline-none transition-all shadow-sm"
-                    placeholder="Link normal o embed de YouTube"
+                    placeholder="Enlace de Drive o de YouTube"
                   />
+                  {videoSource(item.video_url)?.kind === 'youtube' && <p className="mt-1! text-xs font-bold text-amber-800">YouTube: bloqueado en la escuela</p>}
                 </div>
 
               </div>

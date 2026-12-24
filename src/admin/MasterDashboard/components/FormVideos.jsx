@@ -1,5 +1,5 @@
 import React from 'react';
-import { toYoutubeEmbedUrl } from '../../../utils/youtube';
+import { playableUrl } from '../../../utils/videos';
 import ImageUploadField from '../../shared/ImageUploadField';
 
 export default function FormVideos({ actividad, setActividad }) {
@@ -44,7 +44,7 @@ export default function FormVideos({ actividad, setActividad }) {
             <input
               type="text"
               value={actividad?.video_url || ""}
-              onChange={(e) => setActividad({...actividad, video_url: toYoutubeEmbedUrl(e.target.value)})}
+              onChange={(e) => setActividad({...actividad, video_url: playableUrl(e.target.value)})}
               className="p-2 border rounded text-blue-600 font-mono text-sm"
               placeholder="https://www.youtube.com/watch?v=... o .../embed/..."
             />

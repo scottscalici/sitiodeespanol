@@ -1,3 +1,4 @@
+import { fetchAssignedLecturas } from './lecturas';
 import { getCachedCollection, getCachedDoc, getCachedBucketedCollection } from './firestoreCache';
 
 // Data source for the public, no-login Schoology parent page
@@ -31,7 +32,7 @@ export const fetchPublicPlanRaw = async () => {
 
   const [
     calentamientos, curiosidades, tareasDoc, evaluacionesDoc, gramaticaDoc, anuncios,
-    destacados, videos, conversaciones, musica, cultura, lecturasMasterDoc, lecturas,
+    destacados, videos, conversaciones, musica, cultura, lecturasMasterDoc,
   ] = await Promise.all([
     getCachedCollection('calentamientos'),
     getCachedBucketedCollection('curiosidades'),
@@ -45,10 +46,9 @@ export const fetchPublicPlanRaw = async () => {
     getCachedCollection('musica'),
     getCachedCollection('culture'),
     getCachedDoc('curriculum_tracks', 'lecturas_master'),
-    getCachedCollection('lecturas'),
   ]);
 
-  const lecturasById = Object.fromEntries(lecturas.map((l) => [l.id, l]));
+  const lecturasById = await fetchAssignedLecturas(lecturasMasterDoc);
 
   return {
     calendarMap, rawDatesMap,

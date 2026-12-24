@@ -38,6 +38,9 @@ const StudentLearningPath = React.lazy(() => import('./student/StudentLearningPa
 const KPracticePage = React.lazy(() => import('./student/KPracticePage'));
 const PracticeHub = React.lazy(() => import('./student/PracticeHub'));
 const Recuperacion = React.lazy(() => import('./student/Recuperacion'));
+const BibliotecaPage = React.lazy(() => import('./student/BibliotecaPage'));
+const CinePage = React.lazy(() => import('./student/CinePage'));
+const TicoTalkManager = React.lazy(() => import('./admin/managers/TicoTalkManager'));
 const TicoTalk = React.lazy(() => import('./student/TicoTalk'));
 const WorkoutEngine = React.lazy(() => import('./student/WorkoutEngine'));
 const GrammarNoteViewer = React.lazy(() => import('./student/GrammarNoteViewer'));
@@ -257,6 +260,10 @@ function AuthenticatedApp({ loading, user, role }) {
             <Route path="/practica/oraciones/:courseId/:targetDia" element={<SampleSentencesPage />} />
             <Route path="/curiosidades" element={<LoteriaPage />} />
             <Route path="/postales" element={<PostalesPage />} />
+            <Route path="/biblioteca" element={<BibliotecaPage />} />
+            <Route path="/cine" element={<CinePage />} />
+            <Route path="/cine/:id" element={<CinePage />} />
+            <Route path="/actividad/video/:id" element={<CinePage />} />
             <Route path="/radio" element={<RadioPage />} />
             <Route path="/radio/:id" element={<RadioPage />} />
             <Route path="/conversaciones" element={<ConversacionesPage />} />
@@ -785,6 +792,14 @@ function AuthenticatedApp({ loading, user, role }) {
               element={
                 <AdminRoute user={user} role={role}>
                   <TareasSequencer />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/admin-ticotalk"
+              element={
+                <AdminRoute user={user} role={role}>
+                  <TicoTalkManager />
                 </AdminRoute>
               }
             />

@@ -44,18 +44,8 @@ import StadiumCard from '../components/estadio/StadiumCard';
 import PracticeCard from '../components/PracticeCard';
 import ReadingCard from '../components/ReadingCard';
 import VocabFlashcard from '../components/VocabFlashcard';
+import { videoPictures, videoSource } from '../utils/videos';
 import { ForgeHeatGauge, ForgePicture, ForgeStamp } from '../components/ForgeCardDecorations';
-
-// Derives a thumbnail for the Video movie-theatre card's screen when a
-// teacher never filled in `thumbnail_url` — the old TV-icon card could get
-// away with no image at all, but a curtain reveal needs something real
-// behind it. Only ever reads the real `video_url` (never `page_url`,
-// which can point anywhere) — see `vid.raw.video_url` at the call site.
-const getYoutubeThumbnail = (url) => {
-  if (!url) return null;
-  const match = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{6,})/);
-  return match ? `https://img.youtube.com/vi/${match[1]}/hqdefault.jpg` : null;
-};
 
 const PLATFORM_TAREA_INFO = {
   VHL: {
@@ -200,9 +190,8 @@ const Dashboard = () => {
   // the first match (see the Oraciones whiteboard card below, which merges
   // every matching set into one card instead of silently dropping extras).
   const [sentenceSets, setSentenceSets] = useState([]);
-  // The ones from earlier días, for the "De otros días" panel.
+  // The ones from earlier días, newest first, for the "De otros días" panel.
   const [pastSentences, setPastSentences] = useState([]);
-  const [pastLecturas, setPastLecturas] = useState([]);
   // Oraciones whiteboard: starts wiped clean each día; the eraser-wipe
   // reveal (hover on desktop, first tap on touch — see the card's own
   // onMouseEnter/onClick below) sets this true.
@@ -362,7 +351,6 @@ const Dashboard = () => {
         const courseData = masterData?.[course] || {};
         const readingsForToday = courseData[liveDia.toString()] || [];
         setActiveLecturas(readingsForToday);
-        setPastLecturas(Object.entries(courseData).filter(([dia]) => Number(dia) < liveDia).flatMap(([dia, ids]) => ids.map((id) => ({ id, to: `/lectura/${id}`, dia: Number(dia) }))));
       } catch (error) {
         console.error('Error fetching lecturas sequence:', error);
       }
@@ -388,7 +376,7 @@ const Dashboard = () => {
             (s.assignments || [])
               .filter((a) => a.course === course && Number(a.dia) < Number(liveDia))
               .map((a) => ({ to: `/practica/oraciones/${course}/${a.dia}?set=${s.id}`, title: s.title || 'Oraciones', dia: Number(a.dia) }))
-          )
+          ).sort((a, b) => b.dia - a.dia)
         );
       } catch (error) {
         console.error('Error checking sentence sets:', error);
@@ -575,17 +563,6 @@ const Dashboard = () => {
   const activeReadingCards = readingCards.filter(
     (rc) => rc.course === course && Number(rc.dia) === liveDia && !rc.excused
   );
-
-  // Earlier videos, sentences and readings, newest first. These have no page of
-  // their own that keeps them all, unlike the songs or the conversations.
-  const newestFirst = (list) => [...list].sort((a, b) => b.dia - a.dia);
-  const pastVideos = (data?.activities || [])
-    .filter((a) => a.type === 'video' && a.url)
-    .map((a) => ({ href: a.url, title: a.title, dia: Number((course === 's4' ? a.s4_dias : a.s2_dias)?.[0]) }))
-    .filter((v, i, all) => v.dia > 0 && v.dia < liveDia && all.findIndex((o) => o.href === v.href) === i);
-  const pastReadings = readingCards
-    .filter((rc) => rc.course === course && !rc.excused && Number(rc.dia) > 0 && Number(rc.dia) < liveDia)
-    .map((rc) => ({ to: `/lectura/tarjeta/${rc.id}`, title: rc.title, dia: Number(rc.dia) }));
 
   // One-stop per-card resolution (background/border/text/heading colors,
   // corner decoration, overlay) — see resolveCardTheme.js. Keeping this as
@@ -943,7 +920,7 @@ const Dashboard = () => {
               {activeVideos.length > 0 && (() => {
                 const videoEntries = activeVideos.map((vid) => ({
                   ...vid,
-                  thumb: vid.img || getYoutubeThumbnail(vid.raw?.video_url) || null,
+                  thumb: videoPictures(videoSource(vid.raw?.video_url), vid.img)[0] || null,
                 }));
                 const active = videoEntries[Math.min(activeVideoIndex, videoEntries.length - 1)];
                 return (
@@ -1008,7 +985,7 @@ const Dashboard = () => {
 
                     {/* stage: curved screen + curtains */}
                     <Link
-                      to={`/actividad/video/${active.id}`}
+                      to={`/cine/${active.id}`}
                       aria-label={`Ver ${active.title}`}
                       className="relative block rounded-b-2xl overflow-hidden"
                       style={{ height: 180, boxShadow: '0 8px 20px rgba(0,0,0,0.5)' }}
@@ -1043,7 +1020,7 @@ const Dashboard = () => {
                         {videoEntries.map((v, idx) => (
                           <Link
                             key={v.id}
-                            to={`/actividad/video/${v.id}`}
+                            to={`/cine/${v.id}`}
                             className="video-ticket relative flex items-center gap-2 rounded px-2.5 py-1.5"
                             style={{
                               background: 'linear-gradient(90deg, #fde68a, #fbbf24)',
@@ -1139,11 +1116,7 @@ const Dashboard = () => {
                   curiosidad: activeCuriosidades.length > 0,
                   destacado: activeDestacados.length > 0,
                 }}
-                earlier={{
-                  video: newestFirst(pastVideos),
-                  oraciones: newestFirst(pastSentences),
-                  lectura: newestFirst([...pastReadings, ...pastLecturas]),
-                }}
+                earlier={{ oraciones: pastSentences }}
               />
             </div>
   

@@ -3,6 +3,7 @@ import { collection, getDocs, getDoc, doc, setDoc, updateDoc, deleteField, addDo
 import { ref, uploadBytes, getDownloadURL, listAll } from 'firebase/storage';
 import { db, storage } from '../../../firebase';
 import { useNavigate } from 'react-router-dom';
+import { COUNTRIES, SHELVES, saveIndex } from '../../../utils/lecturas';
 
 export default function LecturaEditorPage() {
   const navigate = useNavigate();
@@ -132,11 +133,16 @@ export default function LecturaEditorPage() {
         // Create new doc
         const docRef = await addDoc(collection(db, 'lecturas'), actividad);
         setSelectedId(docRef.id);
-        setLecturasList(prev => [...prev, { id: docRef.id, ...actividad }]);
+        const list = [...lecturasList, { ...actividad, id: docRef.id }];
+        setLecturasList(list);
+        await saveIndex(list).catch((err) => console.error('Error updating the library:', err));
       } else {
         // Overwrite existing doc
         const docRef = doc(db, 'lecturas', selectedId);
         await setDoc(docRef, actividad, { merge: true });
+        const list = lecturasList.map((l) => (l.id === selectedId ? { ...l, ...actividad, id: selectedId } : l));
+        setLecturasList(list);
+        await saveIndex(list).catch((err) => console.error('Error updating the library:', err));
       }
       setStatus('¡Guardado con éxito en Firebase!');
     } catch (error) {
@@ -178,7 +184,9 @@ export default function LecturaEditorPage() {
         }
       }
 
-      setLecturasList((prev) => prev.filter((l) => l.id !== selectedId));
+      const list = lecturasList.filter((l) => l.id !== selectedId);
+      setLecturasList(list);
+      await saveIndex(list).catch((err) => console.error('Error updating the library:', err));
       setSelectedId('');
       setActividad({ subtitulo: '', test_id: '', text_id: 'A', dia: '', paragraphs: [], question_sections: [] });
       setStatus('Lectura eliminada.');
@@ -299,6 +307,19 @@ export default function LecturaEditorPage() {
                   <label className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest">Text ID</label>
                   <input name="text_id" value={actividad.text_id || ""} onChange={handleChange} placeholder="A, B, C..." className="bg-neutral-950 border border-neutral-800 rounded-xl p-3 text-sm text-white outline-none focus:border-cyan-500" />
                 </div>
+              </div>
+
+              {/* Where it stands in the students' library. Left alone, the site decides. */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {[['tema', 'Estante en la Biblioteca', SHELVES.map((s) => [s.id, s.name])], ['pais', 'País', Object.entries(COUNTRIES)]].map(([field, label, options]) => (
+                  <label key={field} className="flex flex-col gap-1 text-sm font-bold text-neutral-300">
+                    {label}
+                    <select name={field} value={actividad[field] || ''} onChange={handleChange} className="bg-neutral-950 border border-neutral-800 rounded-xl p-3 text-sm text-white outline-none focus:border-cyan-500">
+                      <option value="">Automático</option>
+                      {options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+                    </select>
+                  </label>
+                ))}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 pt-2 border-t border-neutral-800">

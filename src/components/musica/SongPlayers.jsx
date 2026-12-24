@@ -1,20 +1,10 @@
 import { useEffect, useRef } from 'react';
+import { addScript, loadYouTube } from '../../utils/playerScripts';
 
 // The YouTube and Spotify players, each telling the page what it is doing:
 // onState('idle' | 'playing' | 'paused'). The players themselves never wait for
 // that: if the script that reports it can't load, they still play and simply
-// say nothing, so the record stays still.
-
-let youtubeApi;
-const loadYouTube = () =>
-  (youtubeApi ||= new Promise((resolve, reject) => {
-    if (window.YT?.Player) return resolve(window.YT);
-    window.onYouTubeIframeAPIReady = () => resolve(window.YT);
-    addScript('https://www.youtube.com/iframe_api', reject);
-  }).catch((err) => {
-    youtubeApi = null; // so the next song tries again
-    throw err;
-  }));
+// say nothing, so the record stays still. onBlocked() says YouTube can't be reached.
 
 let spotifyApi;
 const loadSpotify = () =>
@@ -27,15 +17,7 @@ const loadSpotify = () =>
     throw err;
   }));
 
-function addScript(src, onError) {
-  const script = document.createElement('script');
-  script.src = src;
-  script.async = true;
-  script.onerror = () => onError(new Error(`Could not load ${src}`));
-  document.head.appendChild(script);
-}
-
-export function YouTubePlayer({ id, title, onState }) {
+export function YouTubePlayer({ id, title, onState, onBlocked }) {
   const frame = useRef(null);
   useEffect(() => {
     let gone = false;
@@ -51,12 +33,15 @@ export function YouTubePlayer({ id, title, onState }) {
           },
         });
       })
-      .catch((err) => console.warn('The record will not spin with this video:', err.message));
+      .catch((err) => {
+        console.warn('This video will not say when it plays:', err.message);
+        if (!gone) onBlocked?.();
+      });
     return () => {
       gone = true;
       onState('idle');
     };
-  }, [id, onState]);
+  }, [id, onState, onBlocked]);
   return (
     <iframe
       key={id}

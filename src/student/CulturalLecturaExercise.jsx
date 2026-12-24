@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Link } from 'react-router-dom';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { extractDistractors, normalizeForCompare } from '../utils/lecturaDistractors';
 import { Library, Lanterns } from '../components/scenes/Library';
+import BackToShelf from '../components/biblioteca/BackToShelf';
+import useDone from '../hooks/useDone';
 
 // Anti-guessing gate: with a finite answer bank instead of free text, a
 // student could otherwise just click through all 7 slots in a few seconds.
@@ -22,6 +23,7 @@ function shuffle(arr) {
 
 export default function CulturalLecturaExercise({ lectura, lecturaId }) {
   const { currentUser } = useAuth() || {};
+  const { done, mark } = useDone('lecturas'); // the ribbon in the library
   const section = lectura.question_sections?.[0] || { questions: [] };
   const questions = useMemo(() => section.questions || [], [section]);
 
@@ -104,6 +106,7 @@ export default function CulturalLecturaExercise({ lectura, lecturaId }) {
 
   const handleSubmit = async () => {
     setSubmitted(true);
+    if (!done[lecturaId]) mark(lecturaId, new Date().toISOString());
     if (currentUser && !alreadyCompletedBefore) {
       try {
         await setDoc(doc(db, 'lectura_completions', `${currentUser.uid}_${lecturaId}`), {
@@ -148,12 +151,7 @@ export default function CulturalLecturaExercise({ lectura, lecturaId }) {
               {lectura.subtitulo || 'Comprensión de Lectura'}
             </h1>
           </div>
-          <Link
-            to="/"
-            className="text-slate-400 hover:text-white font-bold text-xs bg-slate-700 px-4 py-2 rounded-xl border border-slate-600 transition-colors"
-          >
-            ← Volver al Dashboard
-          </Link>
+          <BackToShelf className="text-slate-400 hover:text-white font-bold text-xs bg-slate-700 px-4 py-2 rounded-xl border border-slate-600 transition-colors" />
         </header>
 
         {/* Stacked layout: image, then passage, then questions, then the

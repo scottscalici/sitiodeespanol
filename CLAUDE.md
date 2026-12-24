@@ -1703,8 +1703,29 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
 - **Home page: a card only shows on a day that has one** (Scott, Dec 24, 2026). Evaluación,
   calentamiento, grammar and vocabulary always show, vocabulary right under grammar. The rest
   hide, and `OtrosDias.jsx` ("De otros días", folded, last on the main strip) links to what
-  the class already had: a page where there is one, else the last three videos, sentences or
-  readings. A new daily card needs a row there, with `today` telling it when to hide.
+  the class already had: a page where there is one, else the last three sentences. A new
+  daily card needs a row there, with `today` telling it when to hide.
+- **La Biblioteca** (`/biblioteca`, `components/biblioteca/`, `utils/lecturas.js`): the 378
+  cultural topics (two levels each) and 25 IB practice exams already in `lecturas`.
+  **Student pages must never read the whole `lecturas` collection** (831 documents, one
+  billed read each): the library reads its catalog, `config/lecturas_index`, which the
+  teacher's own visit rebuilds when the number of readings changes, and
+  `LecturaEditorPage` after each save. A reading's optional `tema` (a `SHELVES` id) and
+  `pais` (a `COUNTRIES` code) choose its shelf; the first 378 are in
+  `src/data/lecturasTemas.json`. The IB shelf is for Spanish 4 and hidden until the teacher
+  ticks its box (`ibOpen`), because Scott may use those as tests.
+- **El Cine** (`/cine`, `components/cine/`): a hallway of posters, newest first; a poster
+  opens its room. It has the videos the class already had plus the clips sent there from
+  the TicoTalk page. `utils/videos.js` recognizes every kind of link, and `ScreenPlayer`
+  plays it.
+- **YouTube is blocked for students at school** (Dec 2026), so new videos should be Google
+  Drive links shared with "anyone with the link". Drive's player tells the page nothing
+  (no autoplay, no "ended"): a tap on it counts as playing. `youtubeWorks()`
+  (`playerScripts.js`) says whether this network lets YouTube through.
+- **TicoTalk** (`/recreo/ticotalk`) shows what the teacher marked at `/admin-ticotalk`
+  (`config/ticotalk.clips`, one document: don't move clips into `videos`, which the
+  Dashboard reads whole) plus anything new in Scott's Google Sheet. Each clip has its own
+  "TicoTalk" and "Cine" setting. One point per clip per day, after 8 seconds.
 - **Stadium** (`/estadio/:course`, and `/salon-de-la-fama/:course` opens the same page at
   its trophies): leaderboard and hall of fame in one, from `useStandings(course)`. Top
   three of the week, month and year on the home card, top ten on the page (all three at once,
@@ -3609,7 +3630,7 @@ A lightweight "share a photo" card, distinct from Curiosidades (interactive ques
 ```json
 { "title": "Short: El subjuntivo en 60 segundos", "dia": "", "tags": ["subjuntivo"], "video_url": "https://youtube.com/shorts/...", "thumbnail_url": "", "page_url": "", "is_short": true, "description": "", "internal_notes": "" }
 ```
-Leaving `thumbnail_url` blank is fine — the Dashboard's Video movie-theatre card (below) auto-derives a YouTube thumbnail from `video_url` (`https://img.youtube.com/vi/<id>/hqdefault.jpg`) when there's no uploaded one, reading `video_url` specifically via `vid.raw.video_url` (never the normalized `vid.url`, which can be `page_url` instead and point anywhere). A non-YouTube `video_url` with no `thumbnail_url` just falls back to the old generic TV-icon placeholder.
+`video_url` can also be a Google Drive link (saved as its `/preview` address). Leaving `thumbnail_url` blank is fine — `videoPictures()` finds the Drive or YouTube picture; the Dashboard's Video movie-theatre card auto-derives a YouTube thumbnail from `video_url` (`https://img.youtube.com/vi/<id>/hqdefault.jpg`) when there's no uploaded one, reading `video_url` specifically via `vid.raw.video_url` (never the normalized `vid.url`, which can be `page_url` instead and point anywhere). A non-YouTube `video_url` with no `thumbnail_url` just falls back to the old generic TV-icon placeholder.
 
 ### `audio_clips`
 **Keyed by:** admin-chosen id via `AudioManager.jsx`'s grid (`writeBatch`/`batch.set(ref, data, {merge:true})` per row — same pattern as `videos`, new collection added alongside it as a sibling day-sequencer, not a rewrite of any existing tool).
@@ -3672,7 +3693,7 @@ Leaving `thumbnail_url` blank is fine — the Dashboard's Video movie-theatre ca
 - `paragraphs` (array of strings)
 - `question_sections` (array) — `{ type: string (not `"correction"` — those are stripped on import), questions: [{..., answer: string (joined with ", " if originally an array, e.g. multiple_select)}] }`
 **Optional fields:**
-- `dia` (number|string), `type` (string, e.g. `"ib_paper_2"`)
+- `dia` (number|string), `type` (string, e.g. `"ib_paper_2"` or `"cultural"`), `tema`/`pais` (its shelf and country in the library)
 **Example:**
 ```json
 {
@@ -3817,6 +3838,9 @@ Drives the chest reward system (`src/utils/chests.js`, `src/student/MisCofresPag
 
 ### `config/pasapalabra`
 **Shape:** `{ sillaAzulVisible, unaDeCuatroVisible, palabrasCruzadasVisible, roscoVisible, comidaCulturaVisible: bool }` — which switched games students can see; a missing one means hidden. Set with the switches in Pasapalabra — Banco de Pistas. Checked by both the hub tile and the game's own page (`fetchVisibility` in `pasapalabraAccess.js`); admins bypass it.
+
+### `config/ticotalk` and `config/lecturas_index`
+`ticotalk`: `{ clips: [{ id: 'drive:<file id>', url, title, cat, start?, end?, tico: bool, cine: ''|'s2'|'s4'|'ambos', desde?: 'YYYY-MM-DD' }] }`. `lecturas_index` is built by `saveIndex()`, never by hand: `{ topics: [{ t: title, s: shelf, p: country, l: { level: lecturaId } }], ib: [{ id, t, x: text letter, m: model }], count, ibOpen }`.
 
 ### `config/conectores_practica`
 **Shape:** `{ items: [{ texto: string (must contain a literal `_` blank marker), respuesta: string, courses: string[] ('s2'/'s4') }] }`.
