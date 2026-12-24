@@ -9,7 +9,7 @@ const NOTCHES = 'radial-gradient(circle 9px at calc(100% - var(--stub)) 0, trans
 // its photo, in the card's own `color`, with their tabla on it, small, and the
 // beans it has so far.
 export default function LoteriaTicket({ color }) {
-  const { tablas, latest, hasBean, loaded } = useTablas();
+  const { tablas, latest, hasBean, owed, loaded } = useTablas();
   const cells = tablas[latest] || [];
   const inTabla = cells.filter((c) => c?.fecha);
   const count = inTabla.filter((c) => hasBean(c.id)).length;
@@ -32,7 +32,7 @@ export default function LoteriaTicket({ color }) {
           <span className="min-w-0 flex-1">
             <span className="block text-xl leading-none font-black tracking-tight min-[360px]:text-2xl sm:text-3xl">¡Lotería!</span>
             <span className="mt-1.5 block leading-tight">
-              {!loaded ? 'Barajando…' : lines ? `${count} frijoles, ${lines} ${lines === 1 ? 'línea' : 'líneas'}` : `${count} de ${inTabla.length} con frijol`}
+              {!loaded ? 'Barajando…' : owed.length ? <b>¡Ganaste un premio!</b> : lines ? `${count} frijoles, ${lines} ${lines === 1 ? 'línea' : 'líneas'}` : `${count} de ${inTabla.length} con frijol`}
             </span>
           </span>
         </span>

@@ -5,8 +5,10 @@ import useDone from '../hooks/useDone';
 import useTablas from '../hooks/useTablas';
 import { longDate } from '../utils/examFlights';
 import { FRAME, linesOf, shortTitle } from '../utils/loteria';
+import { claimPrizes, hasPrizes } from '../utils/loteriaPrizes';
 import Bean from '../components/loteria/Bean';
 import LoteriaCard from '../components/loteria/LoteriaCard';
+import { PrizeList, PrizeWon } from '../components/loteria/Prizes';
 import Kermes from '../components/scenes/Kermes';
 
 const STYLES = `
@@ -23,14 +25,16 @@ const BUTTON = 'inline-block rounded-xl px-6 py-3.5 text-center font-black';
 // The student's lotería: today's curiosidad, and a tabla of the ones their class
 // has had. A bean means done, whatever the score.
 export default function LoteriaPage() {
-  const { refreshUserData } = useAuth();
-  const { today, had, tablas, started, latest, hasBean, placeBean, loaded: dealt } = useTablas();
+  const { userData, refreshUserData } = useAuth();
+  const { today, all, had, owed, placed, tablas, started, latest, hasBean, placeBean, loaded: dealt } = useTablas();
   // The beans each tabla had the last time it was seen, so only new ones land.
   const seen = useDone('tablas');
   const [fresh, setFresh] = useState(false); // the profile was read again: a quiz may have just ended
   const [openId, setOpenId] = useState(null);
   const [tabla, setTabla] = useState(null);
   const [news, setNews] = useState({ beans: [], lines: [] });
+  const [prizes, setPrizes] = useState([]);
+  const claiming = useRef(false);
   const top = useRef(null);
 
   useEffect(() => {
@@ -62,6 +66,22 @@ export default function LoteriaPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, current, beanKey]);
 
+  // Prizes are given by themselves as soon as the page knows about them. If saving
+  // fails they stay owed, for the next visit.
+  const owedKey = owed.map((o) => `${o.tabla}${o.line}${o.full}`).join();
+  useEffect(() => {
+    if (!loaded || !owedKey || claiming.current) return;
+    claiming.current = true;
+    claimPrizes(userData, all, owed, placed)
+      .then(async (given) => {
+        setPrizes((now) => [...now, ...given]);
+        await refreshUserData();
+        claiming.current = false;
+      })
+      .catch((err) => console.error('Error giving the lotería prizes:', err));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, owedKey]);
+
   const newCells = new Set(news.lines.flatMap((name) => lines[name] || []));
   const lineCells = new Set(Object.values(lines).flat());
 
@@ -78,6 +98,8 @@ export default function LoteriaPage() {
         <div className="flex items-center justify-between gap-4">
           <Link to="/" className="font-bold text-rose-100 hover:text-white">← Volver al Dashboard</Link>
         </div>
+
+        {prizes.length > 0 && <PrizeWon prizes={prizes} section={userData?.section} />}
 
         <section ref={top} className="scroll-mt-4">
           {!loaded ? (
@@ -167,6 +189,7 @@ export default function LoteriaPage() {
                 </>
               )}
             </div>
+            {hasPrizes(current) && <PrizeList won={userData?.progress?.loteria?.[current]} section={userData?.section} />}
           </section>
         )}
       </div>

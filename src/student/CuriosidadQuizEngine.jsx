@@ -194,6 +194,8 @@ export default function CuriosidadQuizEngine() {
               firstAttemptGrade,
               attempts: attemptsSoFar + 1,
               timestamp: new Date().toISOString(),
+              // When it was first finished: decides the section's first lotería.
+              completedAt: existingEntry?.completedAt || existingEntry?.timestamp || new Date().toISOString(),
             },
           },
         },

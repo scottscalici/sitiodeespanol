@@ -1694,6 +1694,12 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   done, never the score. The home card's ticket shows the student's real tabla (`useTablas`), in the card's color. One without questions gets its bean by hand, saved in
   `progress.frijoles`: never write it to `progress.curiosidades`, which counts for the
   grade. `progress.tablas` remembers the beans already seen, so only new lines celebrate.
+  Prizes (`loteriaPrizes.js`, Scott's idea, Dec 24, 2026), once per tabla: first lotería, a
+  common chest; the first of the section, a rare one instead; a full tabla, 5 Pass Cards.
+  They start with Tabla 3, because the class had already filled the first two. The
+  section's first goes by when the beans were placed (`completedAt`), worked out from
+  classmates' profiles, not by who opened the page first. Won prizes are in
+  `progress.loteria[tabla]`. The page gives them by itself; the home ticket only announces.
 - **Stadium** (`/estadio/:course`, and `/salon-de-la-fama/:course` opens the same page at
   its trophies): leaderboard and hall of fame in one, from `useStandings(course)`. Top
   three of the week, month and year on the home card, top ten on the page (all three at once,
