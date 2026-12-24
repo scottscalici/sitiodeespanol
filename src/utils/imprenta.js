@@ -26,3 +26,10 @@ export const practiceOf = (note) =>
     .map((block, index) => ({ block, index }))
     .filter(({ block }) => (block.type === 'question' && block.question) || (block.type === 'drill' && block.rows?.length))
     .map(({ block, index }) => ({ index, text: lineText(block) }));
+
+// How far a student is with a note, from what is saved in progress.imprenta[id].
+export const progressOf = (note, saved) => {
+  const lines = practiceOf(note);
+  const printed = Boolean(saved?.impresa);
+  return { total: lines.length, count: printed ? lines.length : lines.filter((l) => saved?.lineas?.includes(l.index)).length, printed };
+};

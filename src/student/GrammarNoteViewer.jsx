@@ -12,9 +12,10 @@ import { BLOCK_TYPES } from '../shared/noteBlocks';
 import useDone from '../hooks/useDone';
 import { practiceOf } from '../utils/imprenta';
 import PrintingPress from '../components/imprenta/PrintingPress';
-import TypeLine from '../components/imprenta/TypeLine';
+import TypeLine, { WoodTitle } from '../components/imprenta/TypeLine';
 import Stamp from '../components/shared/Stamp';
-import RolodexStrip from './RolodexStrip';
+import NoteSheets from '../components/imprenta/NoteSheets';
+import Tray from '../components/imprenta/Tray';
 
 // Renders one note's `blocks` array via the shared block-type registry —
 // the `showEnglish` toggle and `existingIds` (for safe forward-reference
@@ -63,18 +64,26 @@ const usePress = (id, note) => {
   return { lines, set, printed, pressing, justSet, setLine };
 };
 
-// Resolves a landing page's `subtopics` list against the loaded pages for
-// RolodexStrip — a subtopic not yet built (forward reference, since notes
-// are built a couple of topics ahead) becomes an `exists: false` card
-// instead of a dead link, matching how the `link` block handles the same
-// situation.
-const subtopicsToCards = (subtopics, allPages) =>
+// A landing page's `subtopics` for NoteSheets. One that isn't written yet (notes
+// are built a couple of topics ahead) has no page, and shows as "Próximamente".
+const subtopicNotes = (subtopics, allPages) =>
   (subtopics || []).map((entry) => {
     const page = allPages.find((p) => p.id === entry.id);
-    if (!page) return { id: entry.id, title: entry.label || entry.id, exists: false, videoCount: 0 };
-    const videoCount = (page.blocks || []).filter((b) => b.type === 'media' && b.kind === 'video').length;
-    return { id: page.id, title: entry.label || page.title, exists: true, videoCount };
+    return { id: entry.id, title: entry.label || page?.title || entry.id, page };
   });
+
+// The top of every note: its title in wood type and how much of its page is set.
+const NoteTop = ({ title, press }) => (
+  <div className="mb-6 border-b-2 border-stone-300 pb-5">
+    <WoodTitle>{title}</WoodTitle>
+    {press.lines.length > 0 && !press.printed && (
+      <p className="mt-4! flex flex-wrap items-center gap-x-3 gap-y-2 font-semibold text-stone-700">
+        <Tray total={press.lines.length} count={press.set.size} />
+        {press.set.size ? `${press.set.size} de ${press.lines.length} líneas de tu página` : 'Cada práctica pone una línea. Con todas, se imprime tu página.'}
+      </p>
+    )}
+  </div>
+);
 
 export default function GrammarNoteViewer() {
   const { noteId } = useParams();
@@ -159,7 +168,7 @@ function Note({ noteId }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center text-white">
+      <div className="min-h-screen bg-[#2c3236] flex items-center justify-center text-white">
         <p className="animate-pulse font-bold text-slate-400 uppercase tracking-widest">Cargando Nota...</p>
       </div>
     );
@@ -172,7 +181,7 @@ function Note({ noteId }) {
   return (
     <div className="min-h-screen relative text-white font-sans">
       <PrintShop />
-      <div className={`relative z-10 mx-auto w-full px-3 pt-5 pb-28 sm:px-6 ${press.lines.length ? 'max-w-4xl xl:max-w-[78rem]' : 'max-w-4xl'}`}>
+      <div className={`relative z-10 mx-auto w-full px-3 pt-5 pb-28 sm:px-6 ${press.lines.length ? 'max-w-4xl lg:max-w-[78rem]' : 'max-w-4xl'}`}>
         {/* TOP NAVIGATION BAR */}
         <div className="flex flex-wrap justify-between items-center gap-3 mb-6 pb-4 border-b border-white/15">
           <div className="flex flex-wrap items-center gap-2">
@@ -217,7 +226,7 @@ function Note({ noteId }) {
         </div>
 
         {/* CONTENT CARD */}
-        <div className={press.lines.length ? 'grid gap-10 xl:grid-cols-[minmax(0,1fr)_21rem]' : ''}>
+        <div className={press.lines.length ? 'grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_21rem]' : ''}>
         <div
           className="relative overflow-hidden bg-white border border-slate-200 p-5 sm:p-8 md:p-12 rounded-2xl shadow-xl text-left"
           style={accentColor ? { borderTopColor: accentColor, borderTopWidth: 4 } : undefined}
@@ -234,23 +243,22 @@ function Note({ noteId }) {
             </div>
           ) : isLanding ? (
             <div>
-              <h1 className="text-3xl font-black text-slate-900 uppercase tracking-tight mb-6 pb-4 border-b border-slate-200">{noteData.title}</h1>
+              <NoteTop title={noteData.title || noteId} press={press} />
               {Array.isArray(noteData.blocks) && noteData.blocks.length > 0 && (
                 <div className="mb-8">
                   <BlockList blocks={noteData.blocks} showEnglish={showEnglish} existingIds={existingIds} press={press} />
                 </div>
               )}
-              <h2 className="text-sm font-black text-slate-500 uppercase tracking-widest mb-3">Subtemas</h2>
-              <RolodexStrip cards={subtopicsToCards(noteData.subtopics, allPages)} />
+              <NoteSheets notes={subtopicNotes(noteData.subtopics, allPages)} />
             </div>
           ) : isBlockNote ? (
             <div>
-              <h1 className="text-3xl font-black text-slate-900 uppercase tracking-tight mb-6 pb-4 border-b border-slate-200">{noteData.title}</h1>
+              <NoteTop title={noteData.title || noteId} press={press} />
               <BlockList blocks={noteData.blocks} showEnglish={showEnglish} existingIds={existingIds} press={press} />
             </div>
           ) : (
             <div>
-              <h1 className="text-3xl font-black text-slate-900 uppercase tracking-tight mb-6 pb-4 border-b border-slate-200">{noteData.title}</h1>
+              <NoteTop title={noteData.title || noteId} press={press} />
 
               {/* TABLE & CODE FORCING STYLES (legacy HTML notes) */}
               <style>{`
@@ -264,7 +272,7 @@ function Note({ noteId }) {
           )}
         </div>
           {press.lines.length > 0 && (
-            <div className="mx-auto w-full max-w-md self-start xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto">
+            <div className="mx-auto w-full max-w-md self-start lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
               <PrintingPress title={noteData.title} {...press} />
             </div>
           )}

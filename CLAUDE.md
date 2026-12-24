@@ -1668,6 +1668,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   note sets a line of type with its own answer; the last one prints the page. Saved in
   `progress.imprenta[noteId]` as `{ lineas, impresa }`. Wrong answers count (it's
   practice), and there are no points. A note without practice shows no press.
+  The whole section shares the look: `Drawer` (a category on the index), `NoteSheets` (notes
+  on category, chapter and landing pages, with how far the student is), `WoodTitle`, `Tray`.
 - **The market** (`/mercado`, `components/mercado/`): each open offer is a stall. Offers are
   read by status (`fetchOpenListings`, `fetchMySales`), never the whole collection. What a
   student was already told ("se vendió", a stall opening) is kept in `lastSeen.js`.
