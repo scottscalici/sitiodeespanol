@@ -235,6 +235,8 @@ function AuthenticatedApp({ loading, user, role }) {
               path="/recreo/comida-cultura"
               element={<ComidaContraCultura />}
             />
+            {/* The game's own Home Screen icon opens here (see vite.config.js) */}
+            <Route path="/comida" element={<ComidaContraCultura app />} />
             <Route path="/juegos/atandocabos" element={<AtandoCabosPage />} />
             <Route path="/juegos/eslabones" element={<EslabonesFinales />} />
             <Route path="/juegos/impostor" element={<ImpostorLobbyPage />} />

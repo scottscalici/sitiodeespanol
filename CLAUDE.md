@@ -1369,6 +1369,13 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   monsters count too: a few cost the bot half its wins until waits grew again.
   Change one, re-check the others.
 
+- **`/comida/` is Comida con Cultura's own Home Screen app**: install steps in a browser
+  tab, the full-screen game when opened from its icon. A phone reads the icon and name from
+  the page's HTML, so `vite.config.js` writes `dist/comida/index.html`, a copy of `index.html`
+  with those lines changed; the build stops if one of them is no longer there. Link to it with
+  a plain `<a>`, never `<Link>`. An iPhone can't be turned from code, so on an upright phone
+  the board is drawn sideways and `followTurnedBoard` corrects the taps.
+
 - **On-site quizzes — the reassessment engine doubles as the real exam,
   Dec 2026.** Scott runs real quizzes in Schoology today, with this site's
   reassessment system only ever serving as the *retake*. Rather than build
