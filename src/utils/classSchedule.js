@@ -137,7 +137,7 @@ export const isQuizStartWindowOpen = (section, blocks, todaysCiclo, now = new Da
     if (closesAt > classEndsAt) closesAt = classEndsAt;
   }
 
-  if (now < opensAt) return { open: false, reason: 'not_yet', block, opensAt, closesAt };
-  if (now > closesAt) return { open: false, reason: 'closed', block, opensAt, closesAt };
+  if (now < opensAt) return { open: false, reason: 'not_yet', block, opensAt, closesAt, classEndsAt };
+  if (now > closesAt) return { open: false, reason: 'closed', block, opensAt, closesAt, classEndsAt };
   return { open: true, reason: null, block, opensAt, closesAt, classEndsAt };
 };

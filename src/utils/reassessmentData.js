@@ -85,10 +85,15 @@ export const gradeVocabRecallAnswer = (userStr, correctStr) => {
 // override for a given question index always wins over whatever the
 // auto-grader would say, since it represents a deliberate correction made
 // AFTER auto-grading already ran.
+// `format: 'matching'` is a vocab question the student matched instead of typed:
+// the Spanish word is given and the answer is the English they chose.
 export const gradeQuestionCredit = (q, rawAnswer, overrides = {}, idx) => {
   const overrideCredit = overrides?.[idx];
   if (overrideCredit === 0 || overrideCredit === 0.5 || overrideCredit === 1) {
     return { credit: overrideCredit, overridden: true };
+  }
+  if (q.format === 'matching') {
+    return { credit: rawAnswer && rawAnswer.trim() === (q.prompt || '').trim() ? 1 : 0, overridden: false };
   }
   if (q.type === 'vocab_recall') {
     return { ...gradeVocabRecallAnswer(rawAnswer, q.forma || ''), overridden: false };
@@ -96,6 +101,14 @@ export const gradeQuestionCredit = (q, rawAnswer, overrides = {}, idx) => {
   const userVal = (rawAnswer || '').trim().toLowerCase();
   const allowed = (q.forma || '').toLowerCase().split(/[/|;,]/).map((a) => a.trim());
   return { credit: allowed.includes(userVal) ? 1 : 0, overridden: false };
+};
+
+// What a question asked and its right answer, for a results list.
+export const questionReview = (q) => {
+  if (q.format === 'matching') return { asked: `Empareja: ${q.forma}`, answer: q.prompt };
+  if (q.type === 'sentence_recall') return { asked: q.subject, answer: q.forma };
+  if (q.type === 'vocab_recall') return { asked: `Traduce: ${q.prompt}`, answer: q.forma };
+  return { asked: `${q.sujeto} (${q.palabra}, ${q.tense})`, answer: q.forma };
 };
 
 // Pure, no Firestore — shared between ReassessmentEngine (grading a
@@ -189,6 +202,7 @@ export const startReassessmentAttempt = async (uid, meta, questions, timeLimitSe
     expiresAt,
     finishedAt: null,
     tabSwitchLog: [],
+    oral: false, // a 100 from an oral quiz may have been here before a reset
   };
   // merge: true — a retake after a teacher clear leaves `history` sitting
   // on this same doc (see clearReassessmentAttempt); a plain overwrite here
@@ -324,6 +338,7 @@ export const clearReassessmentAttempt = async (uid, circleId) => {
           questions: data.questions || [],
           answers: data.answers || {},
           tabSwitchLog: data.tabSwitchLog || [],
+          ...(data.oral ? { oral: true } : {}),
         },
       ];
       await setDoc(
@@ -337,6 +352,7 @@ export const clearReassessmentAttempt = async (uid, circleId) => {
           expiresAt: null,
           finishedAt: null,
           tabSwitchLog: [],
+          oral: false,
           history,
         },
         { merge: true }

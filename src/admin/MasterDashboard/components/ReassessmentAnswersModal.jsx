@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { gradeQuestionCredit, applyManualOverride } from '../../../utils/reassessmentData';
+import { gradeQuestionCredit, applyManualOverride, questionReview } from '../../../utils/reassessmentData';
 
 // Identifies which attempt a props object refers to — used below to reset
 // localAttempt when the teacher opens a DIFFERENT student's/attempt's modal
@@ -20,6 +20,7 @@ function QuestionList({ questions, answers, overrides = {}, onOverride, busyIdx 
         const correct = credit === 1;
         const isHalf = credit === 0.5;
         const isBusy = busyIdx === idx;
+        const review = questionReview(q);
         return (
           <div
             key={idx}
@@ -32,20 +33,12 @@ function QuestionList({ questions, answers, overrides = {}, onOverride, busyIdx 
             }`}
           >
             <p className="text-xs font-bold text-slate-300">
-              {q.type === 'sentence_recall' ? (
-                q.subject
-              ) : q.type === 'vocab_recall' ? (
-                <>Traduce: {q.prompt}</>
-              ) : (
-                <>
-                  {q.sujeto} ({q.palabra}, {q.tense})
-                </>
-              )}
+              {review.asked}
             </p>
             <p className="text-sm text-slate-200">
               Respuesta: <span className="font-bold">{rawAnswer || '—'}</span>
               {isHalf && <span className="text-amber-400 font-bold"> · ½ punto</span>}
-              {!correct && <span className="text-emerald-400 font-bold"> · Correcta: {q.forma}</span>}
+              {!correct && <span className="text-emerald-400 font-bold"> · Correcta: {review.answer}</span>}
               {overridden && <span className="text-violet-400 font-bold"> · ✏️ Ajustado por el profesor</span>}
             </p>
             {onOverride && (

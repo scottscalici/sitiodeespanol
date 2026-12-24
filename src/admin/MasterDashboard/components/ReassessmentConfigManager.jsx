@@ -11,7 +11,11 @@ import { VERB_TENSES } from '../../../utils/verbTenses';
 import { getAllowedTextbooks, textbookMatches } from '../../../utils/textbookAccess';
 import { DEFAULT_QUIZ_POINT_SCALE } from '../../../utils/quizPoints';
 import { drawExamSet, examQuestionKey, isAskable } from '../../../utils/examQuestions';
+import { defaultVocabConfig, isVocabQuiz } from '../../../utils/classQuizzes';
+import QuizPlanSettings from './QuizPlanSettings';
 import UpcomingExams from './UpcomingExams';
+
+const NO_PLAN = { delivery: null, format: 'typed', path: null };
 
 // Phase A of Reassessments: define, per gate-enabled Practice Hub circle
 // (the same circleId `${path_id}__${pod.id}` the recuperación gate already
@@ -34,6 +38,7 @@ export default function ReassessmentConfigManager() {
   const [groupRows, setGroupRows] = useState([]); // { groupId, tense, count }
   const [sentenceRows, setSentenceRows] = useState([]); // { tag, count } — discernment questions drawn from tagged Sentence Bank [[forma|infinitivo]] entries
   const [vocabRows, setVocabRows] = useState([]); // { section, count } — "translate this word" questions drawn from vocabulary.metadata.secciones
+  const [plan, setPlan] = useState(NO_PLAN); // oral or written, typed or matching, path checkpoints
   const [timeLimitMinutes, setTimeLimitMinutes] = useState(15);
   const [secondsPerQuestion, setSecondsPerQuestion] = useState(30);
   const [saving, setSaving] = useState(false);
@@ -65,12 +70,13 @@ export default function ReassessmentConfigManager() {
   const [savingQuizScale, setSavingQuizScale] = useState(false);
   const [quizScaleStatus, setQuizScaleStatus] = useState('');
 
-  const loadExistingConfig = async (circleId, { showQuestions = false } = {}) => {
+  const loadExistingConfig = async (circleId, { showQuestions = false, from = circles } = {}) => {
     setSelectedCircleId(circleId);
     setPreviewQuestions(null);
     setStatus('');
     setCuratingStatus('');
     setHasSavedConfig(false);
+    setPlan(NO_PLAN);
     if (!circleId) {
       setGroupRows([]);
       setSentenceRows([]);
@@ -83,6 +89,7 @@ export default function ReassessmentConfigManager() {
       if (snap.exists()) {
         const data = snap.data();
         setHasSavedConfig(true);
+        setPlan({ delivery: data.delivery || null, format: data.format || 'typed', path: data.path || null });
         setGroupRows(data.groups || []);
         setSentenceRows(data.sentenceBlocks || []);
         setVocabRows(data.vocabBlocks || []);
@@ -92,10 +99,13 @@ export default function ReassessmentConfigManager() {
         setCuratedQuestions(saved);
         if (showQuestions && saved) setPreviewQuestions([...saved]);
       } else {
+        // A vocab quiz nobody has set up starts with ten words of its section.
+        const circle = from.find((c) => c.id === circleId);
+        const fresh = circle && isVocabQuiz(circle.evalLabel) ? defaultVocabConfig(circle) : null;
         setGroupRows([]);
         setSentenceRows([]);
-        setVocabRows([]);
-        setTimeLimitMinutes(15);
+        setVocabRows(fresh?.vocabBlocks || []);
+        setTimeLimitMinutes(fresh?.vocabBlocks.length ? 5 : 15);
         setSecondsPerQuestion(30);
         setCuratedQuestions(null);
       }
@@ -150,6 +160,7 @@ export default function ReassessmentConfigManager() {
                 // a best-effort narrowing on top of the course-level
                 // allowedTextbooks filter below, not a required field.
                 textbook: d.textbook || '',
+                segment: pod.segments?.[0] || null,
               });
             });
           });
@@ -167,7 +178,7 @@ export default function ReassessmentConfigManager() {
         const returning = allCircles.find((c) => c.id === searchParams.get('circle'));
         if (returning) {
           setCourse(returning.course);
-          await loadExistingConfig(returning.id);
+          await loadExistingConfig(returning.id, { from: allCircles });
         }
       } catch (err) {
         console.error('Error loading reassessment config data:', err);
@@ -381,6 +392,10 @@ export default function ReassessmentConfigManager() {
     // MINUTES up to a full hour, since 5 < 60 triggered the clamp.
     timeLimitSeconds: Math.max(60, (Number(timeLimitMinutes) || 15) * 60),
     secondsPerQuestion: Number(secondsPerQuestion) || 30,
+    // Only once chosen: until then the course's own default applies.
+    ...(plan.delivery ? { delivery: plan.delivery } : {}),
+    format: plan.format,
+    path: plan.path,
     updatedAt: new Date().toISOString(),
   });
 
@@ -575,6 +590,16 @@ export default function ReassessmentConfigManager() {
 
       {selectedCircle && (
         <div className="bg-slate-900 border border-slate-700 rounded-xl p-5 space-y-4">
+          <QuizPlanSettings
+            key={selectedCircle.id}
+            circle={selectedCircle}
+            config={{ groups: validRows, sentenceBlocks: validSentenceRows, vocabBlocks: validVocabRows }}
+            plan={plan}
+            onChange={(next) => {
+              setPlan(next);
+              setStatus('Cambios sin guardar');
+            }}
+          />
           <div className="flex items-center justify-between">
             <h3 className="font-bold text-white text-sm">Grupos de verbos</h3>
             <button

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { STATUS_COLOR } from './boardStyles';
+import { KindTag } from './FlightRow';
 import { flightStatus, longDate } from '../../utils/examFlights';
 
 function Row({ flight, attempt, showBothDays }) {
@@ -9,15 +10,19 @@ function Row({ flight, attempt, showBothDays }) {
   return (
     <li className={`flex items-center gap-4 py-3 ${flight.when === 'today' ? 'bg-white/10 -mx-3 px-3 rounded-lg' : ''}`}>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-black text-white">{flight.label}</p>
+        <p className="text-sm font-black text-white flex flex-wrap items-center gap-2">
+          {flight.label} <KindTag flight={flight} />
+        </p>
         <p className="text-xs text-slate-300">
           {dates.map(longDate).join(' y ')} · Día {flight.dia}
         </p>
       </div>
-      <span className={`shrink-0 text-xs font-black uppercase tracking-wide text-right ${STATUS_COLOR[status.key]}`}>
-        {status.label}
-        {status.key === 'landed' && <span className="block text-sm">{Math.round(attempt.score ?? 0)}%</span>}
-      </span>
+      {status && (
+        <span className={`shrink-0 text-xs font-black uppercase tracking-wide text-right ${STATUS_COLOR[status.key]}`}>
+          {status.label}
+          {status.key === 'landed' && <span className="block text-sm">{Math.round(attempt.score ?? 0)}%</span>}
+        </span>
+      )}
     </li>
   );
 }

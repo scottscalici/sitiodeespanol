@@ -4,11 +4,11 @@ import { useActiveTheme } from '../context/ThemeContext';
 import { resolveCardTheme } from '../utils/resolveCardTheme';
 import { CardCornerDecoration, CardOverlay } from './CardDecorations';
 import { isImageUrl } from '../utils/isImageUrl';
-import { clockTime } from '../utils/examFlights';
 import useExamBoard from './evaluacion/useExamBoard';
 import FlightRow from './evaluacion/FlightRow';
 import BoardingPass from './evaluacion/BoardingPass';
 import ExamCalendar from './evaluacion/ExamCalendar';
+import OralResults from './evaluacion/OralResults';
 import { BOARD_CSS } from './evaluacion/boardStyles';
 
 // Under this, the card offers Recuperación next to the score.
@@ -34,11 +34,19 @@ const headerButton = 'text-xs font-black uppercase tracking-widest text-white bg
 // The Evaluación card, as an airport departures board: each exam is a flight,
 // and today's exam on the site has a boarding pass whose button lights up when
 // the exam opens. `ciclo` is the A/B day whose dates apply (null shows both).
-export default function Evaluacion({ evals = [], liveDia, course, cal = [], section, ciclo = null, uid, isAdmin = false, passenger = '', tasks = [], progress }) {
+// `sections` = the teacher's classes in this course, [{ id, cycle }], used when
+// they aren't previewing one of them.
+export default function Evaluacion({ evals = [], liveDia, course, cal = [], section, sections = [], ciclo = null, uid, isAdmin = false, passenger = '', tasks = [], progress }) {
   const [searchParams] = useSearchParams();
   // A link from Schoology can open the calendar directly: /?calendario=1
   const [isCalendarOpen, setIsCalendarOpen] = useState(() => searchParams.get('calendario') === '1');
-  const board = useExamBoard({ evals, liveDia, course, cal, section, ciclo, uid, isAdmin, tasks, progress });
+  const [asStudent, setAsStudent] = useState(false);
+  const teacher = isAdmin && !asStudent;
+  const only = isAdmin && !ciclo && sections.length === 1 ? sections[0] : null; // a course with one class
+  const mySection = ciclo || !isAdmin ? section : only?.id;
+  const myCiclo = ciclo || only?.cycle || null;
+  const mySections = isAdmin && !myCiclo ? sections.map((s) => s.id) : [mySection].filter(Boolean);
+  const board = useExamBoard({ evals, liveDia, course, cal, section: mySection, sections: mySections, ciclo: myCiclo, uid, isAdmin, tasks, progress });
   const { theme } = useActiveTheme() || {};
   const cardTheme = resolveCardTheme(theme, 'evaluacion');
   const themeIcon = theme?.styles?.imageOverrides?.evaluacion;
@@ -52,9 +60,8 @@ export default function Evaluacion({ evals = [], liveDia, course, cal = [], sect
 
   const forCourse = isAdmin && course ? `course=${course}` : '';
   const studyHref = (flight) => (flight.circle ? `/practice-hub?circulo=${encodeURIComponent(flight.circle.id)}${forCourse && `&${forCourse}`}` : null);
-  const pathHref = (flight) => flight.readiness && `/student-learning-path/${liveDia}?${forCourse && `${forCourse}&`}path=${flight.readiness.pathId}`;
+  const pathHref = (row) => row.path && `/student-learning-path/${liveDia}?${forCourse && `${forCourse}&`}path=${row.path.pathId}`;
   const retakeHref = (attempt) => (attempt?.status === 'finished' && (attempt.score ?? 0) < RETAKE_BELOW ? `/recuperacion${course ? `?course=${course}` : ''}` : null);
-  const pass = board.passRow;
 
   return (
     <section
@@ -73,67 +80,60 @@ export default function Evaluacion({ evals = [], liveDia, course, cal = [], sect
           </span>
           Evaluación
         </h3>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link to={`/recuperacion${course ? `?course=${course}` : ''}`} className={headerButton} title="Reflexiona y practica para repetir una evaluación">
             Recuperación
           </Link>
-          <button type="button" onClick={() => setIsCalendarOpen(true)} className={headerButton} title="Ver calendario completo">
+          <button type="button" onClick={() => setIsCalendarOpen(true)} className={headerButton} title="Todas las evaluaciones y tus notas">
             Calendario
           </button>
+          {isAdmin && (
+            <button type="button" aria-pressed={asStudent} onClick={() => setAsStudent((v) => !v)} className={headerButton} title="Muestra la tarjeta sin tus herramientas. El estado de la ruta sale de tu propio progreso.">
+              {asStudent ? 'Ver como profesor' : 'Ver como estudiante'}
+            </button>
+          )}
         </div>
       </div>
 
-      {pass && (
-        <div className="relative mb-4">
+      {teacher && <OralResults flights={board.flights} sections={mySections} calendar={cal} today={board.today} onChange={board.reload} />}
+
+      {board.passes.map((pass) => (
+        <div key={pass.flight.key} className="relative mb-4">
           <BoardingPass
             flight={pass.flight}
             status={pass.status}
             gate={pass.gate || {}}
             attempt={pass.attempt}
             passenger={passenger}
-            section={section || (course === 's2' ? '1B' : '4A')}
+            section={mySection || pass.flight.followUp?.section || (course === 's2' ? '1B' : '4B')}
             now={board.now}
             retakeHref={retakeHref(pass.attempt)}
           />
         </div>
-      )}
+      ))}
 
       <div className="flight-board relative rounded-xl px-4 py-3">
-        <div className="flex items-center justify-between gap-3 pb-2 border-b border-white/10 text-amber-200">
-          <p className="flex items-center gap-2 text-sm font-black uppercase tracking-[0.18em]">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M2.5 19h19v2h-19zM22.070 9.640c-.21-.8-1.040-1.280-1.840-1.060L14.920 10l-6.900-6.430-1.930.51 4.140 7.170-4.970 1.330-1.970-1.540-1.450.39 2.590 4.490L21 11.490c.81-.23 1.280-1.050 1.070-1.850z" />
-            </svg>
-            Salidas
-          </p>
-          <p className="text-xs font-bold tabular-nums">
-            Día {liveDia} · {clockTime(board.now)}
-          </p>
-        </div>
-        <ul className="list-none m-0 p-0 pt-2 divide-y divide-white/10">
-          {board.noExamToday && <li className="py-3 first:pt-1 text-sm font-bold text-slate-300">Hoy no hay examen.</li>}
-          {board.rows.map(({ flight, status }) => (
+        <p className="flex items-center gap-2 pb-2 border-b border-white/10 text-sm font-black uppercase tracking-[0.18em] text-amber-200">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M2.5 19h19v2h-19zM22.070 9.640c-.21-.8-1.040-1.280-1.840-1.060L14.920 10l-6.900-6.430-1.930.51 4.140 7.170-4.970 1.330-1.970-1.540-1.450.39 2.590 4.490L21 11.490c.81-.23 1.280-1.050 1.070-1.850z" />
+          </svg>
+          Salidas
+        </p>
+        <ul className="list-none m-0 p-0 divide-y divide-white/10">
+          {!board.rows.length && <li className="py-4 text-sm font-bold text-slate-300">No hay más evaluaciones programadas.</li>}
+          {board.rows.map((row) => (
             <FlightRow
-              key={flight.key}
-              flight={flight}
-              status={status}
-              isAdmin={isAdmin}
-              showBothDays={!ciclo}
-              studyHref={['boarding', 'flying', 'landed', 'closed'].includes(status.key) ? null : studyHref(flight)}
-              pathHref={pathHref(flight)}
-              onRehearse={isAdmin ? board.rehearse : null}
-              rehearsing={board.rehearsalKey === flight.key}
+              key={row.flight.key}
+              row={row}
+              teacher={teacher}
+              showBothDays={!myCiclo && !row.flight.followUp}
+              showClass={mySections.length > 1}
+              studyHref={studyHref(row.flight)}
+              pathHref={pathHref(row)}
+              onRehearse={board.rehearse}
+              rehearsing={board.rehearsalKey === row.flight.key}
             />
           ))}
-          {board.landed && (
-            <FlightRow
-              key={board.landed.flight.key}
-              flight={board.landed.flight}
-              status={board.landed.status}
-              score={board.landed.attempt.score ?? 0}
-              retakeHref={retakeHref(board.landed.attempt)}
-            />
-          )}
         </ul>
       </div>
 
@@ -142,7 +142,7 @@ export default function Evaluacion({ evals = [], liveDia, course, cal = [], sect
           flights={board.flights}
           attemptFor={board.attemptFor}
           courseTitle={course === 's2' ? 'Español II' : 'IB Español II'}
-          showBothDays={!ciclo}
+          showBothDays={!myCiclo}
           onClose={() => setIsCalendarOpen(false)}
         />
       )}

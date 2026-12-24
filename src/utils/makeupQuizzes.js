@@ -1,9 +1,10 @@
 import { doc, getDoc, getDocs, setDoc, collection, query, where } from 'firebase/firestore';
 import { db } from '../firebase';
-import { getCachedDoc } from './firestoreCache';
+import { getCachedCollection, getCachedDoc } from './firestoreCache';
 import { fetchGateCircles } from './evaluaciones';
 import { fetchClassSchedule, fetchScheduleOverrideForDate, mergeScheduleBlocks, isQuizStartWindowOpen } from './classSchedule';
 import { grantReassessmentOverride } from './reassessmentData';
+import { FIRST_ON_SITE_QUIZ_DATE, fetchClassRecords, sectionKey, sectionQuizzes, writtenQuizzesOn } from './classQuizzes';
 
 // Make-up quizzes: a student who never started an on-site quiz (/examen) their
 // class took gets told about it, can say they're ready, and can start once the
@@ -15,39 +16,46 @@ import { grantReassessmentOverride } from './reassessmentData';
 // 'excused' (teacher cleared it) or null. Taking the quiz sets the doc's own
 // `status`, which is what ends a make-up.
 
-// Quizzes before this were taken in Schoology, so nobody "missed" them here.
-export const FIRST_ON_SITE_QUIZ_DATE = '2027-01-04';
 export const MAKEUP_START_MINUTES = 20;
 
-const sectionKey = (section) => (section || '').trim().toUpperCase();
 const todayKey = (now) => now.toLocaleDateString('en-CA');
 
 // The quizzes `section` should have started by now, as [{ ...circle, date }].
-export const quizzesDueFor = (circles, section, { calendar, blocks }, now = new Date()) => {
+// An oral quiz can't be missed; the written one that may follow it can, on its
+// own date. `schedule` is what fetchQuizCalendar returns.
+export const quizzesDueFor = (circles, section, { calendar, blocks, configs = {}, records = [] }, now = new Date()) => {
   const ciclo = sectionKey(section).slice(-1);
   if (!ciclo) return [];
   const today = todayKey(now);
-  return circles.flatMap((circle) => {
-    const dates = calendar
-      .filter((c) => c.dia != null && Number(c.dia) === Number(circle.evalDia) && c.ciclo === ciclo && c.fecha >= FIRST_ON_SITE_QUIZ_DATE)
-      .map((c) => c.fecha)
-      .sort();
+  const quizzes = sectionQuizzes(section, { circles, configs, records, calendar });
+  const todays = writtenQuizzesOn(today, quizzes);
+  return quizzes.flatMap((quiz) => {
+    const dates = quiz.oral ? [] : quiz.dates.filter((d) => d >= FIRST_ON_SITE_QUIZ_DATE);
+    if (!dates.length) return [];
     // Some días meet twice (exam week). On any of those days, wait for that
-    // day's start window to close.
-    const over = dates.includes(today)
-      ? isQuizStartWindowOpen(section, blocks, ciclo, now).reason === 'closed'
-      : dates[0] < today;
-    return over ? [{ ...circle, date: dates[0] }] : [];
+    // day's start window to close. The second quiz of a day stays open until
+    // class ends, since it starts when the first is turned in.
+    const start = isQuizStartWindowOpen(section, blocks, ciclo, now);
+    const isSecond = todays.indexOf(quiz) > 0;
+    const over = dates.includes(today) ? (isSecond ? now > (start.classEndsAt || start.closesAt) : start.reason === 'closed') : dates[0] < today;
+    return over ? [{ ...quiz.circle, date: dates[0] }] : [];
   });
 };
 
-export const fetchQuizCalendar = async (now = new Date()) => {
-  const [year, regular, exceptions] = await Promise.all([
+export const fetchQuizCalendar = async ({ section, now = new Date() } = {}) => {
+  const [year, regular, exceptions, configs, records] = await Promise.all([
     getCachedDoc('config', 'academic_year_2026_2027'),
     fetchClassSchedule(),
     fetchScheduleOverrideForDate(todayKey(now)),
+    getCachedCollection('reassessment_configs'),
+    fetchClassRecords(section),
   ]);
-  return { calendar: year?.map || [], blocks: mergeScheduleBlocks(regular, exceptions) };
+  return {
+    calendar: year?.map || [],
+    blocks: mergeScheduleBlocks(regular, exceptions),
+    configs: Object.fromEntries(configs.map((c) => [c.id, c])),
+    records,
+  };
 };
 
 // Never started it, isn't retaking it after a teacher's reset, and hasn't been excused.
@@ -81,7 +89,7 @@ export const fetchAttempt = async (uid, circleId) => {
 export const fetchMissedQuizzes = async (uid, student) => {
   const section = sectionKey(student?.section);
   if (!uid || !section || !student.course) return [];
-  const [circles, schedule] = await Promise.all([fetchGateCircles(student.course), fetchQuizCalendar()]);
+  const [circles, schedule] = await Promise.all([fetchGateCircles(student.course), fetchQuizCalendar({ section })]);
   const due = quizzesDueFor(circles, section, schedule).filter((q) => !joinedAfter(student, q.date));
   const rows = await Promise.all(
     due.map(async (q) => {

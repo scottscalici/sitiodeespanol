@@ -3,6 +3,7 @@ import { doc, setDoc } from 'firebase/firestore';
 import { db } from '../../../firebase';
 import { getCachedCollection, getCachedDoc, invalidateCollectionCache } from '../../../utils/firestoreCache';
 import { drawExamSet, examQuestionCount } from '../../../utils/examQuestions';
+import { isMatchingQuiz, isOralQuiz } from '../../../utils/classQuizzes';
 
 const today = () => new Date().toLocaleDateString('en-CA');
 const shortDate = (fecha) =>
@@ -42,12 +43,15 @@ export default function UpcomingExams({ circles, evalsByCourse, source, onOpen, 
         const circle = options.find((c) => configs[c.id]) || options[0];
         const config = circle && configs[circle.id];
         const saved = config?.curatedQuestions?.length || 0;
-        return { key: `${course}-${dia}-${label}`, course, dia, label, dates, circle, config, saved };
+        const oral = Boolean(circle) && isOralQuiz({ course, label, config, date: dates[0] });
+        const matching = isMatchingQuiz(label, config);
+        return { key: `${course}-${dia}-${label}`, course, dia, label, dates, circle, config, saved, oral, matching };
       })
     )
     .filter((e) => e.dates.length)
     .sort((a, b) => a.dates[0].localeCompare(b.dates[0]) || a.course.localeCompare(b.course));
-  const missing = exams.filter((e) => e.config && !e.saved);
+  // An oral quiz gets its questions by itself, only if the class doesn't pass.
+  const missing = exams.filter((e) => e.config && !e.saved && !e.oral);
 
   const prepare = async (list) => {
     setBusy(true);
@@ -112,15 +116,20 @@ export default function UpcomingExams({ circles, evalsByCourse, source, onOpen, 
           <div key={e.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
             <span className="w-24 shrink-0 text-xs font-bold text-slate-300">{shortDate(e.dates[0])}</span>
             <span className="w-8 shrink-0 text-[10px] font-black text-slate-400 uppercase">{e.course}</span>
-            <span className="flex-1 min-w-40 text-sm font-bold text-white">{e.label}</span>
-            {e.saved ? (
+            <span className="flex-1 min-w-40 text-sm font-bold text-white">
+              {e.label}
+              {(e.oral || e.matching) && <span className="ml-2 text-xs font-black text-sky-300">{[e.oral && 'Oral', e.matching && 'Emparejar'].filter(Boolean).join(' · ')}</span>}
+            </span>
+            {e.oral && !e.saved ? (
+              <span className="text-xs font-bold text-slate-300">No necesita preguntas</span>
+            ) : e.saved ? (
               <span className="text-xs font-bold text-emerald-400">✅ {e.saved} preguntas</span>
             ) : (
               <span className="text-xs font-bold text-amber-400">
                 {e.config ? 'Sin preguntas' : e.circle ? 'Falta configurar' : 'Sin círculo de práctica'}
               </span>
             )}
-            {e.config && !e.saved && (
+            {e.config && !e.saved && !e.oral && (
               <button type="button" disabled={busy} onClick={() => prepare([e])} className={`${small} bg-slate-700 hover:bg-slate-600 text-white`}>
                 Preparar
               </button>

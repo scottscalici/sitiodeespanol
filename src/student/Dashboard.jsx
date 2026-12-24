@@ -668,6 +668,7 @@ const Dashboard = () => {
                 course={course}
                 cal={data?.cal}
                 section={previewSection ? previewSection.id : userData?.section}
+                sections={PREVIEW_SECTIONS.filter((s) => s.course === course)}
                 ciclo={isAdmin && !previewSection ? null : userCiclo}
                 uid={userData?.uid}
                 isAdmin={isAdmin}

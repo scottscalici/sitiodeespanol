@@ -25,8 +25,13 @@ export const BOARD_CSS = `
 
 // Status colors, all readable on the dark board.
 export const STATUS_COLOR = {
+  // The student's own progress
+  check_in: 'text-sky-300',
   on_time: 'text-emerald-300',
-  last_call: 'text-amber-300',
+  early: 'text-emerald-300',
+  ready: 'text-emerald-300',
+  delayed: 'text-amber-300',
+  // The exam itself
   today: 'text-amber-300',
   boarding: 'text-emerald-300',
   flying: 'text-sky-300',

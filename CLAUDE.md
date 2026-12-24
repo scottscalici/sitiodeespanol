@@ -1475,18 +1475,36 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
       used ONLY by the quiz check below; `/reevaluacion` keeps using the
       wider `isReassessmentWindowOpen` untouched.
     - **The Evaluación card is an airport departures board** and the only place
-      a student starts today's exam (Scott's steer: not a separate card). Dates
-      and statuses are pure functions in `examFlights.js`; loading is in
-      `components/evaluacion/useExamBoard.js`. The clock ticks in the browser:
-      only on the day of an on-site exam does it read again (the student's own
-      attempt every 30s until finished, the bell schedule every 5 min), so don't
-      add reads to that timer. A past exam counts as done only with a `finished`
-      attempt; otherwise it says "Salió". "¿Estoy listo?" (`examReadiness.js`)
-      finds the assigned path's segments that teach the same words or verbs as
-      the exam's practice circle, since nothing links the two; a sentence-only
-      path marked `ALL` can't be matched and shows no bar. "Estudiar" opens
-      `/practice-hub?circulo=<circleId>`. "Ver tarjeta" (admin) rehearses exam
-      day on screen only.
+      a student starts today's exam (Scott's steer: not a separate card). It shows
+      today's exams plus the next two, on purpose nothing else: Scott asked for the
+      clock, the día number, the progress bar and past scores to go (scores are in
+      Calendario). Dates are pure functions in `examFlights.js`; loading is in
+      `components/evaluacion/useExamBoard.js`. The clock ticks in the browser: only
+      on the day of an exam does it read again (the student's own attempt every 30s
+      until finished, the bell schedule every 5 min, an oral result every 2 min),
+      so don't add reads to that timer. "Estudiar" opens
+      `/practice-hub?circulo=<circleId>`. "Ver tarjeta" (admin) rehearses exam day
+      on screen only.
+    - **Status before exam day** (`pathStatus.js`) comes only from the checkpoints
+      saved with the quiz: `path: { pathId, checkpoints: [{ dia, podId }] }`, where
+      each class uses its own A/B date for that día. No path or no checkpoint means
+      no status, never a guess. Without a chosen path the card still links the
+      assigned one that teaches the same words (`examPath.js`).
+    - **Oral quizzes** (`classQuizzes.js`). Spanish 4 vocab quizzes from Jan 4, 2027
+      are oral unless `delivery: 'written'`; anything else is written unless
+      `delivery: 'oral'`. Only absent fields use the default. The teacher answers
+      per class on the card: "Class passed" writes a finished attempt of 100 with
+      `oral: true` for every student without a grade (absent ones too, no ranking
+      points, both Scott's call) and never touches an existing one; "Class didn't
+      pass" gives the class a written quiz at its next meeting. The answer is
+      `class_quizzes/{circleId}__{SECTION}` and stores "after" which date, not the
+      date itself, so a snow day moves the quiz. Undo works until a student starts.
+      Everything asking "which quizzes are on this date?" must use
+      `sectionQuizzes()`/`writtenQuizzesOn()`, never the evaluaciones list alone.
+    - **Two written quizzes on one day** open one after the other: the second waits
+      until the student finishes the first, and stays open until class ends.
+    - **`format: 'matching'`** (vocab only) changes `/examen` alone; retakes are
+      always typed. A matching question's answer is the English prompt.
     - **Curated, same-set question pools** — `reassessment_configs` gained
       `curatedQuestions` (a fixed, fully-resolved array, same shape
       `reassessment_attempts.questions` already freezes per-attempt) and
@@ -3083,6 +3101,7 @@ Bulk-import format (Sentence Manager's paste box) is pipe-delimited, NOT this JS
   - `sentenceBlocks[i]`: `{ tag: string, count: number }` — draws from tagged `sentence_bank` `[[forma|infinitivo]]` entries
   - `vocabBlocks[i]`: `{ section: string, count: number }` — draws from `vocabulary.metadata.secciones`
 - `updatedAt` (ISO string)
+**Optional fields:** `curatedQuestions` (array), `secondsPerQuestion` (number), `delivery` (`'oral'`|`'written'`), `format` (`'typed'`|`'matching'`), `path` (`{ pathId, checkpoints: [{ dia, podId }] }` or null) — see the quiz notes above.
 **Example:**
 ```json
 {

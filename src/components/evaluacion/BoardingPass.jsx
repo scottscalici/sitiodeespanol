@@ -19,10 +19,11 @@ export default function BoardingPass({ flight, status, gate, attempt, passenger,
       <div className="boarding-pass-paper boarding-pass-main p-4 sm:p-5">
         <p className="text-[10px] font-black uppercase tracking-[0.2em] text-rose-800 mb-1">Tarjeta de embarque</p>
         <p className="text-xl font-black leading-tight text-slate-900 mb-3">{flight.label}</p>
+        {flight.matching && <p className="-mt-2 mb-3 text-sm font-bold text-slate-700">Emparejar: une cada palabra con su traducción</p>}
         <dl className="m-0 flex flex-wrap gap-x-6 gap-y-2">
           <Field name="Pasajero">{passenger}</Field>
           <Field name="Puerta">{section}</Field>
-          {gate.opensAt && <Field name="Embarque">{clockTime(gate.opensAt)}</Field>}
+          {gate.opensAt && gate.reason !== 'after_first' && <Field name="Embarque">{clockTime(gate.opensAt)}</Field>}
         </dl>
       </div>
       <div className="boarding-pass-paper boarding-pass-stub p-4 flex flex-col justify-center gap-2 text-center" role="status">
@@ -41,6 +42,8 @@ export default function BoardingPass({ flight, status, gate, attempt, passenger,
               {gate.special ? `Tu profesor te abrió la puerta hasta las ${clockTime(gate.closesAt)}` : `La puerta cierra en ${countdown(secondsTo(gate.closesAt))}`}
             </p>
           </>
+        ) : gate.reason === 'after_first' ? (
+          <p className="text-sm font-bold text-slate-800">Se abre cuando termines {gate.waitingFor}.</p>
         ) : status.key === 'closed' ? (
           <p className="text-sm font-bold text-slate-800">La puerta cerró a las {clockTime(gate.closesAt)}. Habla con tu profesor.</p>
         ) : (

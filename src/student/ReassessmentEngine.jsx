@@ -16,7 +16,8 @@ import {
   reassertActiveReassessmentLock,
   logReassessmentTabSwitch,
   gradeAnswers,
-  gradeVocabRecallAnswer,
+  gradeQuestionCredit,
+  questionReview,
   countViolationEpisodes,
 } from '../utils/reassessmentData';
 import { awardPoints } from '../utils/pointsHelper';
@@ -24,6 +25,8 @@ import { getQuizPointScale, computeQuizBonusPoints } from '../utils/quizPoints';
 import { fetchClassSchedule, fetchScheduleOverrideForDate, mergeScheduleBlocks, isReassessmentWindowOpen, isQuizStartWindowOpen } from '../utils/classSchedule';
 import { drawExamQuestions } from '../utils/examQuestions';
 import { fetchGateCircles } from '../utils/evaluaciones';
+import { fetchClassRecords, isMatchingQuiz, sectionQuizzes, windowAfter, writtenQuizzesOn } from '../utils/classQuizzes';
+import MatchingExam from '../components/evaluacion/MatchingExam';
 
 // `hideNav` drops the "← Volver" link while an attempt is in_progress —
 // it would be a dead end anyway (ReassessmentLockGuard bounces any other
@@ -266,11 +269,24 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
         if (requireGatePass) {
           windowResult = isReassessmentWindowOpen(userData?.section, effectiveBlocks, todaysCiclo);
         } else {
-          const circle = (await fetchGateCircles(userData?.course)).find((c) => c.id === circleId);
-          const isToday = circle && todaysEntry?.dia != null && Number(circle.evalDia) === Number(todaysEntry.dia);
-          windowResult = isToday
-            ? isQuizStartWindowOpen(userData?.section, effectiveBlocks, todaysCiclo)
-            : { open: false, reason: 'not_today', block: null };
+          // The same answer the Evaluación card gives (see classQuizzes.js).
+          const [circles, configDocs, records] = await Promise.all([
+            fetchGateCircles(userData?.course),
+            getCachedCollection('reassessment_configs'),
+            fetchClassRecords(userData?.section),
+          ]);
+          const configs = { ...Object.fromEntries(configDocs.map((c) => [c.id, c])), [circleId]: cfg };
+          const quizzes = sectionQuizzes(userData?.section, { circles, configs, records, calendar: calendarArray });
+          const todays = writtenQuizzesOn(todayStr, quizzes);
+          const place = todays.findIndex((q) => q.circle.id === circleId);
+          if (place < 0) {
+            const isOral = quizzes.some((q) => q.oral && q.circle.id === circleId);
+            windowResult = { open: false, reason: isOral ? 'oral' : 'not_today', block: null };
+          } else {
+            const before = todays[place - 1]?.circle;
+            const earlier = before && { label: before.evalLabel, attempt: await fetchReassessmentAttempt(uid, before.id) };
+            windowResult = windowAfter(isQuizStartWindowOpen(userData?.section, effectiveBlocks, todaysCiclo), earlier);
+          }
         }
         setWindowInfo(windowResult);
 
@@ -321,6 +337,9 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
         const source = { verbGroupsById, masterVerbsMap, sentenceBank, vocabulary };
         generated = drawExamQuestions(config, source, textbook).sort(() => Math.random() - 0.5);
       }
+      if (!requireGatePass && isMatchingQuiz(config.evalLabel, config) && generated.every((q) => q.type === 'vocab_recall')) {
+        generated = generated.map((q) => ({ ...q, format: 'matching' }));
+      }
       if (generated.length === 0) {
         setErrorMessage('No se pudieron generar preguntas — avísale a tu profesor.');
         return;
@@ -346,8 +365,8 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
     }
   };
 
-  const updateAnswer = (idx, value) => {
-    const next = { ...answers, [idx]: value };
+  const updateAnswers = (changes) => {
+    const next = { ...answers, ...changes };
     setAnswers(next);
     if (isPreview) return;
     if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
@@ -356,6 +375,8 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
       saveReassessmentAnswers(uid, circleId, next).catch((err) => console.error('Error saving answers:', err));
     }, 800);
   };
+
+  const updateAnswer = (idx, value) => updateAnswers({ [idx]: value });
 
   // AccentToolbar calls back with just the clicked character — it has no
   // idea which question is active, so the splice-at-cursor math and the
@@ -575,6 +596,8 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
     outside_window: 'Fuera del horario de tu clase.',
     not_today: 'Este examen solo se abre el día de la evaluación, durante tu clase.',
     not_yet: 'El examen todavía no empieza.',
+    oral: 'Este examen es oral: se hace en clase, hablando.',
+    after_first: `Se abre cuando termines ${windowInfo?.waitingFor || 'el otro examen de hoy'}.`,
     closed: 'Ya cerró la ventana para empezar el examen — avísale a tu profesor.',
   };
 
@@ -661,6 +684,9 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
           <p className="text-xs text-slate-500 font-mono">
             {totalQuestions} preguntas · {Math.max(1, Math.round(examSeconds() / 60))} minutos
           </p>
+          {!requireGatePass && isMatchingQuiz(config.evalLabel, config) && (
+            <p className="text-sm font-bold text-sky-300">Emparejar: une cada palabra con su traducción.</p>
+          )}
           <p className="text-xs text-amber-400 font-bold">
             Una vez que empieces, el tiempo corre — no podrás pausar.
           </p>
@@ -687,6 +713,8 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
 
   if (phase === 'in_progress') {
     const questions = attempt?.questions || [];
+    const isMatching = !requireGatePass && questions.length > 0 && questions.every((q) => q.format === 'matching');
+    const unanswered = questions.filter((_, idx) => !(answers[idx] || '').trim()).length;
     return (
       <Shell title={shellTitle} backTo={shellBackTo} hideNav>
         <div className="sticky top-0 z-10 bg-slate-900 border border-slate-700 rounded-2xl p-4 mb-4">
@@ -702,10 +730,10 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
         </div>
         <Constellation
           lit={questions.map((_, idx) => !!(answers[idx] || '').trim())}
-          current={requireGatePass ? -1 : currentQuestionIndex}
+          current={requireGatePass || isMatching ? -1 : currentQuestionIndex}
           label={`${questions.filter((_, idx) => (answers[idx] || '').trim()).length} de ${questions.length} preguntas respondidas`}
         />
-        <AccentToolbar onInsert={handleInsertAccent} />
+        {!isMatching && <AccentToolbar onInsert={handleInsertAccent} />}
         {showStrikeWarning && (
           <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center z-[200] p-4">
             <div className="bg-white rounded-2xl shadow-2xl p-8 max-w-sm w-full text-center border-4 border-rose-500">
@@ -732,6 +760,16 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
               className="w-full mt-4 px-8 py-4 rounded-2xl font-black uppercase tracking-widest text-sm shadow-lg bg-violet-600 hover:bg-violet-700 text-white transition-all"
             >
               Enviar {nounCap}
+            </button>
+          </>
+        ) : isMatching ? (
+          <>
+            <MatchingExam questions={questions} answers={answers} onChange={updateAnswers} />
+            <button
+              onClick={() => setShowSubmitConfirm(true)}
+              className="w-full mt-5 px-8 py-4 rounded-2xl font-black uppercase tracking-widest text-sm shadow-lg bg-violet-600 hover:bg-violet-700 text-white transition-all"
+            >
+              Revisar y Enviar
             </button>
           </>
         ) : (
@@ -762,32 +800,33 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
                 {currentQuestionIndex >= questions.length - 1 ? 'Revisar y Enviar' : 'Siguiente →'}
               </button>
             </div>
-            {showSubmitConfirm && (
-              <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center z-[200] p-4">
-                <div className="bg-white rounded-2xl shadow-2xl p-8 max-w-sm w-full text-center border-4 border-violet-500">
-                  <div className="text-5xl mb-3">📝</div>
-                  <h3 className="text-xl font-black text-slate-900 mb-2">¿Seguro que quieres enviar?</h3>
-                  <p className="text-sm text-slate-600 font-bold mb-6">
-                    No podrás cambiar tus respuestas después de enviar {tuNoun}.
-                  </p>
-                  <div className="flex gap-3">
-                    <button
-                      onClick={() => setShowSubmitConfirm(false)}
-                      className="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 font-black py-3 rounded-xl uppercase tracking-wide text-sm transition-colors"
-                    >
-                      Revisar de nuevo
-                    </button>
-                    <button
-                      onClick={handleConfirmSubmit}
-                      className="flex-1 bg-violet-600 hover:bg-violet-700 text-white font-black py-3 rounded-xl uppercase tracking-wide text-sm transition-colors"
-                    >
-                      Sí, enviar
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
           </>
+        )}
+        {showSubmitConfirm && (
+          <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center z-[200] p-4">
+            <div className="bg-white rounded-2xl shadow-2xl p-8 max-w-sm w-full text-center border-4 border-violet-500">
+              <div className="text-5xl mb-3">📝</div>
+              <h3 className="text-xl font-black text-slate-900 mb-2">¿Seguro que quieres enviar?</h3>
+              <p className="text-sm text-slate-600 font-bold mb-6">
+                {isMatching && unanswered > 0 && <>{unanswered === 1 ? 'Te falta 1 palabra' : `Te faltan ${unanswered} palabras`} por emparejar. </>}
+                No podrás cambiar tus respuestas después de enviar {tuNoun}.
+              </p>
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setShowSubmitConfirm(false)}
+                  className="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 font-black py-3 rounded-xl uppercase tracking-wide text-sm transition-colors"
+                >
+                  Revisar de nuevo
+                </button>
+                <button
+                  onClick={handleConfirmSubmit}
+                  className="flex-1 bg-violet-600 hover:bg-violet-700 text-white font-black py-3 rounded-xl uppercase tracking-wide text-sm transition-colors"
+                >
+                  Sí, enviar
+                </button>
+              </div>
+            </div>
+          </div>
         )}
       </Shell>
     );
@@ -810,6 +849,7 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
       <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 text-center mb-4">
         <p className="text-sm font-bold text-slate-400 uppercase tracking-widest mb-1">Resultado</p>
         <p className="text-4xl font-black text-emerald-400">{result?.score}%</p>
+        {attempt?.oral && <p className="mt-2 text-sm font-bold text-slate-300">Examen oral: ¡tu clase lo aprobó hablando español!</p>}
         {isPreview && (
           <div className="mt-4 space-y-3">
             <p className="text-xs font-bold text-sky-300">👁️ Vista previa: no se guardó nada.</p>
@@ -826,17 +866,8 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
       <div className="space-y-2">
         {questions.map((q, idx) => {
           const rawAnswer = finishedAnswers[idx] || '';
-          // vocab_recall gets the same partial-credit grading gradeAnswers
-          // used to compute the score (see reassessmentData.js) — everything
-          // else stays the original exact-match check, unchanged.
-          let credit;
-          if (q.type === 'vocab_recall') {
-            credit = gradeVocabRecallAnswer(rawAnswer, q.forma || '').credit;
-          } else {
-            const userVal = rawAnswer.trim().toLowerCase();
-            const allowed = (q.forma || '').toLowerCase().split(/[/|;,]/).map((a) => a.trim());
-            credit = allowed.includes(userVal) ? 1 : 0;
-          }
+          const { credit } = gradeQuestionCredit(q, rawAnswer, {}, idx);
+          const review = questionReview(q);
           const correct = credit === 1;
           const isHalf = credit === 0.5;
           return (
@@ -851,20 +882,12 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
               }`}
             >
               <p className="text-xs font-bold text-slate-300">
-                {q.type === 'sentence_recall' ? (
-                  q.subject
-                ) : q.type === 'vocab_recall' ? (
-                  <>Traduce: {q.prompt}</>
-                ) : (
-                  <>
-                    {q.sujeto} ({q.palabra}, {q.tense})
-                  </>
-                )}
+                {review.asked}
               </p>
               <p className="text-sm">
                 Tu respuesta: <span className="font-bold">{rawAnswer || '—'}</span>
                 {isHalf && <span className="text-amber-400 font-bold"> · ½ punto</span>}
-                {!correct && <span className="text-emerald-400 font-bold"> · Correcta: {q.forma}</span>}
+                {!correct && <span className="text-emerald-400 font-bold"> · Correcta: {review.answer}</span>}
               </p>
             </div>
           );

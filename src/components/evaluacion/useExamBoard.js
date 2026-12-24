@@ -4,12 +4,15 @@ import { db } from '../../firebase';
 import { getCachedCollection, getCachedDoc, getCachedQuery } from '../../utils/firestoreCache';
 import { fetchGateCircles } from '../../utils/evaluaciones';
 import { fetchClassSchedule, fetchScheduleOverrideForDate, isQuizStartWindowOpen, mergeScheduleBlocks } from '../../utils/classSchedule';
-import { FIRST_ON_SITE_QUIZ_DATE, fetchAttempt } from '../../utils/makeupQuizzes';
+import { fetchAttempt } from '../../utils/makeupQuizzes';
+import { fetchClassRecord, fetchClassRecords, isMatchingQuiz, isOralQuiz, sectionKey, windowAfter, writtenMeeting } from '../../utils/classQuizzes';
 import { buildFlights, circleForFlight, flightStatus } from '../../utils/examFlights';
-import { examReadiness } from '../../utils/examReadiness';
+import { guessPath } from '../../utils/examPath';
+import { pathStatus } from '../../utils/pathStatus';
 
-const UPCOMING_SHOWN = 3;
+const UPCOMING_SHOWN = 2;
 const ATTEMPT_CHECK_MS = 30000;
+const ORAL_CHECK_MS = 2 * 60000;
 const SCHEDULE_CHECK_MS = 5 * 60000;
 // A path still counts as study material for a few classes after it was due.
 const PATH_GRACE_DIAS = 6;
@@ -21,14 +24,20 @@ const whileVisible = (run, ms) => {
   const timer = setInterval(() => document.visibilityState === 'visible' && run(), ms);
   return () => clearInterval(timer);
 };
+const byId = (docs) => Object.fromEntries(docs.map((d) => [d.id, d]));
 
 // Everything the Evaluación card shows. Reads are kept small on purpose: the
 // clock ticks here in the browser, and only on the day of an exam that's on the
-// site does it look again (at the student's own exam, and at the bell schedule).
-export default function useExamBoard({ evals, liveDia, course, cal, section, ciclo, uid, isAdmin, tasks, progress }) {
+// site does it look again (at the student's own exams, and at the bell
+// schedule), or, on the day of an oral one, at whether the class passed.
+//
+// `sections` = the classes being looked at: the student's own, or the teacher's
+// classes in this course.
+export default function useExamBoard({ evals, liveDia, course, cal, section, sections, ciclo, uid, isAdmin, tasks, progress }) {
   const [now, setNow] = useState(() => new Date());
   const [setup, setSetup] = useState({ course: null, circles: [], configs: {} });
-  const [paths, setPaths] = useState([]);
+  const [records, setRecords] = useState([]);
+  const [paths, setPaths] = useState({});
   const [blocks, setBlocks] = useState(null);
   const [attempts, setAttempts] = useState({});
   const [rehearsal, setRehearsal] = useState(null); // an admin trying out exam day
@@ -36,109 +45,170 @@ export default function useExamBoard({ evals, liveDia, course, cal, section, cic
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([fetchGateCircles(course), getCachedCollection('reassessment_configs')])
-      .then(([circles, docs]) => {
-        if (!cancelled) setSetup({ course, circles, configs: Object.fromEntries(docs.map((d) => [d.id, d])) });
+    Promise.all([fetchGateCircles(course), getCachedCollection('reassessment_configs'), fetchClassRecords(isAdmin ? null : section)])
+      .then(([circles, docs, found]) => {
+        if (cancelled) return;
+        setSetup({ course, circles, configs: byId(docs) });
+        setRecords(found);
       })
       .catch((err) => console.error('Error loading the exams on the site:', err));
     return () => {
       cancelled = true;
     };
-  }, [course]);
+  }, [course, section, isAdmin]);
 
+  const sectionList = sections.map(sectionKey).join('|');
   const flights = useMemo(() => {
     const ready = setup.course === course;
-    return buildFlights({ evals, cal, ciclo, viewedDia: liveDia, today }).map((flight) => {
-      const circle = ready ? circleForFlight(flight, setup.circles, setup.configs) : null;
-      return { ...flight, circle, config: (circle && setup.configs[circle.id]) || null };
+    const shown = sectionList.split('|').filter(Boolean);
+    const mine = ready ? records.filter((r) => r.course === course && shown.includes(sectionKey(r.section))) : [];
+    const followUps = mine.flatMap((record) => {
+      const meeting = writtenMeeting(record, cal);
+      return meeting ? [{ record, date: meeting.fecha, dia: meeting.dia }] : [];
     });
-  }, [evals, cal, ciclo, liveDia, today, setup, course]);
+    const labels = new Set(evals.map((e) => (e.label || '').trim()));
+    return buildFlights({ evals, followUps, cal, ciclo, viewedDia: liveDia, today }).map((flight) => {
+      const circle = ready ? circleForFlight(flight, setup.circles, setup.configs, labels) : null;
+      const config = (circle && setup.configs[circle.id]) || null;
+      const results = circle && !flight.followUp ? mine.filter((r) => r.circleId === circle.id) : [];
+      const oral = !flight.followUp && (results.length > 0 || (ready && isOralQuiz({ course, label: flight.label, config, date: flight.dates[0] })));
+      return {
+        ...flight,
+        circle,
+        config,
+        results,
+        oral,
+        matching: !oral && isMatchingQuiz(flight.label, config),
+        // Every class shown moved on to the written quiz, which has its own row.
+        replaced: oral && results.length > 0 && results.length === shown.length && results.every((r) => r.result === 'written'),
+      };
+    });
+  }, [evals, cal, ciclo, liveDia, today, setup, course, records, sectionList]);
 
-  const todays = flights.filter((f) => f.when === 'today');
-  const upcoming = flights.filter((f) => f.when === 'future').slice(0, UPCOMING_SHOWN);
-  const onSite = todays.find((f) => f.isRealToday && f.config) || null;
-  const lastFlown = flights.filter((f) => f.when === 'past' && f.config && f.date >= FIRST_ON_SITE_QUIZ_DATE).at(-1) || null;
+  const todays = flights.filter((f) => f.when === 'today' && !f.replaced);
+  const upcoming = flights.filter((f) => f.when === 'future' && !f.replaced).slice(0, UPCOMING_SHOWN);
+  // In the order they are taken (buildFlights puts a follow-up first).
+  const onSite = todays.filter((f) => f.isRealToday && f.config && !f.oral);
+  const oralToday = todays.filter((f) => f.isRealToday && f.oral && f.circle);
 
-  // --- Today's exam: the bell schedule and the student's own attempt ---
-  const examId = onSite?.circle.id || null;
-  const lastId = lastFlown?.circle.id || null;
-  const todaysAttempt = attempts[examId];
-  const finished = todaysAttempt?.status === 'finished';
+  // --- Today's exams: the bell schedule, the student's own attempts, and
+  // whether the class passed an oral one ---
+  const examIds = onSite.map((f) => f.circle.id).join('|');
+  const pendingIds = onSite.filter((f) => attempts[f.circle.id]?.status !== 'finished').map((f) => f.circle.id).join('|');
+  const undecidedIds = oralToday.filter((f) => !f.results.length).map((f) => f.circle.id).join('|');
+  const passedIds = oralToday.filter((f) => f.results.some((r) => r.result === 'passed')).map((f) => f.circle.id).join('|');
   useEffect(() => {
-    if (!examId || !section) return undefined;
+    if (!section || !examIds) return undefined;
     return whileVisible(() => {
       Promise.all([fetchClassSchedule(), fetchScheduleOverrideForDate(today)]).then(([regular, exceptions]) =>
         setBlocks(mergeScheduleBlocks(regular, exceptions))
       );
     }, SCHEDULE_CHECK_MS);
-  }, [examId, section, today]);
+  }, [examIds, section, today]);
+  const checkAttempts = (ids) =>
+    ids.split('|').forEach((id) =>
+      fetchAttempt(uid, id)
+        .then((found) => setAttempts((all) => ({ ...all, [id]: found })))
+        .catch((err) => console.error("Error checking today's exam:", err))
+    );
   useEffect(() => {
-    if (!examId || !uid || isAdmin || finished) return undefined;
-    return whileVisible(() => {
-      fetchAttempt(uid, examId)
-        .then((found) => setAttempts((all) => ({ ...all, [examId]: found })))
-        .catch((err) => console.error("Error checking today's exam:", err));
-    }, ATTEMPT_CHECK_MS);
-  }, [examId, uid, isAdmin, finished]);
+    if (!pendingIds || !uid || isAdmin) return undefined;
+    return whileVisible(() => checkAttempts(pendingIds), ATTEMPT_CHECK_MS);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingIds, uid, isAdmin]);
   useEffect(() => {
-    if (!lastId || !uid || isAdmin) return;
-    fetchAttempt(uid, lastId)
-      .then((found) => setAttempts((all) => ({ ...all, [lastId]: found })))
-      .catch((err) => console.error('Error loading the last exam:', err));
-  }, [lastId, uid, isAdmin]);
+    if (passedIds && uid && !isAdmin) checkAttempts(passedIds);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [passedIds, uid, isAdmin]);
+  useEffect(() => {
+    if (!undecidedIds || !section || isAdmin) return undefined;
+    const timer = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      undecidedIds.split('|').forEach((id) =>
+        fetchClassRecord(id, section)
+          .then((found) => found && setRecords((all) => [...all.filter((r) => r.id !== found.id), found]))
+          .catch((err) => console.error('Error checking the oral quiz:', err))
+      );
+    }, ORAL_CHECK_MS);
+    return () => clearInterval(timer);
+  }, [undecidedIds, section, isAdmin]);
 
   // Every exam this student took here, only read when they open the calendar.
   const loadAllAttempts = () => {
     if (!uid || isAdmin) return;
-    getCachedQuery(`exam_attempts_${uid}`, async () => {
-      const snap = await getDocs(query(collection(db, 'reassessment_attempts'), where('uid', '==', uid)));
-      return snap.docs.map((d) => ({ ...d.data(), id: d.id }));
-    })
+    getCachedQuery(`exam_attempts_${uid}`, () => getDocs(query(collection(db, 'reassessment_attempts'), where('uid', '==', uid))))
       .then((docs) => setAttempts((all) => ({ ...Object.fromEntries(docs.map((d) => [d.circleId, d])), ...all })))
       .catch((err) => console.error('Error loading past exams:', err));
   };
-  const attemptFor = (flight) => (flight.circle && attempts[flight.circle.id]) || null;
+  // An oral quiz and the written one after it share one score, so each only
+  // shows the kind it is.
+  const attemptFor = (flight) => {
+    const found = (flight.circle && attempts[flight.circle.id]) || null;
+    return found?.status && Boolean(found.oral) !== flight.oral ? null : found;
+  };
 
   const gateFor = (flight) => {
     if (rehearsal?.key === flight.key) {
       return { open: now >= rehearsal.opensAt && now <= rehearsal.closesAt, reason: now < rehearsal.opensAt ? 'not_yet' : 'closed', opensAt: rehearsal.opensAt, closesAt: rehearsal.closesAt };
     }
-    if (!onSite || flight.key !== onSite.key) return null;
+    const place = onSite.findIndex((f) => f.key === flight.key);
+    if (place < 0) return null;
     const openUntil = attemptFor(flight)?.override?.openUntil;
-    const regular = blocks ? isQuizStartWindowOpen(section, blocks, cal.find((c) => c.fecha === today)?.ciclo || null, now) : null;
-    if (openUntil && now < new Date(openUntil)) return { opensAt: regular?.opensAt, open: true, special: true, closesAt: new Date(openUntil) };
-    return regular;
-  };
-  const withStatus = (flight) => {
-    const gate = gateFor(flight);
-    const attempt = attemptFor(flight);
-    const seen = rehearsal?.key === flight.key ? { ...flight, when: 'today' } : flight;
-    return { flight, gate, attempt, status: flightStatus(seen, { attempt, gate }) };
+    const start = blocks ? isQuizStartWindowOpen(section, blocks, cal.find((c) => c.fecha === today)?.ciclo || null, now) : null;
+    if (openUntil && now < new Date(openUntil)) return { opensAt: start?.opensAt, open: true, special: true, closesAt: new Date(openUntil) };
+    const before = onSite[place - 1];
+    return start && windowAfter(start, before && { label: before.label, attempt: attempts[before.circle.id] }, now);
   };
 
-  // --- "¿Estoy listo?": the student's progress on what each exam covers ---
-  const pathIds = (tasks || [])
-    .filter((t) => t.tipo === 'Dominio' && t.path_id && Number(t.day_assigned) <= Number(liveDia) && Number(t.day_due) >= Number(liveDia) - PATH_GRACE_DIAS)
-    .map((t) => t.path_id);
-  const pathKey = [...new Set(pathIds)].sort().join('|');
+  // --- Each exam's Learning Path ---
+  // The one the teacher chose, or else the assigned one that teaches the same.
+  const assigned = [...new Set((tasks || []).filter((t) => t.tipo === 'Dominio' && t.path_id && Number(t.day_assigned) <= Number(liveDia)).map((t) => t.path_id))];
+  const recent = [
+    ...new Set((tasks || []).filter((t) => assigned.includes(t.path_id) && Number(t.day_assigned) <= Number(liveDia) && Number(t.day_due) >= Number(liveDia) - PATH_GRACE_DIAS).map((t) => t.path_id)),
+  ];
+  const chosenFor = (flight) => (assigned.includes(flight.config?.path?.pathId) ? flight.config.path.pathId : null);
+  const shownFlights = [...todays, ...upcoming];
+  const needsGuess = shownFlights.some((f) => f.circle && !f.config?.path?.pathId);
+  const pathKey = [...new Set([...shownFlights.map(chosenFor).filter(Boolean), ...(needsGuess ? recent : [])])].sort().join('|');
   useEffect(() => {
+    if (!pathKey) return undefined;
     let cancelled = false;
-    const ids = pathKey ? pathKey.split('|') : [];
-    Promise.all(ids.map((pathId) => getCachedDoc('learning_paths', pathId).then((path) => ({ pathId, path }))))
+    Promise.all(pathKey.split('|').map((id) => getCachedDoc('learning_paths', id).then((path) => [id, path])))
       .then((found) => {
-        if (!cancelled) setPaths(found);
+        if (!cancelled) setPaths((all) => ({ ...all, ...Object.fromEntries(found) }));
       })
       .catch((err) => console.error('Error loading paths for the exams:', err));
     return () => {
       cancelled = true;
     };
   }, [pathKey]);
-  const withReadiness = (flight) => ({ ...flight, readiness: flight.circle ? examReadiness(flight.circle.segment, paths, progress) : null });
+  const withPath = (flight) => {
+    if (!flight.circle) return { path: null, pace: null };
+    const chosen = chosenFor(flight);
+    const guessed = flight.config?.path?.pathId ? null : guessPath(flight.circle.segment, recent.filter((id) => paths[id]).map((pathId) => ({ pathId, path: paths[pathId] })));
+    const pathId = chosen || guessed?.pathId;
+    const path = paths[pathId];
+    if (!path) return { path: null, pace: null };
+    return {
+      path: { pathId, title: path.title || '' },
+      pace: chosen && flight.when === 'future' ? pathStatus({ config: flight.config, path, node: progress?.[pathId], calendar: cal, section, today }) : null,
+    };
+  };
+
+  const rowFor = (flight) => {
+    const gate = gateFor(flight);
+    const attempt = attemptFor(flight);
+    const seen = rehearsal?.key === flight.key ? { ...flight, when: 'today' } : flight;
+    return { flight, gate, attempt, status: flightStatus(seen, { attempt, gate }), ...withPath(flight) };
+  };
+  const rows = shownFlights.map(rowFor);
+  const passes = rows.filter((r) =>
+    rehearsal ? r.flight.key === rehearsal.key : r.gate?.opensAt || r.gate?.open || (onSite.some((f) => f.key === r.flight.key) && ['landed', 'flying'].includes(r.status?.key))
+  );
 
   // Every second while something is counting down, otherwise just now and then
   // so a page left open notices the next day.
-  const current = onSite && withStatus(onSite);
-  const counting = Boolean(rehearsal) || (current?.gate && !finished && ['not_yet', null].includes(current.gate.reason ?? null));
+  const counting = Boolean(rehearsal) || passes.some((r) => !['landed', 'flying'].includes(r.status?.key) && r.gate && (r.gate.open || r.gate.reason === 'not_yet'));
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), counting ? 1000 : 60000);
     return () => clearInterval(timer);
@@ -154,19 +224,23 @@ export default function useExamBoard({ evals, liveDia, course, cal, section, cic
     );
   };
 
-  const rows = [...todays, ...upcoming].map(withReadiness).map(withStatus);
-  const landed = lastFlown ? withStatus(lastFlown) : null;
-  const passRow = rows.find((r) => r.gate?.opensAt || r.gate?.open || (r.flight.key === onSite?.key && ['landed', 'flying'].includes(r.status.key))) || null;
   return {
     now,
+    today,
     flights,
     rows,
-    landed: landed?.status.key === 'landed' ? landed : null,
-    passRow: rehearsal ? rows.find((r) => r.flight.key === rehearsal.key) || null : passRow,
-    noExamToday: todays.length === 0,
+    passes,
     rehearsalKey: rehearsal?.key || null,
     rehearse,
     attemptFor,
     loadAllAttempts,
+    records,
+    // After the teacher answers for an oral quiz: read the results and the
+    // questions again.
+    reload: () =>
+      Promise.all([fetchClassRecords(isAdmin ? null : section), getCachedCollection('reassessment_configs')]).then(([found, docs]) => {
+        setRecords(found);
+        setSetup((s) => ({ ...s, configs: byId(docs) }));
+      }),
   };
 }
