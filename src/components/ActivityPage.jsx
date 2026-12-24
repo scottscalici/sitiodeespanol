@@ -4,6 +4,10 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useGymData } from '../hooks/useGymData';
 import { useAuth } from '../context/AuthContext';
+import useCafe from '../hooks/useCafe';
+import CafeTable from './cafe/CafeTable';
+import PracticedButton from './cafe/PracticedButton';
+import CafeStreet from './scenes/CafeStreet';
 import Eslabones from './Eslabones';
 
 const ActivityPage = () => {
@@ -22,6 +26,8 @@ const ActivityPage = () => {
 
   const activityData = data?.activities?.find(act => String(act.id) === String(id));
 
+  const cafe = type === 'conversacion';
+
   if (!activityData) {
     return (
       <div className="min-h-screen p-8 text-center bg-slate-50 flex flex-col items-center justify-center">
@@ -34,10 +40,11 @@ const ActivityPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-20">
-      <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 py-8">
+    <div className={`min-h-screen pb-20 ${cafe ? 'relative' : 'bg-slate-50'}`}>
+      {cafe && <CafeStreet />}
+      <div className={`w-full mx-auto px-4 sm:px-6 ${cafe ? 'relative z-10 max-w-7xl pt-40 pb-8 text-left' : 'max-w-5xl py-8'}`}>
         
-        <Link to="/" className="text-indigo-600 font-bold mb-8 inline-flex items-center gap-2 hover:text-indigo-800 transition-colors group">
+        <Link to="/" className={`font-bold mb-6 inline-flex items-center gap-2 transition-colors group ${cafe ? 'rounded-lg bg-[#fffdf7] px-4 py-2 text-stone-900 hover:underline' : 'text-indigo-600 hover:text-indigo-800'}`}>
           <span className="text-xl leading-none group-hover:-translate-x-1 transition-transform">←</span> 
           Volver al Dashboard
         </Link>
@@ -292,6 +299,7 @@ const ConversacionLayout = ({ activity }) => {
   const isAdmin = userData?.role === 'admin';
   const canSee = (field) => isAdmin || !!raw.visibilidad?.[field];
   const [projectorMode, setProjectorMode] = useState(false);
+  const cafe = useCafe(activity.id, raw);
 
   const baseSegments = (raw.presentation_segments || '')
     .split(',')
@@ -501,7 +509,8 @@ const ConversacionLayout = ({ activity }) => {
     (raw.expansion_tema || []).length > 0 || (raw.banco_palabras || []).length > 0;
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden animate-fade-in">
+    <div className={cafe.prompts.length ? 'grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]' : 'mx-auto max-w-5xl'}>
+    <div className="min-w-0 bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden animate-fade-in">
       {isOpenFormat ? (
         // Simple style (no timer configured) — a clean, OneNote-plain
         // header: title first, then one large hero image, rather than the
@@ -894,7 +903,12 @@ const ConversacionLayout = ({ activity }) => {
             )}
 
             {phase === 'end' && (
-              <p className="text-emerald-400 text-lg font-black uppercase tracking-widest">Presentación Terminada</p>
+              <>
+                <p className="text-emerald-400 text-lg font-black uppercase tracking-widest">Presentación Terminada</p>
+                {cafe.prompts[0]?.key === 'presentacion' && (
+                  <PracticedButton dark {...cafe.button('presentacion')} />
+                )}
+              </>
             )}
 
             {phase !== 'idle' && (
@@ -909,7 +923,7 @@ const ConversacionLayout = ({ activity }) => {
         )}
 
         {/* Notes area */}
-        <div className="bg-slate-50 border border-slate-200 rounded-xl p-6">
+        <div className={`bg-slate-50 border border-slate-200 rounded-xl p-6 ${isOpenFormat ? 'order-last' : ''}`}>
           <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-500 mb-4">Tus Notas</h4>
           {notasConfig.type === 'bullets' ? (
             <div className="flex flex-col gap-2">
@@ -959,19 +973,14 @@ const ConversacionLayout = ({ activity }) => {
             timed IA-prep style keeps the level-button random-draw below. */}
         {phase === 'end' && raw.preguntas && (
           isOpenFormat ? (
-            (() => {
-              const allQuestions = ['1', '2', '3'].flatMap((lvl) => raw.preguntas[lvl] || []);
-              if (allQuestions.length === 0) return null;
-              // Plain, uniform list — no "lead" question singled out in bold,
-              // since that read as a header rather than just the first item.
-              return (
-                <ul className="flex flex-col gap-4 text-left">
-                  {allQuestions.map((q, i) => (
-                    <li key={i} className="text-lg text-slate-800 leading-relaxed text-left">{q}</li>
-                  ))}
-                </ul>
-              );
-            })()
+            <ul className="flex flex-col gap-4 text-left list-none p-0 m-0">
+              {cafe.prompts.filter((p) => p.level).map((p) => (
+                <li key={p.key} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-slate-200 pb-4 last:border-0">
+                  <p className="text-xl text-slate-900 leading-relaxed flex-1 basis-60 min-w-0">{p.text}</p>
+                  <PracticedButton {...cafe.button(p.key)} />
+                </li>
+              ))}
+            </ul>
           ) : (
             <div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
@@ -1003,12 +1012,14 @@ const ConversacionLayout = ({ activity }) => {
               {currentQuestion && (
                 <div className="bg-slate-800 rounded-xl p-6 text-center">
                   <p className="text-white text-lg font-bold leading-relaxed">{currentQuestion}</p>
-                  <button
-                    onClick={() => askQuestion(activeLevel)}
-                    className="mt-4 text-slate-400 hover:text-white text-[10px] font-black uppercase tracking-widest transition-colors"
-                  >
-                    🔄 Otra Pregunta
-                  </button>
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+                    {cafe.prompts.filter((p) => p.level === activeLevel && p.text === currentQuestion).slice(0, 1).map((p) => (
+                      <PracticedButton key={p.key} dark {...cafe.button(p.key)} />
+                    ))}
+                    <button onClick={() => askQuestion(activeLevel)} className="min-h-11 px-4 text-slate-200 hover:text-white font-bold underline underline-offset-4">
+                      Otra pregunta
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -1026,7 +1037,7 @@ const ConversacionLayout = ({ activity }) => {
               Preguntas de Apoyo
               {isAdmin && !raw.visibilidad?.preguntas_apoyo && <TeacherOnlyBadge />}
             </h4>
-            <ol className="grid md:grid-cols-2 gap-x-8 gap-y-4 list-decimal list-inside">
+            <ol className="grid md:grid-cols-2 gap-x-8 gap-y-6 list-decimal list-inside">
               {raw.preguntas_apoyo.map((qa, i) => (
                 <li key={i} className="text-slate-800 font-bold leading-relaxed">
                   {qa.pregunta}
@@ -1036,6 +1047,7 @@ const ConversacionLayout = ({ activity }) => {
                       <span>{qa.respuesta}</span>
                     </p>
                   )}
+                  <div className="mt-2"><PracticedButton {...cafe.button(`a-${i}`)} /></div>
                 </li>
               ))}
             </ol>
@@ -1155,6 +1167,12 @@ const ConversacionLayout = ({ activity }) => {
           </div>
         </div>
       )}
+    </div>
+    {cafe.prompts.length > 0 && (
+      <div className="xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto">
+        <CafeTable title={activity.title} prompts={cafe.prompts} cafe={cafe} />
+      </div>
+    )}
     </div>
   );
 };

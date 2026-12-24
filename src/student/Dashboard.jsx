@@ -31,12 +31,13 @@ import UtilityCard from '../components/UtilityCard';
 import Destacado from '../components/Destacado';
 import MusicaCard from '../components/musica/MusicaCard';
 import Curiosidad from '../components/Curiosidad';
-import { CardCornerDecoration, CardOverlay, TypingDots } from '../components/CardDecorations';
+import { CardCornerDecoration, CardOverlay } from '../components/CardDecorations';
 import ImageCards from '../components/ImageCards';
 import LecturaCard from '../components/LecturaCard';
 import ResourceHub from '../components/ResourceHub';
 import Anuncios from '../components/Anuncios';
 import MarketCard from '../components/mercado/MarketCard';
+import CafeCard from '../components/cafe/CafeCard';
 import StadiumCard from '../components/estadio/StadiumCard';
 import PracticeCard from '../components/PracticeCard';
 import ReadingCard from '../components/ReadingCard';
@@ -894,94 +895,7 @@ const Dashboard = () => {
                 );
               })()}
   
-              {/* 🗣️ CONVERSACIÓN — WIDGET STYLE, chat-bubble tail */}
-              {activeConversaciones.map((conv) => {
-                // A gradient card + a separately-positioned tail can never
-                // line up (the tail is a tiny box, the gradient is painted
-                // across the whole card, so sampling "the same" gradient on
-                // the tail always lands on a different point of it than
-                // whatever's actually behind that spot on the card) — the
-                // only way to make them read as one piece is to drop the
-                // gradient for this card and give both the card and the
-                // tail the exact same flat color. Themed-override case:
-                // reuse that override's own base color, pulled out of the
-                // CSS string getThemedCardStyle builds (not its gradient —
-                // the accent second stop is dropped here on purpose).
-                const convStyle = cardTheme('conversacion').style || {};
-                const overrideColorMatch = typeof convStyle.background === 'string'
-                  ? convStyle.background.match(/linear-gradient\([^,]+,\s*([^,]+),/)
-                  : null;
-                const overrideColor = overrideColorMatch?.[1].trim();
-                // A malformed override color (bad theme data — this is how a
-                // "##f1f5f9" double-# typo was actually found) would silently
-                // vanish if passed straight through: an invalid CSS color is
-                // just dropped by the browser rather than erroring. Only
-                // trust it if it's a well-formed hex/rgb/hsl/named-ish
-                // token; anything else falls back to the default flat color.
-                const looksLikeValidColor = overrideColor && /^(#[0-9a-f]{3,8}|rgba?\(|hsla?\(|[a-z]+)$/i.test(overrideColor);
-                const flatColor = looksLikeValidColor ? overrideColor : '#0e7490'; // cyan-700, matches the default (no-override) look
-                const cardBorderStyle = {
-                  borderStyle: convStyle.borderStyle,
-                  borderColor: convStyle.borderColor,
-                  borderWidth: convStyle.borderWidth,
-                  borderLeftWidth: convStyle.borderLeftWidth,
-                  borderRadius: convStyle.borderRadius,
-                  boxShadow: convStyle.boxShadow,
-                };
-                return (
-                <div key={conv.id} className="group relative">
-                  <Link
-                    to={conv.raw?.externalLink || `/actividad/conversacion/${conv.id}`}
-                    className="relative block h-full overflow-hidden rounded-2xl p-6 shadow-xl transition-all group-hover:shadow-2xl group-hover:-translate-y-1"
-                    style={{ ...cardBorderStyle, backgroundColor: flatColor }}
-                  >
-                  <CardOverlay overlay={cardTheme('conversacion').overlay} />
-                  <CardCornerDecoration decoration={cardTheme('conversacion').cornerDecoration} />
-                  <div className="absolute -bottom-8 -right-8 w-32 h-32 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
-
-                  <div className="flex items-center gap-4">
-                    <div className="w-16 h-16 shrink-0 rounded-2xl bg-white/15 backdrop-blur-sm flex items-center justify-center shadow-inner overflow-hidden">
-                      {conv.img || isImageUrl(themeImage('conversacion')) ? (
-                        <img src={conv.img || themeImage('conversacion')} alt={conv.title} className="w-full h-full object-cover" />
-                      ) : (
-                        <span className="text-3xl drop-shadow">{themeImage('conversacion') || '🗣️'}</span>
-                      )}
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <span className="block text-xs font-black uppercase tracking-widest text-teal-100 mb-1">Conversación · Día {liveDia}</span>
-                      <h3 className="text-2xl font-black text-white leading-tight tracking-tight truncate" style={{ color: cardTheme('conversacion').headingColor }}>{conv.title}</h3>
-                      {conv.subtitle && (
-                        <p className="text-teal-50/90 text-sm font-medium mt-1 line-clamp-2" style={{ color: cardTheme('conversacion').textColor }}>{conv.subtitle}</p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="mt-5 flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-teal-100/70 text-xs italic">
-                      escribiendo <TypingDots dotClassName="bg-teal-100/70" />
-                    </span>
-                    <span className="bg-white/15 group-hover:bg-white text-white group-hover:text-teal-700 font-black text-sm px-6 py-2.5 rounded-lg text-center uppercase tracking-wider transition-colors shadow-sm inline-flex items-center gap-2">
-                      Practicar <span>→</span>
-                    </span>
-                  </div>
-                  </Link>
-                  {/* Clip-path triangle, positioned flush against the card's
-                      own bottom edge (own full height as the bottom offset)
-                      so it reads as a single attached speech-bubble point
-                      rather than a floating shape. Rendered AFTER the card
-                      (not before) so it paints on top of the card's own
-                      drop shadow instead of having that shadow bleed over
-                      it — same exact flatColor as the card, not an
-                      approximation of it, so there's no seam either way. */}
-                  <div
-                    aria-hidden="true"
-                    className="absolute -bottom-5 left-8 w-6 h-5 transition-transform group-hover:-translate-y-1 pointer-events-none"
-                    style={{ backgroundColor: flatColor, clipPath: 'polygon(0 0, 100% 0, 15% 100%)' }}
-                  />
-                </div>
-                );
-              })}
+              <CafeCard conversations={activeConversaciones} dia={liveDia} cardTheme={cardTheme('conversacion')} image={themeImage('conversacion')} />
 
               {/* 📺 VIDEO — MOVIE THEATRE: curtain-reveal screen, merging
                   every video assigned today onto one card (was previously

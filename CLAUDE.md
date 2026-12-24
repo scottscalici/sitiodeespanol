@@ -1668,6 +1668,11 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
 - **The market** (`/mercado`, `components/mercado/`): each open offer is a stall. Offers are
   read by status (`fetchOpenListings`, `fetchMySales`), never the whole collection. What a
   student was already told ("se vendió", a stall opening) is kept in `lastSeen.js`.
+- **Conversación café** (`components/cafe/`, `useCafe.js`, inside `ActivityPage`): a student
+  marks a prompt as practiced (optional, nothing checks it) and the waiter brings something;
+  "La cuenta" lists the topics. Saved in `progress.cafe[id]` as `{ temas, cuenta }`. A bill
+  names a prompt by the topic before its colon ("Las redes sociales: ¿qué…"). `/conversaciones`
+  lists the ones the class has had; undated ones (the IB oral passages) are not listed there.
 - **Calentamiento forge** (`ForgeScene.jsx`, `forgeArt.jsx`,
   `ForgeCardDecorations.jsx`): the fire behind the calentamiento page, driven
   only by `heat` (pages moved past / total pages, never correct answers) and
