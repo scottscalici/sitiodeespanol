@@ -251,11 +251,12 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   (`definiciones.nivel2[0]`), jonrón types it. The quicker a right answer, the slower the
   pitch; then the space bar (or ¡BATEA!) swings. **The odds are Scott's own** (`CHANCES`):
   right answer 60% well timed, 25% badly timed; wrong answer 1% (an error) or 0%; perfect
-  timing only gives a chance at an extra base. On defense, a right answer catches the ball
-  and an arrow key throws it to the base the announcer calls in Spanish, whose English shows
-  only afterwards. Chapters come from `vocab_master` up to the class's own day. An opponent
-  is one object like `BALLENAS`; its numbers were tuned by simulating thousands of games, so
-  simulate again after changing them or the odds. Hidden until its switch is on; the scores
+  timing only gives a chance at an extra base. On defense (`PITCHES`, `defend`) the student
+  picks how hard a question to pitch, the four choices are the four bases, and a wrong answer
+  puts the Ballena on first; harder pitches get more outs, and a right typed answer is never
+  hit. Both teams play three real outs, every batter starts 1-1, and the Ballenas stop at
+  five runs an inning. Chapters come from `vocab_master` up to the class's own day. The numbers
+  were tuned by simulating thousands of games, so simulate again after changing them. Hidden until its switch is on; the scores
   live in `pasapalabra_scores`, so no rules change. Next, if asked: more teams, and a class
   version on the projector with the same rules.
 - **Quién necesita ayuda** (`/admin-ayuda`, logic in `classHelp.js`): last 30 days

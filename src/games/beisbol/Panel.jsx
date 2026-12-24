@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { HITS, INNINGS, OUTS, battersIn, between, score, slowness } from './rules';
+import { BALLS, HITS, INNINGS, OUTS, PITCHES, between, score, slowness } from './rules';
 
 const Lights = ({ label, on, of, color }) => (
   <span className="flex items-center gap-1.5" aria-label={`${label}: ${on} de ${of}`}>
@@ -34,12 +34,12 @@ export const LineScore = ({ game, avatar }) => {
           ))}
         </tbody>
       </table>
-      {game.phase === 'bat' && (
+      {(game.phase === 'bat' || game.phase === 'field') && (
         <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          {avatar}
+          {game.phase === 'bat' && avatar}
           <Lights label="Strikes" on={game.strikes} of={3} color="bg-amber-400" />
           <Lights label="Outs" on={game.outs} of={OUTS} color="bg-red-600" />
-          <span className="text-xs font-bold">Bateador {game.batter}/{battersIn(game.inning)}</span>
+          <span className="text-xs font-bold">Cuenta {BALLS}–{game.strikes}</span>
         </div>
       )}
     </div>
@@ -77,6 +77,28 @@ export const PitchMenu = ({ kind, onPick }) => (
   </div>
 );
 
+// Which question to pitch to the other team.
+export const RivalMenu = ({ kind, strikes, onPick }) => (
+  <div>
+    <h2 className="mb-2! mt-0! text-lg! font-black! text-[#2b1608]!">¿Qué le lanzas a la Ballena?</h2>
+    <div className="grid gap-2">
+      {PITCHES.map(({ id, name, hard, level, out, strike }) => (
+        <button key={id} type="button" data-key={id} onClick={() => onPick(id)} className="beisbol-choice flex items-center gap-3 px-3 py-2 text-left">
+          <span className="min-w-0 flex-1">
+            <span className="block font-black leading-tight">{name} <span className="text-xs font-bold">· {hard}</span></span>
+            <span className="block text-xs leading-tight">{HOW[kind][level - 1]}</span>
+          </span>
+          <span className="shrink-0 text-right">
+            <span className="block text-lg font-black leading-none">{strike && strikes === 2 ? 100 : Math.round(out * 100)}%</span>
+            <span className="block text-xs">{strike && strikes < 2 ? 'out, o strike' : 'out'}</span>
+          </span>
+        </button>
+      ))}
+    </div>
+    <p className="m-0 mt-2 text-xs">El porcentaje es la probabilidad de un out si aciertas.</p>
+  </div>
+);
+
 const ACCENTS = ['á', 'é', 'í', 'ó', 'ú', 'ñ', 'ü'];
 const Typed = ({ accents, onAnswer }) => {
   const [text, setText] = useState('');
@@ -104,9 +126,8 @@ const Typed = ({ accents, onAnswer }) => {
   );
 };
 
-// Fills up while the student thinks, and says what it costs: a faster pitch, or
-// less time to throw.
-const Speed = ({ question, rival, fielding }) => {
+// Fills up while the student thinks: the pitch gets faster.
+const Speed = ({ question, rival }) => {
   const [at, setAt] = useState(0);
   useEffect(() => {
     const start = performance.now();
@@ -116,49 +137,46 @@ const Speed = ({ question, rival, fielding }) => {
   return (
     <div className="mb-2">
       <p className="m-0 mb-1 flex justify-between text-xs font-bold">
-        <span>{fielding ? 'Tiempo para tirar' : 'Velocidad del lanzamiento'}</span>
-        <span className="tabular-nums">{fielding ? `${(between(rival.throwMs, at) / 1000).toFixed(1).replace('.', ',')} segundos` : `${between(rival.kmh, at)} km/h`}</span>
+        <span>Velocidad del lanzamiento</span>
+        <span className="tabular-nums">{between(rival.kmh, at)} km/h</span>
       </p>
       <div aria-hidden="true" className="h-3 overflow-hidden rounded-full border-2 border-[#2b1608] bg-white">
-        <div className="beisbol-bar h-full origin-left" style={{ transform: `scaleX(${fielding ? 1 - at * 0.8 : 0.12 + at * 0.88})`, background: at < 0.4 ? '#22a35a' : at < 0.8 ? '#f59e0b' : '#dc2626' }} />
+        <div className="beisbol-bar h-full origin-left" style={{ transform: `scaleX(${0.12 + at * 0.88})`, background: at < 0.4 ? '#22a35a' : at < 0.8 ? '#f59e0b' : '#dc2626' }} />
       </div>
     </div>
   );
 };
 
-const PAD = [[2, '↑', 'Segunda', 'col-start-2 row-start-1'], [3, '←', 'Tercera', 'col-start-1 row-start-2'], [1, '→', 'Primera', 'col-start-3 row-start-2'], [4, '↓', 'Casa (plato)', 'col-start-2 row-start-3']];
-
-// Where to throw, laid out like the field. The bar is the time left.
-export const ThrowPad = ({ order, ms, onThrow }) => (
-  <div>
-    <p role="status" className="m-0 mb-2 text-center text-2xl font-black leading-tight">{order.es}</p>
-    <div aria-hidden="true" className="mb-3 h-3 overflow-hidden rounded-full border-2 border-[#2b1608] bg-white">
-      <div className="beisbol-left h-full origin-left bg-[#dc2626]" style={{ animationDuration: `${ms}ms` }} />
-    </div>
-    <div className="mx-auto grid max-w-[330px] grid-cols-3 gap-1.5">
-      {PAD.map(([base, arrow, name, place]) => (
-        <button key={base} type="button" onPointerDown={() => onThrow(base)} className={`beisbol-choice touch-manipulation py-2 text-center ${place}`}>
-          <span aria-hidden="true" className="block text-xl font-black leading-none">{arrow}</span>
-          <span className="text-sm font-bold">{name}</span>
-        </button>
-      ))}
+// The time left to answer; when it runs out, so does the play.
+const Countdown = ({ ms, onEnd }) => (
+  <div className="mb-2">
+    <p className="m-0 mb-1 hidden text-xs font-bold sm:block">Tiempo para responder</p>
+    <div aria-hidden="true" className="h-3 overflow-hidden rounded-full border-2 border-[#2b1608] bg-white">
+      <div className="beisbol-left h-full origin-left bg-[#f0553f]" style={{ animationDuration: `${ms}ms` }} onAnimationEnd={onEnd} />
     </div>
   </div>
 );
 
-export const Question = ({ question, onAnswer, rival, fielding }) => (
+// The choices in the field are the bases, in order.
+const THROWS = [['→', 'Primera'], ['↑', 'Segunda'], ['←', 'Tercera'], ['↓', 'Plato']];
+
+// With `pitch`, the student's team is in the field.
+export const Question = ({ question, onAnswer, rival, pitch }) => (
   <div>
-    <Speed key={question.id} question={question} rival={rival} fielding={fielding} />
+    {pitch ? <Countdown key={question.id} ms={pitch.ms} onEnd={() => onAnswer(null)} /> : <Speed key={question.id} question={question} rival={rival} />}
     <p className="m-0 text-xs font-bold">
       {question.ask}
       {question.again && <span className="ml-2 rounded-full bg-amber-300 px-2 py-0.5">Otra oportunidad</span>}
     </p>
-    <p className={`my-2 font-black leading-snug ${question.long ? 'text-base sm:text-lg' : 'text-xl sm:text-2xl'}`}>{question.prompt}</p>
+    <p className={`font-black leading-snug ${pitch ? 'my-1 sm:my-2' : 'my-2'} ${question.long ? 'text-base sm:text-lg' : 'text-xl sm:text-2xl'}`}>{question.prompt}</p>
+    {pitch && question.options && <p className="mb-2 mt-0 hidden text-xs sm:block">Tira a la base de la respuesta correcta.</p>}
     {question.options ? (
-      <div className={`grid gap-2 sm:grid-cols-2 lg:grid-cols-1 ${question.options.every((o) => o.length <= 17) ? 'grid-cols-2' : 'grid-cols-1'}`}>
+      <div className={`grid ${pitch ? 'gap-1.5 sm:gap-2' : 'gap-2 sm:grid-cols-2 lg:grid-cols-1'} ${!pitch && question.options.every((o) => o.length <= 17) ? 'grid-cols-2' : 'grid-cols-1'}`}>
         {question.options.map((option, i) => (
-          <button key={option} type="button" data-key={i + 1} onClick={() => onAnswer(option)} className="beisbol-choice flex items-center gap-2 px-3 py-2 text-left font-bold">
-            <span aria-hidden="true" className="hidden w-4 text-xs opacity-60 sm:inline">{i + 1}</span>
+          <button key={option} type="button" data-key={i + 1} onClick={() => onAnswer(option)} className={`beisbol-choice flex items-center gap-2 text-left font-bold ${pitch ? 'px-2 py-1 sm:px-3 sm:py-2' : 'px-3 py-2'}`}>
+            {pitch ? (
+              <span className="flex w-[98px] shrink-0 items-center gap-1.5 rounded-lg bg-[#10324a] px-2 py-1 text-xs font-bold text-white"><span aria-hidden="true" className="text-base leading-none">{THROWS[i][0]}</span>{THROWS[i][1]}</span>
+            ) : <span aria-hidden="true" className="hidden w-4 text-xs opacity-60 sm:inline">{i + 1}</span>}
             <span className="min-w-0 break-words leading-tight">{option}</span>
           </button>
         ))}

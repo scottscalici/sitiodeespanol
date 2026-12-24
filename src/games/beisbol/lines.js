@@ -31,35 +31,32 @@ export const LINES = {
   whiff: [['¡Strike! El bateador no le dio a la pelota.', 'Strike! The batter did not hit the ball.']],
   scored: [['¡Carrera! Los Coquíes celebran.', 'A run! The Coquíes celebrate.']],
   change: [['Cambio de lado. Ahora batean las Ballenas.', 'Changing sides. The Ballenas are up to bat.']],
-  field: [['¡La pelota viene hacia ti! ¡Atrápala!', 'The ball is coming to you! Catch it!']],
-  dropped: [['¡Se cayó la pelota! Anotan las Ballenas.', 'The ball dropped! The Ballenas score.']],
+  rival: [
+    ['La Ballena se prepara para batear.', 'The Ballena gets ready to bat.'],
+    ['¡Vamos, Coquíes! Hay que sacarla.', "Let's go, Coquíes! Get this one out."],
+  ],
+  rivalOnBase: [
+    ['¡Cuidado! Las Ballenas tienen corredores en las bases.', 'Careful! The Ballenas have runners on base.'],
+    ['El corredor quiere anotar.', 'The runner wants to score.'],
+  ],
+  throwing: [['El Coquí lanza la pelota…', 'The Coquí throws the pitch…']],
+  rivalStrike: [['¡Strike! La Ballena no le dio a la pelota.', 'Strike! The Ballena did not hit the ball.']],
+  rivalStruckOut: [['¡Ponchada! La Ballena está fuera.', 'Struck out! The Ballena is out.']],
+  fly: [['¡Elevado fácil! El Coquí la atrapa.', 'An easy fly ball! The Coquí catches it.']],
+  // Where the throw got someone out.
+  out1: [['¡Tira a primera y es out!', 'He throws to first, and it is an out!']],
+  out2: [['¡Tira a segunda y es out!', 'He throws to second, and it is an out!']],
+  out3: [['¡Tira a tercera y es out!', 'He throws to third, and it is an out!']],
+  out4: [['¡Tira al plato y es out! ¡No entra la carrera!', 'He throws home, and it is an out! The run does not count!']],
+  rivalHit: [['¡La Ballena le pega bien! La pelota pasa entre los jardineros.', 'The Ballena hits it well! It gets past the outfielders.']],
+  badThrow: [['¡Tiro equivocado! La Ballena llega a primera.', 'Wrong throw! The Ballena gets to first.']],
+  dropped: [['¡Se cayó la pelota! La Ballena llega a primera.', 'The ball dropped! The Ballena gets to first.']],
+  rivalScored: [['Anotan las Ballenas.', 'The Ballenas score.']],
+  most: [['Cinco carreras: termina la entrada.', 'Five runs: the inning is over.']],
   extra: [['¡Empate! Vamos a una entrada extra.', 'A tie! We go to an extra inning.']],
   won: [['¡Ganaron los Coquíes! ¡Qué partido!', 'The Coquíes win! What a game!']],
   lost: [['Ganan las Ballenas. ¡Mañana hay otro partido!', 'The Ballenas win. There is another game tomorrow!']],
   tied: [['Empezó a llover: el partido termina en empate.', 'It started to rain: the game ends in a tie.']],
-};
-
-// Where to throw: 1 to 3 are bases, 4 is home. The first inning says it straight;
-// after that, the student works it out from the runner. The English comes later,
-// or nobody would need to listen.
-const THROWS = {
-  simple: [
-    [1, '¡Tira a primera!', 'Throw to first!'], [2, '¡Tira a segunda!', 'Throw to second!'], [3, '¡Tira a tercera!', 'Throw to third!'], [4, '¡Tira al plato!', 'Throw to home plate!'],
-    [1, '¡Lánzala a primera base!', 'Throw it to first base!'], [2, '¡Lánzala a segunda base!', 'Throw it to second base!'], [3, '¡Lánzala a tercera base!', 'Throw it to third base!'], [4, '¡Lánzala a casa!', 'Throw it home!'],
-  ],
-  thinking: [
-    [1, '¡El bateador corre a la primera base!', 'The batter is running to first base!'],
-    [2, '¡El corredor sale de primera y va a la próxima base!', 'The runner leaves first and goes to the next base!'],
-    [3, '¡El corredor de segunda quiere llegar a tercera!', 'The runner on second wants to get to third!'],
-    [4, '¡El corredor de tercera quiere anotar!', 'The runner on third wants to score!'],
-    [2, '¡No tires a primera! ¡Tira a segunda!', "Don't throw to first! Throw to second!"],
-    [3, '¡No la tires a casa! ¡Tírala a tercera!', "Don't throw it home! Throw it to third!"],
-  ],
-};
-export const callThrow = (inning, random = Math.random) => {
-  const list = inning === 1 ? THROWS.simple : THROWS.thinking;
-  const [base, es, en] = list[Math.floor(random() * list.length)];
-  return { base, es, en, thinking: inning > 1 };
 };
 
 export const say = (key, random = Math.random) => {

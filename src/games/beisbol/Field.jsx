@@ -34,7 +34,6 @@ export default function Field({ ref, message, small, bases, theirTurn, onTap, on
   const whale = useRef(null);
   const splash = useRef(null);
   const runners = useRef([]);
-  const rivals = useRef([]);
   const playing = useRef([]);
 
   const play = (node, frames, options) => {
@@ -85,44 +84,29 @@ export default function Field({ ref, message, small, bases, theirTurn, onTap, on
     whiff() {
       return ended(play(batArm.current, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(170deg)', offset: 0.5 }, { transform: 'rotate(0deg)' }], { duration: still() ? 1 : 600 }));
     },
-    // `taken`: who was on base. Everyone moves the same number of bases.
-    run(taken, bases) {
+    // `moves` come from the rules. Whoever is out disappears at the base.
+    run(moves) {
       play(batter.current, [{ opacity: 0 }], { duration: 1 });
       const step = still() ? 1 : 330;
-      return Promise.all([true, ...taken].map((on, from) => {
-        if (!on) return null;
-        const path = BASES.slice(from, Math.min(4, from + bases) + 1);
-        const home = from + bases >= 4;
-        const node = runners.current[from];
+      return Promise.all(moves.map(({ from, to, out }) => {
+        const path = BASES.slice(from, to + 1);
         const frames = path.map((p, i) => ({ ...(i === 0 || i === path.length - 1 ? stand(p, from + i) : at(p)), opacity: 1 }));
-        return ended(play(node, home ? [...frames, { ...at(BASES[4]), opacity: 0 }] : frames, { duration: step * frames.length }));
+        return ended(play(runners.current[from], to === 4 || out ? [...frames, { ...frames.at(-1), opacity: 0 }] : frames, { duration: step * frames.length }));
       }));
     },
     // The other team hits one: a Coquí stops it, or it gets past everyone.
     fielded(caught) {
       play(batArm.current, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(150deg)' }], { duration: 130 });
-      // The batter runs, and leaves home in sight.
-      play(batter.current, [{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: still() ? 1 : 900 });
       const to = caught ? GLOVE : [216, 200];
       play(ball.current, [{ opacity: 1 }, { opacity: 1 }], { duration: 1 });
       const fly = play(ball.current, arc(to, 150), { duration: still() ? 1 : 900, easing: 'ease-out' });
       if (caught) play(fielder.current, [at([CATCH[0] - 60, CATCH[1] + 18]), at(CATCH)], { duration: still() ? 1 : 800, easing: 'ease-out' });
       return ended(fly);
     },
-    // To first, second, third or home (4). The runner there is out, or it scores.
-    async throwTo(base, out) {
+    // To first, second, third or home (4).
+    throwTo(base) {
       const [x, y] = base === 2 ? stand2 : BASES[base];
-      await ended(play(ball.current, arc([x, y - 24], 24, GLOVE, [0.32, base === 4 ? 0.9 : 0.4]), { duration: still() ? 1 : 420 }));
-      if (out && base < 4) play(rivals.current[base], [{ opacity: 1 }, { opacity: 0 }], { duration: 500 });
-    },
-    // The bases are full, so for `runs` to score, everyone moves that many bases.
-    advance(runs) {
-      if (!runs) return;
-      [1, 2, 3].forEach((base) => {
-        const path = BASES.slice(base, Math.min(4, base + runs) + 1);
-        const frames = path.map((p, i) => ({ ...stand(p, base + i), opacity: 1 }));
-        play(rivals.current[base], base + runs > 3 ? [...frames, { ...at(BASES[4]), opacity: 0 }] : frames, { duration: still() ? 1 : 450 * frames.length });
-      });
+      return ended(play(ball.current, arc([x, y - 24], 24, GLOVE, [0.32, base === 4 ? 0.9 : 0.4]), { duration: still() ? 1 : 420 }));
     },
   }), []);
 
@@ -130,13 +114,10 @@ export default function Field({ ref, message, small, bases, theirTurn, onTap, on
     <svg viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Estadio de béisbol junto a la bahía de Samaná" onPointerDown={onTap} className="beisbol-field block h-full w-full select-none">
       <Ballpark message={message} small={small} whaleRef={whale} splashRef={splash} />
       <g ref={fielder} style={at(CATCH)}>{theirTurn ? <Runner /> : <g transform="scale(.38)"><Whale holding="none" /></g>}</g>
-      {theirTurn && [2, 1, 3].map((base) => (
-        <g key={base} ref={(node) => { rivals.current[base] = node; }} style={stand(BASES[base], base)}><g transform="scale(.36)"><Whale holding="none" /></g></g>
-      ))}
       {/* Farthest first. 0 is the batter once they run. */}
       {[2, 1, 3, 0].map((base) => (
-        <g key={base} ref={(node) => { runners.current[base] = node; }} style={{ ...stand(BASES[base], base), opacity: base > 0 && bases[base - 1] && !theirTurn ? 1 : 0 }}>
-          <Runner />
+        <g key={base} ref={(node) => { runners.current[base] = node; }} style={{ ...stand(BASES[base], base), opacity: base > 0 && bases[base - 1] ? 1 : 0 }}>
+          {theirTurn ? <g transform="scale(.36)"><Whale holding="none" /></g> : <Runner />}
         </g>
       ))}
       <g transform={`translate(${MOUND[0]} ${MOUND[1]}) scale(.5)`}>

@@ -5,13 +5,13 @@ import StudentAvatar from '../components/StudentAvatar';
 import { useGameRun } from '../components/pasapalabra/useGameRun';
 import { useAuth } from '../context/AuthContext';
 import Field from '../games/beisbol/Field';
-import { callThrow, say } from '../games/beisbol/lines';
-import { LineScore, PitchMenu, Question, Review, ThrowPad } from '../games/beisbol/Panel';
+import { say } from '../games/beisbol/lines';
+import { LineScore, PitchMenu, Question, Review, RivalMenu } from '../games/beisbol/Panel';
 import { TENSES, isRight, makeDealer } from '../games/beisbol/questions';
-import { BALLENAS, HITS, between, field as playField, newGame, otherTeamBats, playRuns, score, slowness, swingAt, timing } from '../games/beisbol/rules';
+import { BALLENAS, HITS, MOST_RUNS, OUTS, PITCHES, between, defend, newGame, otherTeamBats, score, slowness, swingAt, timing } from '../games/beisbol/rules';
 import useLineup, { fetchItems } from '../games/beisbol/useLineup';
 
-const THINKING_MS = 1200; // extra time when the call has to be worked out
+const FIELD_PITCH_MS = 700;
 const ARROWS = { ArrowRight: 1, ArrowUp: 2, ArrowLeft: 3, ArrowDown: 4 };
 const swingText = (swung, off) => {
   if (swung === 'perfect') return '¡Justo a tiempo!';
@@ -22,6 +22,8 @@ const MIN_ITEMS = 12;
 const EMPTY = [false, false, false];
 const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
 const runsText = (n) => (n === 1 ? '1 carrera' : `${n} carreras`);
+const scoredText = (n) => (n === 0 ? '' : n === 1 ? 'Entra 1 carrera.' : `Entran ${n} carreras.`);
+const BASE_NAMES = ['', 'primera', 'segunda', 'tercera', 'el plato'];
 
 const CSS = `
 .beisbol-choice { background: #fff; color: #2b1608; border: 3px solid #2b1608; border-radius: 12px; box-shadow: 0 3px 0 #2b1608; cursor: pointer; }
@@ -138,12 +140,13 @@ export default function BeisbolPage() {
   const { status, chapters } = useLineup();
   const { saveRun, pointsFlash, ...run } = useGameRun('beisbol');
   // 'setup' | 'pitch' | 'question' | 'swing' | 'running' | 'missed'
-  // | 'change' | 'fieldQuestion' | 'catching' | 'throw' | 'fielded' | 'over'
+  // | 'change' | 'fieldPitch' | 'fieldQuestion' | 'over'
   const [step, setStep] = useState('setup');
   const [game, setGame] = useState(null);
   const [kind, setKind] = useState('words');
   const [question, setQuestion] = useState(null);
   const [asked, setAsked] = useState(1);
+  const [pitch, setPitch] = useState(null); // the one the student throws
   const [note, setNote] = useState(null); // what just happened, in the panel
   const [call, setCall] = useState(null); // the announcer
   const [screen, setScreen] = useState(null); // the big screen, for a moment
@@ -152,7 +155,6 @@ export default function BeisbolPage() {
   const dealer = useRef(null);
   const field = useRef(null);
   const swing = useRef(null); // answers the pitch in the air
-  const throwTo = useRef(null); // answers the announcer's call
   const askedAt = useRef(0);
   const here = useRef(true);
 
@@ -180,26 +182,27 @@ export default function BeisbolPage() {
     saveRun(score(over).us, total);
   };
 
-  // After a hit or an out: the next batter, or the other team's turn.
+  // After a play: the next batter, the other team's turn, or the end.
   const goOn = (next, total) => {
-    setGame(next);
+    const now = next.phase === 'change' ? otherTeamBats(next) : next;
     setNote(null);
     setScreen(null);
-    if (next.phase === 'bat') {
-      setCall(say(next.bases.some(Boolean) && Math.random() < 0.5 ? 'onBase' : 'batter'));
+    setGame(now);
+    if (now.phase === 'over') {
+      finish(now, total);
+      return;
+    }
+    const running = now.bases.some(Boolean) && Math.random() < 0.5;
+    if (next.phase === 'change') {
+      setCall(say('change'));
+      setStep('change');
+    } else if (now.phase === 'bat') {
+      setCall(say(now.inning > 3 && now.batter === 1 ? 'extra' : running ? 'onBase' : 'batter'));
       setStep('pitch');
-      return;
+    } else {
+      setCall(say(running ? 'rivalOnBase' : 'rival'));
+      setStep('fieldPitch');
     }
-    const theirs = otherTeamBats(next, BALLENAS);
-    if (theirs.phase === 'over') {
-      finish(theirs, total);
-      setGame(theirs);
-      return;
-    }
-    // A fresh array, so the field puts everything back in its place.
-    setGame({ ...theirs, bases: [...EMPTY] });
-    setCall(say('change'));
-    setStep('change');
   };
 
   const pickPitch = (bases) => {
@@ -278,7 +281,7 @@ export default function BeisbolPage() {
     }
 
     const { name } = HITS[result.bases - 1];
-    const scored = result.runs === 0 ? '' : result.runs === 1 ? 'Entra 1 carrera.' : `Entran ${result.runs} carreras.`;
+    const scored = scoredText(result.runs);
     const error = result.kind === 'error';
     const flying = field.current.hit(result.bases);
     await wait(550);
@@ -286,7 +289,7 @@ export default function BeisbolPage() {
     setNote({ timing: when, name: error ? '¡Error de la Ballena!' : `¡${name}!`, text: `${error ? 'Se le cae la pelota y llegas a primera. ' : result.farther ? '¡Una base más! ' : ''}${scored}` });
     setScreen(error ? '¡ERROR!' : `¡${name.toUpperCase()}!`);
     setCall(say(error ? 'error' : result.bases));
-    await Promise.all([flying, field.current.run(game.bases, result.bases)]);
+    await Promise.all([flying, field.current.run(result.moves)]);
     if (!here.current) return;
     // The turn at bat may be over, but the runs count on the board right away.
     setGame({ ...result.game, phase: 'bat', batter: game.batter, strikes: game.strikes });
@@ -299,64 +302,58 @@ export default function BeisbolPage() {
     } else goOn(result.game, total);
   };
 
-  const startFielding = () => {
-    setQuestion(dealer.current.deal(2));
-    askedAt.current = performance.now();
-    setCall(say('field'));
+  const pickThrow = (id) => {
+    const picked = PITCHES.find((p) => p.id === id);
+    setPitch(picked);
+    setQuestion(dealer.current.deal(picked.level));
     setStep('fieldQuestion');
   };
 
-  const endPlay = (how, total, order) => {
-    const runs = playRuns(game, how);
-    setNote({ how, order, runs, next: playField(game, how), total });
-    setCall(order ? { es: order.es, en: order.en } : say('dropped'));
-    setScreen(how === 'out' ? '¡OUT!' : runs ? `+${runs}` : 'A SALVO');
-    setStep('fielded');
-    if (how !== 'out') field.current.advance(runs);
-  };
-
+  // `given` is null when the time ran out.
   const answerField = async (given) => {
-    const slow = slowness(performance.now() - askedAt.current, question.level);
-    if (!isRight(question, given)) {
-      recordMiss();
-      setStep('catching');
-      await field.current.fielded(false);
-      if (here.current) endPlay('dropped', correct);
-      return;
-    }
-    const total = correct + 1;
-    setCorrect(total);
-    setStep('catching');
-    await field.current.fielded(true);
+    const right = given !== null && isRight(question, given);
+    const total = correct + (right ? 1 : 0);
+    if (right) setCorrect(total);
+    else recordMiss();
+    const base = question.options ? question.options.indexOf(given) + 1 : 0;
+    const play = defend(game, pitch, right, base);
+    const { kind: how, moves, runs } = play;
+    setNote({ name: right ? '¡Correcto!' : given === null ? 'Se acabó el tiempo' : 'No es correcto' });
+    setCall(say('throwing'));
+    setStep('running');
+    await field.current.pitch(FIELD_PITCH_MS);
+    await wait(FIELD_PITCH_MS);
     if (!here.current) return;
-    const order = callThrow(game.inning);
-    const ms = between(BALLENAS.throwMs, slow) + (order.thinking ? THINKING_MS : 0);
-    setNote({ order, ms });
-    setCall({ es: order.es, en: '' });
-    setStep('throw');
-    const thrown = await new Promise((done) => {
-      throwTo.current = done;
-      setTimeout(() => done(null), ms);
-    });
-    throwTo.current = null;
-    if (!here.current) return;
-    const out = thrown === order.base;
-    setStep('catching');
-    if (thrown) await field.current.throwTo(thrown, out);
-    if (here.current) endPlay(out ? 'out' : 'safe', total, { ...order, thrown });
-  };
 
-  const afterField = () => {
-    const { next, total } = note;
-    setNote(null);
-    setGame(next);
-    if (next.phase === 'over') {
-      finish(next, total);
+    if (how === 'strike' || how === 'strikeout') await field.current.whiff();
+    else if (how === 'fly') await field.current.fielded(true);
+    else if (how === 'hit' || how === 'dropped') await Promise.all([field.current.fielded(false), field.current.run(moves)]);
+    else {
+      await field.current.fielded(true);
+      if (!here.current) return;
+      setNote((now) => ({ ...now, text: `Tiras a ${BASE_NAMES[base]}…`.replace('a el', 'al') }));
+      await Promise.all([field.current.throwTo(base), field.current.run(moves)]);
+    }
+    if (!here.current) return;
+
+    const scored = scoredText(runs);
+    const out = play.after.outs > game.outs;
+    const full = play.after.them.at(-1) >= MOST_RUNS && !out;
+    setGame(play.after);
+    setScreen({ strike: 'STRIKE', strikeout: '¡PONCHADA!', hit: 'HIT' }[how] || (out ? '¡OUT!' : runs ? `+${runs}` : 'A SALVO'));
+    setCall(say(full ? 'most' : { strike: 'rivalStrike', strikeout: 'rivalStruckOut', out: `out${base}`, hit: runs ? 'rivalScored' : 'rivalHit' }[how] || how));
+    if (!right) {
+      setNote({ next: play.game, text: `La Ballena llega a primera. ${scored}` });
+      setStep('missed');
       return;
     }
-    setScreen(null);
-    setCall(say(next.inning > 3 ? 'extra' : 'batter'));
-    setStep('pitch');
+    setNote({
+      timing: '¡Correcto!',
+      name: { strike: 'Strike', strikeout: '¡Ponchada!', hit: 'La Ballena batea bien' }[how] || '¡Out!',
+      text: how === 'hit' ? `Llega a primera. ${scored}` : how === 'strike' ? 'Uno más y está ponchada.' : `Outs: ${play.after.outs} de ${OUTS}`,
+    });
+    await wait(1600);
+    if (here.current) goOn(play.game, total);
   };
 
   // 1 to 4 choose, the space bar swings and the arrows throw.
@@ -366,9 +363,9 @@ export default function BeisbolPage() {
       if (step === 'swing' && (e.key === ' ' || e.key === 'Enter')) {
         e.preventDefault();
         swing.current?.();
-      } else if (step === 'throw' && ARROWS[e.key]) {
+      } else if (step === 'fieldQuestion' && ARROWS[e.key] && e.target.tagName !== 'INPUT') {
         e.preventDefault();
-        throwTo.current?.(ARROWS[e.key]);
+        document.querySelector(`.beisbol [data-key="${ARROWS[e.key]}"]`)?.click();
       } else if (/^[1-4]$/.test(e.key) && e.target.tagName !== 'INPUT') {
         e.preventDefault(); // or the 4 lands in the box that opens
         document.querySelector(`.beisbol [data-key="${e.key}"]`)?.click();
@@ -387,10 +384,8 @@ export default function BeisbolPage() {
     );
   }
 
-  // After a play in the field, its runs show at once.
-  const shown = step === 'fielded' ? { ...game, them: note.next.them } : game;
-  const totals = game && score(shown);
-  const theirTurn = ['change', 'fieldQuestion', 'catching', 'throw', 'fielded'].includes(step);
+  const totals = game && score(game);
+  const theirTurn = game?.phase === 'field';
   const again = <p className="m-0 text-sm">La respuesta correcta:</p>;
   const right = question && <p className="mb-3 mt-1 text-xl font-black leading-snug">{question.review.spanish} <span className="block text-base font-bold">{question.review.english}</span></p>;
 
@@ -412,7 +407,7 @@ export default function BeisbolPage() {
                 message={screen || (totals ? `${totals.us} – ${totals.them}` : '¡A JUGAR!')}
                 small={screen ? '' : game ? (game.inning > 3 ? 'ENTRADA EXTRA' : `ENTRADA ${game.inning}`) : 'COQUÍES – BALLENAS'}
                 onTap={() => swing.current?.()}
-                onBase={step === 'throw' ? (base) => throwTo.current?.(base) : null}
+                onBase={step === 'fieldQuestion' && question.options ? (base) => answerField(question.options[base - 1]) : null}
               />
             </div>
             <div className="min-h-[58px] border-t-4 border-[#2b1608] bg-[#10324a] px-4 py-1.5 sm:py-2 text-white" aria-live="polite">
@@ -423,8 +418,9 @@ export default function BeisbolPage() {
 
           <div className="rounded-2xl border-4 border-[#2b1608] bg-[#fdf3dc] p-3 sm:p-4">
             {step !== 'setup' && (
-              <div className="mb-2 border-b-[3px] border-[#2b1608] pb-2 sm:mb-3">
-                <LineScore game={shown} avatar={<StudentAvatar avatarConfig={userData?.avatarConfig} uid={currentUser?.uid} size={32} />} />
+              // On a phone, with the clock running, the four choices need the room.
+              <div className={`mb-2 border-b-[3px] border-[#2b1608] pb-2 sm:mb-3 ${step === 'fieldQuestion' ? 'max-sm:hidden' : ''}`}>
+                <LineScore game={game} avatar={<StudentAvatar avatarConfig={userData?.avatarConfig} uid={currentUser?.uid} size={32} />} />
               </div>
             )}
 
@@ -460,27 +456,18 @@ export default function BeisbolPage() {
 
             {step === 'change' && (
               <div>
-                <p className="m-0 font-black">{game.free === 0 ? 'Las Ballenas tienen corredores en las bases.' : `Las Ballenas anotan ${runsText(game.free)} y siguen con corredores en las bases.`}</p>
-                <p className="mb-3 mt-1 text-sm">Responde bien para atrapar la pelota. Luego lee lo que grita el locutor y tírala a esa base con las flechas o tocándola. Si se te cae, anotan {game.play} más.</p>
-                <button type="button" autoFocus onClick={startFielding} className="beisbol-go w-full">¡A defender!</button>
+                <p className="m-0 font-black">¡Consigue tres outs!</p>
+                <ul className="mb-3 mt-1 list-disc space-y-1 pl-5 text-sm leading-snug">
+                  <li>Elige qué lanzar. Lo más difícil da más outs.</li>
+                  <li>Cada opción es una base. Responder es tirar a esa base.</li>
+                  <li>Si fallas, la Ballena llega a primera y los corredores avanzan.</li>
+                </ul>
+                <button type="button" autoFocus onClick={() => goOn(game, correct)} className="beisbol-go w-full">¡A defender!</button>
               </div>
             )}
 
-            {step === 'fieldQuestion' && <Question question={question} onAnswer={answerField} rival={BALLENAS} fielding />}
-
-            {step === 'catching' && <p role="status" className="m-0 py-4 text-center text-xl font-black">{note?.order ? '¡Ahí va el tiro!' : '¡Ahí viene la pelota!'}</p>}
-
-            {step === 'throw' && <ThrowPad order={note.order} ms={note.ms} onThrow={(base) => throwTo.current?.(base)} />}
-
-            {step === 'fielded' && (
-              <div role="status">
-                {note.how === 'dropped' && <>{again}{right}</>}
-                {note.how !== 'dropped' && <p className="m-0 text-xl font-black">{note.how === 'out' ? '¡Out! ¡Qué tiro!' : note.order.thrown ? 'La tiraste a otra base' : 'Se acabó el tiempo'}</p>}
-                {note.how !== 'dropped' && <p className="mb-2 mt-1 text-sm"><b>{note.order.es}</b> {note.order.en}</p>}
-                <p className="mb-3 mt-0 text-sm font-bold">{note.runs ? `Las Ballenas anotan ${runsText(note.runs)}.` : 'No entra ninguna carrera.'}</p>
-                <button type="button" autoFocus onClick={afterField} className="beisbol-go w-full">Seguir</button>
-              </div>
-            )}
+            {step === 'fieldPitch' && <RivalMenu kind={kind} strikes={game.strikes} onPick={pickThrow} />}
+            {step === 'fieldQuestion' && <Question question={question} onAnswer={answerField} pitch={pitch} />}
 
             {step === 'over' && <GameOver {...run} game={game} missed={missed} correct={correct} onAgain={() => { setGame(null); setScreen(null); setCall(null); setStep('setup'); }} />}
           </div>
