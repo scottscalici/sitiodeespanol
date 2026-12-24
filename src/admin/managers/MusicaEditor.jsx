@@ -4,17 +4,8 @@ import { doc, getDoc, updateDoc, addDoc, collection } from 'firebase/firestore';
 import { db } from '../../firebase';
 import { invalidateCollectionCache } from '../../utils/firestoreCache';
 import ImageUploadField from '../shared/ImageUploadField';
+import { getSpotifyId, getYouTubeId, normalizeSong } from '../../utils/songs';
 import MusicaQuestionsModal from './MusicaQuestionsModal';
-
-// Normalizes a field that should be an array but, on an older/hand-entered
-// doc, might be a comma-separated string ("s2, s4"), a single bare value
-// (58), or missing entirely.
-const toArray = (value) => {
-  if (Array.isArray(value)) return value;
-  if (value === null || value === undefined || value === '') return [];
-  if (typeof value === 'string') return value.split(',').map((v) => v.trim()).filter(Boolean);
-  return [value];
-};
 
 const MusicaEditor = () => {
   const { id } = useParams();
@@ -28,6 +19,7 @@ const MusicaEditor = () => {
   const [song, setSong] = useState({
     titulo: '',
     artista: '',
+    pais: '',
     course: [],
     dias: [],
     imagen: '',
@@ -44,23 +36,20 @@ const MusicaEditor = () => {
         const docRef = doc(db, 'musica', id);
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
-          const data = docSnap.data();
+          // Also brings a song saved in the old format up to date: saving it
+          // here keeps the new one.
+          const data = normalizeSong(docSnap.data());
           setSong({
             titulo: data.titulo || '',
             artista: data.artista || '',
-            // Older songs (entered before course/dias were standardized as
-            // arrays by MusicaManager) can have these stored as a bare
-            // string or number — .join/.includes on that throws and, with
-            // no error boundary anywhere in the app, renders as a fully
-            // blank screen instead of an error. Coercing here means this
-            // editor opens no matter how the field was originally saved.
-            course: toArray(data.course),
-            dias: toArray(data.dias).map((d) => Number(d)).filter((d) => !isNaN(d)),
+            pais: data.pais || '',
+            course: data.course,
+            dias: data.dias,
             imagen: data.imagen || '',
-            youtube_url: data.youtube_url || '',
-            spotify_url: data.spotify_url || '',
-            letras: data.letras || '',
-            questions: Array.isArray(data.questions) ? data.questions : [],
+            youtube_url: data.youtube_url,
+            spotify_url: data.spotify_url,
+            letras: data.letras,
+            questions: data.questions,
             notas: data.notas || ''
           });
         }
@@ -91,24 +80,6 @@ const MusicaEditor = () => {
     }));
   };
 
-  // --- URL EXTRACTORS ---
-  // Runs unconditionally on every render (unlike MusicaManager's list view,
-  // which never calls these), so a stored value that isn't actually a
-  // string — e.g. a bare number from a hand-entered doc — would throw on
-  // .match and, with no error boundary anywhere in the app, blank the
-  // whole page rather than just skip the preview.
-  const getYouTubeId = (url) => {
-    if (!url || typeof url !== 'string') return null;
-    const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i);
-    return match ? match[1] : null;
-  };
-
-  const getSpotifyId = (url) => {
-    if (!url || typeof url !== 'string') return null;
-    const match = url.match(/track\/([a-zA-Z0-9]+)/);
-    return match ? match[1] : null;
-  };
-
   const ytId = getYouTubeId(song.youtube_url);
   const spotId = getSpotifyId(song.spotify_url);
 
@@ -118,6 +89,7 @@ const MusicaEditor = () => {
     try {
       const docRef = doc(db, 'musica', id);
       await updateDoc(docRef, song);
+      invalidateCollectionCache('musica');
       alert('¡Canción guardada exitosamente!');
     } catch (error) {
       console.error("Error saving song:", error);
@@ -236,6 +208,10 @@ const MusicaEditor = () => {
                 <div>
                   <label className="block text-[10px] font-black text-slate-500 uppercase mb-1">Artista</label>
                   <input type="text" value={song.artista} onChange={(e) => handleInputChange('artista', e.target.value)} className="w-full p-2.5 rounded-lg border border-slate-300 font-bold text-slate-800" />
+                </div>
+                <div>
+                  <label htmlFor="song-pais" className="block text-[10px] font-black text-slate-500 uppercase mb-1">País</label>
+                  <input id="song-pais" type="text" value={song.pais} onChange={(e) => handleInputChange('pais', e.target.value)} placeholder="Colombia" className="w-full p-2.5 rounded-lg border border-slate-300 font-bold text-slate-800" />
                 </div>
               </div>
 

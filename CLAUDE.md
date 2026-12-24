@@ -1635,6 +1635,15 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   `index.css` styles `h1` globally, and full-width scenes need `fixed` or
   `w-screen`, because `#root` is a 1126px column.
   The mountain draws only the 600px slices near the window.
+- **Música is a record shop** (`MusicaEngine.jsx`, `src/components/musica/`).
+  Scott's rule: the page marks what a class did that day. Nothing on it has to be
+  completed; lyrics and questions are optional extras for someone absent or eager,
+  and a song's record is each student's automatically once their own class day comes
+  (from the song's `dias` and the section's dates), never as a reward for finishing.
+  The turntable moves only when YouTube or Spotify reports that the song is playing;
+  the players must work without that signal too. Read songs through `normalizeSong()`
+  (`src/utils/songs.js`): older docs keep links in `video`/`spotify` and lyrics as
+  `{ texto, respuestas }`. Saving one in the editor converts it. `pais` is optional.
 - **Calentamiento forge** (`ForgeScene.jsx`, `forgeArt.jsx`,
   `ForgeCardDecorations.jsx`): the fire behind the calentamiento page, driven
   only by `heat` (pages moved past / total pages, never correct answers) and

@@ -1,10 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { QUESTION_TYPES } from '../shared/questionTypes';
 import { useAuth } from '../context/AuthContext';
 import { awardPoints, isAdminPreview } from '../utils/pointsHelper';
+import { getCachedDoc } from '../utils/firestoreCache';
+import { classMeetings } from '../utils/classQuizzes';
+import { longDate } from '../utils/examFlights';
+import { getSpotifyId, getYouTubeId, normalizeSong } from '../utils/songs';
+import { RecordCrates, RecordShop } from '../components/scenes/RecordShop';
+import { Turntable } from '../components/musica/Turntable';
+import { SpotifyPlayer, YouTubePlayer } from '../components/musica/SongPlayers';
 
 const normalize = (str) =>
   (str || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim();
@@ -15,14 +22,27 @@ const getBlankAnswers = (letras) => {
   return matches.map((m) => m.slice(1, -1));
 };
 
+// When this song was (or is) played in the student's own class. Nothing before
+// that day, and nothing for someone without a class.
+const classDayText = (song, calendar, section) => {
+  const today = new Date().toLocaleDateString('en-CA');
+  const last = classMeetings(calendar, section).filter((c) => song.dias.includes(Number(c.dia)) && c.fecha <= today).at(-1);
+  if (!last) return null;
+  return last.fecha === today ? 'Hoy en clase' : `En clase el ${longDate(last.fecha)}`;
+};
+
+const PANEL = 'rounded-2xl bg-stone-950/85 border border-amber-100/15 p-5 sm:p-8 text-left';
+
 const MusicaEngine = () => {
   const { id } = useParams();
-  const navigate = useNavigate();
   const { userData } = useAuth();
 
   const [song, setSong] = useState(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
+  const [calendar, setCalendar] = useState([]);
+  const [youtubeState, setYoutubeState] = useState('idle');
+  const [spotifyState, setSpotifyState] = useState('idle');
 
   // Store student answers
   const [clozeAnswers, setClozeAnswers] = useState({});
@@ -46,7 +66,7 @@ const MusicaEngine = () => {
         const docSnap = await getDoc(docRef);
         
         if (docSnap.exists()) {
-          setSong({ id: docSnap.id, ...docSnap.data() });
+          setSong(normalizeSong({ ...docSnap.data(), id: docSnap.id }));
         } else {
           setErrorMsg(`El documento con ID "${id}" no existe en la base de datos.`);
         }
@@ -59,6 +79,9 @@ const MusicaEngine = () => {
     };
 
     fetchSong();
+    getCachedDoc('config', 'academic_year_2026_2027')
+      .then((year) => setCalendar(year?.map || []))
+      .catch((err) => console.error('Error loading the calendar:', err));
   }, [id]);
 
   // Ranking points for "Preguntas de Comprensión": completion-only (no
@@ -122,18 +145,19 @@ const MusicaEngine = () => {
     let blankCounter = 0;
 
     return (
-      <div className="whitespace-pre-wrap text-lg leading-loose font-medium text-slate-200">
+      <div className="whitespace-pre-wrap text-lg leading-loose font-medium text-stone-100">
         {parts.map((part, index) => {
           if (part.startsWith('[') && part.endsWith(']')) {
             const currentIndex = blankCounter++;
             return (
               <span key={index} className="inline-block relative my-1">
-                <span className="absolute -top-3 left-1 text-[9px] font-black text-emerald-400 font-mono">[{currentIndex + 1}]</span>
+                <span className="absolute -top-3 left-1 text-[11px] font-bold text-amber-200">{currentIndex + 1}</span>
                 <input
                   type="text"
+                  aria-label={`Palabra ${currentIndex + 1}`}
                   value={clozeAnswers[currentIndex] || ''}
                   onChange={(e) => handleClozeChange(currentIndex, e.target.value)}
-                  className="mx-1.5 border-b-2 border-emerald-500 bg-emerald-950/40 outline-none px-3 py-0.5 text-center font-bold text-emerald-300 w-32 focus:bg-emerald-900/60 focus:border-emerald-400 rounded transition-all text-base"
+                  className="mx-1.5 border-b-2 border-amber-300 bg-white/10 outline-none px-3 py-0.5 text-center font-bold text-amber-100 w-32 focus:bg-white/20 focus:border-amber-100 rounded transition-all text-base"
                   autoComplete="off"
                 />
               </span>
@@ -145,158 +169,94 @@ const MusicaEngine = () => {
     );
   };
   
-  const getYouTubeId = (url) => {
-    if (!url) return null;
-    const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i);
-    return match ? match[1] : null;
-  };
-
-  const getSpotifyId = (url) => {
-    if (!url) return null;
-    const match = url.match(/track\/([a-zA-Z0-9]+)/);
-    return match ? match[1] : null;
-  };
-
   if (loading) {
-    return <div className="min-h-screen bg-slate-950 flex items-center justify-center font-bold text-emerald-400 uppercase tracking-widest animate-pulse">Cargando Misión de Música...</div>;
-  }
-
-  if (!song) {
     return (
-      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center space-y-4 p-6 text-center text-white">
-        <div className="font-bold text-rose-500 uppercase tracking-widest">Misión Fallida</div>
-        <div className="text-slate-400 bg-neutral-900 p-4 rounded-xl border border-neutral-800 font-mono text-sm max-w-lg">
-          {errorMsg || "Error desconocido."}
-        </div>
-        <button onClick={() => navigate('/')} className="px-6 py-2.5 bg-emerald-600 text-white rounded-xl font-bold mt-4 hover:bg-emerald-500 transition-colors uppercase text-xs tracking-widest">
-          Volver al Dashboard
-        </button>
+      <div className="min-h-screen relative flex items-center justify-center">
+        <RecordShop />
+        <p className="relative z-10 font-bold text-amber-100">Abriendo la tienda de discos…</p>
       </div>
     );
   }
 
-  const ytId = getYouTubeId(song.youtube_url);
-  const spotId = getSpotifyId(song.spotify_url);
-  const albumImage = song.imagen || song.img;
-
-  return (
-    <div className="min-h-screen bg-slate-950 text-white font-sans pb-24">
-      
-      {/* SPOTIFY-STYLE TOP NAV BAR */}
-      <div className="bg-slate-950/80 backdrop-blur-md border-b border-neutral-800 p-4 sticky top-0 z-50">
-        <div className="max-w-6xl mx-auto flex justify-between items-center">
-          <button 
-            onClick={() => navigate('/')}
-            className="text-neutral-400 hover:text-white font-bold text-xs uppercase tracking-widest transition-colors flex items-center gap-2"
-          >
-            <span>←</span> Volver al Dashboard
-          </button>
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span className="text-emerald-400 text-[10px] font-black uppercase tracking-widest">
-              Spotify Audio Experience
-            </span>
-          </div>
+  if (!song) {
+    return (
+      <div className="min-h-screen relative flex items-center justify-center p-6">
+        <RecordShop />
+        <div className={`${PANEL} relative z-10 max-w-lg space-y-4 text-stone-200`}>
+          <p className="font-bold">No encontramos esta canción.</p>
+          <p className="text-sm text-stone-300">{errorMsg || 'Error desconocido.'}</p>
+          <Link to="/" className="inline-block rounded-lg bg-amber-300 px-5 py-2.5 font-bold text-stone-950 hover:bg-amber-200">Volver al Dashboard</Link>
         </div>
       </div>
+    );
+  }
 
-      <div className="max-w-6xl mx-auto p-4 sm:p-8 mt-4 space-y-8">
-        
-        {/* SPOTIFY HERO HEADER */}
-        <div className="bg-gradient-to-b from-neutral-900 to-neutral-950 rounded-3xl p-6 sm:p-10 border border-neutral-800 shadow-2xl flex flex-col md:flex-row items-center gap-8 relative overflow-hidden">
-          
-          {/* Subtle Ambient Glow Behind Album Art */}
-          {albumImage && (
-            <div className="absolute -left-20 -top-20 w-72 h-72 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
-          )}
+  const youtubeId = getYouTubeId(song.youtube_url);
+  const spotifyId = getSpotifyId(song.spotify_url);
+  const states = [youtubeState, spotifyState];
+  const recordState = ['playing', 'paused'].find((s) => states.includes(s)) || 'idle';
+  const classDay = classDayText(song, calendar, userData?.section);
+  const hasBlanks = getBlankAnswers(song.letras).length > 0;
+  const hasQuestions = song.questions.length > 0;
 
-          {/* Album Cover Art */}
-          {albumImage ? (
-            <div className="w-48 h-48 sm:w-60 sm:h-60 shrink-0 rounded-2xl overflow-hidden shadow-2xl border border-neutral-700 bg-neutral-900">
-              <img src={albumImage} alt={song.titulo} className="w-full h-full object-cover" />
-            </div>
-          ) : (
-            <div className="w-48 h-48 sm:w-60 sm:h-60 shrink-0 rounded-2xl bg-neutral-900 border border-neutral-800 flex items-center justify-center text-5xl shadow-2xl">
-              🎵
-            </div>
-          )}
-
-          {/* Track Metadata */}
-          <div className="flex flex-col items-center md:items-start text-center md:text-left space-y-3 flex-1">
-            <div className="flex flex-wrap gap-2 justify-center md:justify-start">
-              <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest">
-                Música
-              </span>
-              {song.course && song.course.map((c, i) => (
-                <span key={i} className="bg-neutral-800 text-neutral-300 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest">
-                  {c.toUpperCase()}
-                </span>
-              ))}
-            </div>
-            
-            <h1 className="text-4xl sm:text-6xl font-black tracking-tighter text-white">
-              {song.titulo}
-            </h1>
-            <p className="text-xl sm:text-2xl font-bold text-neutral-400 italic">
-              {song.artista}
-            </p>
-          </div>
+  return (
+    <div className="min-h-screen relative text-white font-sans">
+      <RecordShop />
+      <RecordCrates />
+      <div className="relative z-10 w-full max-w-5xl mx-auto px-4 pt-5 pb-44 space-y-6 text-left">
+        <div className="flex items-center justify-between gap-4">
+          <Link to="/" className="font-bold text-amber-100 hover:text-white">← Volver al Dashboard</Link>
+          <span className="hidden sm:block font-bold text-amber-100/80">La Tienda de Discos</span>
         </div>
 
-        {/* MEDIA ROW: VIDEO + SPOTIFY */}
-        {(ytId || spotId) && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {ytId && (
-              <div className="aspect-video w-full rounded-2xl overflow-hidden shadow-2xl border border-neutral-800 bg-black">
-                <iframe
-                  width="100%"
-                  height="100%"
-                  src={`https://www.youtube.com/embed/${ytId}`}
-                  title="YouTube"
-                  frameBorder="0"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                ></iframe>
-              </div>
-            )}
+        <section className="grid gap-6 md:gap-8 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:items-start">
+          <div className="w-full max-w-[17rem] sm:max-w-sm md:max-w-none mx-auto md:sticky md:top-6">
+            <Turntable song={song} state={recordState} />
+          </div>
+          <div className="space-y-4 min-w-0">
+            <div>
+              {classDay && <p className="mb-2! inline-block rounded-md bg-amber-300 px-2.5 py-1 text-sm font-bold text-stone-950">{classDay}</p>}
+              <h1 className="text-3xl! sm:text-5xl! font-black! tracking-tight! text-white! leading-tight! m-0! break-words">{song.titulo}</h1>
+              <p className="mt-1! text-lg sm:text-xl font-bold text-amber-100">
+                {song.artista}
+                {song.pais && <span className="font-normal"> · {song.pais}</span>}
+              </p>
+            </div>
+            {youtubeId && <YouTubePlayer id={youtubeId} title={song.titulo} onState={setYoutubeState} />}
+            {spotifyId && <SpotifyPlayer id={spotifyId} title={song.titulo} onState={setSpotifyState} />}
+            {!youtubeId && !spotifyId && <p className={`${PANEL} text-stone-200`}>Esta canción todavía no tiene video.</p>}
+          </div>
+        </section>
 
-            {spotId && (
-              <div className="w-full rounded-2xl overflow-hidden shadow-2xl border border-neutral-800 flex items-center bg-neutral-900">
-                <iframe
-                  src={`https://open.spotify.com/embed/track/${spotId}`}
-                  width="100%"
-                  height="152"
-                  frameBorder="0"
-                  allowtransparency="true"
-                  allow="encrypted-media"
-                ></iframe>
-              </div>
-            )}
+        {(song.letras || hasQuestions) && (
+          <div className="pt-2">
+            <h2 className="text-2xl! font-black! text-white! m-0!">Para practicar</h2>
+            <p className="text-amber-100">Es opcional. Hazlo si faltaste a clase o si quieres practicar más.</p>
           </div>
         )}
 
-        {/* INTERACTIVE CLOZE LYRICS — FULL WIDTH */}
-        <div className="bg-neutral-900/80 border border-neutral-800 p-6 sm:p-8 rounded-2xl shadow-xl space-y-6">
-          <h3 className="font-black text-emerald-400 uppercase tracking-widest text-xs border-b border-neutral-800 pb-3 flex items-center justify-between">
-            <span className="flex items-center gap-2"><span>📝</span> Completa las Letras</span>
-            <span className="text-[10px] text-neutral-500 font-mono">Modo Interactivo</span>
-          </h3>
-          <div className="bg-neutral-950/60 p-6 sm:p-8 rounded-2xl border border-neutral-800/80">
+        {song.letras && (
+          <section className={`${PANEL} space-y-6`}>
+            <h3 className="text-lg font-black text-amber-200 m-0">{hasBlanks ? 'Completa la letra' : 'La letra'}</h3>
             {renderInteractiveLyrics(song.letras)}
-          </div>
-        </div>
+            {hasBlanks && (
+              <button onClick={handleCheck} className="w-full sm:w-auto rounded-xl bg-amber-300 hover:bg-amber-200 px-6 py-3 font-black text-stone-950">
+                Revisar la letra
+              </button>
+            )}
+          </section>
+        )}
 
-        {/* COMPREHENSION QUESTIONS — FULL WIDTH, shared question-type engine */}
-        {song.questions && song.questions.length > 0 && (
-          <div className="bg-neutral-900/80 border border-neutral-800 p-6 sm:p-8 rounded-2xl shadow-xl space-y-6">
-            <h3 className="font-black text-amber-400 uppercase tracking-widest text-xs flex items-center justify-between border-b border-neutral-800 pb-3">
-              <span className="flex items-center gap-2"><span>🤔</span> Preguntas de Comprensión</span>
-              <span className="text-[10px] text-neutral-500 font-mono">{completedQuestions.size}/{song.questions.length} completas</span>
-            </h3>
+        {hasQuestions && (
+          <section className={`${PANEL} space-y-6`}>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 className="text-lg font-black text-amber-200 m-0">Preguntas de comprensión</h3>
+              <span className="text-sm text-stone-300">{completedQuestions.size} de {song.questions.length} completas</span>
+            </div>
             {pointsAwarded !== null && (
-              <div className="bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 rounded-xl px-4 py-3 text-xs font-black uppercase tracking-widest text-center">
-                🏆 ¡Completaste todas las preguntas! +{pointsAwarded} punto{pointsAwarded === 1 ? '' : 's'} de clasificación
-              </div>
+              <p className="rounded-xl bg-emerald-500/15 border border-emerald-400/40 px-4 py-3 font-bold text-emerald-200">
+                ¡Completaste todas las preguntas! +{pointsAwarded} punto{pointsAwarded === 1 ? '' : 's'} de clasificación
+              </p>
             )}
             <div className="space-y-6">
               {song.questions.map((q, idx) => {
@@ -318,19 +278,8 @@ const MusicaEngine = () => {
                 );
               })}
             </div>
-          </div>
+          </section>
         )}
-
-        {/* CHECK BUTTON */}
-        <div className="flex justify-end">
-          <button
-            onClick={handleCheck}
-            className="w-full sm:w-auto bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-8 py-4 rounded-xl font-black uppercase tracking-widest text-xs shadow-lg transition-all active:scale-95 cursor-pointer"
-          >
-            Revisar Respuestas →
-          </button>
-        </div>
-
       </div>
     </div>
   );

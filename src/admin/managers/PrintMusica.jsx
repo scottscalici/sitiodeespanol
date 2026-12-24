@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../../firebase';
+import { normalizeSong } from '../../utils/songs';
 
 const PrintMusica = () => {
   const { id } = useParams();
@@ -15,7 +16,7 @@ const PrintMusica = () => {
         const docRef = doc(db, 'musica', id);
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
-          setSong(docSnap.data());
+          setSong(normalizeSong(docSnap.data()));
         }
       } catch (error) {
         console.error("Error fetching song for print:", error);
