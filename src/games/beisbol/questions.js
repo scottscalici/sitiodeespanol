@@ -1,4 +1,5 @@
 import { checkAnswerLeniently, generateAcceptedVariants } from '../../utils/checkAnswer';
+import { isReferenceSection } from '../../utils/vocabSectionLabel';
 
 // Questions for Béisbol. The harder the pitch, the less help:
 //   1 sencillo  recognize it   2 doble  choose the Spanish
@@ -56,11 +57,18 @@ const asItem = (w) => {
   };
 };
 
+// Most words of the Referencias sections aren't marked `evaluacion: false`, so the
+// section counts too. Older words have one `seccion` instead of a list.
+const onlyReference = ({ secciones, seccion } = {}) => {
+  const sections = [secciones?.length ? secciones : seccion || []].flat();
+  return sections.length > 0 && sections.every(isReferenceSection);
+};
+
 // Words the class was never quizzed on, and sentence frames ending in "...", stay out.
 export const wordItems = (bundles) => {
   const seen = new Map();
   bundles.flatMap((b) => b.words || []).forEach((w) => {
-    if (!w.palabra || !w.traduccion || w.metadata?.evaluacion === false || /\.\.\.|…/.test(w.palabra)) return;
+    if (!w.palabra || !w.traduccion || w.metadata?.evaluacion === false || onlyReference(w.metadata) || /\.\.\.|…/.test(w.palabra)) return;
     const item = asItem(w);
     if (!seen.has(item.spelled[0])) seen.set(item.spelled[0], item);
   });
