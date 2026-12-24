@@ -45,7 +45,7 @@ export const PATTERNS = [
   { id: 'tilde', label: 'con tilde' },
   { id: 'participio_irregular', label: 'participio irregular' },
   { id: 'participio_tilde', label: 'participio con tilde' },
-  { id: 'tu_irregular', label: 'Vin Diesel (tú)' },
+  { id: 'tu_irregular', label: 'tú irregular' },
   { id: 'yo_irregular', label: 'yo irregular' },
   { id: 'irregular', label: 'irregular' },
   { id: 'reflexivo', label: 'reflexivo' },
