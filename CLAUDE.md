@@ -240,7 +240,10 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   Rosco. Rules are pure functions in `pasapalabraGame.js`; the shared look, clue
   loading, saving and countdown are in `src/components/pasapalabra/`. Each game is
   hidden from students until its switch is on (Pasapalabra — Banco de Pistas →
-  `config/pasapalabra`); the list of games is `pasapalabraAccess.js`.
+  `config/pasapalabra`); the list of games is `pasapalabraAccess.js`. Comida con Cultura
+  has a switch there too (off; Scott, Dec 24, 2026: students don't play it yet), so the
+  chest's Chancla should wait for it. In Una de Cuatro only the right answer is swapped
+  after each question (`replaceAnswer`): the other three words must stay where they are.
 - **Quién necesita ayuda** (`/admin-ayuda`, logic in `classHelp.js`): last 30 days
   per section, counted on that section's own A/B class days. Words come from
   `users.missedWords` (written by `WorkoutEngine` at the end of a workout, no part
@@ -3758,7 +3761,7 @@ Drives the chest reward system (`src/utils/chests.js`, `src/student/MisCofresPag
 **Shape:** `{ s2: string[], s4: string[], lastUpdated: ISO string }` — plain line-separated theme prompts per course for the Impostor game.
 
 ### `config/pasapalabra`
-**Shape:** `{ sillaAzulVisible, unaDeCuatroVisible, palabrasCruzadasVisible, roscoVisible: bool }` — which Pasapalabra games students can see; a missing one means hidden. Set with the switches in Pasapalabra — Banco de Pistas. Checked by both the hub tile and the game's own page (`fetchVisibility` in `pasapalabraAccess.js`); admins bypass it.
+**Shape:** `{ sillaAzulVisible, unaDeCuatroVisible, palabrasCruzadasVisible, roscoVisible, comidaCulturaVisible: bool }` — which switched games students can see; a missing one means hidden. Set with the switches in Pasapalabra — Banco de Pistas. Checked by both the hub tile and the game's own page (`fetchVisibility` in `pasapalabraAccess.js`); admins bypass it.
 
 ### `config/conectores_practica`
 **Shape:** `{ items: [{ texto: string (must contain a literal `_` blank marker), respuesta: string, courses: string[] ('s2'/'s4') }] }`.

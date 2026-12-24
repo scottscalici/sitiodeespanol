@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { usePasapalabra } from '../components/pasapalabra/usePasapalabra';
 import { useCountdown } from '../components/pasapalabra/useCountdown';
 import { Clock, GameOver, PANEL, PasapalabraPage, ThemePicker, Wordmark } from '../components/pasapalabra/PasapalabraUI';
-import { cluesByTheme, drawTurn, pickThemes } from '../utils/pasapalabraGame';
+import { cluesByTheme, dealFour, pickThemes, replaceAnswer } from '../utils/pasapalabraGame';
 
 const SECONDS = 60;
 const MIN_CLUES = 20;
@@ -35,7 +35,7 @@ export default function UnaDeCuatroPage() {
   const start = (name) => {
     setTheme(name);
     setUsed(new Set());
-    setTurn(drawTurn(byTheme[name], new Set()));
+    setTurn(dealFour(byTheme[name]));
     setPicked(null);
     setScore(0);
     setMissed([]);
@@ -43,23 +43,22 @@ export default function UnaDeCuatroPage() {
     setPhase('play');
   };
 
+  const clue = turn?.board[turn.correctIndex];
+
   const answer = (idx) => {
     if (picked !== null) return;
     const right = idx === turn.correctIndex;
-    const nextUsed = new Set(used).add(turn.clue.id);
+    const nextUsed = new Set(used).add(clue.id);
     setPicked(idx);
     setUsed(nextUsed);
     if (right) {
       setScore(score + 1);
     } else {
-      setMissed([...missed, turn.clue]);
+      setMissed([...missed, clue]);
       setLeft((s) => Math.max(1, s - WRONG_COST_SECONDS));
     }
     setTimeout(() => {
-      // Every clue of the theme used: start over rather than stop the clock.
-      const next = drawTurn(byTheme[theme], nextUsed);
-      if (!next) setUsed(new Set());
-      setTurn(next || drawTurn(byTheme[theme], new Set()));
+      setTurn(replaceAnswer(turn, byTheme[theme], nextUsed));
       setPicked(null);
     }, right ? SHOW_RIGHT_MS : SHOW_WRONG_MS);
   };
@@ -80,30 +79,31 @@ export default function UnaDeCuatroPage() {
         <ThemePicker
           themes={themes}
           onPick={start}
-          rules={`Tienes un minuto. Lee la pista y elige una de las cuatro. Un error te quita ${WRONG_COST_SECONDS} segundos.`}
+          rules={`Tienes un minuto. Lee la pista y elige una de las cuatro palabras. Después, solo cambia la respuesta correcta. Un error te quita ${WRONG_COST_SECONDS} segundos.`}
         />
       )}
 
       {phase === 'play' && (
         <div className="w-full max-w-xl space-y-5">
+          <style>{'@media (prefers-reduced-motion: no-preference) { .cuatro-word { animation: cuatro-word .3s ease-out; } } @keyframes cuatro-word { from { opacity: 0; transform: translateY(-10px); } }'}</style>
           <div className="flex justify-between items-center text-sm font-black uppercase tracking-widest">
             <span>{theme}</span>
             <Clock left={left} className="text-3xl" />
             <span className="text-emerald-300">✓ {score}</span>
           </div>
           <div className={`${PANEL} p-6 min-h-[130px] flex items-center justify-center text-center`}>
-            <p className="text-lg font-bold">{turn.clue.clue}</p>
+            <p className="text-lg font-bold">{clue.clue}</p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {turn.options.map((option, idx) => (
+            {turn.board.map(({ id, answer: word }, idx) => (
               <button
-                key={option}
+                key={id}
                 type="button"
                 onClick={() => answer(idx)}
                 disabled={picked !== null}
                 className={`${style(idx)} border-2 text-white font-black uppercase px-4 py-4 rounded-xl shadow-md transition-colors`}
               >
-                {option}
+                <span className="cuatro-word inline-block">{word}</span>
               </button>
             ))}
           </div>

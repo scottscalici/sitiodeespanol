@@ -102,6 +102,39 @@ export const drawTurn = (letterClues, usedIds) => {
   return { clue, options, correctIndex: options.indexOf(clue.answer) };
 };
 
+// --- Una de Cuatro --------------------------------------------------------
+//
+// Four words stay on the board. After each question only its right answer
+// leaves, and one new word takes its place; the other three don't move. So a
+// board is four clues, and `correctIndex` says which one is being asked.
+
+const wordsFor = (clue) => [clue.answer, ...(clue.alternates || [])].map(plainWord);
+// Two words can share the board if neither would also be right for the other's clue.
+const canShare = (a, b) => !wordsFor(a).includes(plainWord(b.answer)) && !wordsFor(b).includes(plainWord(a.answer));
+
+// Any of the four can be next, the new one included, so the change is no hint.
+const ask = (board) => ({ board, correctIndex: Math.floor(Math.random() * board.length) });
+
+// Null when the theme doesn't have four different words.
+export const dealFour = (pool) => {
+  const board = [];
+  shuffle(pool).forEach((clue) => {
+    if (board.length < 4 && board.every((other) => canShare(clue, other))) board.push(clue);
+  });
+  return board.length === 4 ? ask(board) : null;
+};
+
+// `usedIds` = the clues already asked, this one too. When every word has been
+// out, old ones come back, but never the one that just left.
+export const replaceAnswer = ({ board, correctIndex }, pool, usedIds) => {
+  const gone = board[correctIndex];
+  const staying = board.filter((_, i) => i !== correctIndex);
+  const fits = shuffle(pool.filter((c) => canShare(c, gone) && staying.every((other) => canShare(c, other))));
+  const usedWords = new Set(pool.filter((c) => usedIds.has(c.id)).map((c) => plainWord(c.answer)));
+  const next = fits.find((c) => !usedWords.has(plainWord(c.answer))) || fits[0];
+  return next ? ask(board.map((c, i) => (i === correctIndex ? next : c))) : dealFour(pool);
+};
+
 // Silla Azul's own run state machine: correct advances the score, wrong
 // (including a timeout, which the caller reports identically to a wrong
 // tap) advances the miss count, and the run ends at MISS_LIMIT misses.

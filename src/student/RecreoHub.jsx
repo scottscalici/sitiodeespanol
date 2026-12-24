@@ -264,10 +264,12 @@ const RecreoHub = () => {
               </Link>
             ))}
 
-          {/* 13. COMIDA CON CULTURA — its own scene, unless a picture is uploaded. */}
+          {/* 13. COMIDA CON CULTURA — its own scene, unless a picture is uploaded. Has a
+              switch next to the Pasapalabra ones. */}
+          {(visibleGames.comida_cultura || userData?.role === 'admin') && (
           <Link to="/recreo/comida-cultura" className="group relative bg-slate-800 border-2 border-slate-700 rounded-2xl p-6 hover:border-lime-500 transition-all duration-300 hover:shadow-[0_0_30px_rgba(132,204,22,0.3)] hover:-translate-y-2 overflow-hidden">
             <div className="absolute top-4 right-4 z-20 bg-slate-900 text-lime-400 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border border-lime-500/50" style={monoLabelStyle}>
-              Prototipo
+              {visibleGames.comida_cultura ? 'Nuevo' : 'Solo admin'}
             </div>
             <div className="w-full h-48 mb-6 flex items-center justify-center overflow-hidden rounded-xl" style={archedTileStyle}>
               {imageFor('comida_cultura') ? (
@@ -286,6 +288,7 @@ const RecreoHub = () => {
               JUGAR <span className="group-hover:translate-x-2 transition-transform">→</span>
             </div>
           </Link>
+          )}
 
         </div>
       </div>

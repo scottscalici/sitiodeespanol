@@ -11,11 +11,17 @@ export const PASAPALABRA_GAMES = {
   rosco: { name: 'El Rosco', path: '/juegos/rosco', flag: 'roscoVisible', blurb: 'Una pista por letra, de la A a la Z. Si no sabes, ¡pasapalabra!' },
 };
 
+// Everything in El Recreo with an on/off switch.
+export const SWITCHED_GAMES = {
+  ...PASAPALABRA_GAMES,
+  comida_cultura: { name: 'Comida con Cultura', path: '/recreo/comida-cultura', flag: 'comidaCulturaVisible' },
+};
+
 const REF = () => doc(db, 'config', 'pasapalabra');
 
 export const fetchVisibility = async () => {
   const saved = (await getDoc(REF())).data() || {};
-  return Object.fromEntries(Object.entries(PASAPALABRA_GAMES).map(([game, { flag }]) => [game, saved[flag] === true]));
+  return Object.fromEntries(Object.entries(SWITCHED_GAMES).map(([game, { flag }]) => [game, saved[flag] === true]));
 };
 
-export const setGameVisible = (game, visible) => setDoc(REF(), { [PASAPALABRA_GAMES[game].flag]: visible }, { merge: true });
+export const setGameVisible = (game, visible) => setDoc(REF(), { [SWITCHED_GAMES[game].flag]: visible }, { merge: true });

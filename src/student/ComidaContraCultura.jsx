@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Phaser from 'phaser';
 import MainScene, { GAME_WIDTH } from '../games/comidaContraCultura/MainScene';
 import { useAuth } from '../context/AuthContext';
+import { fetchVisibility } from '../utils/pasapalabraAccess';
 import tacoArtUrl from '../games/comidaContraCultura/assets/doubletaco.svg';
 
 // The canvas is GAME_WIDTH × 600 (970×600). The aspect-ratio/max-width
@@ -15,7 +16,7 @@ const GAME_HEIGHT = 600;
 // canvas it's given entirely on its own render loop — React's only job is
 // mounting it once and tearing it down on unmount, never re-rendering
 // into it.
-const ComidaContraCultura = () => {
+const Game = () => {
   const containerRef = useRef(null);
   const gameRef = useRef(null);
   const { currentUser } = useAuth();
@@ -84,4 +85,29 @@ const ComidaContraCultura = () => {
   );
 };
 
-export default ComidaContraCultura;
+// Students can only play once the game's switch is on (see pasapalabraAccess.js).
+export default function ComidaContraCultura() {
+  const { userData } = useAuth();
+  const isAdmin = userData?.role === 'admin';
+  const [status, setStatus] = useState('loading'); // 'loading' | 'open' | 'hidden' | 'error'
+
+  useEffect(() => {
+    if (isAdmin) return;
+    fetchVisibility()
+      .then((visible) => setStatus(visible.comida_cultura ? 'open' : 'hidden'))
+      .catch((err) => {
+        console.error('Error checking if Comida con Cultura is open:', err);
+        setStatus('error');
+      });
+  }, [isAdmin]);
+
+  if (isAdmin || status === 'open') return <Game />;
+  return (
+    <div className="min-h-screen bg-slate-950 text-white flex flex-col items-center justify-center gap-6 p-6 text-center">
+      <p role="status" className="m-0 text-xl font-black">
+        {status === 'loading' ? 'Cargando...' : status === 'hidden' ? 'Comida con Cultura abre muy pronto.' : 'No se pudo abrir el juego. Vuelve a intentarlo.'}
+      </p>
+      {status !== 'loading' && <Link to="/recreo" className="rounded-xl bg-indigo-600 px-6 py-3 font-black text-white">Volver a El Recreo</Link>}
+    </div>
+  );
+}
