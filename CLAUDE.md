@@ -1644,6 +1644,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   the players must work without that signal too. Read songs through `normalizeSong()`
   (`src/utils/songs.js`): older docs keep links in `video`/`spotify` and lyrics as
   `{ texto, respuestas }`. Saving one in the editor converts it. `pais` is optional.
+  `useClassDays()` says which días the student's own section has had (for the teacher,
+  the section previewed on the Dashboard); use it for anything a class "has done".
 - **Calentamiento forge** (`ForgeScene.jsx`, `forgeArt.jsx`,
   `ForgeCardDecorations.jsx`): the fire behind the calentamiento page, driven
   only by `heat` (pages moved past / total pages, never correct answers) and

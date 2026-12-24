@@ -1,16 +1,16 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useState, useEffect, useRef } from 'react';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { QUESTION_TYPES } from '../shared/questionTypes';
 import { useAuth } from '../context/AuthContext';
 import { awardPoints, isAdminPreview } from '../utils/pointsHelper';
-import { getCachedDoc } from '../utils/firestoreCache';
-import { classMeetings } from '../utils/classQuizzes';
 import { longDate } from '../utils/examFlights';
 import { getSpotifyId, getYouTubeId, normalizeSong } from '../utils/songs';
 import { RecordCrates, RecordShop } from '../components/scenes/RecordShop';
 import { Turntable } from '../components/musica/Turntable';
+import RecordWall from '../components/musica/RecordWall';
+import useClassSongs from '../hooks/useClassSongs';
 import { SpotifyPlayer, YouTubePlayer } from '../components/musica/SongPlayers';
 
 const normalize = (str) =>
@@ -22,30 +22,53 @@ const getBlankAnswers = (letras) => {
   return matches.map((m) => m.slice(1, -1));
 };
 
-// When this song was (or is) played in the student's own class. Nothing before
-// that day, and nothing for someone without a class.
-const classDayText = (song, calendar, section) => {
-  const today = new Date().toLocaleDateString('en-CA');
-  const last = classMeetings(calendar, section).filter((c) => song.dias.includes(Number(c.dia)) && c.fecha <= today).at(-1);
-  if (!last) return null;
-  return last.fecha === today ? 'Hoy en clase' : `En clase el ${longDate(last.fecha)}`;
-};
-
 const PANEL = 'rounded-2xl bg-stone-950/85 border border-amber-100/15 p-5 sm:p-8 text-left';
 
-const MusicaEngine = () => {
-  const { id } = useParams();
+const Shop = ({ children }) => (
+  <div className="min-h-screen relative text-white font-sans">
+    <RecordShop />
+    <RecordCrates />
+    <div className="relative z-10 w-full max-w-5xl mx-auto px-4 pt-5 pb-44 space-y-8 text-left">
+      <div className="flex items-center justify-between gap-4">
+        <Link to="/" className="font-bold text-amber-100 hover:text-white">← Volver al Dashboard</Link>
+        <span className="hidden sm:block font-bold text-amber-100/80">La Tienda de Discos</span>
+      </div>
+      {children}
+    </div>
+  </div>
+);
+
+// The shop itself. On a song day it goes straight to that day's record.
+const RecordStore = () => {
+  const { wall, loading } = useClassSongs();
+  if (wall[0]?.fecha === new Date().toLocaleDateString('en-CA')) return <Navigate to={`/musica/${wall[0].id}`} replace />;
+  return (
+    <Shop>
+      <section className="grid gap-6 md:grid-cols-2 items-center">
+        <div className="w-full max-w-[17rem] sm:max-w-sm mx-auto"><Turntable song={null} state="idle" /></div>
+        <div>
+          <h1 className="text-3xl! sm:text-4xl! font-black! tracking-tight! text-white! leading-tight! m-0!">Hoy no hay canción nueva</h1>
+          {(loading || wall.length > 0) && <p className="mt-2! text-xl text-amber-100">Elige un disco de la pared.</p>}
+        </div>
+      </section>
+      <RecordWall wall={wall} loading={loading} />
+    </Shop>
+  );
+};
+
+const SongPage = ({ id }) => {
+  const { wall, loading: wallLoading } = useClassSongs();
   const { userData } = useAuth();
 
   const [song, setSong] = useState(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
-  const [calendar, setCalendar] = useState([]);
   const [youtubeState, setYoutubeState] = useState('idle');
   const [spotifyState, setSpotifyState] = useState('idle');
 
   // Store student answers
   const [clozeAnswers, setClozeAnswers] = useState({});
+  const [checked, setChecked] = useState(null); // { blank: true | false }, once they ask
   // Which comprehension questions (by index) the student has already gotten
   // right — drives the "X/Y completas" counter AND the one-time ranking-
   // points award below once every question is done. The lyrics cloze above
@@ -79,9 +102,6 @@ const MusicaEngine = () => {
     };
 
     fetchSong();
-    getCachedDoc('config', 'academic_year_2026_2027')
-      .then((year) => setCalendar(year?.map || []))
-      .catch((err) => console.error('Error loading the calendar:', err));
   }, [id]);
 
   // Ranking points for "Preguntas de Comprensión": completion-only (no
@@ -120,22 +140,14 @@ const MusicaEngine = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [completedQuestions.size, song?.questions?.length, userData?.uid]);
 
+  // Editing a word clears its mark until the lyrics are checked again.
   const handleClozeChange = (index, value) => {
-    setClozeAnswers(prev => ({ ...prev, [index]: value }));
+    setClozeAnswers((prev) => ({ ...prev, [index]: value }));
+    setChecked((prev) => prev && { ...prev, [index]: undefined });
   };
 
-  const handleCheck = () => {
-    const blankAnswers = getBlankAnswers(song?.letras);
-    const correctCount = blankAnswers.filter(
-      (ans, i) => normalize(clozeAnswers[i]) === normalize(ans)
-    ).length;
-
-    if (blankAnswers.length > 0) {
-      alert(`Completaste ${correctCount}/${blankAnswers.length} espacios correctamente. ¡Sigue practicando!`);
-    } else {
-      alert('¡Buen trabajo repasando la canción!');
-    }
-  };
+  const handleCheck = () =>
+    setChecked(Object.fromEntries(getBlankAnswers(song.letras).map((answer, i) => [i, (clozeAnswers[i] || '').trim() ? normalize(clozeAnswers[i]) === normalize(answer) : undefined])));
 
   // --- THE DIGITAL CLOZE ENGINE ---
   const renderInteractiveLyrics = (letras) => {
@@ -149,15 +161,17 @@ const MusicaEngine = () => {
         {parts.map((part, index) => {
           if (part.startsWith('[') && part.endsWith(']')) {
             const currentIndex = blankCounter++;
+            const mark = checked?.[currentIndex];
             return (
               <span key={index} className="inline-block relative my-1">
                 <span className="absolute -top-3 left-1 text-[11px] font-bold text-amber-200">{currentIndex + 1}</span>
                 <input
                   type="text"
                   aria-label={`Palabra ${currentIndex + 1}`}
+                  aria-invalid={mark === false || undefined}
                   value={clozeAnswers[currentIndex] || ''}
                   onChange={(e) => handleClozeChange(currentIndex, e.target.value)}
-                  className="mx-1.5 border-b-2 border-amber-300 bg-white/10 outline-none px-3 py-0.5 text-center font-bold text-amber-100 w-32 focus:bg-white/20 focus:border-amber-100 rounded transition-all text-base"
+                  className={`mx-1.5 border-b-2 bg-white/10 outline-none px-3 py-0.5 text-center font-bold w-32 focus:bg-white/20 rounded transition-all text-base ${mark === undefined ? 'border-amber-300 text-amber-100 focus:border-amber-100' : mark ? 'border-emerald-400 text-emerald-300' : 'border-rose-400 text-rose-300'}`}
                   autoComplete="off"
                 />
               </span>
@@ -195,20 +209,14 @@ const MusicaEngine = () => {
   const spotifyId = getSpotifyId(song.spotify_url);
   const states = [youtubeState, spotifyState];
   const recordState = ['playing', 'paused'].find((s) => states.includes(s)) || 'idle';
-  const classDay = classDayText(song, calendar, userData?.section);
+  // When the student's own class did it.
+  const fecha = wall.find((s) => s.id === id)?.fecha;
+  const classDay = fecha && (fecha === new Date().toLocaleDateString('en-CA') ? 'Hoy en clase' : `En clase el ${longDate(fecha)}`);
   const hasBlanks = getBlankAnswers(song.letras).length > 0;
   const hasQuestions = song.questions.length > 0;
 
   return (
-    <div className="min-h-screen relative text-white font-sans">
-      <RecordShop />
-      <RecordCrates />
-      <div className="relative z-10 w-full max-w-5xl mx-auto px-4 pt-5 pb-44 space-y-6 text-left">
-        <div className="flex items-center justify-between gap-4">
-          <Link to="/" className="font-bold text-amber-100 hover:text-white">← Volver al Dashboard</Link>
-          <span className="hidden sm:block font-bold text-amber-100/80">La Tienda de Discos</span>
-        </div>
-
+    <Shop>
         <section className="grid gap-6 md:gap-8 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:items-start">
           <div className="w-full max-w-[17rem] sm:max-w-sm md:max-w-none mx-auto md:sticky md:top-6">
             <Turntable song={song} state={recordState} />
@@ -228,6 +236,8 @@ const MusicaEngine = () => {
           </div>
         </section>
 
+        <RecordWall wall={wall} loading={wallLoading} playing={id} />
+
         {(song.letras || hasQuestions) && (
           <div className="pt-2">
             <h2 className="text-2xl! font-black! text-white! m-0!">Para practicar</h2>
@@ -240,9 +250,14 @@ const MusicaEngine = () => {
             <h3 className="text-lg font-black text-amber-200 m-0">{hasBlanks ? 'Completa la letra' : 'La letra'}</h3>
             {renderInteractiveLyrics(song.letras)}
             {hasBlanks && (
-              <button onClick={handleCheck} className="w-full sm:w-auto rounded-xl bg-amber-300 hover:bg-amber-200 px-6 py-3 font-black text-stone-950">
-                Revisar la letra
-              </button>
+              <div className="flex flex-wrap items-center gap-4">
+                <button onClick={handleCheck} className="w-full sm:w-auto rounded-xl bg-amber-300 hover:bg-amber-200 px-6 py-3 font-black text-stone-950">
+                  Revisar la letra
+                </button>
+                <p role="status" className="font-bold text-amber-100">
+                  {checked && `${Object.values(checked).filter(Boolean).length} de ${getBlankAnswers(song.letras).length} correctas`}
+                </p>
+              </div>
             )}
           </section>
         )}
@@ -280,9 +295,11 @@ const MusicaEngine = () => {
             </div>
           </section>
         )}
-      </div>
-    </div>
+    </Shop>
   );
 };
 
-export default MusicaEngine;
+export default function MusicaEngine() {
+  const { id } = useParams();
+  return id ? <SongPage key={id} id={id} /> : <RecordStore />;
+}

@@ -245,6 +245,7 @@ function AuthenticatedApp({ loading, user, role }) {
             <Route path="/juegos/palabras-cruzadas" element={<PalabrasCruzadasPage />} />
             <Route path="/juegos/una-de-cuatro" element={<UnaDeCuatroPage />} />
             <Route path="/practica/oraciones/:courseId/:targetDia" element={<SampleSentencesPage />} />
+            <Route path="/musica" element={<MusicaEngine />} />
             <Route path="/musica/:id" element={<MusicaEngine />} />
             <Route path="/student-learning-path/:targetDia?" element={<StudentLearningPath />} />
             {/* Unlisted on purpose — no nav link anywhere, no login. A

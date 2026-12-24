@@ -17,10 +17,11 @@ const GROOVES = [122, 115, 109, 101, 95, 87, 80, 74, 66, 60];
 const short = (text, max) => (text.length > max ? `${text.slice(0, max).replace(/\s+\S*$/, '')}…` : text);
 
 // The record player. It only moves when the song really plays: `state` comes
-// from the YouTube or Spotify player ('idle' | 'playing' | 'paused').
+// from the YouTube or Spotify player ('idle' | 'playing' | 'paused'). Without a
+// song the platter is empty.
 export const Turntable = memo(function Turntable({ song, state }) {
   const id = useId();
-  const [main, second] = songColors(song);
+  const [main, second] = songColors(song || {});
   return (
     <div aria-hidden="true" className={`relative w-full aspect-[5/4] select-none is-${state}`}>
       <style>{STYLES}</style>
@@ -46,6 +47,12 @@ export const Turntable = memo(function Turntable({ song, state }) {
         <rect x="12" y="14" width="376" height="286" rx="10" fill="none" stroke="#fff" strokeOpacity=".07" />
         <circle cx="160" cy="157" r="137" fill={`url(#${id}metal)`} />
         <circle cx="160" cy="157" r="132" fill="#14100e" />
+        {!song && (
+          <g fill="none" stroke="#fff" strokeOpacity=".07" strokeWidth="2">
+            <circle cx="160" cy="157" r="118" /><circle cx="160" cy="157" r="88" /><circle cx="160" cy="157" r="58" />
+            <circle cx="160" cy="157" r="4" fill="#d8d2c4" stroke="none" />
+          </g>
+        )}
         <g transform="translate(340 268)">
           <circle r="13" fill="#14100e" />
           <circle r="10" fill={`url(#${id}metal)`} />
@@ -53,31 +60,33 @@ export const Turntable = memo(function Turntable({ song, state }) {
         </g>
       </svg>
 
-      <div className="absolute" style={{ left: '8%', top: '9.063%', width: '64%', height: '80%' }}>
-        <div className="record-disc absolute inset-0">
-          <svg viewBox="-128 -128 256 256" className="block w-full h-full">
-            <circle r="127" fill="#0b0a0a" />
-            {GROOVES.map((r, i) => (
-              <circle key={r} r={r} fill="none" stroke="#fff" strokeOpacity={i % 3 ? 0.06 : 0.14} strokeWidth={i % 3 ? 1.5 : 1} />
-            ))}
-            <circle r="50" fill={main} />
-            <path d="M-50 0A50 50 0 0 0 50 0Z" fill={second} />
-            <circle r="50" fill="none" stroke="#000" strokeOpacity=".35" />
-            <path id={`${id}top`} d="M-37 0A37 37 0 0 1 37 0" fill="none" />
-            <path id={`${id}low`} d="M-42 0A42 42 0 0 0 42 0" fill="none" />
-            <g fontSize="8.500" fontWeight="800" textAnchor="middle" letterSpacing=".4">
-              <text fill="#fff"><textPath href={`#${id}top`} startOffset="50%">{short(song.titulo || '', 20)}</textPath></text>
-              <text fill="#1a1210"><textPath href={`#${id}low`} startOffset="50%">{short(song.artista || '', 22)}</textPath></text>
-            </g>
-            <circle r="4" fill="#d8d2c4" />
-          </svg>
+      {song && (
+        <div className="absolute" style={{ left: '8%', top: '9.063%', width: '64%', height: '80%' }}>
+          <div className="record-disc absolute inset-0">
+            <svg viewBox="-128 -128 256 256" className="block w-full h-full">
+              <circle r="127" fill="#0b0a0a" />
+              {GROOVES.map((r, i) => (
+                <circle key={r} r={r} fill="none" stroke="#fff" strokeOpacity={i % 3 ? 0.06 : 0.14} strokeWidth={i % 3 ? 1.5 : 1} />
+              ))}
+              <circle r="50" fill={main} />
+              <path d="M-50 0A50 50 0 0 0 50 0Z" fill={second} />
+              <circle r="50" fill="none" stroke="#000" strokeOpacity=".35" />
+              <path id={`${id}top`} d="M-37 0A37 37 0 0 1 37 0" fill="none" />
+              <path id={`${id}low`} d="M-42 0A42 42 0 0 0 42 0" fill="none" />
+              <g fontSize="8.500" fontWeight="800" textAnchor="middle" letterSpacing=".4">
+                <text fill="#fff"><textPath href={`#${id}top`} startOffset="50%">{short(song.titulo || '', 20)}</textPath></text>
+                <text fill="#1a1210"><textPath href={`#${id}low`} startOffset="50%">{short(song.artista || '', 22)}</textPath></text>
+              </g>
+              <circle r="4" fill="#d8d2c4" />
+            </svg>
+          </div>
+          {/* The lamp's reflection, which stays put while the record turns */}
+          <div
+            className="absolute inset-0 rounded-full"
+            style={{ background: 'conic-gradient(from 28deg, transparent 0deg, rgba(255,240,210,.2) 16deg, transparent 34deg 180deg, rgba(255,240,210,.14) 198deg, transparent 216deg)', WebkitMask: 'radial-gradient(circle, transparent 40%, #000 40.500%)', mask: 'radial-gradient(circle, transparent 40%, #000 40.500%)' }}
+          />
         </div>
-        {/* The lamp's reflection, which stays put while the record turns */}
-        <div
-          className="absolute inset-0 rounded-full"
-          style={{ background: 'conic-gradient(from 28deg, transparent 0deg, rgba(255,240,210,.2) 16deg, transparent 34deg 180deg, rgba(255,240,210,.14) 198deg, transparent 216deg)', WebkitMask: 'radial-gradient(circle, transparent 40%, #000 40.500%)', mask: 'radial-gradient(circle, transparent 40%, #000 40.500%)' }}
-        />
-      </div>
+      )}
 
       <svg viewBox="0 0 400 320" className="absolute inset-0 w-full h-full">
         <circle cx="340" cy="66" r="27" fill="#14100e" />
