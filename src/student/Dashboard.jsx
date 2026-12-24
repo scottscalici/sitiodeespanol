@@ -36,6 +36,7 @@ import ImageCards from '../components/ImageCards';
 import LecturaCard from '../components/LecturaCard';
 import ResourceHub from '../components/ResourceHub';
 import Anuncios from '../components/Anuncios';
+import MarketCard from '../components/mercado/MarketCard';
 import StadiumCard from '../components/estadio/StadiumCard';
 import PracticeCard from '../components/PracticeCard';
 import ReadingCard from '../components/ReadingCard';
@@ -1297,6 +1298,7 @@ const Dashboard = () => {
               )}
               <PracticeHubTile course={course} />
               <StadiumCard course={course} />
+              <MarketCard />
               <div className="pt-6 border-t border-slate-200 space-y-6">
                 {/* 🟢 FIXED RESOURCE HUB PROP */}
                 <ResourceHub course={course} />

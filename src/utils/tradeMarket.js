@@ -53,12 +53,15 @@ import {
   doc,
   collection,
   getDocs,
+  query,
+  where,
   runTransaction,
   increment,
   arrayUnion,
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import { checkCollectionCompletion } from './chests';
+import { getCachedQuery } from './firestoreCache';
 
 // The two parallel, non-mixing duplicate economies this file supports —
 // see the file header comment above. `kind` is always resolved from a
@@ -401,10 +404,19 @@ export async function buyListing(uid, buyerName, listingId, offeredItems, catalo
   });
 }
 
-export async function fetchOpenListings() {
-  const snap = await getDocs(collection(db, 'trade_listings'));
-  return snap.docs
-    .map((d) => ({ id: d.id, ...d.data() }))
-    .filter((l) => l.status === 'open')
-    .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-}
+// Open offers, and the ones of a student's own that sold, newest first. Asked for
+// by status so that old trades don't cost a read each time. The home card is fine
+// with the cached list; the market itself asks for a fresh one (`force`).
+const listingsWhere = async (name, filters, opts) => {
+  const found = await getCachedQuery(`trade_listings:${name}`, () => getDocs(query(collection(db, 'trade_listings'), ...filters)), opts);
+  return [...found].sort((a, b) => (b.fulfilledAt || b.createdAt || '').localeCompare(a.fulfilledAt || a.createdAt || ''));
+};
+export const fetchOpenListings = (opts) => listingsWhere('open', [where('status', '==', 'open')], opts);
+export const fetchMySales = (uid, opts) => listingsWhere(`ventas:${uid}`, [where('sellerUid', '==', uid), where('status', '==', 'fulfilled')], opts);
+
+// "María G." — offers keep the full name, classmates only need this much.
+export const traderName = (fullName = '') => {
+  const [first, ...rest] = fullName.trim().split(/\s+/);
+  const last = rest[rest.length - 1];
+  return [first || 'Estudiante', last && `${last[0].toUpperCase()}.`].filter(Boolean).join(' ');
+};

@@ -1,8 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { useActiveTheme } from '../context/ThemeContext';
-import { parseHeaderGradientStyle } from '../utils/parseHeaderGradient';
 import { getCachedCollection } from '../utils/firestoreCache';
 import { getChestConfig, DEFAULT_CHEST_CONFIG } from '../utils/chests';
 import {
@@ -15,158 +13,88 @@ import {
   listItemForTrade,
   cancelListing,
   buyListing,
+  fetchMySales,
   fetchOpenListings,
+  traderName,
   SAME_TIER_SWAP_QTY,
 } from '../utils/tradeMarket';
+import { lastSeen, saveSeen } from '../utils/lastSeen';
+import Awning from '../components/mercado/Awning';
+import SparePicker from '../components/mercado/SparePicker';
+import Stall from '../components/mercado/Stall';
+import MarketHall from '../components/scenes/MarketHall';
 
-// Small "pick a combination of spares that sums to exactly N" control,
-// reused for both the self-serve trade-up and the buy-a-listing offer. Each
-// row is a stepper capped at that item's own spareCount; a disabled confirm
-// button until the running total matches `target` exactly.
-function SpareQtyPicker({ items, target, onConfirm, confirmLabel, busy }) {
-  const [qtys, setQtys] = useState({});
-  const total = Object.values(qtys).reduce((s, n) => s + n, 0);
+const TIER_COLORS = ['#b3261e', '#d97706', '#7c3aed', '#2563a8', '#3f7d4e']; // rarest first
+const BUY = 'rounded-lg px-4 py-3 font-black disabled:cursor-not-allowed disabled:opacity-40';
 
-  const setQty = (itemId, qty, max) => {
-    setQtys((prev) => ({ ...prev, [itemId]: Math.max(0, Math.min(max, qty)) }));
-  };
-
+// What the student has more than one of, by rarity. Accessories and pets are two
+// separate lists because they never trade for each other.
+function Duplicates({ kind, title, breakdown, tiers, tierLabel, openPanel, setOpenPanel, busy, onConvert, onList }) {
+  const rows = tiers.filter((t) => breakdown[t.id]?.length);
+  if (!rows.length) return null;
   return (
-    <div className="space-y-2">
-      {items.map((it) => (
-        <div key={it.itemId} className="flex items-center gap-3 text-sm">
-          {it.imageUrl && <img src={it.imageUrl} alt={it.label} className="w-8 h-8 object-contain shrink-0" />}
-          <span className="flex-1 text-slate-300">{it.label}</span>
-          <span className="text-xs text-slate-500">tienes {it.spareCount}</span>
-          <input
-            type="number"
-            min={0}
-            max={it.spareCount}
-            value={qtys[it.itemId] || 0}
-            onChange={(e) => setQty(it.itemId, parseInt(e.target.value, 10) || 0, it.spareCount)}
-            className="w-16 bg-slate-900 border border-white/10 rounded-lg px-2 py-1 text-center"
-          />
-        </div>
-      ))}
-      <div className="flex items-center justify-between pt-1">
-        <span className={`text-xs font-bold ${total === target ? 'text-emerald-400' : 'text-slate-500'}`}>
-          {total} / {target}
-        </span>
-        <button
-          type="button"
-          disabled={total !== target || busy}
-          onClick={() => onConfirm(Object.entries(qtys).filter(([, q]) => q > 0).map(([itemId, qty]) => ({ itemId, qty })))}
-          className="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-black uppercase text-xs tracking-widest px-4 py-2 rounded-xl transition-colors"
-        >
-          {confirmLabel}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-// One "Tus Duplicados" block, reused for both the accessory breakdown and
-// the pet breakdown — `sectionKind` namespaces `openPanel` keys (`convert:
-// pet:common` vs `convert:accessory:common`) since both sections can have a
-// row for the SAME tier id at once, and openPanel is one shared piece of
-// page state.
-function DuplicatesSection({ sectionKind, title, emptyText, breakdown, tiers, tierLabel, openPanel, setOpenPanel, busy, onConvert, onList }) {
-  if (Object.keys(breakdown).length === 0) {
-    return (
-      <section className="bg-slate-800/60 border border-white/10 rounded-2xl p-5 mb-6">
-        <h2 className="text-white! text-lg font-black uppercase tracking-tight mb-3">{title}</h2>
-        <p className="text-sm text-slate-500 italic">{emptyText}</p>
-      </section>
-    );
-  }
-  return (
-    <section className="bg-slate-800/60 border border-white/10 rounded-2xl p-5 mb-6">
-      <h2 className="text-white! text-lg font-black uppercase tracking-tight mb-3">{title}</h2>
-      <div className="space-y-4">
-        {tiers.map((t) => {
-          const items = breakdown[t.id];
-          if (!items?.length) return null;
-          const total = items.reduce((s, it) => s + it.spareCount, 0);
-          // Both always return a real tier id now — the top tier's "up"
-          // and the bottom tier's "down" are itself (same-tier edge case),
-          // each at its own required quantity instead of the standard 5
-          // (see convertQtyFor/listingQtyFor).
-          const upTier = nextTierUp(tiers, t.id);
-          const downTier = nextTierDown(tiers, t.id);
-          const convertQty = convertQtyFor(tiers, t.id);
-          const listQty = listingQtyFor(tiers, t.id);
-          const panelKey = `convert:${sectionKind}:${t.id}`;
-          return (
-            <div key={t.id} className="border-t border-white/5 pt-3 first:border-0 first:pt-0">
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <p className="text-sm font-bold">
-                  {tierLabel(t.id)} <span className="text-slate-500 font-normal">({total} duplicados)</span>
-                </p>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <button
-                    type="button"
-                    disabled={total < convertQty}
-                    onClick={() => setOpenPanel(openPanel === panelKey ? null : panelKey)}
-                    className="bg-amber-500 hover:bg-amber-400 disabled:opacity-30 disabled:cursor-not-allowed text-slate-900 font-black uppercase text-xs tracking-widest px-3 py-2 rounded-xl transition-colors"
-                  >
-                    Convertir {convertQty} → cofre {tierLabel(upTier)}
-                  </button>
-                  {items.map((it) => (
-                    <button
-                      key={it.itemId}
-                      type="button"
-                      disabled={busy}
-                      onClick={() => onList(it.itemId)}
-                      title={`Poner "${it.label}" en venta por ${listQty} de ${tierLabel(downTier)}`}
-                      className="bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white font-bold text-xs px-3 py-2 rounded-xl transition-colors"
-                    >
-                      Vender {it.label}
-                    </button>
-                  ))}
-                </div>
+    <div className="rounded-xl bg-[#fffaf0] p-5 shadow-md ring-1 ring-[#d9c7a3]">
+      <h3 className="text-xl! font-black! text-stone-900! m-0!">{title}</h3>
+      {rows.map((t) => {
+        const items = breakdown[t.id];
+        const total = items.reduce((s, it) => s + it.spareCount, 0);
+        const need = convertQtyFor(tiers, t.id);
+        const chest = tierLabel(nextTierUp(tiers, t.id));
+        const price = `${listingQtyFor(tiers, t.id)} de nivel ${tierLabel(nextTierDown(tiers, t.id))}`;
+        const panelKey = `convert:${kind}:${t.id}`;
+        return (
+          <div key={t.id} className="mt-4 border-t-2 border-dashed border-[#d9c7a3] pt-4">
+            <p className="font-bold">Nivel {tierLabel(t.id)}: {total} {total === 1 ? 'duplicado' : 'duplicados'}</p>
+            <ul className="m-0 mt-2 list-none space-y-2 p-0">
+              {items.map((it) => (
+                <li key={it.itemId} className="flex flex-wrap items-center gap-3">
+                  {it.imageUrl && <img src={it.imageUrl} alt="" className="h-11 w-11 shrink-0 object-contain" />}
+                  <span className="min-w-[6rem] flex-1 leading-tight">
+                    <strong className="block">{it.label}{it.spareCount > 1 && ` (${it.spareCount})`}</strong>
+                    <span className="text-sm text-stone-600">Se vende por {price}</span>
+                  </span>
+                  <button type="button" disabled={busy} onClick={() => onList(it.itemId)} aria-label={`Vender ${it.label}`} className={`${BUY} bg-[#1f6f5c] text-white hover:bg-[#185a4b]`}>Vender</button>
+                </li>
+              ))}
+            </ul>
+            <button type="button" disabled={total < need} onClick={() => setOpenPanel(openPanel === panelKey ? null : panelKey)} aria-expanded={openPanel === panelKey} className={`${BUY} mt-3 bg-[#f2c14e] text-stone-950 hover:bg-[#e9b339]`}>
+              Cambiar {need} por un cofre {chest}
+            </button>
+            {openPanel === panelKey && (
+              <div className="mt-3">
+                <SparePicker items={items} target={need} busy={busy} confirmLabel={`Cambiar por un cofre ${chest}`} onConfirm={(chosen) => onConvert(t.id, chosen)} />
               </div>
-              {openPanel === panelKey && (
-                <div className="mt-3 bg-slate-900/60 rounded-xl p-3">
-                  <SpareQtyPicker
-                    items={items}
-                    target={convertQty}
-                    busy={busy}
-                    confirmLabel={`Convertir en cofre ${tierLabel(upTier)}`}
-                    onConfirm={(chosen) => onConvert(t.id, chosen)}
-                  />
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </section>
+            )}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
 export default function TradeMarketPage() {
   const { currentUser, userData, refreshUserData } = useAuth();
-  const { theme } = useActiveTheme() || {};
-  const pageBgClass = theme?.styles?.pageBackground || 'bg-slate-900';
-  const pageBgStyle = parseHeaderGradientStyle(pageBgClass);
-
   const [catalogItems, setCatalogItems] = useState([]);
   const [chestConfig, setChestConfig] = useState(DEFAULT_CHEST_CONFIG);
   const [listings, setListings] = useState([]);
   const [loadingListings, setLoadingListings] = useState(true);
   const [openPanel, setOpenPanel] = useState(null); // 'convert:<tier>' | 'buy:<listingId>' | null
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState(null); // { ok, text }
+  const [sales, setSales] = useState([]); // own offers that sold since the last visit
+  const [bought, setBought] = useState([]); // offers taken just now, still on show with their stamp
+  const [known] = useState(() => lastSeen('puestos')); // stalls this browser has seen open
+  const duplicates = useRef(null);
 
-  // Doesn't flip loadingListings back to true on a reload after a buy/sell/
-  // cancel action — only the initial mount needs the "Cargando..." state;
-  // an action-triggered refresh just swaps the list in place.
-  const reloadListings = () => {
-    fetchOpenListings()
-      .then(setListings)
+  // Only the first load shows "Cargando"; after an action the list just changes.
+  const reloadListings = () =>
+    fetchOpenListings({ force: true })
+      .then((open) => {
+        setListings(open);
+        saveSeen('puestos', open.map((l) => l.id));
+      })
       .catch((err) => console.error('Error loading trade listings:', err))
       .finally(() => setLoadingListings(false));
-  };
 
   useEffect(() => {
     getCachedCollection('unlockables')
@@ -177,6 +105,18 @@ export default function TradeMarketPage() {
       .catch((err) => console.error('Error loading chest config:', err));
     reloadListings();
   }, []);
+
+  const uid = currentUser?.uid;
+  useEffect(() => {
+    if (!uid) return;
+    fetchMySales(uid, { force: true })
+      .then((all) => {
+        const seen = lastSeen('ventas') || [];
+        setSales(all.filter((l) => !seen.includes(l.id)));
+        saveSeen('ventas', all.map((l) => l.id));
+      })
+      .catch((err) => console.error('Error loading own sales:', err));
+  }, [uid]);
 
   const tiers = chestConfig.tiers;
   const tierLabel = (id) => tiers.find((t) => t.id === id)?.label || id;
@@ -196,19 +136,19 @@ export default function TradeMarketPage() {
   );
   const breakdownForKind = (kind) => (kind === 'pet' ? petSpareBreakdown : spareBreakdown);
 
-  const myListings = listings.filter((l) => l.sellerUid === currentUser?.uid);
-  const marketListings = listings.filter((l) => l.sellerUid !== currentUser?.uid);
+  const myListings = listings.filter((l) => l.sellerUid === uid);
+  const marketListings = listings.filter((l) => l.sellerUid !== uid);
 
   const withBusy = async (fn) => {
     setBusy(true);
-    setStatus('');
+    setStatus(null);
     try {
       await fn();
       await refreshUserData();
       reloadListings();
       setOpenPanel(null);
     } catch (err) {
-      setStatus(`❌ ${err.message}`);
+      setStatus({ ok: false, text: err.message });
     } finally {
       setBusy(false);
     }
@@ -217,199 +157,143 @@ export default function TradeMarketPage() {
   const handleConvert = (tier, chosen) =>
     withBusy(async () => {
       const newTier = await convertSparesToChest(currentUser.uid, tier, chosen, tiers, catalogItems);
-      setStatus(`✅ ¡Nuevo cofre ${tierLabel(newTier)}! Ábrelo en Mis Cofres.`);
+      setStatus({ ok: true, text: `¡Nuevo cofre ${tierLabel(newTier)}! Ábrelo en Mis Cofres.` });
     });
 
   const handleList = (itemId) =>
     withBusy(async () => {
       const studentName = userData?.firstName ? `${userData.firstName} ${userData.lastName || ''}`.trim() : 'Estudiante';
       await listItemForTrade(currentUser.uid, studentName, itemId, tiers, catalogItems);
-      setStatus('✅ ¡Puesto en venta!');
+      setStatus({ ok: true, text: 'Tu puesto está abierto.' });
     });
 
   const handleCancel = (listingId) =>
     withBusy(async () => {
       await cancelListing(currentUser.uid, listingId);
-      setStatus('✅ Oferta cancelada.');
+      setStatus({ ok: true, text: 'Puesto cerrado. Tu artículo volvió contigo.' });
     });
 
   const handleBuy = (listing, offered) =>
     withBusy(async () => {
       const buyerName = userData?.firstName ? `${userData.firstName} ${userData.lastName || ''}`.trim() : 'Estudiante';
       await buyListing(currentUser.uid, buyerName, listing.id, offered, catalogItems);
-      setStatus(`✅ ¡Conseguiste "${listing.itemLabel}"!`);
+      setBought((all) => [listing, ...all]);
+      setStatus({ ok: true, text: `¡Trato hecho! ${listing.itemLabel} es tuyo.` });
     });
 
+  const colorOf = (tier) => TIER_COLORS[Math.max(0, tiers.findIndex((t) => t.id === tier)) % TIER_COLORS.length];
+  const hasDuplicates = Object.keys(spareBreakdown).length + Object.keys(petSpareBreakdown).length > 0;
+  const stallOf = (l) => ({
+    item: l.itemLabel,
+    image: l.itemImageUrl,
+    tier: `${l.kind === 'pet' ? 'Mascota' : 'Accesorio'}, nivel ${tierLabel(l.tier)}`,
+    color: colorOf(l.tier),
+  });
+  const wants = (l) => (
+    <p>
+      Pide <strong>{l.priceQty} de nivel {tierLabel(l.priceTier)}</strong>
+      {l.tier !== l.priceTier && <>, o <strong>{SAME_TIER_SWAP_QTY} de nivel {tierLabel(l.tier)}</strong></>}
+    </p>
+  );
+  const isNew = (l) => Boolean(known) && !known.includes(l.id);
+  const shared = { tiers, tierLabel, openPanel, setOpenPanel, busy, onConvert: handleConvert, onList: handleList };
+
   return (
-    <div
-      className={`min-h-screen text-white font-sans relative ${pageBgStyle ? '' : pageBgClass}`}
-      style={pageBgStyle || undefined}
-    >
-      <div className="w-full max-w-3xl mx-auto px-4 py-8 relative z-10">
-        <Link
-          to="/"
-          className="text-indigo-400 font-bold mb-8 inline-flex items-center gap-2 hover:text-indigo-300 transition-colors group"
-        >
-          <span className="text-xl leading-none group-hover:-translate-x-1 transition-transform">←</span>
-          Volver al Dashboard
-        </Link>
+    <div className="relative min-h-screen font-sans text-stone-900">
+      <MarketHall />
+      <div className="relative z-10 mx-auto w-full max-w-5xl px-4 pt-36 pb-16 text-left">
+        <Link to="/" className="font-bold text-[#1f5b52] hover:underline">← Volver al Dashboard</Link>
+        <h1 className="mt-4! text-3xl! sm:text-4xl! font-black! tracking-tight! text-stone-900! mb-1!">El mercado</h1>
+        <p className="text-lg">Aquí se cambian los duplicados que salen en los cofres.</p>
+        <details className="mt-2 max-w-2xl">
+          <summary className="cursor-pointer py-1 font-bold text-[#1f5b52]">Cómo funciona</summary>
+          <ul className="mt-2 list-disc space-y-1.5 pl-6">
+            <li>Un duplicado es cada copia de más. Tu primera copia siempre se queda contigo.</li>
+            <li>Un artículo cuesta 5 duplicados del nivel de abajo, o 1 duplicado de su mismo nivel.</li>
+            <li>También puedes cambiar 5 duplicados de un nivel por un cofre del nivel de arriba.</li>
+            <li>Las mascotas se cambian por mascotas, y los accesorios por accesorios.</li>
+          </ul>
+        </details>
+        <p role="status" className={status ? `mt-4! rounded-lg px-4 py-3 font-bold text-white ${status.ok ? 'bg-[#15803d]' : 'bg-[#b3261e]'}` : ''}>{status?.text}</p>
 
-        <h1 className="text-white! text-3xl sm:text-4xl font-black uppercase tracking-tighter mt-6 mb-2">Mercado de Intercambios</h1>
-        <p className="text-sm text-slate-400 mb-6">
-          Cada artículo o mascota repetido que ganas en un cofre es un duplicado — puedes gastar 5 duplicados de un
-          nivel para subir de nivel, venderlos por 5 duplicados del nivel inferior, o intercambiar 1 duplicado del
-          MISMO nivel directamente por el artículo de un compañero. Las mascotas y los accesorios son duplicados
-          separados — no se mezclan entre sí.
-        </p>
-
-        {status && <p className="text-sm font-bold mb-4">{status}</p>}
-
-        {/* TUS DUPLICADOS — accesorios y mascotas son dos economías
-            separadas que nunca se mezclan (ver el comentario de cabecera de
-            tradeMarket.js), así que cada una tiene su propia sección. */}
-        <DuplicatesSection
-          sectionKind="accessory"
-          title="Tus Duplicados — Accesorios"
-          emptyText="Todavía no tienes ningún accesorio duplicado."
-          breakdown={spareBreakdown}
-          tiers={tiers}
-          tierLabel={tierLabel}
-          openPanel={openPanel}
-          setOpenPanel={setOpenPanel}
-          busy={busy}
-          onConvert={handleConvert}
-          onList={handleList}
-        />
-        <DuplicatesSection
-          sectionKind="pet"
-          title="Tus Duplicados — Mascotas"
-          emptyText="Todavía no tienes ninguna mascota duplicada."
-          breakdown={petSpareBreakdown}
-          tiers={tiers}
-          tierLabel={tierLabel}
-          openPanel={openPanel}
-          setOpenPanel={setOpenPanel}
-          busy={busy}
-          onConvert={handleConvert}
-          onList={handleList}
-        />
-
-        {/* MIS OFERTAS */}
-        {myListings.length > 0 && (
-          <section className="bg-slate-800/60 border border-white/10 rounded-2xl p-5 mb-6">
-            <h2 className="text-white! text-lg font-black uppercase tracking-tight mb-3">Mis Ofertas en Venta</h2>
-            <div className="space-y-2">
-              {myListings.map((l) => (
-                <div key={l.id} className="flex items-center gap-3 text-sm">
-                  {l.itemImageUrl && <img src={l.itemImageUrl} alt={l.itemLabel} className="w-10 h-10 object-contain" />}
-                  <span className="flex-1">
-                    {l.kind === 'pet' && '🐾 '}{l.itemLabel} <span className="text-slate-500">({tierLabel(l.tier)})</span>
-                  </span>
-                  <span className="text-xs text-slate-500">
-                    pide {l.priceQty} de {tierLabel(l.priceTier)}
-                    {l.tier !== l.priceTier && ` · o ${SAME_TIER_SWAP_QTY} de ${tierLabel(l.tier)}`}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => handleCancel(l.id)}
-                    className="bg-rose-600/80 hover:bg-rose-500 disabled:opacity-40 text-white font-bold text-xs px-3 py-1.5 rounded-lg transition-colors"
-                  >
-                    Cancelar
-                  </button>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* MERCADO */}
-        <section className="bg-slate-800/60 border border-white/10 rounded-2xl p-5">
-          <h2 className="text-white! text-lg font-black uppercase tracking-tight mb-3">Mercado</h2>
+        <section aria-label="Puestos" className="mt-8">
           {loadingListings ? (
-            <p className="text-sm text-slate-500 italic">Cargando...</p>
-          ) : marketListings.length === 0 ? (
-            <p className="text-sm text-slate-500 italic">Nadie tiene ofertas en venta todavía.</p>
+            <p className="text-lg">Abriendo el mercado…</p>
+          ) : !listings.length && !bought.length && !sales.length ? (
+            <div className="mx-auto max-w-md text-center">
+              <Awning color="#a8a29e" className="h-12 opacity-80" />
+              <div className="mx-3 -mt-2 rounded-b-lg bg-[#fffaf0]/80 px-5 pt-8 pb-6 ring-1 ring-[#d9c7a3]">
+                <p className="text-xl font-black">El mercado está tranquilo</p>
+                {hasDuplicates ? (
+                  <button type="button" onClick={() => duplicates.current?.scrollIntoView({ block: 'start' })} className={`${BUY} mt-4 bg-[#1f6f5c] text-white hover:bg-[#185a4b]`}>
+                    Pon la primera oferta
+                  </button>
+                ) : (
+                  <p className="mt-2!">Cuando te salga un duplicado en un cofre, podrás poner la primera oferta.</p>
+                )}
+              </div>
+            </div>
           ) : (
-            <div className="space-y-4">
+            <ul className="m-0 grid list-none grid-cols-1 gap-x-6 gap-y-9 p-0 min-[480px]:grid-cols-2 lg:grid-cols-3">
+              {sales.map((l) => (
+                <Stall key={l.id} {...stallOf(l)} mine done justDone>
+                  <p className="font-bold">¡Tu artículo se vendió! Lo tiene {traderName(l.buyerName)}, y sus duplicados ya son tuyos.</p>
+                </Stall>
+              ))}
+              {bought.map((l) => (
+                <Stall key={l.id} {...stallOf(l)} done justDone>
+                  <Link to="/mi-avatar" className="font-bold text-[#1f5b52] underline underline-offset-4">Ponérmelo en Mi Avatar</Link>
+                </Stall>
+              ))}
+              {myListings.map((l) => (
+                <Stall key={l.id} {...stallOf(l)} mine opening={isNew(l)}>
+                  <p className="font-bold text-[#8a5a00]">Tu puesto</p>
+                  {wants(l)}
+                  <button type="button" disabled={busy} onClick={() => handleCancel(l.id)} className={`${BUY} bg-stone-200 text-stone-900 hover:bg-stone-300`}>Cerrar mi puesto</button>
+                </Stall>
+              ))}
               {marketListings.map((l) => {
-                // A listing's own `kind` (absent on one created before this
-                // field existed — always 'accessory' then, see
-                // tradeMarket.js) decides which of the two breakdowns the
-                // buyer pays FROM — a pet listing can only be bought with
-                // pet spares, never accessory ones.
-                const listingBreakdown = breakdownForKind(l.kind);
-                const myOffers = listingBreakdown[l.priceTier] || [];
-                const panelKey = `buy:${l.id}`;
-                const haveEnough = myOffers.reduce((s, it) => s + it.spareCount, 0) >= l.priceQty;
-                // The same-tier swap only shows as a SEPARATE option when
-                // it's actually different from the regular price — at the
-                // bottom tier the two are already identical (priceTier ===
-                // tier there), so a second button would just duplicate the
-                // first one.
-                const showSwap = l.tier !== l.priceTier;
-                const mySwapOffers = listingBreakdown[l.tier] || [];
-                const swapPanelKey = `swap:${l.id}`;
-                const haveSwapItem = mySwapOffers.reduce((s, it) => s + it.spareCount, 0) >= SAME_TIER_SWAP_QTY;
+                // A pet is only paid for with pets (an offer without `kind` is an
+                // older one, always an accessory).
+                const mine = breakdownForKind(l.kind);
+                const pay = [{ key: `buy:${l.id}`, tier: l.priceTier, qty: l.priceQty, verb: 'Comprar' }];
+                // At the lowest level both ways to pay are the same one.
+                if (l.tier !== l.priceTier) pay.push({ key: `swap:${l.id}`, tier: l.tier, qty: SAME_TIER_SWAP_QTY, verb: 'Cambiar' });
+                const can = (p) => (mine[p.tier] || []).reduce((s, it) => s + it.spareCount, 0) >= p.qty;
+                const chosen = pay.find((p) => p.key === openPanel);
                 return (
-                  <div key={l.id} className="border-t border-white/5 pt-3 first:border-0 first:pt-0">
-                    <div className="flex items-center gap-3 flex-wrap">
-                      {l.itemImageUrl && <img src={l.itemImageUrl} alt={l.itemLabel} className="w-10 h-10 object-contain" />}
-                      <div className="flex-1 min-w-[140px]">
-                        <p className="text-sm font-bold">
-                          {l.kind === 'pet' && '🐾 '}{l.itemLabel} <span className="text-slate-500 font-normal">({tierLabel(l.tier)})</span>
-                        </p>
-                        <p className="text-xs text-slate-500">
-                          de {l.sellerName} — pide {l.priceQty} de {tierLabel(l.priceTier)}
-                          {showSwap && ` · o intercambia ${SAME_TIER_SWAP_QTY} de ${tierLabel(l.tier)}`}
-                        </p>
+                  <Stall key={l.id} {...stallOf(l)} seller={traderName(l.sellerName)} opening={isNew(l)}>
+                    {wants(l)}
+                    {pay.some(can) ? (
+                      <div className="flex flex-wrap gap-2">
+                        {pay.filter(can).map((p) => (
+                          <button key={p.key} type="button" onClick={() => setOpenPanel(openPanel === p.key ? null : p.key)} aria-expanded={openPanel === p.key} className={`${BUY} flex-1 bg-[#1f6f5c] text-white hover:bg-[#185a4b]`}>
+                            {p.verb}
+                          </button>
+                        ))}
                       </div>
-                      <button
-                        type="button"
-                        disabled={!haveEnough}
-                        onClick={() => setOpenPanel(openPanel === panelKey ? null : panelKey)}
-                        className="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-30 disabled:cursor-not-allowed text-white font-black uppercase text-xs tracking-widest px-3 py-2 rounded-xl transition-colors"
-                      >
-                        Comprar
-                      </button>
-                      {showSwap && (
-                        <button
-                          type="button"
-                          disabled={!haveSwapItem}
-                          onClick={() => setOpenPanel(openPanel === swapPanelKey ? null : swapPanelKey)}
-                          title={`Intercambiar un duplicado de nivel ${tierLabel(l.tier)} por "${l.itemLabel}"`}
-                          className="bg-violet-600 hover:bg-violet-500 disabled:opacity-30 disabled:cursor-not-allowed text-white font-black uppercase text-xs tracking-widest px-3 py-2 rounded-xl transition-colors"
-                        >
-                          Intercambiar
-                        </button>
-                      )}
-                    </div>
-                    {openPanel === panelKey && (
-                      <div className="mt-3 bg-slate-900/60 rounded-xl p-3">
-                        <SpareQtyPicker
-                          items={myOffers}
-                          target={l.priceQty}
-                          busy={busy}
-                          confirmLabel="Confirmar compra"
-                          onConfirm={(chosen) => handleBuy(l, chosen)}
-                        />
-                      </div>
+                    ) : (
+                      <p className="text-stone-600">Todavía no tienes los duplicados que pide.</p>
                     )}
-                    {openPanel === swapPanelKey && (
-                      <div className="mt-3 bg-slate-900/60 rounded-xl p-3">
-                        <SpareQtyPicker
-                          items={mySwapOffers}
-                          target={SAME_TIER_SWAP_QTY}
-                          busy={busy}
-                          confirmLabel="Confirmar intercambio"
-                          onConfirm={(chosen) => handleBuy(l, chosen)}
-                        />
-                      </div>
-                    )}
-                  </div>
+                    {chosen && <SparePicker key={chosen.key} items={mine[chosen.tier]} target={chosen.qty} busy={busy} confirmLabel="Cerrar el trato" onConfirm={(offered) => handleBuy(l, offered)} />}
+                  </Stall>
                 );
               })}
+            </ul>
+          )}
+        </section>
+
+        <section ref={duplicates} aria-label="Tus duplicados" className="mt-14 scroll-mt-4">
+          <h2 className="mb-4! text-2xl! font-black! text-stone-900!">Tus duplicados</h2>
+          {hasDuplicates ? (
+            <div className="grid items-start gap-6 md:grid-cols-2">
+              <Duplicates kind="accessory" title="Accesorios" breakdown={spareBreakdown} {...shared} />
+              <Duplicates kind="pet" title="Mascotas" breakdown={petSpareBreakdown} {...shared} />
             </div>
+          ) : (
+            <p className="text-lg">
+              No tienes ninguno todavía. Salen al abrir <Link to="/mis-cofres" className="font-bold text-[#1f5b52] underline underline-offset-4">tus cofres</Link>.
+            </p>
           )}
         </section>
       </div>
