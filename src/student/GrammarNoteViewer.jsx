@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase';
@@ -6,22 +6,62 @@ import { getCachedCollection } from '../utils/firestoreCache';
 import { useActiveTheme } from '../context/ThemeContext';
 import { resolveCardTheme } from '../utils/resolveCardTheme';
 import { resolveOverrideMain } from '../utils/resolveOverrideColor';
+import PrintShop from '../components/scenes/PrintShop';
 import { CardCornerDecoration, CardOverlay } from '../components/CardDecorations';
 import { BLOCK_TYPES } from '../shared/noteBlocks';
+import useDone from '../hooks/useDone';
+import { practiceOf } from '../utils/imprenta';
+import PrintingPress from '../components/imprenta/PrintingPress';
+import TypeLine from '../components/imprenta/TypeLine';
+import Stamp from '../components/shared/Stamp';
 import RolodexStrip from './RolodexStrip';
 
 // Renders one note's `blocks` array via the shared block-type registry —
 // the `showEnglish` toggle and `existingIds` (for safe forward-reference
 // links) are threaded through to every block; each type ignores whatever
 // props it doesn't need.
-const BlockList = ({ blocks, showEnglish, existingIds }) => (
+// `press` (from usePress) sets a line of type when a practice block is finished.
+const BlockList = ({ blocks, showEnglish, existingIds, press }) => (
   <div className="space-y-6">
     {(blocks || []).map((block, i) => {
       const BlockRenderer = BLOCK_TYPES[block.type]?.Renderer;
-      return BlockRenderer ? <BlockRenderer key={i} block={block} showEnglish={showEnglish} existingIds={existingIds} /> : null;
+      if (!BlockRenderer) return null;
+      const line = press.set.has(i) && !press.printed && press.lines.findIndex((l) => l.index === i);
+      return (
+        <div key={i}>
+          <BlockRenderer block={block} showEnglish={showEnglish} existingIds={existingIds} onPracticed={() => press.setLine(i)} />
+          {line >= 0 && line !== false && (
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-stone-600">
+              Línea {line + 1} de {press.lines.length}
+              <TypeLine text={press.lines[line].text} setting={press.justSet === i} />
+            </div>
+          )}
+        </div>
+      );
     })}
   </div>
 );
+
+// The practice of one note, as lines of type for the press. Kept in
+// progress.imprenta[id]: the lines set so far, and when the page was printed
+// (which stays, even if questions are added to the note later).
+const usePress = (id, note) => {
+  const { done, mark } = useDone('imprenta');
+  const [justSet, setJustSet] = useState(null);
+  const [pressing, setPressing] = useState(false);
+  const lines = useMemo(() => practiceOf(note), [note]);
+  const printed = done[id]?.impresa;
+  const set = new Set(lines.map((l) => l.index).filter((i) => printed || done[id]?.lineas?.includes(i)));
+  const setLine = (index) => {
+    if (printed || set.has(index)) return;
+    const lineas = [...set, index];
+    const impresa = lineas.length === lines.length;
+    setJustSet(index);
+    setPressing(impresa);
+    mark(id, impresa ? { lineas, impresa: new Date().toISOString() } : { lineas });
+  };
+  return { lines, set, printed, pressing, justSet, setLine };
+};
 
 // Resolves a landing page's `subtopics` list against the loaded pages for
 // RolodexStrip — a subtopic not yet built (forward reference, since notes
@@ -38,6 +78,10 @@ const subtopicsToCards = (subtopics, allPages) =>
 
 export default function GrammarNoteViewer() {
   const { noteId } = useParams();
+  return <Note key={noteId} noteId={noteId} />;
+}
+
+function Note({ noteId }) {
   const navigate = useNavigate();
   const { theme } = useActiveTheme() || {};
 
@@ -107,6 +151,7 @@ export default function GrammarNoteViewer() {
   // but no named cardStyle keeps working exactly as before.
   const cardTheme = resolveCardTheme(theme, 'notaGramatica');
   const resolvedId = noteId ? noteId.trim().toLowerCase().replace(/\s+/g, '_') : '';
+  const press = usePress(resolvedId, noteData);
   const isLandingForPrint = noteData?.type === 'landing';
   const topicPrintIds = isLandingForPrint
     ? [resolvedId, ...(noteData.subtopics || []).map((s) => s.id).filter((id) => existingIds.has(id))]
@@ -125,11 +170,12 @@ export default function GrammarNoteViewer() {
   const hasEnglishContent = isBlockNote && (noteData.blocks || []).some((b) => b.textEn || (b.items || []).some?.((it) => it?.en));
 
   return (
-    <div className="min-h-screen bg-slate-900 text-white p-6 md:p-12 font-sans flex flex-col items-center pb-24">
-      <div className="w-full max-w-4xl">
+    <div className="min-h-screen relative text-white font-sans">
+      <PrintShop />
+      <div className={`relative z-10 mx-auto w-full px-3 pt-5 pb-28 sm:px-6 ${press.lines.length ? 'max-w-4xl xl:max-w-[78rem]' : 'max-w-4xl'}`}>
         {/* TOP NAVIGATION BAR */}
-        <div className="flex justify-between items-center mb-6 pb-4 border-b border-slate-800">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap justify-between items-center gap-3 mb-6 pb-4 border-b border-white/15">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => navigate(-1)}
               className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-black uppercase tracking-wider transition-all border border-slate-700"
@@ -143,7 +189,7 @@ export default function GrammarNoteViewer() {
               📚 Índice Completo
             </Link>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {noteData && (
               <Link
                 to={`/gramatica/imprimir?ids=${encodeURIComponent(isLandingForPrint ? topicPrintIds.join(',') : resolvedId)}`}
@@ -171,12 +217,14 @@ export default function GrammarNoteViewer() {
         </div>
 
         {/* CONTENT CARD */}
+        <div className={press.lines.length ? 'grid gap-10 xl:grid-cols-[minmax(0,1fr)_21rem]' : ''}>
         <div
-          className="relative overflow-hidden bg-white border border-slate-200 p-8 md:p-12 rounded-2xl shadow-xl"
+          className="relative overflow-hidden bg-white border border-slate-200 p-5 sm:p-8 md:p-12 rounded-2xl shadow-xl text-left"
           style={accentColor ? { borderTopColor: accentColor, borderTopWidth: 4 } : undefined}
         >
           <CardOverlay overlay={cardTheme.overlay} />
           <CardCornerDecoration decoration={cardTheme.cornerDecoration} />
+          {press.printed && <Stamp ink="#b91c1c" landing={press.pressing} className="mb-4 ml-auto [animation-delay:1.7s]!">Impreso</Stamp>}
           {!noteData ? (
             <div className="text-center py-16">
               <p className="text-xl font-bold text-rose-500 mb-2">Nota no encontrada</p>
@@ -189,7 +237,7 @@ export default function GrammarNoteViewer() {
               <h1 className="text-3xl font-black text-slate-900 uppercase tracking-tight mb-6 pb-4 border-b border-slate-200">{noteData.title}</h1>
               {Array.isArray(noteData.blocks) && noteData.blocks.length > 0 && (
                 <div className="mb-8">
-                  <BlockList blocks={noteData.blocks} showEnglish={showEnglish} existingIds={existingIds} />
+                  <BlockList blocks={noteData.blocks} showEnglish={showEnglish} existingIds={existingIds} press={press} />
                 </div>
               )}
               <h2 className="text-sm font-black text-slate-500 uppercase tracking-widest mb-3">Subtemas</h2>
@@ -198,7 +246,7 @@ export default function GrammarNoteViewer() {
           ) : isBlockNote ? (
             <div>
               <h1 className="text-3xl font-black text-slate-900 uppercase tracking-tight mb-6 pb-4 border-b border-slate-200">{noteData.title}</h1>
-              <BlockList blocks={noteData.blocks} showEnglish={showEnglish} existingIds={existingIds} />
+              <BlockList blocks={noteData.blocks} showEnglish={showEnglish} existingIds={existingIds} press={press} />
             </div>
           ) : (
             <div>
@@ -212,6 +260,12 @@ export default function GrammarNoteViewer() {
                 .grammar-doc code { background: #f0f9ff; color: #0284c7 !important; font-weight: 800; padding: 3px 6px; border-radius: 4px; }
               `}</style>
               <div ref={legacyContentRef} className="grammar-doc prose max-w-none text-slate-700 leading-relaxed space-y-4" dangerouslySetInnerHTML={{ __html: noteData.htmlContent }} />
+            </div>
+          )}
+        </div>
+          {press.lines.length > 0 && (
+            <div className="mx-auto w-full max-w-md self-start xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto">
+              <PrintingPress title={noteData.title} {...press} />
             </div>
           )}
         </div>

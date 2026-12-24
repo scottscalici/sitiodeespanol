@@ -7,6 +7,9 @@ import { CardCornerDecoration, CardOverlay } from './CardDecorations';
 import { renderFormattedText } from '../utils/formattedText';
 import { syllabify } from '../utils/syllabify';
 import { buildDictionaryEntries } from '../utils/gramaticaDictionaryEntries';
+import useDone from '../hooks/useDone';
+import { practiceOf } from '../utils/imprenta';
+import Stamp from './shared/Stamp';
 import { loadGoogleFont } from '../utils/loadGoogleFont';
 
 const normalizeGrammarId = (raw) => raw.trim().toLowerCase().replace(/\s+/g, '_');
@@ -47,7 +50,7 @@ const GramaticaLabel = () => {
 // a generated syllable line, numbered senses (introducing before
 // reviewing, per buildDictionaryEntries), and a footer cross-reference
 // line to any specific subtopic notes linked for this category.
-const DictionaryEntry = ({ entry }) => (
+const DictionaryEntry = ({ entry, printed }) => (
   <article className="bg-white border border-stone-200 rounded-xl p-5 shadow-sm">
     <div className="flex flex-wrap items-baseline gap-2 mb-2">
       <Link
@@ -83,6 +86,7 @@ const DictionaryEntry = ({ entry }) => (
           >
             <span className="italic text-stone-400 mr-1">V.</span>
             {ref.title}
+            {printed[ref.id]?.impresa && <span className="ml-1.5 font-sans font-bold text-red-700">(impreso)</span>}
           </Link>
         ))}
       </div>
@@ -138,6 +142,14 @@ const Estructura = ({ estructura = [], liveDia, course }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [estructura, liveDia, pagesById]);
 
+  // Stamped once every note linked today that has practice has been printed.
+  const { done: printed } = useDone('imprenta');
+  const toPrint = todaysLessons
+    .flatMap((l) => (l.enlaces || '').split(','))
+    .map(normalizeGrammarId)
+    .filter((id) => practiceOf(pagesById.get(id)).length);
+  const allPrinted = toPrint.length > 0 && toPrint.every((id) => printed[id]?.impresa);
+
   // Always render this card — even with nothing assigned for today, a
   // student should always find grammar notes in the same spot and be able
   // to reach the index, rather than the whole card vanishing for a day or
@@ -166,6 +178,7 @@ const Estructura = ({ estructura = [], liveDia, course }) => {
       <div className="relative flex justify-between items-center gap-3">
         <div className="min-w-0 flex items-center gap-3">
           <GramaticaLabel />
+          {allPrinted && <Stamp ink="#b91c1c" className="ml-2">Impreso</Stamp>}
         </div>
         <Link
           to={`/gramatica${course ? `?course=${course}` : ''}`}
@@ -177,8 +190,9 @@ const Estructura = ({ estructura = [], liveDia, course }) => {
       </div>
 
       {!hasLessonsToday && (
-        <p className="relative text-sm text-stone-500 italic">
-          No hay notas nuevas asignadas hoy — usa el índice para repasar cualquier tema ya visto.
+        <p className="relative text-stone-600">
+          Hoy la imprenta está cerrada: no hay notas nuevas.{' '}
+          <Link to={`/gramatica${course ? `?course=${course}` : ''}`} className="font-bold text-red-700 underline underline-offset-4">Repasa una que ya viste</Link>.
         </p>
       )}
 
@@ -192,7 +206,7 @@ const Estructura = ({ estructura = [], liveDia, course }) => {
             return (
               <div key={idx} className="flex flex-col gap-4">
                 {entries.map((entry) => (
-                  <DictionaryEntry key={entry.category} entry={entry} />
+                  <DictionaryEntry key={entry.category} entry={entry} printed={printed} />
                 ))}
               </div>
             );

@@ -9,7 +9,8 @@
 // Renderer({ block, showEnglish, existingIds }): read-only student-facing
 //   display. `showEnglish` is the page-level EN toggle (rule/example use
 //   it); `existingIds` is a Set of every grammar_pages doc id, used only by
-//   the `link` type to render a forward reference safely.
+//   the `link` type to render a forward reference safely. `question` and
+//   `drill` also call `onPracticed()` once the student finishes them.
 //
 // Editor({ block, onChange, instanceId }): admin authoring UI for one
 //   block; calls onChange with a partial update to merge in. `instanceId`

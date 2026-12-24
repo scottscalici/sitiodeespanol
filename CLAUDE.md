@@ -1661,6 +1661,10 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   its trophies): leaderboard and hall of fame in one, from `useStandings(course)`. Top
   three on the home card, top ten on the page; a student's own place shows only to them.
   Numbers flip only if they changed since this browser last showed them (`lastSeen.js`).
+- **Grammar notes print shop** (`imprenta.js`, `components/imprenta/`): each practice in a
+  note sets a line of type with its own answer; the last one prints the page. Saved in
+  `progress.imprenta[noteId]` as `{ lineas, impresa }`. Wrong answers count (it's
+  practice), and there are no points. A note without practice shows no press.
 - **Calentamiento forge** (`ForgeScene.jsx`, `forgeArt.jsx`,
   `ForgeCardDecorations.jsx`): the fire behind the calentamiento page, driven
   only by `heat` (pages moved past / total pages, never correct answers) and
