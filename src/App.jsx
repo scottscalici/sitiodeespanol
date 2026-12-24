@@ -19,6 +19,7 @@ import PageLoading from './components/PageLoading';
 // to download first (it was 4 MB, mostly teacher pages).
 // 🎓 Student pages
 const PublicPlanPage = React.lazy(() => import('./student/PublicPlanPage'));
+const PostalesPage = React.lazy(() => import('./student/PostalesPage'));
 const MusicaEngine = React.lazy(() => import('./student/MusicaEngine'));
 const AtandoCabosPage = React.lazy(() => import('./student/AtandoCabosPage'));
 const CalentamientoEngine = React.lazy(() => import('./student/CalentamientoEngine'));
@@ -245,6 +246,7 @@ function AuthenticatedApp({ loading, user, role }) {
             <Route path="/juegos/palabras-cruzadas" element={<PalabrasCruzadasPage />} />
             <Route path="/juegos/una-de-cuatro" element={<UnaDeCuatroPage />} />
             <Route path="/practica/oraciones/:courseId/:targetDia" element={<SampleSentencesPage />} />
+            <Route path="/postales" element={<PostalesPage />} />
             <Route path="/musica" element={<MusicaEngine />} />
             <Route path="/musica/:id" element={<MusicaEngine />} />
             <Route path="/student-learning-path/:targetDia?" element={<StudentLearningPath />} />

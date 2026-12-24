@@ -1646,6 +1646,12 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   `{ texto, respuestas }`. Saving one in the editor converts it. `pais` is optional.
   `useClassDays()` says which días the student's own section has had (for the teacher,
   the section previewed on the Dashboard); use it for anything a class "has done".
+- **Destacado del Día is a postcard** (`src/components/postales/`), and `/postales` is
+  the student's stack. Turning one over the first time marks it read in
+  `progress.postales[id]`. The front shows the item's `titulo` (all 160 have one; a new
+  item without it falls back to its country). Marks like this one, which give no points
+  or grade, go through `useDone(field)`: one small write, seen at once by every page.
+  `fetchBundle()` (`src/utils/bundles.js`) reads the one-document collections.
 - **Calentamiento forge** (`ForgeScene.jsx`, `forgeArt.jsx`,
   `ForgeCardDecorations.jsx`): the fire behind the calentamiento page, driven
   only by `heat` (pages moved past / total pages, never correct answers) and

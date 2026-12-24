@@ -1183,7 +1183,7 @@ const Dashboard = () => {
               })}
   
               {/* 🔥 DESTACADO */}
-              <Destacado destacado={activeDestacados} />
+              <Destacado destacado={activeDestacados} fecha={fechaByDia[liveDia]} />
             </div>
   
             {/* RIGHT: SIDEBAR */}

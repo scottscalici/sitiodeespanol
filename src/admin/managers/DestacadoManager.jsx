@@ -385,6 +385,14 @@ const DestacadoManager = () => {
                 </div>
 
                 <div className="col-span-2">
+                  <input
+                    type="text"
+                    value={item.titulo || ''}
+                    onChange={(e) => handleInputChange(item.id, 'titulo', e.target.value)}
+                    aria-label="Nombre en la postal"
+                    placeholder="Nombre en la postal"
+                    className="w-full bg-transparent border-none focus:ring-2 focus:ring-rose-500 rounded-md p-2 text-xs font-bold outline-none transition-all text-slate-800"
+                  />
                   <input 
                     type="text" 
                     value={item.location || ''}
