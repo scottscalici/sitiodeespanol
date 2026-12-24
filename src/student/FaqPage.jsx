@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getCachedCollection } from '../utils/firestoreCache';
 import { renderFormattedText } from '../utils/formattedText';
+import { STATUS_COLOR } from '../components/evaluacion/boardStyles';
 
 // Grading breakdown data lives here as plain config, not hardcoded into the
 // JSX below — makes it obvious at a glance that the two courses' categories
@@ -71,6 +72,37 @@ const GRADING = {
     ],
   },
 };
+
+// What the Evaluaciones board can say. Keep the words and colors matching
+// pathStatus.js, examFlights.js and boardStyles.js.
+const BOARD_PROGRESS = [
+  ['check_in', 'Check-in abierto', "You haven't started this quiz's Ruta yet. Now is a good time."],
+  ['on_time', 'A tiempo', "You're on pace. It tells you how many steps are left before the next goal."],
+  ['early', 'Adelantado', "You're ahead of the class."],
+  ['delayed', 'Con demora', "You're behind on your Ruta. It tells you how many steps it takes to catch up."],
+  ['ready', 'Listo para embarcar', "You've reached every Ruta goal for this quiz. Review whenever you want."],
+];
+const BOARD_TODAY = [
+  ['today', 'Hoy', "The quiz is today. If it's on the site, it hasn't opened yet."],
+  ['boarding', 'Embarcando', 'The quiz is open. Start it now.'],
+  ['closed', 'Puerta cerrada', 'The time to start has passed. Talk to me.'],
+  ['flying', 'En vuelo', "You've started the quiz and haven't turned it in."],
+  ['landed', 'Aterrizado', "You're done."],
+];
+
+const BoardWords = ({ title, rows }) => (
+  <div className="space-y-3">
+    <h3 className="text-lg font-black text-slate-800">{title}</h3>
+    <dl className="m-0 grid gap-x-4 gap-y-1 sm:grid-cols-[13rem_1fr] sm:items-center sm:gap-y-2.5">
+      {rows.map(([key, word, meaning]) => (
+        <React.Fragment key={key}>
+          <dt className={`w-fit rounded-md bg-[#14171d] px-2.5 py-1.5 font-mono text-sm font-bold uppercase ${STATUS_COLOR[key]}`}>{word}</dt>
+          <dd className="m-0 mb-2 text-slate-600 leading-relaxed sm:mb-0">{meaning}</dd>
+        </React.Fragment>
+      ))}
+    </dl>
+  </div>
+);
 
 const SiteSection = ({ title, children }) => (
   <div className="space-y-2">
@@ -143,6 +175,26 @@ const FaqPage = () => {
             Select the quiz you want to retake and complete the reflection — it can be in English or Spanish.
             After that, you'll be given practice material; passing it with <strong>90% accuracy</strong> within the
             allotted time qualifies you to reassess.
+          </p>
+        </div>
+
+        {/* EVALUACIONES BOARD */}
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-5 text-left">
+          <div>
+            <h2 className="text-2xl font-black text-slate-900">What do the words on the Evaluaciones board mean?</h2>
+            <p className="text-slate-600 mt-2 leading-relaxed">
+              The board works like the departures board at an airport: each quiz is a flight. Your classmates can't see your status,
+              and it isn't a grade.
+            </p>
+          </div>
+          <BoardWords title="Before the quiz: how your Ruta de Aprendizaje is going" rows={BOARD_PROGRESS} />
+          <p className="text-slate-600 leading-relaxed">If a quiz has no status, it has no Ruta goals.</p>
+          <BoardWords title="The day of the quiz" rows={BOARD_TODAY} />
+          <p className="text-slate-600 leading-relaxed">
+            <strong>What kind of quiz is it?</strong> Quizzes are written unless there's a tag next to the name.{' '}
+            <strong>Oral</strong> means we do it out loud in class, and <strong>Emparejar</strong> means you match words
+            instead of typing them. If the class doesn't pass an oral quiz, a written one follows, tagged{' '}
+            <strong>Escrito</strong>.
           </p>
         </div>
 
