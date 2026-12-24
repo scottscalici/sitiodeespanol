@@ -20,6 +20,7 @@ const TILES = [
   { id: 'una_de_cuatro', name: 'Una de Cuatro' },
   { id: 'palabras_cruzadas', name: 'Palabras Cruzadas' },
   { id: 'rosco', name: 'El Rosco' },
+  { id: 'comida_cultura', name: 'Comida con Cultura' },
 ];
 
 // Replaces El Recreo's old hardcoded GitHub raw-content image URLs (fragile
@@ -112,7 +113,7 @@ const ArcadeTilesManager = () => {
                     placeholder="Usando el enlace de GitHub (sube una imagen para reemplazarlo)"
                     inputClassName="w-full bg-slate-50 border border-slate-200 rounded-md p-2 text-[10px] font-mono outline-none text-slate-500"
                   />
-                  {!images[tile.id] && (
+                  {!images[tile.id] && ARCADE_TILE_FALLBACK_IMAGES[tile.id]?.startsWith('http') && (
                     <button
                       type="button"
                       onClick={() => handleImportFromGithub(tile.id)}
