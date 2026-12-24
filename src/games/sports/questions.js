@@ -1,9 +1,14 @@
 import { checkAnswerLeniently, generateAcceptedVariants } from '../../utils/checkAnswer';
 import { isReferenceSection } from '../../utils/vocabSectionLabel';
 
-// Questions for Béisbol. The harder the pitch, the less help:
-//   1 sencillo  recognize it   2 doble  choose the Spanish
-//   3 triple    understand it in Spanish   4 jonrón  type it
+// Questions for the sports games. The higher the level, the less help:
+//   1  recognize it   2  choose the Spanish
+//   3  understand it in Spanish   4  type it
+export const HOW = {
+  words: ['Lee en español, elige en inglés', 'Lee en inglés, elige en español', 'Lee la definición en español', 'Escribe la palabra, sin opciones'],
+  verbs: ['Elige la persona correcta', 'Elige entre varios tiempos', 'Lee en inglés, elige la forma', 'Escribe la forma, sin opciones'],
+};
+
 export const TENSES = [
   { id: 'presente', label: 'Presente' },
   { id: 'pretérito', label: 'Pretérito' },

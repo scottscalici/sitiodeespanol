@@ -4,6 +4,7 @@ import { getArcadeTileImages, ARCADE_TILE_FALLBACK_IMAGES } from '../utils/arcad
 import { PASAPALABRA_GAMES, SWITCHED_GAMES, fetchVisibility } from '../utils/pasapalabraAccess';
 import BeisbolTile from '../components/arcade/BeisbolTile';
 import ComidaTile from '../components/arcade/ComidaTile';
+import PenalesTile from '../components/arcade/PenalesTile';
 import { useActiveTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { parseHeaderGradientStyle } from '../utils/parseHeaderGradient';
@@ -24,6 +25,14 @@ const SCENE_GAMES = [
     frame: 'hover:border-orange-500 hover:shadow-[0_0_30px_rgba(249,115,22,0.3)]',
     ink: 'group-hover:text-orange-400',
     badge: 'text-orange-400 border-orange-500/50',
+  },
+  {
+    game: 'penales',
+    Art: PenalesTile,
+    blurb: 'Apunta a la esquina, patea a tiempo y ponte los guantes. ¡Gana la copa!',
+    frame: 'hover:border-emerald-500 hover:shadow-[0_0_30px_rgba(16,185,129,0.3)]',
+    ink: 'group-hover:text-emerald-400',
+    badge: 'text-emerald-400 border-emerald-500/50',
   },
 ];
 

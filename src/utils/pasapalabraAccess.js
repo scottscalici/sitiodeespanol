@@ -16,6 +16,7 @@ export const SWITCHED_GAMES = {
   ...PASAPALABRA_GAMES,
   comida_cultura: { name: 'Comida con Cultura', path: '/recreo/comida-cultura', flag: 'comidaCulturaVisible' },
   beisbol: { name: 'Béisbol', path: '/juegos/beisbol', flag: 'beisbolVisible' },
+  penales: { name: 'Penales', path: '/juegos/penales', flag: 'penalesVisible' },
 };
 
 const REF = () => doc(db, 'config', 'pasapalabra');

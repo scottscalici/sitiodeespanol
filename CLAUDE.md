@@ -246,7 +246,7 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   after each question (`replaceAnswer`): the other three words must stay where they are.
 - **Béisbol** (`/juegos/beisbol`, solo; Dec 24, 2026): no Phaser, just drawings moved by
   the browser. Rules are pure functions in `games/beisbol/rules.js`, questions in
-  `questions.js`, drawings in `art.jsx`, movement in `Field.jsx`. Pitches get harder by help
+  `games/sports/questions.js`, drawings in `art.jsx`, movement in `Field.jsx`. Pitches get harder by help
   given: sencillo reads Spanish, doble chooses it, triple reads a Spanish definition
   (`definiciones.nivel2[0]`), jonrón types it. The quicker a right answer, the slower the
   pitch; then the space bar (or ¡BATEA!) swings. **The odds are Scott's own** (`CHANCES`):
@@ -259,6 +259,16 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   were tuned by simulating thousands of games, so simulate again after changing them. Hidden until its switch is on; the scores
   live in `pasapalabra_scores`, so no rules change. Next, if asked: more teams, and a class
   version on the projector with the same rules.
+- **Penales** (`/juegos/penales`, solo; Dec 24, 2026): a penalty shootout, five kicks
+  each, against four teams that get harder. Scott's design: hold the arrows for one of nine
+  places and press the space bar when the marker is in the green (too soon is weak, too late
+  sails over); a slow answer makes the marker faster. To save, a clue in Spanish says where
+  the kick goes. Skill decides, not dice: only the goalkeeper's guess is random. Rules are in
+  `games/penales/rules.js`, tuned by simulation so that good hands without Spanish lose: keep
+  the green small after a wrong answer, however hard the question. `useAim.js` also takes
+  WASD, because many keyboards can't send two arrows and the space bar at once. Hidden until
+  its switch is on. Questions, chapter picker and buttons are shared with Béisbol, in
+  `games/sports/`.
 - **Quién necesita ayuda** (`/admin-ayuda`, logic in `classHelp.js`): last 30 days
   per section, counted on that section's own A/B class days. Words come from
   `users.missedWords` (written by `WorkoutEngine` at the end of a workout, no part

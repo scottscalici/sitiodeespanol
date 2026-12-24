@@ -36,12 +36,6 @@ export const PITCHES = [
 // takes to arrive, and `kmh`, the speed shown for it.
 export const BALLENAS = { name: 'Las Ballenas', place: 'Samaná, República Dominicana', pitchMs: [1800, 850], kmh: [95, 155] };
 
-// How far along the pair an answer lands, 0 to 1, by the kind of question: time to
-// read it first, then the clock runs. Definitions and typing get longer.
-const READING = { 1: [1500, 7000], 2: [2000, 7000], 3: [4000, 11000], 4: [3500, 12000] };
-export const slowness = (ms, level) => Math.min(1, Math.max(0, (ms - READING[level][0]) / READING[level][1]));
-export const between = ([quick, slow], at) => Math.round(quick + (slow - quick) * at);
-
 // How well timed a swing was. `off` is the time from the perfect moment, or null
 // without a swing. The windows grow with a slow pitch: that's its reward.
 export const timing = (off, pitchMs) => {

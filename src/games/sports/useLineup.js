@@ -18,20 +18,20 @@ const chapterOf = (id) => {
 
 // Who may play, the chapters the student's class has had so far (from the vocab
 // calendar, newest last), and what a game asks about.
-export default function useLineup() {
+export default function useLineup(game) {
   const { userData } = useAuth();
   const { course, days, ready } = useClassDays();
   const isAdmin = userData?.role === 'admin';
   const [loaded, setLoaded] = useState(null); // { open, calendar } | { failed }
 
   useEffect(() => {
-    Promise.all([isAdmin || fetchVisibility().then((visible) => visible.beisbol), getCachedDoc('curriculum_tracks', 'vocab_master')])
+    Promise.all([isAdmin || fetchVisibility().then((visible) => visible[game]), getCachedDoc('curriculum_tracks', 'vocab_master')])
       .then(([open, calendar]) => setLoaded({ open, calendar }))
       .catch((err) => {
-        console.error('Error loading Béisbol:', err);
+        console.error('Error loading the game:', err);
         setLoaded({ failed: true });
       });
-  }, [isAdmin]);
+  }, [isAdmin, game]);
 
   const chapters = useMemo(() => {
     const today = Math.max(0, ...days.keys());

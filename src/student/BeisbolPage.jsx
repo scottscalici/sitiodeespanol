@@ -6,10 +6,16 @@ import { useGameRun } from '../components/pasapalabra/useGameRun';
 import { useAuth } from '../context/AuthContext';
 import Field from '../games/beisbol/Field';
 import { say } from '../games/beisbol/lines';
-import { LineScore, PitchMenu, Question, Review, RivalMenu } from '../games/beisbol/Panel';
-import { TENSES, isRight, makeDealer } from '../games/beisbol/questions';
-import { BALLENAS, HITS, MOST_RUNS, OUTS, PITCHES, between, defend, newGame, otherTeamBats, score, slowness, swingAt, timing } from '../games/beisbol/rules';
-import useLineup, { fetchItems } from '../games/beisbol/useLineup';
+import { LineScore, PitchMenu, Question, RivalMenu } from '../games/beisbol/Panel';
+import { BALLENAS, HITS, MOST_RUNS, OUTS, PITCHES, defend, newGame, otherTeamBats, score, swingAt, timing } from '../games/beisbol/rules';
+import Closed from '../games/sports/Closed';
+import { SPORT_CSS } from '../games/sports/look';
+import { isRight, makeDealer } from '../games/sports/questions';
+import { Review } from '../games/sports/Quiz';
+import Setup from '../games/sports/Setup';
+import { between, slowness } from '../games/sports/speed';
+import TopTen from '../games/sports/TopTen';
+import useLineup from '../games/sports/useLineup';
 
 const FIELD_PITCH_MS = 700;
 const ARROWS = { ArrowRight: 1, ArrowUp: 2, ArrowLeft: 3, ArrowDown: 4 };
@@ -18,7 +24,6 @@ const swingText = (swung, off) => {
   if (swung === 'none') return 'No bateaste';
   return `${swung === 'good' ? 'Un poco' : 'Muy'} ${off < 0 ? 'temprano' : 'tarde'}`;
 };
-const MIN_ITEMS = 12;
 const EMPTY = [false, false, false];
 const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
 const runsText = (n) => (n === 1 ? '1 carrera' : `${n} carreras`);
@@ -26,83 +31,15 @@ const scoredText = (n) => (n === 0 ? '' : n === 1 ? 'Entra 1 carrera.' : `Entran
 const BASE_NAMES = ['', 'primera', 'segunda', 'tercera', 'el plato'];
 
 const CSS = `
-.beisbol-choice { background: #fff; color: #2b1608; border: 3px solid #2b1608; border-radius: 12px; box-shadow: 0 3px 0 #2b1608; cursor: pointer; }
-.beisbol-choice[aria-pressed=true] { background: #fde047; }
-.beisbol-go { background: #f0553f; color: #fff; border: 3px solid #2b1608; border-radius: 14px; box-shadow: 0 4px 0 #2b1608; padding: 12px 20px; font-weight: 900; font-size: 1.125rem; cursor: pointer; }
-.beisbol-choice:active, .beisbol-go:active { transform: translateY(2px); box-shadow: 0 1px 0 #2b1608; }
-.beisbol :focus-visible { outline: 4px solid #0e7490; outline-offset: 2px; }
 .beisbol-field { touch-action: manipulation; }
-/* A tap leaves :hover behind, which would mark the next question's answer. */
-@media (hover: hover) {
-  .beisbol-choice:hover { background: #fde047; }
-  .beisbol-go:hover { background: #d8432e; }
-}
 @media (prefers-reduced-motion: no-preference) {
   .bb-fans { animation: bb-fans 1.4s ease-in-out infinite alternate; }
   .bb-fans-1 { animation-delay: -.7s; }
-  .beisbol-bar { transition: transform .2s linear; }
 }
 .beisbol-left { animation: beisbol-left linear forwards; }
 @keyframes beisbol-left { to { transform: scaleX(0); } }
 @keyframes bb-fans { to { transform: translateY(-3px); } }
 `;
-
-const MESSAGES = {
-  loading: 'Abriendo el estadio...',
-  hidden: 'El estadio abre muy pronto.',
-  error: 'No se pudo abrir el juego. Revisa tu conexión y vuelve a intentarlo.',
-};
-
-// What to practice, before the first pitch.
-const Setup = ({ chapters, onStart }) => {
-  const [kind, setKind] = useState('words');
-  const [picked, setPicked] = useState([chapters.at(-1).id]);
-  const [tense, setTense] = useState('presente');
-  const [state, setState] = useState(null); // null | 'loading' | 'failed' | 'few'
-  const toggle = (id) => setPicked((now) => (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]));
-
-  const start = async () => {
-    setState('loading');
-    try {
-      const items = await fetchItems({ kind, chapters: picked, tense });
-      if (items.length < MIN_ITEMS) setState('few');
-      else onStart(kind, items);
-    } catch (err) {
-      console.error('Error loading the questions:', err);
-      setState('failed');
-    }
-  };
-
-  return (
-    <div>
-      <h1 className="m-0! text-3xl! font-black! leading-tight! tracking-tight! text-[#2b1608]!">Béisbol en Samaná</h1>
-      <p className="mb-3 mt-1 text-sm leading-snug">Responde rápido y la pelota viene más lenta. Después, batea a tiempo con la barra espaciadora o el botón. Como en el béisbol, un buen batazo también puede ser un out, pero saber la respuesta te da mucha ventaja.</p>
-      <div className="mb-3 grid grid-cols-2 gap-2">
-        {[['words', 'Vocabulario'], ['verbs', 'Verbos']].map(([id, name]) => (
-          <button key={id} type="button" aria-pressed={kind === id} onClick={() => setKind(id)} className="beisbol-choice py-2 font-black">{name}</button>
-        ))}
-      </div>
-      <p className="m-0 mb-2 text-sm font-bold">{kind === 'words' ? 'Elige una lección o varias' : 'Elige un tiempo'}</p>
-      <div className="mb-4 flex flex-wrap gap-2">
-        {kind === 'words'
-          ? chapters.map(({ id, book, label }) => (
-            <button key={id} type="button" aria-pressed={picked.includes(id)} onClick={() => toggle(id)} className="beisbol-choice px-3 py-1.5 text-left leading-tight">
-              <span className="block text-xs">{book}</span>
-              <span className="font-black">{label}</span>
-            </button>
-          ))
-          : TENSES.map(({ id, label }) => (
-            <button key={id} type="button" aria-pressed={tense === id} onClick={() => setTense(id)} className="beisbol-choice px-3 py-2 font-bold">{label}</button>
-          ))}
-      </div>
-      <button type="button" onClick={start} disabled={state === 'loading' || (kind === 'words' && !picked.length)} className="beisbol-go w-full disabled:opacity-50">
-        {state === 'loading' ? 'Preparando el campo...' : '¡A jugar!'}
-      </button>
-      {state === 'failed' && <p role="alert" className="mb-0 mt-3 font-bold">No se pudieron cargar las preguntas. Inténtalo otra vez.</p>}
-      {state === 'few' && <p role="alert" className="mb-0 mt-3 font-bold">Aquí hay muy pocas palabras. Elige otra lección.</p>}
-    </div>
-  );
-};
 
 const RESULTS = { won: '¡Ganaron los Coquíes!', lost: 'Ganaron las Ballenas', tied: 'Empate' };
 const GameOver = ({ game, missed, correct, uid, personalBest, leaderboard, onAgain }) => {
@@ -114,30 +51,21 @@ const GameOver = ({ game, missed, correct, uid, personalBest, leaderboard, onAga
         {us} a {them}. Conectaste {game.hits} {game.hits === 1 ? 'hit' : 'hits'} y acertaste {correct} {correct === 1 ? 'pregunta' : 'preguntas'}.
         <span className="block text-sm">Tu récord: {runsText(Math.max(personalBest, us))}</span>
       </p>
-      <button type="button" autoFocus onClick={onAgain} className="beisbol-go w-full">Jugar otra vez</button>
+      <button type="button" autoFocus onClick={onAgain} className="sport-go w-full">Jugar otra vez</button>
       {missed.length > 0 && (
         <section className="mt-4">
           <h3 className="mb-1! mt-0! text-base! font-black! text-[#2b1608]!">Para repasar</h3>
           <Review items={missed} />
         </section>
       )}
-      {leaderboard.length > 0 && (
-        <section className="mt-4">
-          <h3 className="mb-1! mt-0! text-base! font-black! text-[#2b1608]!">Más carreras en un partido</h3>
-          <ol className="m-0 list-none space-y-0.5 p-0 text-sm">
-            {leaderboard.map((s, i) => (
-              <li key={s.uid} className={`flex justify-between rounded px-2 py-0.5 ${s.uid === uid ? 'bg-amber-300 font-black' : ''}`}><span>{i + 1}. {s.name}</span><b>{s.personalBest}</b></li>
-            ))}
-          </ol>
-        </section>
-      )}
+      <TopTen title="Más carreras en un partido" rows={leaderboard} uid={uid} />
     </div>
   );
 };
 
 export default function BeisbolPage() {
   const { currentUser, userData } = useAuth();
-  const { status, chapters } = useLineup();
+  const { status, chapters } = useLineup('beisbol');
   const { saveRun, pointsFlash, ...run } = useGameRun('beisbol');
   // 'setup' | 'pitch' | 'question' | 'swing' | 'running' | 'missed'
   // | 'change' | 'fieldPitch' | 'fieldQuestion' | 'over'
@@ -375,14 +303,7 @@ export default function BeisbolPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, [step]);
 
-  if (status !== 'ready') {
-    return (
-      <div className="fixed inset-0 flex flex-col items-center justify-center gap-6 bg-[#0b3c49] p-6 text-center text-white">
-        <p role="status" className="m-0 text-xl font-black">{MESSAGES[status]}</p>
-        {status !== 'loading' && <Link to="/recreo" className="rounded-xl bg-[#f0553f] px-6 py-3 font-black text-white">Volver a El Recreo</Link>}
-      </div>
-    );
-  }
+  if (status !== 'ready') return <Closed status={status} />;
 
   const totals = game && score(game);
   const theirTurn = game?.phase === 'field';
@@ -390,8 +311,8 @@ export default function BeisbolPage() {
   const right = question && <p className="mb-3 mt-1 text-xl font-black leading-snug">{question.review.spanish} <span className="block text-base font-bold">{question.review.english}</span></p>;
 
   return (
-    <div className="beisbol min-h-screen text-left text-[#2b1608]">
-      <style>{CSS}</style>
+    <div className="sport beisbol min-h-screen text-left text-[#2b1608]">
+      <style>{SPORT_CSS + CSS}</style>
       {/* The page column is narrower than a wide screen; the color isn't. */}
       <div aria-hidden="true" className="fixed inset-0 bg-[#0b3c49]" />
       <PointsIndicator flash={pointsFlash} />
@@ -424,7 +345,7 @@ export default function BeisbolPage() {
               </div>
             )}
 
-            {step === 'setup' && <Setup chapters={chapters} onStart={begin} />}
+            {step === 'setup' && <Setup chapters={chapters} onStart={begin} title="Béisbol en Samaná">Responde rápido y la pelota viene más lenta. Después, batea a tiempo con la barra espaciadora o el botón. Como en el béisbol, un buen batazo también puede ser un out, pero saber la respuesta te da mucha ventaja.</Setup>}
             {step === 'pitch' && <PitchMenu kind={kind} onPick={pickPitch} />}
             {step === 'question' && <Question question={question} onAnswer={answer} rival={BALLENAS} />}
 
@@ -432,7 +353,7 @@ export default function BeisbolPage() {
               <div className="text-center">
                 <p role="status" className="m-0 text-xl font-black">{note.right ? '¡Correcto!' : 'No es correcto'}</p>
                 <p className="mb-3 mt-1 text-sm">{note.right ? 'Batea cuando la pelota llegue al plato.' : 'Viene una recta muy rápida. ¡Batea de todos modos!'}</p>
-                <button type="button" onPointerDown={() => swing.current?.()} className="beisbol-go w-full touch-manipulation py-8! text-3xl!">¡BATEA!</button>
+                <button type="button" onPointerDown={() => swing.current?.()} className="sport-go w-full touch-manipulation py-8! text-3xl!">¡BATEA!</button>
                 <p className="m-0 mt-2 hidden text-xs sm:block">O usa la barra espaciadora.</p>
               </div>
             )}
@@ -450,7 +371,7 @@ export default function BeisbolPage() {
                 {again}
                 {right}
                 <p className="mb-3 mt-0 text-sm font-bold">{note.text}</p>
-                <button type="button" autoFocus onClick={() => goOn(note.next, correct)} className="beisbol-go w-full">Seguir</button>
+                <button type="button" autoFocus onClick={() => goOn(note.next, correct)} className="sport-go w-full">Seguir</button>
               </div>
             )}
 
@@ -462,7 +383,7 @@ export default function BeisbolPage() {
                   <li>Cada opción es una base. Responder es tirar a esa base.</li>
                   <li>Si fallas, la Ballena llega a primera y los corredores avanzan.</li>
                 </ul>
-                <button type="button" autoFocus onClick={() => goOn(game, correct)} className="beisbol-go w-full">¡A defender!</button>
+                <button type="button" autoFocus onClick={() => goOn(game, correct)} className="sport-go w-full">¡A defender!</button>
               </div>
             )}
 
