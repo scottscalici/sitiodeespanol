@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import useClassClips from '../../hooks/useClassClips';
 import useDone from '../../hooks/useDone';
 import { useActiveTheme } from '../../context/ThemeContext';
+import { canListen } from '../../utils/clips';
 import { stationOf, tuning } from '../../utils/radio';
 import { resolveCardTheme } from '../../utils/resolveCardTheme';
 import { resolveOverrideMain } from '../../utils/resolveOverrideColor';
@@ -29,7 +30,7 @@ export default function RadioCard({ dia }) {
         <div className="min-w-0 flex-1 basis-56">
           {today.map((clip) => {
             const { total, answered, share } = tuning(clip, done[clip.id]);
-            const online = clip.audio_url || total > 0;
+            const online = canListen(clip) || total > 0;
             return (
               <div key={clip.id} className="mb-4 last:mb-0">
                 <p className="font-bold" style={{ color: textColor }}>{stationOf(clip).name}</p>

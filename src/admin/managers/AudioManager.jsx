@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { collection, getDocs, writeBatch, doc, getDoc, updateDoc } from 'firebase/firestore';
 import { db } from '../../firebase';
 import ImageUploadField from '../shared/ImageUploadField';
+import GuionesPanel from './GuionesPanel';
 import AudioUploadField from '../shared/AudioUploadField';
 import { invalidateCollectionCache } from '../../utils/firestoreCache';
 import AudioQuestionsModal from './AudioQuestionsModal';
@@ -203,6 +204,8 @@ const AudioManager = () => {
             </button>
           </div>
         </div>
+
+        <GuionesPanel activeFilter={activeFilter} calendarMap={calendarMap} />
 
         <div className="grid grid-cols-12 gap-4 p-4 bg-slate-100 border-b border-slate-200 font-black text-[10px] uppercase tracking-widest text-slate-500 items-center">
           <div className="col-span-2 text-center">Día / Fecha</div>

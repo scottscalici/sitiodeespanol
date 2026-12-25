@@ -30,6 +30,7 @@ const RutasPage = React.lazy(() => import('./student/RutasPage'));
 const MisExamenesPage = React.lazy(() => import('./student/MisExamenesPage'));
 const PostalesPage = React.lazy(() => import('./student/PostalesPage'));
 const RadioPage = React.lazy(() => import('./student/RadioPage'));
+const RadioIBPage = React.lazy(() => import('./student/RadioIBPage'));
 const ConversacionesPage = React.lazy(() => import('./student/ConversacionesPage'));
 const MusicaEngine = React.lazy(() => import('./student/MusicaEngine'));
 const AtandoCabosPage = React.lazy(() => import('./student/AtandoCabosPage'));
@@ -278,6 +279,7 @@ function AuthenticatedApp({ loading, user, role }) {
             <Route path="/cine/:id" element={<CinePage />} />
             <Route path="/actividad/video/:id" element={<CinePage />} />
             <Route path="/radio" element={<RadioPage />} />
+            <Route path="/radio/ib" element={<RadioIBPage />} />
             <Route path="/radio/:id" element={<RadioPage />} />
             <Route path="/conversaciones" element={<ConversacionesPage />} />
             <Route path="/oral" element={<OralPage />} />

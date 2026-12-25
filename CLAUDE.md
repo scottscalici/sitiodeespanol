@@ -1799,6 +1799,13 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   right or wrong (`progress.radio[id].contestadas`); a clip without questions tunes in when
   heard to the end (`escuchada`). No points, no grade, and never any effect on the sound.
   `pais` picks the station's capital.
+  Most clips are scripts the browser's Spanish voice reads (`useVoice.js`), all in one document,
+  `audio_guiones/_bundle`; `fetchClips()` (`utils/clips.js`) joins them with the recordings in
+  `audio_clips`. The text only opens once the questions are answered. The teacher moves them between
+  días in Audio Manager.
+- **Las cintas del IB** (`/radio/ib`, Dec 25, 2026): 19 real IB listening tests, stored in pieces in
+  `ib_audio_partes` because every file in Storage is public. A student sees only the ones the teacher ticks
+  (`ib_audio/_bundle.abiertas`, empty at first), because he may use them as tests.
 - **Mis calentamientos** (`/calentamientos`, `utils/taller.js`, `components/taller/Tool.jsx`):
   every calentamiento the class has had, as tools on a workshop wall. Iron = done, red-hot =
   started, chalk outline = not done. Each group of tenses has its own tool, chosen from the

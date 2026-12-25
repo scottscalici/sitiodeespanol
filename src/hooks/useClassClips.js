@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import useClassDays from './useClassDays';
-import { getCachedCollection } from '../utils/firestoreCache';
+import { fetchClips } from '../utils/clips';
 
 // The listening clips of this student's course: `past`, the ones their class has
 // had (newest first), and `any`, whether there is one at all.
@@ -8,7 +8,7 @@ export default function useClassClips() {
   const { course, days, ready } = useClassDays();
   const [clips, setClips] = useState(null);
   useEffect(() => {
-    getCachedCollection('audio_clips')
+    fetchClips()
       .then(setClips)
       .catch((err) => {
         console.error('Error loading the clips:', err);
@@ -24,5 +24,5 @@ export default function useClassClips() {
         .sort((a, b) => b.fecha.localeCompare(a.fecha)),
     [mine, days]
   );
-  return { mine, past, loading: clips === null || !ready };
+  return { course, mine, past, loading: clips === null || !ready };
 }

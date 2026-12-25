@@ -1,10 +1,14 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { QUESTION_TYPES } from '../shared/questionTypes';
+import Cassette from '../components/radio/Cassette';
+import Guion from '../components/radio/Guion';
 import Radio from '../components/radio/Radio';
 import RadioRoom from '../components/scenes/RadioRoom';
 import useClassClips from '../hooks/useClassClips';
 import useDone from '../hooks/useDone';
+import { useAuth } from '../context/AuthContext';
+import { canListen, fetchIbTests } from '../utils/clips';
 import { longDate } from '../utils/examFlights';
 import { stationOf, tuning } from '../utils/radio';
 
@@ -24,7 +28,28 @@ const Shelf = ({ children }) => (
   </div>
 );
 
-function ClipList({ past, loading }) {
+// The IB's tests are for Spanish 4, and only show once the teacher has opened one.
+function IbLink({ course }) {
+  const { userData } = useAuth();
+  const isAdmin = userData?.role === 'admin';
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    if (course !== 's4' && !isAdmin) return;
+    fetchIbTests().then(({ abiertas, grabaciones }) => setShow(isAdmin ? grabaciones.length > 0 : abiertas.length > 0)).catch((err) => console.error('Error loading the IB tests:', err));
+  }, [course, isAdmin]);
+  if (!show) return null;
+  return (
+    <Link to="/radio/ib" className="mt-8 flex flex-wrap items-center gap-5 rounded-2xl bg-stone-950/70 p-4 hover:bg-stone-950/90">
+      <Cassette title="Exámenes" level="IB" color="#a3231b" className="w-36 shrink-0" />
+      <span className="min-w-0 flex-1 basis-48">
+        <span className="block text-xl font-bold underline underline-offset-4">Las cintas del IB</span>
+        <span className="mt-1 block text-amber-100">Grabaciones de exámenes de comprensión auditiva.</span>
+      </span>
+    </Link>
+  );
+}
+
+function ClipList({ past, loading, course }) {
   return (
     <Room>
       <Shelf><Radio off className="mx-auto w-full max-w-sm" /></Shelf>
@@ -36,7 +61,7 @@ function ClipList({ past, loading }) {
       ) : (
         <ul className="m-0 mt-4 list-none space-y-3 p-0">
           {past.map((clip) => {
-            const online = clip.audio_url || clip.questions?.length > 0;
+            const online = canListen(clip) || clip.questions?.length > 0;
             const text = (
               <>
                 <span className={`block text-xl font-bold break-words ${online ? 'underline underline-offset-4' : ''}`}>{clip.title}</span>
@@ -51,6 +76,7 @@ function ClipList({ past, loading }) {
           })}
         </ul>
       )}
+      <IbLink course={course} />
     </Room>
   );
 }
@@ -77,6 +103,8 @@ function ClipPage({ clip, fecha }) {
     if (parts.size >= (QUESTION_TYPES[clip.questions[i].type]?.getItemCount?.(clip.questions[i]) || 1)) answer(i);
   };
 
+  const finished = () => !total && !mine?.escuchada && mark(clip.id, { ...mine, escuchada: true });
+
   return (
     <Room back="/radio" backText="Todos los audios">
       <Shelf><Radio clip={clip} share={share} className="mx-auto w-full max-w-md" /></Shelf>
@@ -87,11 +115,13 @@ function ClipPage({ clip, fecha }) {
       {(clip.description || fecha) && <p className="mt-1! text-lg">{[clip.description, fecha && `En clase el ${longDate(fecha)}.`].filter(Boolean).join(' ')}</p>}
 
       <div className="mt-5 rounded-2xl bg-stone-950/85 p-4 sm:p-5">
-        {!clip.audio_url || failed ? (
+        {!clip.audio_url && clip.guion?.length ? (
+          <Guion clip={clip} open={!total || share >= 1} onEnd={finished} />
+        ) : !clip.audio_url || failed ? (
           <p className="font-bold">{clip.audio_url ? 'No se pudo abrir este audio. Avísale a tu profesor.' : 'Este audio lo escuchamos en clase.'}</p>
         ) : (
           <>
-            <audio ref={audio} src={clip.audio_url} controls preload="metadata" className="w-full" onError={() => setFailed(true)} onEnded={() => !total && !mine?.escuchada && mark(clip.id, { ...mine, escuchada: true })} />
+            <audio ref={audio} src={clip.audio_url} controls preload="metadata" className="w-full" onError={() => setFailed(true)} onEnded={finished} />
             <button type="button" onClick={() => { audio.current.currentTime = Math.max(0, audio.current.currentTime - 10); }} className="mt-3 min-h-11 rounded-lg bg-amber-300 px-5 py-2 font-bold text-stone-950 hover:bg-amber-200">
               Volver 10 segundos
             </button>
@@ -123,8 +153,8 @@ function ClipPage({ clip, fecha }) {
 
 export default function RadioPage() {
   const { id } = useParams();
-  const { mine, past, loading } = useClassClips();
-  if (!id) return <ClipList past={past} loading={loading} />;
+  const { course, mine, past, loading } = useClassClips();
+  if (!id) return <ClipList past={past} loading={loading} course={course} />;
   const clip = mine.find((c) => c.id === id);
   if (clip) return <ClipPage key={id} clip={clip} fecha={past.find((c) => c.id === id)?.fecha} />;
   return (

@@ -1,6 +1,7 @@
 import { fetchAssignedLecturas } from '../utils/lecturas';
 import { useState, useEffect } from 'react';
 import { getCachedCollection, getCachedDoc, getCachedBucketedCollection } from '../utils/firestoreCache';
+import { fetchClips } from '../utils/clips';
 
 // Fetches the full raw read set a Lesson Plan view needs — every course,
 // every day, all at once — so any number of day views can be computed from
@@ -65,7 +66,7 @@ export const useRawLessonPlanData = (refreshKey) => {
           getCachedCollection('musica'),
           getCachedCollection('culture'),
           getCachedDoc('curriculum_tracks', 'lecturas_master'),
-          getCachedCollection('audio_clips'),
+          fetchClips(),
           // Recreo (Señordle/Atando Cabos/Eslabones) — these games key by real
           // calendar date, not día number, so nothing here feeds
           // computeLessonPlanDay; a consumer that wants "what would a student
