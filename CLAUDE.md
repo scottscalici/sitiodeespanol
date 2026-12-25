@@ -2177,6 +2177,9 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   well below 1, an unscaled wobble would swamp the set direction
   entirely (a "left" species visibly just drifting up/down with no real
   leftward motion).
+- **Calentamiento vocab is review of old words, never quiz prep** (Scott, Dec 25, 2026).
+  New words come in only after their quiz, so don't use it to judge whether a class is
+  ready for a quiz.
 - **Calentamiento grading** (`src/student/CalentamientoEngine.jsx`,
   `handleCheckVerbs`): plain `.trim().toLowerCase()` string match against
   `forma`, with `/|;,` as alternate-answer separators. No cross-validation
