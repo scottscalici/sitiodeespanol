@@ -1767,6 +1767,13 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   explanations in English. They are meant to make students feel good about understanding it, so
   keep them easy. Worth 5 points, like a calentamiento (the default for new cards; a saved card
   without `gradeWeight` still counts 1). A card with a día that a student never does is a 0.
+- **Mis prácticas** (`/practicas`, `utils/practicas.js`, `components/practicas/`): every Práctica
+  card as papel picado; right answers make the cuts, only a 100 gets the figure in the middle. It
+  lists what lowers the average most and quotes the student's own wrong answers, never the right
+  ones, because fixing and resubmitting raises the grade. `?pregunta=<n>` opens a card at that
+  question. The Promedio badge opens `PromedioModal`, which splits the average by kind of work.
+  `PracticeCardEngine` must call `refreshUserData()` after Enviar: without it a second Enviar
+  within 30 seconds paid the points twice or saved a lower grade.
 - **Conversación café** (`components/cafe/`, `useCoffee.js`, in `ActivityPage` and its
   projector view): opening a conversation serves one coffee; it goes down over three minutes
   and tapping another topic refills it. In a timed one the cup follows the page's own clock.

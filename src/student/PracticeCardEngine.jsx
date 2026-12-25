@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { collection, query, where, getDocs, getDoc, doc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
@@ -35,8 +35,11 @@ export default function PracticeCardEngine({ onClose }) {
   // can't collide with the existing two route shapes above.
   const [searchParams] = useSearchParams();
   const assignmentId = searchParams.get('assignment');
-  const { userData } = useAuth();
+  // ?pregunta=<n> opens the card at that question (from Mis prácticas).
+  const askedFor = Number(searchParams.get('pregunta'));
+  const { userData, refreshUserData } = useAuth();
   const navigate = useNavigate();
+  const backTo = useLocation().state?.from || '/';
 
   const [cardData, setCardData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -124,6 +127,7 @@ export default function PracticeCardEngine({ onClose }) {
               setCurrentIndex(idx);
             }
           }
+          if (askedFor >= 1 && askedFor <= loadedQuestions.length) setCurrentIndex(askedFor - 1);
         } else {
           setNotFound(true);
         }
@@ -195,7 +199,7 @@ export default function PracticeCardEngine({ onClose }) {
   const handleClose = () => {
     flushSave();
     if (onClose) onClose();
-    else navigate('/');
+    else navigate(backTo);
   };
 
   const handleStateChange = (state) => {
@@ -267,6 +271,9 @@ export default function PracticeCardEngine({ onClose }) {
           setPointsAwarded(newCorrectCount);
         }
         saveProgress(buildProgressPayload(currentIndex, true));
+        // The next Enviar has to know this grade, or a quick second one could pay the
+        // points twice or save a lower grade over it.
+        await refreshUserData();
       }
       setSaveState('saved');
     } catch (err) {
@@ -337,7 +344,7 @@ export default function PracticeCardEngine({ onClose }) {
             ✏️ Revisar y Mejorar
           </button>
           <button onClick={handleClose} className="px-8 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-2xl shadow-lg uppercase tracking-widest text-xs">
-            🚀 Volver al Panel
+            {backTo === '/practicas' ? 'Volver a mis prácticas' : '🚀 Volver al Panel'}
           </button>
         </div>
       </div>

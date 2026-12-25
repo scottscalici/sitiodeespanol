@@ -8,6 +8,7 @@ import { getCachedCollection, getCachedQuery, getCachedDoc } from '../utils/fire
 import { useActiveTheme, ThemeContext, ThemeStyleSync } from '../context/ThemeContext';
 import { parseHeaderGradientStyle } from '../utils/parseHeaderGradient';
 import { resolveCardTheme } from '../utils/resolveCardTheme';
+import PromedioModal from '../components/PromedioModal';
 import { getAssignedWarmups, getAssignedCuriosidades, buildWarmupBreakdown, weightedAverageFromBreakdown, vocabOnlyWarmupId } from '../utils/warmupBreakdown';
 import { getAssignedDominioTasks, isArchivedAndVisible, fetchUnitProgressMeta, getUnitSummary } from '../utils/learningPathProgress';
 import { isImageUrl } from '../utils/isImageUrl';
@@ -743,7 +744,7 @@ const Dashboard = () => {
                     type="button"
                     onClick={() => setShowWarmupModal(true)}
                     className="absolute top-4 right-4 bg-white/15 hover:bg-white/30 backdrop-blur-sm rounded-lg px-3 py-1.5 text-right transition-colors cursor-pointer"
-                    title="Ver desglose de calentamientos"
+                    title="Ver qué hay en tu promedio"
                   >
                     <span className="block text-[9px] font-black uppercase tracking-widest text-orange-100">Promedio</span>
                     <span className="block text-lg font-black text-white leading-none">{warmupAverage}%</span>
@@ -1112,6 +1113,7 @@ const Dashboard = () => {
               <OtrosDias
                 dia={liveDia}
                 today={{
+                  practica: activePracticeCards.length > 0,
                   conversacion: activeConversaciones.length > 0,
                   musica: !!dailySong,
                   video: activeVideos.length > 0,
@@ -1265,100 +1267,7 @@ const Dashboard = () => {
           </div>
         </div>
   
-        {/* 🔥 CALENTAMIENTO PROMEDIO BREAKDOWN MODAL */}
-        {showWarmupModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[85vh] overflow-y-auto">
-              <div className="bg-slate-900 p-5 flex justify-between items-center sticky top-0">
-                <div>
-                  <h2 className="text-white font-black uppercase tracking-widest text-lg">Mis Calentamientos</h2>
-                  <p className="text-orange-400 font-bold text-xs uppercase tracking-widest mt-1">Promedio: {warmupAverage}%</p>
-                </div>
-                <button
-                  onClick={() => setShowWarmupModal(false)}
-                  className="text-slate-400 hover:text-white text-3xl font-bold leading-none p-2 -mr-2"
-                >
-                  ×
-                </button>
-              </div>
-  
-              <div className="p-6 space-y-3 bg-slate-50">
-                {warmupBreakdown.length === 0 ? (
-                  <p className="text-center text-slate-500 italic font-bold py-8">
-                    Todavía no hay calentamientos asignados.
-                  </p>
-                ) : (
-                  warmupBreakdown.map((item) => {
-                    const gradeClasses = item.excusedByTeacher
-                      ? 'bg-sky-50 text-sky-600 border-sky-200'
-                      : !item.completed
-                      ? 'bg-slate-100 text-slate-400 border-slate-200'
-                      : item.grade < 50
-                      ? 'bg-rose-50 text-rose-600 border-rose-200'
-                      : item.grade < 70
-                      ? 'bg-amber-50 text-amber-600 border-amber-200'
-                      : 'bg-emerald-50 text-emerald-600 border-emerald-200';
-
-                    const isPractica = item.kind === 'practica';
-                    const isCuriosidad = item.kind === 'curiosidad';
-                    // An excused item has nothing left to do — show it as a
-                    // plain (non-clickable) row instead of linking into the
-                    // activity, so a student isn't prompted to complete
-                    // something the teacher already excused.
-                    const CardTag = item.excusedByTeacher ? 'div' : Link;
-                    const cardProps = item.excusedByTeacher
-                      ? {}
-                      : {
-                          to: isCuriosidad
-                            ? `/curiosidad-quiz/${item.id}`
-                            : isPractica
-                            ? `/practica/tarjeta/${item.id}`
-                            : `/calentamiento/${item.course}/${item.dia}`,
-                          onClick: () => setShowWarmupModal(false),
-                        };
-                    return (
-                      <CardTag
-                        key={item.id}
-                        {...cardProps}
-                        className={`block bg-white rounded-xl border border-slate-200 p-4 transition-all ${
-                          item.excusedByTeacher ? '' : 'hover:border-orange-300 hover:shadow-md'
-                        }`}
-                      >
-                        <div className="flex justify-between items-center gap-3">
-                          <div className="min-w-0">
-                            <p className="font-bold text-slate-800 text-sm truncate">{isCuriosidad ? '✨' : isPractica ? '✏️' : '🔥'} Día {item.dia}: {item.title}</p>
-                            <p className="text-[10px] text-slate-400 font-mono">{item.fecha}</p>
-                          </div>
-                          <div className={`shrink-0 border rounded-lg px-3 py-1.5 text-center min-w-[70px] font-black text-xs ${gradeClasses}`}>
-                            {item.excusedByTeacher ? 'Excusada' : item.completed ? `${item.grade}%` : 'Sin hacer'}
-                          </div>
-                        </div>
-
-                        {item.errors.length > 0 && (
-                          <div className="mt-2 pt-2 border-t border-slate-100 space-y-1">
-                            <p className="text-[9px] font-black uppercase tracking-widest text-rose-500">
-                              Fallaste ({item.errors.length}):
-                            </p>
-                            {item.errors.map((err, i) => (
-                              <p key={i} className="text-[11px] text-slate-500">
-                                {isPractica ? (
-                                  <>{err.prompt} — era <span className="text-emerald-600 font-mono">{err.expected}</span></>
-                                ) : (
-                                  <><span className="font-bold text-slate-700">{err.verb}</span> ({err.subject}, {err.tense}) —
-                                  era <span className="text-emerald-600 font-mono">{err.expected}</span></>
-                                )}
-                              </p>
-                            ))}
-                          </div>
-                        )}
-                      </CardTag>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-          </div>
-        )}
+        {showWarmupModal && <PromedioModal average={warmupAverage} breakdown={warmupBreakdown} onClose={() => setShowWarmupModal(false)} />}
       </div>
     </ThemeContext.Provider>
   );

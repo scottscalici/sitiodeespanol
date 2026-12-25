@@ -58,6 +58,13 @@ const Tabla = () => (
   </Art>
 );
 
+const Papel = () => (
+  <Art>
+    <path d="M2 7Q40 13 78 7" fill="none" stroke="#7a6a58" strokeWidth="1.500" />
+    <path fillRule="evenodd" d="M16 10H64V54l-4 5l-4 -5l-4 5l-4 -5l-4 5l-4 -5l-4 5l-4 -5l-4 5l-4 -5l-4 5l-4 -5zM40 20l5 8l-5 8l-5 -8zM26 20l3 4l-3 4l-3 -4zM54 20l3 4l-3 4l-3 -4zM26 38l3 4l-3 4l-3 -4zM54 38l3 4l-3 4l-3 -4zM40 41l3 4l-3 4l-3 -4z" fill="#d6246e" />
+  </Art>
+);
+
 const Earlier = ({ to, title, dia }) => (
   <Link to={to} className={LINK}>{title} <span className="font-normal whitespace-nowrap">(Día {dia})</span></Link>
 );
@@ -73,6 +80,7 @@ export default function OtrosDias({ dia, today, earlier }) {
   const panel = useId();
 
   const rows = [
+    { key: 'practica', name: 'prácticas', art: <Papel />, line: 'Hoy no hay práctica', to: '/practicas', link: 'Mis prácticas' },
     { key: 'conversacion', name: 'conversaciones', art: <Cup closed className="h-full w-full -translate-y-2 scale-150" />, line: 'El café está cerrado hoy', to: '/conversaciones', link: 'Conversaciones anteriores' },
     { key: 'musica', name: 'música', art: <Disc />, line: 'Hoy no hay canción nueva', to: '/musica', link: 'Tienda de Discos' },
     past.length > 0 && !mine.some((c) => Number(c.dia) === Number(dia)) && { key: 'audio', name: 'audios', art: <Radio off className="h-full w-full" />, line: 'La radio está apagada', to: '/radio', link: 'Audios anteriores' },

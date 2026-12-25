@@ -20,6 +20,7 @@ import PageLoading from './components/PageLoading';
 // 🎓 Student pages
 const PublicPlanPage = React.lazy(() => import('./student/PublicPlanPage'));
 const LoteriaPage = React.lazy(() => import('./student/LoteriaPage'));
+const PracticasPage = React.lazy(() => import('./student/PracticasPage'));
 const CalentamientosPage = React.lazy(() => import('./student/CalentamientosPage'));
 const RutasPage = React.lazy(() => import('./student/RutasPage'));
 const MisExamenesPage = React.lazy(() => import('./student/MisExamenesPage'));
@@ -263,6 +264,7 @@ function AuthenticatedApp({ loading, user, role }) {
             <Route path="/juegos/una-de-cuatro" element={<UnaDeCuatroPage />} />
             <Route path="/practica/oraciones/:courseId/:targetDia" element={<SampleSentencesPage />} />
             <Route path="/curiosidades" element={<LoteriaPage />} />
+            <Route path="/practicas" element={<PracticasPage />} />
             <Route path="/calentamientos" element={<CalentamientosPage />} />
             <Route path="/rutas" element={<RutasPage />} />
             <Route path="/mis-examenes" element={<MisExamenesPage />} />

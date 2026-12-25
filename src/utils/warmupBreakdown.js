@@ -23,7 +23,7 @@ export const expandCardOccurrences = (item) => {
   const occurrences = [];
   if (item.dia != null) occurrences.push(item);
   item.assignments.forEach((a) => {
-    occurrences.push({ ...item, id: `${item.id}__${a.id}`, dia: a.dia, course: a.course, sections: a.sections ?? null });
+    occurrences.push({ ...item, id: `${item.id}__${a.id}`, dia: a.dia, course: a.course, sections: a.sections ?? null, cardId: item.id, assignmentId: a.id });
   });
   return occurrences;
 };
@@ -112,6 +112,8 @@ export const buildWarmupBreakdown = (assignedWarmups, studentWarmups = {}, getPo
     const possible = excusedByTeacher ? 0 : getPossible(c);
     return {
       id: c.id,
+      cardId: c.cardId,
+      assignmentId: c.assignmentId,
       title: c.title,
       dia: c.dia,
       course: c.course,

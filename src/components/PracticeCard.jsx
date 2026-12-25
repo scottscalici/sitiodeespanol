@@ -30,8 +30,7 @@ export default function PracticeCard({ card }) {
     // than one practice card assigned (e.g. preterite + imperfect the same
     // día), and the old course+día route only ever resolved the first
     // match, silently sending every tile for that día to the same card.
-    <Link
-      to={href}
+    <div
       className="group relative block overflow-hidden rounded-2xl bg-gradient-to-br from-violet-600 via-fuchsia-700 to-slate-900 p-6 shadow-xl transition-all hover:shadow-2xl hover:-translate-y-1"
       style={cardTheme.style}
     >
@@ -55,11 +54,15 @@ export default function PracticeCard({ card }) {
         </div>
       </div>
 
-      <div className="mt-5 flex justify-end">
-        <span className="bg-white/15 group-hover:bg-white text-white group-hover:text-violet-700 font-black text-sm px-6 py-2.5 rounded-lg text-center uppercase tracking-wider transition-colors shadow-sm inline-flex items-center gap-2">
+      {/* The whole card opens the práctica; the other link sits above that layer. */}
+      <div className="mt-5 flex flex-col-reverse items-end justify-end gap-3 sm:flex-row sm:items-center">
+        <Link to="/practicas" className="relative z-10 rounded-lg px-4 py-2.5 text-sm font-bold text-white underline underline-offset-4 hover:bg-white/15">
+          Mis prácticas
+        </Link>
+        <Link to={href} className="bg-white/15 group-hover:bg-white text-white group-hover:text-violet-700 font-black text-sm px-6 py-2.5 rounded-lg text-center uppercase tracking-wider transition-colors shadow-sm inline-flex items-center gap-2 after:absolute after:inset-0">
           Practicar <span>→</span>
-        </span>
+        </Link>
       </div>
-    </Link>
+    </div>
   );
 }
