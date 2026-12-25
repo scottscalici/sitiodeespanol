@@ -1552,7 +1552,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
       a student gets the other one (`attempt.version` says which). `drawTwinSet` makes B question
       by question: same tense, person and
       irregularity (recoger ↔ dirigir), or a noun for a noun; when the verb group has no other verb
-      of that kind it borrows one from the whole library. The 🔄 button does the same. Saving A for the
+      of that kind it borrows one from the whole library. The 🔄 button does the same. Vocab versions
+      may share many questions (Scott's fine with it: just having two discourages sharing). Saving A for the
       first time makes B too; read either through `examVersion()`, never the fields directly.
     - **Extra credit**: `bonus: true` on a `groups` row (a box in the editor) and on its saved
       questions. It comes last, adds to the score and isn't in the total, so 8 + 2 extras
