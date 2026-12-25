@@ -395,7 +395,7 @@ export default function CuriosidadQuizEngine() {
               ? `${selectedCategory} • ${(posInCategory + 1) * 100} puntos`
               : `Curiosidad • Pregunta ${currentQuestion + 1} de ${curiosidad.questions.length}`}
           </span>
-          <h1 className="text-xl font-black text-white uppercase tracking-tight">
+          <h1 className="text-xl! font-black text-white! uppercase tracking-tight m-0!">
             {curiosidad.title}
           </h1>
         </div>
@@ -412,6 +412,12 @@ export default function CuriosidadQuizEngine() {
           ✕
         </button>
       </header>
+
+      {!showCategoryPicker && curiosidad.student_note && (
+        <p className="w-full max-w-3xl mb-6 rounded-2xl border border-sky-900 bg-sky-950/60 px-6 py-4 text-left text-base leading-relaxed text-sky-50 whitespace-pre-line">
+          {curiosidad.student_note}
+        </p>
+      )}
 
       <main className={`w-full ${showCategoryPicker ? 'max-w-5xl' : 'max-w-3xl'} bg-slate-800 border border-slate-700 p-8 rounded-2xl shadow-xl min-h-[400px] flex flex-col justify-between`}>
         <div>
