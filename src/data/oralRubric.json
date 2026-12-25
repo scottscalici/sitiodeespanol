@@ -1,0 +1,624 @@
+{
+ "nm": [
+  {
+   "id": "vocabulary",
+   "nombre": "Vocabulario",
+   "niveles": [
+    {
+     "nivel": 6,
+     "en": "Vocabulary is appropriate, varied, and includes the effective use of idiomatic expressions.",
+     "es": "El vocabulario es apropiado, variado e incluye un uso eficaz de expresiones idiomáticas que enriquecen el mensaje de manera natural."
+    },
+    {
+     "nivel": 5,
+     "en": "Vocabulary is appropriate to the task and varied. Expresses ideas clearly without noticeable searching for words.",
+     "es": "El vocabulario es variado y adecuado para la tarea, lo que permite expresar ideas con claridad y sin pausas evidentes para la búsqueda de palabras."
+    },
+    {
+     "nivel": 4,
+     "en": "Vocabulary is mostly appropriate and shows some variety. Circumlocution is generally successful.",
+     "es": "El vocabulario es, en su mayor parte, apropiado y muestra cierta variedad. El uso de la circunlocución resulta generalmente exitoso."
+    },
+    {
+     "nivel": 3,
+     "en": "Vocabulary is appropriate to the task but lacks variety. Attempts circumlocution but it is clumsy.",
+     "es": "El vocabulario es apropiado para la tarea pero carece de variedad. Se intenta la circunlocución, aunque a menudo resulta ineficaz o confusa."
+    },
+    {
+     "nivel": 2,
+     "en": "Vocabulary is only sometimes appropriate. Relies on a very small, basic pool of everyday words with frequent hesitations.",
+     "es": "El vocabulario solo es apropiado en ocasiones. Existe una dependencia de un repertorio léxico básico y muy limitado, acompañado de vacilaciones frecuentes."
+    },
+    {
+     "nivel": 1,
+     "en": "Vocabulary is extremely limited. Frequently inappropriate for the task, causing significant communication breakdowns.",
+     "es": "El vocabulario es extremadamente limitado y con frecuencia inapropiado para la tarea, lo que provoca interrupciones significativas en la comunicación."
+    }
+   ]
+  },
+  {
+   "id": "grammarUsage",
+   "nombre": "Estructuras",
+   "niveles": [
+    {
+     "nivel": 6,
+     "en": "A wide variety of basic and complex grammatical structures is used very effectively and consistently.",
+     "es": "Se emplea una amplia variedad de estructuras gramaticales tanto básicas como más complejas de manera muy eficaz y coherente."
+    },
+    {
+     "nivel": 5,
+     "en": "A good variety of both basic and more complex grammatical structures is used effectively.",
+     "es": "Se utiliza eficazmente una buena variedad de estructuras gramaticales, tanto básicas como complejas."
+    },
+    {
+     "nivel": 4,
+     "en": "Uses a variety of basic structures and makes clear, functioning attempts at more complex structures.",
+     "es": "Se emplea una variedad de estructuras básicas y se observan intentos claros y funcionales de incorporar estructuras más complejas."
+    },
+    {
+     "nivel": 3,
+     "en": "Uses basic structures with isolated, often unsuccessful attempts to use more complex structures.",
+     "es": "Se utilizan principalmente estructuras básicas, con intentos aislados y a menudo infructuosos de emplear construcciones más complejas."
+    },
+    {
+     "nivel": 2,
+     "en": "Uses only the most basic grammatical structures with high repetition.",
+     "es": "Se emplean únicamente las estructuras gramaticales más básicas, caracterizadas por un alto grado de repetición."
+    },
+    {
+     "nivel": 1,
+     "en": "Uses almost no recognizable grammatical structures; relies on memorized, isolated words.",
+     "es": "Prácticamente no se utilizan estructuras gramaticales reconocibles; la expresión depende de palabras aisladas y memorizadas."
+    }
+   ]
+  },
+  {
+   "id": "grammarAccuracy",
+   "nombre": "Corrección",
+   "niveles": [
+    {
+     "nivel": 6,
+     "en": "Highly accurate. Only minor errors or 'slips' occur in more complex grammatical structures, and they never interfere with communication.",
+     "es": "El uso de la lengua es altamente preciso. Solo se producen errores menores o lapsus en las estructuras gramaticales más complejas, los cuales nunca impiden la comunicación."
+    },
+    {
+     "nivel": 5,
+     "en": "Mostly accurate. Occasional errors in basic and complex structures do not interfere with communication.",
+     "es": "El uso de la lengua es, en su mayor parte, correcto. Los errores ocasionales en estructuras básicas y complejas no interfieren en la comunicación."
+    },
+    {
+     "nivel": 4,
+     "en": "Generally accurate. Errors occur, but they rarely interfere with communication.",
+     "es": "El uso de la lengua es generalmente preciso. Aunque se cometen errores, estos rara vez interfieren en la comunicación."
+    },
+    {
+     "nivel": 3,
+     "en": "Mostly accurate in basic structures, but errors frequently occur in complex structures. Errors at times interfere with communication.",
+     "es": "El uso de la lengua es mayoritariamente correcto en estructuras básicas, pero los errores son frecuentes al emplear estructuras complejas, llegando a interferir en la comunicación en ocasiones."
+    },
+    {
+     "nivel": 2,
+     "en": "Language contains frequent errors in basic structures. These errors consistently interfere with communication.",
+     "es": "El discurso contiene errores frecuentes en las estructuras básicas, los cuales interfieren de manera sistemática en la comunicación."
+    },
+    {
+     "nivel": 1,
+     "en": "Constant, fundamental errors in basic structures that severely interfere with communication.",
+     "es": "Existen errores constantes y fundamentales en las estructuras básicas que dificultan gravemente la transmisión del mensaje."
+    }
+   ]
+  },
+  {
+   "id": "pronunciation",
+   "nombre": "Pronunciación",
+   "niveles": [
+    {
+     "nivel": 6,
+     "en": "Easy to understand; intonation and pronunciation actively help to convey meaning and emotion.",
+     "es": "La pronunciación y la entonación son sumamente claras y fluidas, contribuyendo de manera activa a transmitir el significado y los matices del mensaje."
+    },
+    {
+     "nivel": 5,
+     "en": "Pronunciation and intonation are easy to understand and sound mostly natural.",
+     "es": "La pronunciación y la entonación resultan naturales y son fáciles de entender, facilitando la comunicación."
+    },
+    {
+     "nivel": 4,
+     "en": "Pronunciation and intonation are generally clear and easy to understand, despite a noticeable accent.",
+     "es": "La pronunciación y la entonación son, por lo general, claras y comprensibles, a pesar de una evidente influencia de otras lenguas."
+    },
+    {
+     "nivel": 3,
+     "en": "Influenced by other languages, but mispronunciations do not often interfere with the message.",
+     "es": "Se nota la influencia de otras lenguas, aunque los errores de pronunciación no suelen interferir con el sentido del mensaje."
+    },
+    {
+     "nivel": 2,
+     "en": "Strongly influenced by other languages. Mispronunciations regularly interfere with communication.",
+     "es": "Existe una fuerte influencia de otras lenguas. Los errores recurrentes de pronunciación interfieren habitualmente en la comunicación."
+    },
+    {
+     "nivel": 1,
+     "en": "Heavy interference from other languages. Recurrent mispronunciations severely interfere with communication.",
+     "es": "La fuerte interferencia de otras lenguas y los errores constantes de pronunciación dificultan de manera severa la comprensión del mensaje."
+    }
+   ]
+  }
+ ],
+ "ns": [
+  {
+   "id": "vocabulary",
+   "nombre": "Vocabulario",
+   "niveles": [
+    {
+     "nivel": 6,
+     "en": "Vocabulary is nuanced, purposeful, and highly varied. Idiomatic expressions actively enhance the message.",
+     "es": "El vocabulario es sumamente variado, preciso y lleno de matices. Las expresiones idiomáticas se utilizan con un propósito claro, logrando enriquecer y elevar significativamente el mensaje."
+    },
+    {
+     "nivel": 5,
+     "en": "Vocabulary is broad, appropriate, and varied, successfully including idiomatic expressions.",
+     "es": "El vocabulario es amplio, pertinente y variado, e incluye el uso exitoso de expresiones idiomáticas."
+    },
+    {
+     "nivel": 4,
+     "en": "Vocabulary is appropriate and varied. Attempts to use idiomatic expressions to express more complex thoughts.",
+     "es": "El vocabulario es adecuado y variado. Se observan intentos de emplear expresiones idiomáticas para formular ideas de mayor complejidad."
+    },
+    {
+     "nivel": 3,
+     "en": "Vocabulary is generally appropriate and somewhat varied, but lacks nuance or precision.",
+     "es": "El vocabulario es generalmente apropiado y muestra cierta variedad, pero carece de precisión o de matices específicos."
+    },
+    {
+     "nivel": 2,
+     "en": "Vocabulary is only sometimes appropriate. Lacks the depth needed to discuss complex topics.",
+     "es": "El vocabulario solo es apropiado en ocasiones y carece de la profundidad necesaria para abordar temas complejos con eficacia."
+    },
+    {
+     "nivel": 1,
+     "en": "Vocabulary is limited and frequently inappropriate, making it difficult to convey even basic HL-level themes.",
+     "es": "El vocabulario es muy limitado y con frecuencia inapropiado, lo que dificulta la comunicación de incluso los temas más fundamentales del nivel superior."
+    }
+   ]
+  },
+  {
+   "id": "grammarUsage",
+   "nombre": "Estructuras",
+   "niveles": [
+    {
+     "nivel": 6,
+     "en": "A variety of basic and complex grammatical structures is used selectively and purposely in order to enhance communication and express fine shades of meaning.",
+     "es": "Se emplea una variedad de estructuras gramaticales básicas y complejas de forma selectiva y con un propósito claro, a fin de mejorar la comunicación y expresar matices sutiles."
+    },
+    {
+     "nivel": 5,
+     "en": "A wide variety of basic and complex grammatical structures is used effectively throughout.",
+     "es": "Se utiliza eficazmente una amplia variedad de estructuras gramaticales, tanto básicas como complejas, a lo largo de la intervención."
+    },
+    {
+     "nivel": 4,
+     "en": "Uses a solid variety of basic and more complex grammatical structures fairly effectively.",
+     "es": "Se emplea una sólida variedad de estructuras gramaticales básicas y más complejas de manera bastante eficaz."
+    },
+    {
+     "nivel": 3,
+     "en": "Uses a variety of basic structures and some more complex grammatical structures, but complex use is inconsistent.",
+     "es": "Se utiliza una variedad de estructuras básicas y algunas construcciones más complejas, aunque el uso de estas últimas resulta incoherente en ocasiones."
+    },
+    {
+     "nivel": 2,
+     "en": "Uses basic structures with clumsy, largely ineffective attempts at complex phrasing.",
+     "es": "Se emplean estructuras básicas junto con intentos torpes y, en gran medida, ineficaces de utilizar sintaxis más compleja."
+    },
+    {
+     "nivel": 1,
+     "en": "Relies on basic structures. Fails to generate the complex structures expected at the HL level.",
+     "es": "Existe una gran dependencia de las estructuras básicas. No se logra generar la sintaxis compleja que se espera en el nivel superior."
+    }
+   ]
+  },
+  {
+   "id": "grammarAccuracy",
+   "nombre": "Corrección",
+   "niveles": [
+    {
+     "nivel": 6,
+     "en": "Highly accurate and very effective. Minor errors occur only in the most complex structures and do not interfere with communication.",
+     "es": "La precisión gramatical es sumamente alta y eficaz. Solo se observan errores mínimos en las estructuras más complejas, sin que estos interfieran en absoluto con la comunicación."
+    },
+    {
+     "nivel": 5,
+     "en": "Mostly accurate. Occasional errors in basic and in complex grammatical structures do not interfere with communication.",
+     "es": "El uso de la lengua es, en su mayor parte, correcto. Los errores ocasionales en estructuras gramaticales básicas y complejas no impiden la comprensión."
+    },
+    {
+     "nivel": 4,
+     "en": "Generally accurate. Occasional errors occur, but they rarely interfere with communication.",
+     "es": "El discurso es generalmente preciso. Aunque se cometen errores esporádicos, estos rara vez interfieren en la comunicación."
+    },
+    {
+     "nivel": 3,
+     "en": "Mostly accurate for basic structures, but errors occur frequently in complex structures. Errors at times interfere with communication.",
+     "es": "El uso de la lengua es mayoritariamente correcto en las estructuras básicas, pero los errores son frecuentes en las complejas, llegando a interferir a veces en la comunicación."
+    },
+    {
+     "nivel": 2,
+     "en": "Frequent errors in both basic and complex structures. These errors consistently interfere with communication.",
+     "es": "Se observan errores frecuentes tanto en las estructuras básicas como en las complejas, los cuales interfieren constantemente en la comunicación."
+    },
+    {
+     "nivel": 1,
+     "en": "Constant errors in both basic and complex structures that severely interfere with communication.",
+     "es": "Los errores constantes, tanto en estructuras básicas como complejas, interfieren de manera grave con la transmisión del mensaje."
+    }
+   ]
+  },
+  {
+   "id": "pronunciation",
+   "nombre": "Pronunciación",
+   "niveles": [
+    {
+     "nivel": 6,
+     "en": "Very clear and highly authentic. Pronunciation and intonation are used skillfully to enhance communication and deliver subtle nuances.",
+     "es": "La pronunciación y la entonación son sumamente claras, auténticas y se emplean con gran habilidad para enriquecer la comunicación y transmitir matices sutiles."
+    },
+    {
+     "nivel": 5,
+     "en": "Very clear and natural. Intonation patterns appropriately match the target language.",
+     "es": "La pronunciación resulta muy clara y natural, mostrando patrones de entonación que corresponden adecuadamente a la lengua objeto de estudio."
+    },
+    {
+     "nivel": 4,
+     "en": "Mostly clear. First-language influence may be present, but it does not interfere with communication.",
+     "es": "La pronunciación es en su mayor parte clara. Aunque puede percibirse la influencia de la primera lengua, esto no interfiere en la comunicación."
+    },
+    {
+     "nivel": 3,
+     "en": "Pronunciation and intonation are generally clear and rarely interfere, though intonation may lack authenticity.",
+     "es": "La pronunciación y la entonación son, por lo general, claras y rara vez interfieren con el mensaje, aunque la entonación puede carecer de cierta autenticidad."
+    },
+    {
+     "nivel": 2,
+     "en": "Pronunciation and intonation are generally clear but still sometimes interfere with communication.",
+     "es": "A pesar de que la pronunciación y la entonación son generalmente claras, en ocasiones interfieren con la eficacia de la comunicación."
+    },
+    {
+     "nivel": 1,
+     "en": "Pronunciation is generally clear but frequent mispronunciations interfere with communication of complex ideas.",
+     "es": "Aunque la pronunciación general se entiende, los errores frecuentes dificultan la comunicación de las ideas más complejas."
+    }
+   ]
+  }
+ ],
+ "mensaje": [
+  {
+   "id": "focus",
+   "nombre": "Enfoque en la foto",
+   "niveles": [
+    {
+     "nivel": 6,
+     "en": "Highly focused and consistently relevant. The stimulus is used continuously as the core reference.",
+     "es": "La presentación es muy centrada y sistemáticamente pertinente. El estímulo visual se utiliza de forma continua como punto de referencia fundamental."
+    },
+    {
+     "nivel": 5,
+     "en": "Consistently relevant. The presentation is effectively anchored to the image.",
+     "es": "La presentación es sistemáticamente pertinente y se ancla de manera eficaz en el estímulo visual, derivando conexiones lógicas a partir de lo que se observa."
+    },
+    {
+     "nivel": 4,
+     "en": "Mostly relevant to the stimulus. Stays on topic for the vast majority of the presentation.",
+     "es": "La presentación es, en su mayor parte, pertinente respecto al estímulo. Las ideas se mantienen ancladas en la imagen durante la gran mayoría del discurso."
+    },
+    {
+     "nivel": 3,
+     "en": "Generally focuses on the stimulus, but frequently strays into tangents or superficial elements.",
+     "es": "La presentación se centra por lo general en el estímulo, pero con frecuencia se desvía hacia tangentes o aborda únicamente los elementos más superficiales."
+    },
+    {
+     "nivel": 2,
+     "en": "Barely touches on the stimulus. Uses the image as a brief jumping-off point before drifting.",
+     "es": "Se hace un uso muy superficial del estímulo. La imagen se emplea apenas como punto de partida antes de derivar en generalizaciones irrelevantes."
+    },
+    {
+     "nivel": 1,
+     "en": "Completely irrelevant. Ignores the visual stimulus entirely and recites off-topic material.",
+     "es": "La presentación es totalmente irrelevante respecto al estímulo y se limita a recitar material memorizado fuera del tema."
+    }
+   ]
+  },
+  {
+   "id": "interpretation",
+   "nombre": "Interpretación",
+   "niveles": [
+    {
+     "nivel": 6,
+     "en": "Nuanced, highly developed interpretations that seamlessly combine explicit and implicit details.",
+     "es": "Se ofrecen interpretaciones muy desarrolladas y llenas de matices que combinan detalles explícitos e implícitos para explicar lo que la imagen representa dentro del tema del IB."
+    },
+    {
+     "nivel": 5,
+     "en": "Draws on both explicit and implicit details. Interpretations are developed and logical.",
+     "es": "Se aprovechan tanto los detalles explícitos como los implícitos para ofrecer interpretaciones desarrolladas, lógicas y bien fundamentadas."
+    },
+    {
+     "nivel": 4,
+     "en": "Good description of explicit details. Interpretations are mostly developed.",
+     "es": "Se describen adecuadamente los detalles explícitos y las interpretaciones están, en su mayor parte, desarrolladas, logrando conectar los elementos de la imagen."
+    },
+    {
+     "nivel": 3,
+     "en": "Provides basic descriptions and attempts personal interpretation, but lacks support.",
+     "es": "Se proporcionan descripciones básicas y se intentan ofrecer interpretaciones personales, aunque estas carecen en gran medida de justificación basada en la imagen."
+    },
+    {
+     "nivel": 2,
+     "en": "Superficial description of explicit details. Interpretations are purely literal and undeveloped.",
+     "es": "La descripción de los detalles es superficial y las interpretaciones son meramente literales y carecen de desarrollo."
+    },
+    {
+     "nivel": 1,
+     "en": "Very incomplete, fragmented descriptions. Zero personal interpretation.",
+     "es": "Las descripciones de la imagen son fragmentadas y muy incompletas, careciendo por completo de cualquier interpretación personal."
+    }
+   ]
+  },
+  {
+   "id": "culturalLink",
+   "nombre": "Conexión cultural",
+   "niveles": [
+    {
+     "nivel": 6,
+     "en": "Highly effective, developed links to the target culture that demonstrate deep understanding.",
+     "es": "Se establecen vínculos muy eficaces y desarrollados con las culturas hispanohablantes, demostrando una comprensión profunda y precisa del contexto cultural."
+    },
+    {
+     "nivel": 5,
+     "en": "Clear and explicit links to the target culture. Explains why the theme is relevant.",
+     "es": "Se establecen vínculos claros y explícitos con las culturas objeto de estudio, explicando adecuadamente por qué el tema del estímulo es relevante para dichas culturas."
+    },
+    {
+     "nivel": 4,
+     "en": "Mostly linked to the target culture. Shows a basic understanding of the connection.",
+     "es": "La presentación está, en su mayoría, vinculada a la cultura objeto de estudio, mostrando una comprensión básica de cómo el tema se relaciona con el mundo hispanohablante."
+    },
+    {
+     "nivel": 3,
+     "en": "Identifies a Hispanic culture, but the link is tenuous or superficial.",
+     "es": "Se identifica una cultura objeto de estudio, pero el vínculo establecido resulta tenue o sumamente superficial."
+    },
+    {
+     "nivel": 2,
+     "en": "Mentions a target culture in passing. Connection is completely unclear or forced.",
+     "es": "Se menciona una cultura objeto de estudio de pasada, pero la conexión resulta forzada, poco clara o inexacta."
+    },
+    {
+     "nivel": 1,
+     "en": "Fails entirely to mention any Hispanic culture, or focuses exclusively on a non-target culture.",
+     "es": "No se establecen vínculos con las culturas hispanohablantes o la atención se centra exclusivamente en otras culturas ajenas al objeto de estudio."
+    }
+   ]
+  }
+ ],
+ "conversacion": [
+  {
+   "id": "relevance",
+   "nombre": "Respuestas pertinentes",
+   "niveles": [
+    {
+     "nivel": 6,
+     "en": "Highly precise, consistently relevant responses that directly tackle the exact nuances of the questions.",
+     "es": "Las respuestas son muy precisas, sistemáticamente pertinentes y abordan directamente los matices exactos de las preguntas formuladas."
+    },
+    {
+     "nivel": 5,
+     "en": "Consistently relevant and appropriate responses to almost all questions.",
+     "es": "Las respuestas son sistemáticamente pertinentes y apropiadas para la práctica totalidad de las preguntas."
+    },
+    {
+     "nivel": 4,
+     "en": "Most responses are relevant and directly address the questions asked.",
+     "es": "La mayoría de las respuestas son pertinentes y abordan directamente las cuestiones planteadas por el interlocutor."
+    },
+    {
+     "nivel": 3,
+     "en": "Some responses are appropriate, but struggles to stay relevant with complex questions.",
+     "es": "Algunas respuestas son apropiadas, si bien existe cierta dificultad para mantener la pertinencia al enfrentarse a preguntas más complejas o abstractas."
+    },
+    {
+     "nivel": 2,
+     "en": "Rarely addresses the core of the question. Responses are frequently inappropriate or evasive.",
+     "es": "Rara vez se aborda el núcleo de la pregunta; las respuestas son frecuentemente inapropiadas, evasivas o carecen de conexión con lo preguntado."
+    },
+    {
+     "nivel": 1,
+     "en": "Consistently struggles to address the questions. Answers are completely off-base.",
+     "es": "Se observan dificultades constantes para abordar las preguntas de manera adecuada, resultando las respuestas totalmente ajenas al tema tratado."
+    }
+   ]
+  },
+  {
+   "id": "depth",
+   "nombre": "Profundidad",
+   "niveles": [
+    {
+     "nivel": 6,
+     "en": "Deeply considered, fully developed responses showcasing broad scope, impressive depth, and rich interpretations.",
+     "es": "Las respuestas están profundamente analizadas y totalmente desarrolladas, mostrando una amplitud y profundidad sobresalientes junto con ricas interpretaciones personales."
+    },
+    {
+     "nivel": 5,
+     "en": "Responses are broad in scope and depth; consistently developed with appropriate examples/justifications.",
+     "es": "Las respuestas muestran una notable amplitud y profundidad, y están sistemáticamente desarrolladas con ejemplos o justificaciones adecuadas."
+    },
+    {
+     "nivel": 4,
+     "en": "Most responses show some development, offering a decent scope of ideas and basic justifications.",
+     "es": "La mayoría de las respuestas muestran cierto grado de desarrollo, ofreciendo una amplitud adecuada de ideas y justificaciones básicas."
+    },
+    {
+     "nivel": 3,
+     "en": "Attempts to expand on answers, but development remains superficial and lacks detail.",
+     "es": "Se intenta ampliar las respuestas, pero el desarrollo sigue siendo de naturaleza superficial y carece de detalles concretos."
+    },
+    {
+     "nivel": 2,
+     "en": "Responses are highly limited in scope; rarely developed beyond a single, basic sentence.",
+     "es": "Las respuestas son muy limitadas en cuanto a su alcance y rara vez se desarrollan más allá de una oración básica e introductoria."
+    },
+    {
+     "nivel": 1,
+     "en": "One-word or extremely brief answers. Zero depth or development.",
+     "es": "Las respuestas carecen por completo de profundidad o desarrollo, limitándose a contestaciones extremadamente breves o monosilábicas."
+    }
+   ]
+  },
+  {
+   "id": "engagement",
+   "nombre": "Implicación",
+   "niveles": [
+    {
+     "nivel": 6,
+     "en": "Highly engaging and thought-provoking responses that naturally draw the listener into the ideas.",
+     "es": "Las respuestas resultan muy estimulantes y fomentan la reflexión, atrayendo de forma natural al interlocutor hacia las ideas expuestas."
+    },
+    {
+     "nivel": 5,
+     "en": "Actively attempts to engage the listener by sharing thoughtful perspectives or opinions.",
+     "es": "Se observa un intento activo de hacer partícipe al interlocutor mediante la presentación de perspectivas u opiniones reflexivas e interesantes."
+    },
+    {
+     "nivel": 4,
+     "en": "Shows some interest in the topic; occasional attempts to make the response interesting.",
+     "es": "Se muestra cierto interés en el tema tratado, con intentos ocasionales de que la respuesta resulte interesante para el interlocutor."
+    },
+    {
+     "nivel": 3,
+     "en": "Willing to answer, but responses remain strictly factual, dry, and unengaging.",
+     "es": "Existe disposición para contestar, pero las intervenciones se mantienen estrictamente fácticas y carecen de elementos que atraigan o involucren al interlocutor."
+    },
+    {
+     "nivel": 2,
+     "en": "Highly reluctant. Answers factually but makes no attempt to engage the listener.",
+     "es": "Se percibe una gran reticencia. Se responde de manera puramente factual y no existe intento alguno de involucrar al oyente."
+    },
+    {
+     "nivel": 1,
+     "en": "Completely passive. Gives the absolute minimum required to end their turn to speak.",
+     "es": "La actitud comunicativa es totalmente pasiva, ofreciendo únicamente el mínimo absoluto requerido para concluir el turno de intervención."
+    }
+   ]
+  }
+ ],
+ "interaccion": [
+  {
+   "id": "comprehension",
+   "nombre": "Comprensión",
+   "niveles": [
+    {
+     "nivel": 6,
+     "en": "Immediate, flawless comprehension of all questions, including complex or abstract phrasing.",
+     "es": "Se demuestra una comprensión inmediata y sin fisuras de la totalidad de las preguntas, incluyendo aquellas con formulaciones complejas o abstractas."
+    },
+    {
+     "nivel": 5,
+     "en": "Consistently demonstrates clear comprehension of almost all questions on the first pass.",
+     "es": "Se demuestra sistemáticamente una comprensión clara de casi todas las preguntas planteadas en la primera intervención."
+    },
+    {
+     "nivel": 4,
+     "en": "Mostly demonstrates comprehension; rarely needs a question repeated or rephrased.",
+     "es": "En su mayor parte se demuestra una buena comprensión auditiva; rara vez resulta necesario repetir o reformular las preguntas."
+    },
+    {
+     "nivel": 3,
+     "en": "Understands basic questions but struggles with complex phrasing; needs occasional repetition.",
+     "es": "Se comprenden las preguntas básicas, pero existe dificultad con expresiones o estructuras más complejas, lo que hace necesaria una repetición ocasional."
+    },
+    {
+     "nivel": 2,
+     "en": "Very limited comprehension. Requires frequent repetition or rephrasing of even basic questions.",
+     "es": "La comprensión es muy limitada, lo que exige la repetición o reformulación frecuente incluso de las preguntas más elementales."
+    },
+    {
+     "nivel": 1,
+     "en": "Almost zero comprehension. Every question must be heavily modified, translated, or repeated.",
+     "es": "La comprensión es casi nula. Las preguntas deben ser modificadas de manera drástica, traducidas o repetidas en múltiples ocasiones."
+    }
+   ]
+  },
+  {
+   "id": "production",
+   "nombre": "Producción",
+   "niveles": [
+    {
+     "nivel": 6,
+     "en": "Effortless, sustained target language production with zero reliance on English.",
+     "es": "Se mantiene una producción en la lengua objeto de estudio que resulta fluida, continua y sin ninguna dependencia de la lengua materna o de instrucción."
+    },
+    {
+     "nivel": 5,
+     "en": "Comfortable and sustained production entirely in Spanish throughout the conversation.",
+     "es": "Se observa una producción verbal cómoda y sostenida, interactuando íntegramente en la lengua objeto de estudio durante toda la conversación."
+    },
+    {
+     "nivel": 4,
+     "en": "Consistently uses Spanish. Attempts to circumlocute rather than reverting to English.",
+     "es": "Se utiliza de manera sistemática la lengua objeto de estudio, recurriendo eficazmente a la circunlocución en lugar de depender del idioma materno."
+    },
+    {
+     "nivel": 3,
+     "en": "Mostly stays in Spanish, but frequently uses English when stuck or lacking a specific word.",
+     "es": "Se utiliza principalmente la lengua objeto de estudio, aunque se recurre con demasiada frecuencia a la lengua materna ante la falta de vocabulario específico."
+    },
+    {
+     "nivel": 2,
+     "en": "Heavy reliance on English to fill gaps. Spanish responses are highly fragmented.",
+     "es": "Existe una fuerte dependencia de la lengua materna para llenar vacíos léxicos, y las respuestas en la lengua objeto de estudio resultan muy fragmentadas."
+    },
+    {
+     "nivel": 1,
+     "en": "Constantly reverts to English. Barely any Spanish is produced during the interaction.",
+     "es": "Se recurre constantemente al idioma materno, produciéndose un uso sumamente escaso de la lengua objeto de estudio a lo largo de la interacción."
+    }
+   ]
+  },
+  {
+   "id": "participation",
+   "nombre": "Participación",
+   "niveles": [
+    {
+     "nivel": 6,
+     "en": "Highly active participant. Consistently makes independent contributions that expand the conversation naturally.",
+     "es": "La participación es sumamente activa. Se realizan sistemáticamente aportaciones independientes que impulsan y amplían la conversación de manera fluida y natural."
+    },
+    {
+     "nivel": 5,
+     "en": "Sustained participation with some independent contributions (e.g., an unprompted anecdote or thought).",
+     "es": "La participación se mantiene de forma sostenida a lo largo del ejercicio e incluye aportaciones independientes pertinentes."
+    },
+    {
+     "nivel": 4,
+     "en": "Mostly sustained participation. Begins to link thoughts together without waiting for the next prompt.",
+     "es": "La participación se sostiene en su mayor parte, logrando hilar ideas y conceptos sin depender de manera exclusiva de las indicaciones del interlocutor."
+    },
+    {
+     "nivel": 3,
+     "en": "Sustains participation, but is completely dependent on the teacher asking questions to drive it forward.",
+     "es": "Se logra mantener la participación, pero existe una dependencia total de las preguntas del profesor para conseguir que la conversación avance."
+    },
+    {
+     "nivel": 2,
+     "en": "Reluctant participant. Relies entirely on the teacher to pull every word out of them.",
+     "es": "Se observa una participación reacia, dependiendo por completo de la intervención del profesor para lograr cualquier tipo de producción oral."
+    },
+    {
+     "nivel": 1,
+     "en": "Participation is non-existent without intense, continuous prompting. Interaction feels like an interrogation.",
+     "es": "La participación es inexistente sin un estímulo intenso y continuo por parte del examinador, asimilándose la interacción más a un interrogatorio que a una conversación."
+    }
+   ]
+  }
+ ]
+}

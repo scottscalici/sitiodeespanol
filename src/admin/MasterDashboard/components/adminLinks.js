@@ -28,6 +28,7 @@ export const ADMIN_SECTIONS = [
       { to: '/admin-daily-plan-audio', label: 'Audio', emoji: '🎧' },
       { to: '/admin-daily-plan-conversaciones', label: 'Conversación', emoji: '🗣️' },
       { to: '/admin-tabu', label: 'Tabú: describe la palabra', emoji: '🤐' },
+      { to: '/admin-oral', label: 'Oral: grabaciones y fotos', emoji: '🎙️' },
     ],
   },
   {

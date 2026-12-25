@@ -1803,6 +1803,14 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   Saved in `conversacion_notes` as `{uid}_{id}__rubrica` with `kind: 'rubrica'`, private to the
   student and the teacher, and apart from the notes, which overwrite their own record. The
   Gradebook and its CSV get an `[Español Práctico] <título>` column once the day has come.
+- **Oral del IB: habla de una foto** (`/oral`, `utils/oral.js`, `components/oral/`; Dec 25, 2026): the 99
+  photos and ~600 questions from the old `imagenes` repo, in one document (`oral_fotos/_bundle`), as a contact
+  sheet per IB theme; a red ring marks the ones the student recorded. `/oral/examen` is a practice exam with the
+  IB's times. `/admin-oral` plays the recordings, grades them with the IB rubric (`data/oralRubric.json`) and
+  assigns a theme to a día (a `conversaciones` doc with `externalLink`). Recordings are never a grade.
+  **Student recordings go in `conversacion_notes`, never in Storage**, where every file is public. A document
+  holds under 1 MB, so the sound is in separate pieces (`kind: 'oral_audio'`): any new query on that collection
+  must filter by `kind`, or it downloads everybody's audio. `useRecorder` is reusable anywhere.
 - **Listening clips are a radio** (`/radio`, `components/radio/`, `utils/radio.js`, from
   `audio_clips`). The needle's distance from the station is how many questions were tried,
   right or wrong (`progress.radio[id].contestadas`); a clip without questions tunes in when

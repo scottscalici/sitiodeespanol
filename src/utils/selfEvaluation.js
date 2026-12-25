@@ -77,8 +77,8 @@ export const saveSelfEvaluation = async (uid, activityId, answers, previous) => 
 
 // The conversations one student has done theirs for, as a Set of ids.
 export const fetchMySelfEvaluations = async (uid) => {
-  const mine = await getCachedQuery(`self_evaluations_${uid}`, () => getDocs(query(collection(db, 'conversacion_notes'), where('uid', '==', uid))));
-  return new Set(mine.filter((n) => n.kind === KIND).map((n) => n.activityId));
+  const mine = await getCachedQuery(`self_evaluations_${uid}`, () => getDocs(query(collection(db, 'conversacion_notes'), where('uid', '==', uid), where('kind', '==', KIND))));
+  return new Set(mine.map((n) => n.activityId));
 };
 // Everyone's, for the gradebook: { "<uid>__<activityId>": record }.
 export const fetchAllSelfEvaluations = async () => {

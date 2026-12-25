@@ -31,7 +31,7 @@ export default function CafeCard({ conversations, dia, cardTheme, image }) {
           {conversations.map((conv) => (
             <div key={conv.id} className="mt-1 mb-4 last:mb-0">
               <h3 className="text-2xl! font-black! leading-tight! tracking-tight! text-white! mt-0! mb-2! break-words" style={{ color: cardTheme.headingColor }}>{conv.title}</h3>
-              <Link to={linkTo(conv)} className={LINK}>Pedir un café y conversar</Link>
+              <Link to={linkTo(conv)} className={LINK}>{conv.raw?.oral ? 'Elegir una foto y hablar' : 'Pedir un café y conversar'}</Link>
               {hasSelfEvaluation(conv.raw) && <p className="mt-2! font-semibold" style={{ color: cardTheme.textColor }}>Al terminar, haz tu autoevaluación.</p>}
             </div>
           ))}
