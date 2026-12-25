@@ -8,6 +8,7 @@ import { getCachedQuery } from '../utils/firestoreCache';
 import { longDate, shortDate } from '../utils/examFlights';
 import { groupWarmups, warmupsSoFar } from '../utils/taller';
 import ForgeScene from '../components/ForgeScene';
+import RepairCorner from '../components/taller/RepairCorner';
 import Tool, { ToolColors } from '../components/taller/Tool';
 
 const TILE = 'block h-full w-full rounded-xl py-2 text-center text-[#fff6e6] outline-offset-2 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-amber-300';
@@ -90,6 +91,7 @@ export default function CalentamientosPage() {
   const { course, days, today, ready } = useClassDays();
   const [warmups, setWarmups] = useState(null);
   const [openId, setOpenId] = useState(null);
+  const [repairing, setRepairing] = useState(false);
 
   useEffect(() => {
     // The Dashboard's own query, so coming from there reads nothing new.
@@ -111,7 +113,7 @@ export default function CalentamientosPage() {
   return (
     <div className="min-h-screen overflow-x-clip bg-[#1d1613] font-sans text-[#fff6e6]">
       <ToolColors />
-      <ForgeScene heat={total ? done / total : 0} flamesFrom={0.35} paused={!!open} />
+      <ForgeScene heat={total ? done / total : 0} flamesFrom={0.35} paused={!!open || repairing} />
       <div className="relative z-10 mx-auto w-full max-w-4xl px-4 pt-5 pb-[26vh] text-left">
         <Link to="/" className="inline-block py-2 font-bold text-amber-200 hover:text-white">← Volver al Dashboard</Link>
         <h1 className="text-3xl! sm:text-4xl! font-black! tracking-tight! leading-tight! text-white! m-0!">Mis calentamientos</h1>
@@ -123,6 +125,7 @@ export default function CalentamientosPage() {
             {next.fecha === today ? 'Hacer el de hoy' : next.status === 'started' ? `Terminar el del día ${next.dia}` : `Hacer el del día ${next.dia}`}
           </Link>
         )}
+        {!loading && <RepairCorner warmups={userData?.progress?.warmups} onOpen={setRepairing} />}
         {groups.map((g) => (
           <section key={g.id} className="mt-8 rounded-2xl bg-[#33261f] p-3 shadow-xl ring-1 ring-[#5b4638] sm:p-5">
             <h2 className="text-2xl! font-black! tracking-tight! text-white! m-0!">{g.name}</h2>

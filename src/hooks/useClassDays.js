@@ -24,10 +24,13 @@ export default function useClassDays() {
       });
   }, []);
 
-  const days = useMemo(() => {
-    const met = section ? classMeetings(calendar, section) : (calendar || []).filter((c) => c.dia != null && c.fecha).sort((a, b) => a.fecha.localeCompare(b.fecha));
-    return new Map(met.filter((c) => c.fecha <= today).map((c) => [Number(c.dia), c.fecha]));
-  }, [calendar, section, today]);
+  const met = useMemo(
+    () => (section ? classMeetings(calendar, section) : (calendar || []).filter((c) => c.dia != null && c.fecha).sort((a, b) => a.fecha.localeCompare(b.fecha))),
+    [calendar, section]
+  );
+  const days = useMemo(() => new Map(met.filter((c) => c.fecha <= today).map((c) => [Number(c.dia), c.fecha])), [met, today]);
+  // The whole year's, for a page that also shows due dates.
+  const dates = useMemo(() => new Map(met.map((c) => [Number(c.dia), c.fecha])), [met]);
 
-  return { course, section, days, today, ready: calendar !== null };
+  return { course, section, days, dates, today, ready: calendar !== null };
 }

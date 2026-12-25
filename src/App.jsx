@@ -21,6 +21,8 @@ import PageLoading from './components/PageLoading';
 const PublicPlanPage = React.lazy(() => import('./student/PublicPlanPage'));
 const LoteriaPage = React.lazy(() => import('./student/LoteriaPage'));
 const CalentamientosPage = React.lazy(() => import('./student/CalentamientosPage'));
+const RutasPage = React.lazy(() => import('./student/RutasPage'));
+const MisExamenesPage = React.lazy(() => import('./student/MisExamenesPage'));
 const PostalesPage = React.lazy(() => import('./student/PostalesPage'));
 const RadioPage = React.lazy(() => import('./student/RadioPage'));
 const ConversacionesPage = React.lazy(() => import('./student/ConversacionesPage'));
@@ -261,6 +263,8 @@ function AuthenticatedApp({ loading, user, role }) {
             <Route path="/practica/oraciones/:courseId/:targetDia" element={<SampleSentencesPage />} />
             <Route path="/curiosidades" element={<LoteriaPage />} />
             <Route path="/calentamientos" element={<CalentamientosPage />} />
+            <Route path="/rutas" element={<RutasPage />} />
+            <Route path="/mis-examenes" element={<MisExamenesPage />} />
             <Route path="/postales" element={<PostalesPage />} />
             <Route path="/biblioteca" element={<BibliotecaPage />} />
             <Route path="/cine" element={<CinePage />} />

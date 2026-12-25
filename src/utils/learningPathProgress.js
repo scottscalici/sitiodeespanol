@@ -26,7 +26,7 @@ export const fetchUnitProgressMeta = async (unitId) => {
   if (!data) return { isFlat: true, pods: [], totalPods: 0 };
   if (isFlatPath(data)) {
     const pods = data.pods.map((p, i) => ({ title: p.title || `Pod ${i + 1}`, segmentCount: p.segments?.length || 0, isBonus: !!p.isBonus }));
-    return { isFlat: true, pods, totalPods: pods.length };
+    return { isFlat: true, pods, totalPods: pods.length, contentType: data.contentType };
   }
   const branches = data.branches || {};
   const totalPods = LEARNING_PATH_BRANCHES.reduce((sum, branch) => sum + (branches[branch]?.pods?.length || 0), 0);

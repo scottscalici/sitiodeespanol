@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 // One tool of the workshop wall, on a 100x100 square. `body` is its outline (holes
 // included), `lines` the details drawn over it once it's made.
 const TOOLS = {
@@ -42,7 +44,28 @@ const TOOLS = {
 const FILL = {
   done: { body: 'url(#tool-iron)', edge: '#12151a', lines: '#1b1f26' },
   started: { body: 'url(#tool-hot)', edge: '#5b1606', lines: '#8a2508' },
+  rusty: { body: 'url(#tool-rust)', edge: '#3a170a', lines: '#5a2611' },
 };
+
+function Made({ kind, paint }) {
+  const { body, lines, dots, flame, solid } = TOOLS[kind];
+  const color = FILL[paint];
+  const rule = solid ? 'nonzero' : 'evenodd';
+  return (
+    <>
+      <path d={body} fillRule={rule} transform="translate(3 4)" fill="#000" fillOpacity=".45" />
+      {flame && paint === 'done' && (
+        <>
+          <path d="M37 43h26v34H37z" fill="#5a3408" />
+          <path d="M50 46c2 8 10 11 10 20a10 10 0 0 1-20 0c0-6 4-8 5-12 2 2 3 3 4 5 2-4 2-8 1-13z" fill="#ffc53d" />
+          <path d="M50 60c1 4 5 5 5 9a5 5 0 0 1-10 0c0-4 4-5 5-9z" fill="#fff3bf" />
+        </>
+      )}
+      <path d={body} fillRule={rule} fill={color.body} stroke={color.edge} strokeWidth="1.500" strokeLinejoin="round" />
+      <path d={lines} fill="none" stroke={color.lines} strokeWidth={dots ? 5 : 2} strokeLinecap="round" />
+    </>
+  );
+}
 
 // The colors, drawn once on the page that shows tools.
 export const ToolColors = () => (
@@ -58,6 +81,11 @@ export const ToolColors = () => (
         <stop offset=".55" stopColor="#ff922b" />
         <stop offset="1" stopColor="#ffe066" />
       </linearGradient>
+      <linearGradient id="tool-rust" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stopColor="#d08a5c" />
+        <stop offset=".5" stopColor="#a4552d" />
+        <stop offset="1" stopColor="#74361a" />
+      </linearGradient>
     </defs>
   </svg>
 );
@@ -65,24 +93,38 @@ export const ToolColors = () => (
 // 'done' is finished iron, 'started' is still red-hot, and 'todo' is only the chalk
 // outline that marks its place on the wall.
 export default function Tool({ kind, status, className = '' }) {
-  const { body, lines, dots, flame, solid } = TOOLS[kind];
-  const paint = FILL[status];
-  const rule = solid ? 'nonzero' : 'evenodd';
   return (
     <svg viewBox="0 0 100 100" aria-hidden="true" className={className}>
-      {!paint && <path d={body} fill="none" stroke="#e7dccb" strokeOpacity=".75" strokeWidth="2.500" strokeDasharray="5 4" strokeLinejoin="round" />}
-      {paint && (
+      {FILL[status] ? <Made kind={kind} paint={status} /> : <path d={TOOLS[kind].body} fill="none" stroke="#e7dccb" strokeOpacity=".75" strokeWidth="2.500" strokeDasharray="5 4" strokeLinejoin="round" />}
+    </svg>
+  );
+}
+
+const CRACK = '0 47 16 55 32 45 50 57 67 44 83 54 100 46';
+const CRACK_BACK = '100 46 83 54 67 44 50 57 32 45 16 55 0 47';
+
+// A tool snapped in two and gone rusty. `fixed` (0 to 1) brings the halves together; at 1
+// it's iron again, with a gold line where it was joined.
+export function BrokenTool({ kind, fixed = 0, className = '' }) {
+  const id = useId();
+  const whole = fixed >= 1;
+  const gap = whole ? 0 : 1 - fixed * 0.85;
+  const half = { transition: 'transform .5s cubic-bezier(.3,1.500,.5,1)', transformOrigin: '50px 50px' };
+  const paint = whole ? 'done' : 'rusty';
+  return (
+    <svg viewBox="0 0 100 100" aria-hidden="true" className={`overflow-visible ${className}`}>
+      <clipPath id={`${id}t`}><polygon points={`-20 -20 120 -20 120 46 ${CRACK_BACK} -20 47`} /></clipPath>
+      <clipPath id={`${id}b`}><polygon points={`-20 47 ${CRACK} 120 46 120 120 -20 120`} /></clipPath>
+      <g className="motion-reduce:transition-none!" style={{ ...half, transform: `translate(${-3 * gap}px, ${-4 * gap}px) rotate(${-10 * gap}deg)` }}>
+        <g clipPath={`url(#${id}t)`}><Made kind={kind} paint={paint} /></g>
+      </g>
+      <g className="motion-reduce:transition-none!" style={{ ...half, transform: `translate(${5 * gap}px, ${5 * gap}px) rotate(${15 * gap}deg)` }}>
+        <g clipPath={`url(#${id}b)`}><Made kind={kind} paint={paint} /></g>
+      </g>
+      {whole && (
         <>
-          <path d={body} fillRule={rule} transform="translate(3 4)" fill="#000" fillOpacity=".45" />
-          {flame && status === 'done' && (
-            <>
-              <path d="M37 43h26v34H37z" fill="#5a3408" />
-              <path d="M50 46c2 8 10 11 10 20a10 10 0 0 1-20 0c0-6 4-8 5-12 2 2 3 3 4 5 2-4 2-8 1-13z" fill="#ffc53d" />
-              <path d="M50 60c1 4 5 5 5 9a5 5 0 0 1-10 0c0-4 4-5 5-9z" fill="#fff3bf" />
-            </>
-          )}
-          <path d={body} fillRule={rule} fill={paint.body} stroke={paint.edge} strokeWidth="1.500" strokeLinejoin="round" />
-          <path d={lines} fill="none" stroke={paint.lines} strokeWidth={dots ? 5 : 2} strokeLinecap="round" />
+          <clipPath id={`${id}s`}><path d={TOOLS[kind].body} clipRule={TOOLS[kind].solid ? 'nonzero' : 'evenodd'} /></clipPath>
+          <polyline points={CRACK} fill="none" stroke="#ffc53d" strokeWidth="3.500" clipPath={`url(#${id}s)`} />
         </>
       )}
     </svg>

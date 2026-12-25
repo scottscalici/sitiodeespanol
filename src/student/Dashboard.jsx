@@ -1237,6 +1237,16 @@ const Dashboard = () => {
                   <LearningPathTile liveDia={liveDia} course={course} courseTasks={safeTareas} fechaByDia={fechaByDia} variant="archived" />
                 </div>
               )}
+              {getAssignedDominioTasks(safeTareas, liveDia).length > 0 && (
+                <Link to="/rutas" className="flex items-center justify-between gap-3 rounded-2xl bg-slate-900 px-5 py-4 font-bold text-white hover:bg-slate-800">
+                  <span className="text-left">Todas mis rutas</span>
+                  <svg viewBox="0 0 96 40" aria-hidden="true" className="h-10 w-24 shrink-0">
+                    <path d="M0 40 22 14 34 26 52 4 72 28 80 20 96 40Z" fill="#5f94bd" />
+                    <path d="M52 4 43 15 49 13 53 18 58 12 61 15Z" fill="#fff" />
+                    <path d="M0 40 14 30 30 36 48 24 66 36 84 30 96 40Z" fill="#23784c" />
+                  </svg>
+                </Link>
+              )}
               <PracticeHubTile course={course} />
               <StadiumCard course={course} />
               <MarketCard />

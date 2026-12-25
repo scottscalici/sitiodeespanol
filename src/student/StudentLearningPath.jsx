@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { doc, getDoc, setDoc, arrayRemove } from 'firebase/firestore';
 import { db } from '../firebase.js';
 import WorkoutEngine from './WorkoutEngine';
@@ -433,6 +433,7 @@ export default function StudentLearningPath() {
         <div className="max-w-3xl mx-auto flex flex-col gap-4">
           <div className="flex flex-col md:flex-row md:justify-between md:items-end gap-2">
             <div>
+              <Link to="/rutas" className="block w-fit py-1 text-sm font-bold text-slate-700 underline underline-offset-4 hover:text-slate-950">← Todas mis rutas</Link>
               <h1 className="text-xl! m-0! tracking-normal! font-black! text-slate-800 flex items-center flex-wrap gap-2">
                 <span>{contentConfig.icon}</span>
                 {unitData?.title || 'Ruta de Aprendizaje'}

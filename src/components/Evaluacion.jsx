@@ -84,6 +84,9 @@ export default function Evaluacion({ evals = [], liveDia, course, cal = [], sect
           <Link to={`/recuperacion${course ? `?course=${course}` : ''}`} className={headerButton} title="Reflexiona y practica para repetir una evaluación">
             Recuperación
           </Link>
+          <Link to="/mis-examenes" className={headerButton} title="Los exámenes que ya hiciste en el sitio">
+            Mis exámenes
+          </Link>
           <button type="button" onClick={() => setIsCalendarOpen(true)} className={headerButton} title="Todas las evaluaciones y tus notas">
             Calendario
           </button>

@@ -13,7 +13,7 @@ export const GROUPS = {
   futuro: { name: 'Futuro y condicional', tools: 'veletas' },
 };
 
-const groupOfTense = (tense = '') => {
+export const groupOfTense = (tense = '') => {
   if (tense.startsWith('imperativo')) return 'mandatos';
   if (/^(participio|pluscuam)|_perfecto$/.test(tense)) return 'perfectos';
   if (tense.startsWith('subjuntivo')) return 'subjuntivo';

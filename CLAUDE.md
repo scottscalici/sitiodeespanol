@@ -1768,6 +1768,13 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   questions' tenses, never the title. It reads the Dashboard's own cached query, so keep the
   same cache key. The fire follows how many are done, not the grades. Excused ones say
   "Opcional" and only count once done.
+  "Para reparar" there (`utils/repairs.js`) is the verbs missed three times or more, from
+  `progress.warmups[id].errors`: right answers mend the tool, saved as
+  `progress.reparados[verb]` (a date; two newer misses break it again). Practice only.
+- **Mis rutas** (`/rutas`, `components/rutas/Peak.jsx`): every assigned Learning Path as a
+  mountain; its kind comes from `contentType`, the camp from the live percent.
+- **Mis exámenes** (`/mis-examenes`, `utils/myExams.js`): the student's own finished exams as
+  boarding passes. An exam the teacher reopened shows its score but never its questions.
 - **Calentamiento forge** (`ForgeScene.jsx`, `forgeArt.jsx`,
   `ForgeCardDecorations.jsx`): the fire behind the calentamiento page, driven
   only by `heat` (pages moved past / total pages, never correct answers) and
