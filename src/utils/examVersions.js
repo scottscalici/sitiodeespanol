@@ -36,8 +36,11 @@ const SAME_QUESTION = 1000;
 const SAME_WORD = 100;
 
 const verbKey = (q) => `${q.tense}:${q.palabra}`;
-const labelsOf = (q, verbs) =>
-  Object.entries(tensePatterns(verbs[q.palabra] || {}, q.tense)).filter(([, who]) => who.includes(q.rawSubject)).map(([id]) => id);
+const labelsOf = (q, verbs) => {
+  const labels = Object.entries(tensePatterns(verbs[q.palabra] || {}, q.tense)).filter(([, who]) => who.includes(q.rawSubject)).map(([id]) => id);
+  // Some forms have no label of their own (pedid); -ar, -er or -ir says it.
+  return labels.length ? labels : [`-${q.palabra.replace(/se$/, '').slice(-2)}`];
+};
 const apart = (a, b) => a.filter((x) => !b.includes(x)).length + b.filter((x) => !a.includes(x)).length;
 const words = (s) => s.split(',')[0].replace(/\([^)]*\)/g, '').trim().split(/\s+/);
 const wordKind = (s) => {
@@ -46,6 +49,10 @@ const wordKind = (s) => {
   if (/[aeií]r(se)?$/i.test(parts[0])) return 'verb';
   return parts.length > 1 ? 'phrase' : 'word';
 };
+
+// Never borrowed: said only of things or events ("tú ocurres" makes no sense),
+// or odd as a question on their own ("trip!", "let's treat!").
+const NOT_BORROWED = /^(tropezar|tratar|suceder|ocurrir|acontecer|haber|llover|nevar|amanecer|anochecer|atardecer)$/;
 
 // Questions that could stand in for `q`, each with how different it is in level.
 const candidatesFor = (q, config, source, textbook, verbs) => {
@@ -75,16 +82,47 @@ const candidatesFor = (q, config, source, textbook, verbs) => {
   const anyone = (row?.targetSubject || 'any') === 'any';
   const people = anyone ? VERB_SUBJECTS.map((s) => s.id).filter((s) => s !== 'vosotros' || q.rawSubject === s) : [q.rawSubject];
   const labels = labelsOf(q, verbs);
-  const block = { tense: q.tense, allowedVerbs: q.allowedVerbs, count: 999, specificVerb: 'any', bonus: q.bonus };
-  return people.flatMap((targetSubject) =>
-    generateVerbQuestions([{ ...block, targetSubject }], source.masterVerbsMap, { withoutReplacement: true }).map((c) => ({
-      q: c,
+  const block = { tense: q.tense, count: 999, specificVerb: 'any', bonus: q.bonus };
+  const ask = (allowedVerbs, targetSubject, extra) =>
+    generateVerbQuestions([{ ...block, allowedVerbs, targetSubject }], source.masterVerbsMap, { withoutReplacement: true }).map((c) => ({
+      q: { ...c, allowedVerbs: q.allowedVerbs },
       cost:
+        extra(c) +
         (c.rawSubject === q.rawSubject ? 0 : 3) +
-        apart(labels, labelsOf(c, verbs)) * 4 +
+        apart(labels, labelsOf(c, verbs)) * 12 +
         Math.abs(verbFreq(verbs[c.palabra]) - verbFreq(verbs[q.palabra])) * 2,
-    }))
+    }));
+  const own = people.flatMap((person) => ask(q.allowedVerbs || [], person, () => 0));
+  if (q.bonus) return own; // extra credit asks for the very verbs in its group
+  // The group is often short of a kind (one -car verb, say), so the rest of the
+  // library helps out, but only with verbs that change the very same way. One
+  // that is in some other group is more likely to be known.
+  const inGroups = new Set(Object.values(source.verbGroupsById).flatMap((g) => g.verbIds || []));
+  const library = Object.entries(source.masterVerbsMap).filter(
+    ([id, v]) =>
+      !(q.allowedVerbs || []).includes(id) &&
+      !/[\s(]/.test(v.palabra) &&
+      !NOT_BORROWED.test(v.palabra) &&
+      v.tenses?.[q.tense]?.[q.rawSubject]?.target &&
+      apart(labels, labelsOf({ ...q, palabra: v.palabra }, verbs)) === 0
   );
+  const borrowed = ask(library.map(([id]) => id), q.rawSubject, (c) => (inGroups.has(c.palabra) ? 2 : 4) + (verbFreq(verbs[c.palabra]) - 1) * 3);
+  return [...own, ...borrowed];
+};
+
+const byName = (source) => Object.fromEntries(Object.values(source.masterVerbsMap).map((v) => [v.palabra, v]));
+
+// One question to put in place of `q`: the same kind, and not already in
+// `avoid`. Picks among the closest ones, so asking again gives another.
+export const similarQuestion = (q, config, source, textbook, avoid) => {
+  const keys = new Set(avoid.map(examQuestionKey));
+  const taken = new Set(avoid.filter((x) => !x.type).map(verbKey));
+  const open = candidatesFor(q, config, source, textbook, byName(source))
+    .filter((c) => !keys.has(examQuestionKey(c.q)))
+    .map((c) => ({ ...c, cost: c.cost + (!c.q.type && taken.has(verbKey(c.q)) ? SAME_WORD : 0) }));
+  const lowest = Math.min(...open.map((c) => c.cost));
+  const near = open.filter((c) => c.cost <= lowest + 2);
+  return near.length ? near[Math.floor(Math.random() * near.length)].q : null;
 };
 
 const pairUp = (set, options) => {
@@ -121,7 +159,7 @@ const pairUp = (set, options) => {
 // kind and about the same level (same tense, person and spelling change; a noun
 // for a noun). Repeats a question only when there is nothing else to ask.
 export const drawTwinSet = (config, set, source, textbook) => {
-  const verbs = Object.fromEntries(Object.values(source.masterVerbsMap).map((v) => [v.palabra, v]));
+  const verbs = byName(source);
   const options = set.map((q) => candidatesFor(q, config, source, textbook, verbs));
   let best = null;
   for (let i = 0; i < 12; i++) {

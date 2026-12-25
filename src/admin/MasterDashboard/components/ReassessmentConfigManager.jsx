@@ -4,14 +4,11 @@ import { doc, getDoc, setDoc, deleteField } from 'firebase/firestore';
 import { db } from '../../../firebase';
 import { getCachedCollection, getCachedBucketedCollection, getCachedDoc, invalidateDocCache } from '../../../utils/firestoreCache';
 import { fetchEvaluacionOptions, resolveCurrentEvalDia } from '../../../utils/evaluaciones';
-import { generateVerbQuestions } from '../../../utils/verbQuestionGenerator';
-import { generateSentenceRecallQuestions } from '../../../utils/reassessmentSentenceGenerator';
-import { generateVocabRecallQuestions } from '../../../utils/reassessmentVocabGenerator';
 import { VERB_TENSES } from '../../../utils/verbTenses';
 import { getAllowedTextbooks, textbookMatches } from '../../../utils/textbookAccess';
 import { DEFAULT_QUIZ_POINT_SCALE } from '../../../utils/quizPoints';
-import { drawExamSet, examQuestionKey, isAskable } from '../../../utils/examQuestions';
-import { VERSIONS, VERSION_FIELD, drawTwinSet, otherVersion, repeatedQuestions } from '../../../utils/examVersions';
+import { drawExamSet } from '../../../utils/examQuestions';
+import { VERSIONS, VERSION_FIELD, drawTwinSet, otherVersion, repeatedQuestions, similarQuestion } from '../../../utils/examVersions';
 import { defaultVocabConfig, isVocabQuiz } from '../../../utils/classQuizzes';
 import QuizPlanSettings from './QuizPlanSettings';
 import UpcomingExams from './UpcomingExams';
@@ -305,53 +302,22 @@ export default function ReassessmentConfigManager() {
 
   // Regenerates ONE question's slot in place — e.g. swap the 1 bad
   // question out of an otherwise-good set of 9, without re-rolling (and
-  // losing) the other 9. Reuses whatever fields the slot ALREADY carries
-  // (tense + allowedVerbs for a verb question, topic for sentence/vocab —
-  // `topic` is just the original block's own tag/section) rather than
-  // needing to remember which configured row produced it, so this also
-  // works on a previously-saved curated set loaded back in via
-  // handleLoadCuratedForEditing, not only a freshly-generated preview.
-  // Draws a small batch (not just 1) so there's a real chance of landing
-  // on something that isn't already elsewhere in the set.
+  // losing) the other 9. Works from what the question itself carries (tense and
+  // verbs, or topic), so it also works on a saved set opened again later.
   const handleRerollPreviewQuestion = (idx) => {
     const q = previewQuestions?.[idx];
     if (!q) return;
 
-    let candidates;
-    if (q.type === 'sentence_recall') {
-      candidates = generateSentenceRecallQuestions(
-        [{ label: q.topic, tag: q.topic, count: 30 }],
-        sentenceBank,
-        { withoutReplacement: true }
-      );
-    } else if (q.type === 'vocab_recall') {
-      candidates = generateVocabRecallQuestions(
-        [{ label: q.topic, section: q.topic, count: 30, textbook: selectedCircle?.textbook || null, allowedTextbooks: allowedTextbooksForCircle }],
-        vocabulary.filter(isAskable),
-        { withoutReplacement: true }
-      );
-    } else {
-      // Keep to one person when that's how the exam is set up (only tú, say).
-      const sameVerbs = (row) => String(questionSource.verbGroupsById[row.groupId]?.verbIds) === String(q.allowedVerbs);
-      const row = groupRows.find((r) => r.tense === q.tense && sameVerbs(r) && !!r.bonus === !!q.bonus);
-      candidates = generateVerbQuestions(
-        [{ tense: q.tense, allowedVerbs: q.allowedVerbs, count: 30, specificVerb: 'any', targetSubject: row?.targetSubject || 'any' }],
-        masterVerbsMap,
-        { withoutReplacement: true }
-      );
-    }
-
-    if (candidates.length === 0) {
+    // The same kind of question: a -car verb for a -car verb, a noun for a noun.
+    const others = savedVersions[otherVersion(version)] || [];
+    const swap = (avoid) => similarQuestion(q, settingsPayload(), questionSource, selectedCircle.textbook, avoid);
+    const replacement = swap([...previewQuestions, ...others]) || swap(previewQuestions);
+    if (!replacement) {
       setCuratingStatus('⚠️ No se encontró otra opción para esa pregunta — agrega más al grupo/etiqueta de origen.');
       return;
     }
-    const existingKeys = new Set(previewQuestions.map(examQuestionKey));
-    const otherKeys = new Set((savedVersions[otherVersion(version)] || []).map(examQuestionKey));
-    const unused = candidates.filter((c) => !existingKeys.has(examQuestionKey(c)));
-    const replacement = unused.find((c) => !otherKeys.has(examQuestionKey(c))) || unused[0] || candidates[0];
     setCuratingStatus('');
-    const swapped = q.bonus ? { ...replacement, bonus: true } : replacement;
-    setPreviewQuestions((prev) => prev.map((item, i) => (i === idx ? swapped : item)));
+    setPreviewQuestions((prev) => prev.map((item, i) => (i === idx ? replacement : item)));
   };
 
   // Global quiz-points scale (config/quiz_points) — applies to every quiz
@@ -984,7 +950,7 @@ export default function ReassessmentConfigManager() {
                   type="button"
                   onClick={() => handleRerollPreviewQuestion(i)}
                   className="float-right text-sky-400 hover:text-sky-300 text-xs font-black px-1 -mt-1"
-                  title="Reemplazar SOLO esta pregunta por otra al azar — las demás no cambian"
+                  title="Cambiar SOLO esta pregunta por otra del mismo tipo — las demás no cambian"
                 >
                   🔄
                 </button>

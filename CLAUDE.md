@@ -1550,7 +1550,9 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
       4A and 1B take it on different days and see the answers when they finish: `curatedQuestions`
       is A (4A), `curatedQuestionsB` is B (1B, 4B). Late, on a día's second date or after a reset,
       a student gets the other one (`attempt.version` says which). `drawTwinSet` makes B question
-      by question: same tense, person and spelling change, or a noun for a noun. Saving A for the
+      by question: same tense, person and
+      irregularity (recoger ↔ dirigir), or a noun for a noun; when the verb group has no other verb
+      of that kind it borrows one from the whole library. The 🔄 button does the same. Saving A for the
       first time makes B too; read either through `examVersion()`, never the fields directly.
     - **Extra credit**: `bonus: true` on a `groups` row (a box in the editor) and on its saved
       questions. It comes last, adds to the score and isn't in the total, so 8 + 2 extras
