@@ -250,6 +250,11 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
       const tenseForSlot = targetTenseCounts
         ? shuffle(Object.entries(targetTenseCounts).flatMap(([tense, count]) => Array(count).fill(tense)))
         : null;
+      // A circle built in parts (see circleSegment.js): which part each question
+      // comes from, so every part gets its own number of questions.
+      const partForSlot = segment.parts?.length
+        ? shuffle(segment.parts.flatMap((count, part) => Array(count).fill(part)))
+        : null;
       const targetSubject = segment.targetSubject || 'any';
       const historyChance = segment.reviewMode ? (HISTORY_CHANCE_BY_MODE[segment.reviewMode] ?? LEGACY_HISTORY_CHANCE) : LEGACY_HISTORY_CHANCE;
       // Speaking-only mode: every vocab/verb question in this segment becomes
@@ -375,7 +380,7 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
         if (c.isGroup && c.verbIds) {
           for (const vid of c.verbIds) {
             const verbData = await getVerbById(vid);
-            if (verbData) concepts.push({ id: vid, label: vid, tags: c.tags, fullData: verbData, isVerbObj: true });
+            if (verbData) concepts.push({ id: vid, label: vid, tags: c.tags, fullData: verbData, isVerbObj: true, only: c.only });
           }
         } else if (c.fullData?.tenses) {
           const verbData = await getVerbById(c.id);
@@ -788,7 +793,10 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
             // plain targetTenses/random behavior below instead of being
             // forced into a tense that doesn't exist at that index.
             const forcedTense = tenseForSlot && i < tenseForSlot.length ? tenseForSlot[i] : null;
-            const verbPool = forcedTense
+            const part = partForSlot ? partForSlot[i % partForSlot.length] : null;
+            const verbPool = part != null
+              ? validVerbs.filter((v) => v.only?.part === part)
+              : forcedTense
               ? validVerbs.filter((v) => v.fullData?.tenses?.[forcedTense] && typeof v.fullData.tenses[forcedTense] === 'object')
               : validVerbs;
 
@@ -802,7 +810,9 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
           if (target.fullData && target.fullData.tenses) {
             let availableTenses = Object.keys(target.fullData.tenses).filter(t => typeof target.fullData.tenses[t] === 'object');
 
-            if (tenseForSlot && i < tenseForSlot.length) {
+            if (target.only) {
+              availableTenses = availableTenses.filter((t) => t === target.only.tense);
+            } else if (tenseForSlot && i < tenseForSlot.length) {
               const forced = tenseForSlot[i];
               availableTenses = availableTenses.includes(forced) ? [forced] : [];
             } else if (targetTenses) {
@@ -818,13 +828,14 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
               const displaySubjects = { 'yo': 'yo', 'tú': 'tú', 'él_ella_ud': isCommand ? 'Ud.' : 'él/ella/Ud.', 'nosotros': 'nosotros', 'ellos_ellas_uds': isCommand ? 'Uds.' : 'ellos/ellas/Uds.', 'vosotros': 'vosotros' };
 
               let availableSubjects = Object.keys(tenseData).filter(k => displaySubjects[k] && tenseData[k]?.target);
-              if (targetSubject !== 'any') {
+              const wantedSubject = target.only?.subject || targetSubject;
+              if (wantedSubject !== 'any') {
                 // A strict single-subject request (e.g. pure tú commands):
                 // only that subject, or none at all for this verb+tense if
                 // it isn't populated — falls through to the same silent
                 // zero-questions-for-this-pick path as an empty tense already does,
                 // never a crash or a wrong-subject substitute.
-                availableSubjects = availableSubjects.includes(targetSubject) ? [targetSubject] : [];
+                availableSubjects = availableSubjects.includes(wantedSubject) ? [wantedSubject] : [];
               } else if (Math.random() > 0.03) {
                 availableSubjects = availableSubjects.filter(s => s !== 'vosotros');
               }

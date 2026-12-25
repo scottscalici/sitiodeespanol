@@ -2013,28 +2013,15 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   atomically) — unlike `VocabPodGeneratorModal.jsx`, which only returns
   pods for the surrounding form to save later. Auto-generates a Path ID
   (`${course}_${slugifyTextbook}_cap${chapter}`) when none is set yet.
-- **Landmine: a Practice Hub circle only ever plays its pod's FIRST segment
-  — `PracticeHub.jsx`'s own circle list is built with `const segment =
-  pod.segments?.[0]`, hardcoded.** This is correct for every normal
-  `practice_pods` pod (one circle = one segment, by design — unlike
-  `learning_paths`, where `StudentLearningPath.jsx` walks every segment in
-  a pod sequentially), but a pod authored with MULTIPLE segments — e.g.
-  copying the graded-Learning-Path habit of "Afirmativos" + "Negativos" as
-  two separate segments in one pod — silently strands every segment past
-  the first: it's fully saved in Firestore, shows up fine in the admin
-  Circle Builder, but a student can never reach it through the real
-  Practice Hub UI, with no error anywhere. Bit `mandatos_informales`'s
-  "Mandatos Informales (Verbo): Mixto" circle for real (Dec 2026, reported
-  as "only 5 affirmative questions show up") — it had a 2nd "Negativos"
-  segment (5 more questions, 44 verbs) that had never once been reachable.
-  Fixed by merging into ONE segment using `targetTenses`/`targetTenseCounts`
-  (see the segment-shape doc below) rather than splitting by polarity
-  across segments — the only way to get genuinely "mixed" content through
-  ONE Practice Hub circle. When building a Practice Hub circle that needs
-  to mix two sub-topics/tenses/polarities, always reach for one segment
-  with `targetTenses` (+ `targetTenseCounts` for an exact split) instead of
-  multiple segments in the pod — multiple segments are a `learning_paths`-
-  only pattern, structurally invisible here.
+- **A Practice Hub circle plays as ONE segment.** Only the first one used to be read,
+  so circles built in parts (usted + ustedes, nosotros + vosotros) silently lost the rest.
+  `utils/circleSegment.js` now joins the parts: each verb carries `only: { part, tense,
+  subject }` and each part keeps its own number of questions. It joins only when every
+  part has verbs and a single `targetTense`; for anything else, still build one segment
+  (`targetTenses` + `targetTenseCounts`). Ud. and Uds. alone can't be asked for in one
+  segment, so día 38's circle (`mandatos_formales_practica`) lists its verbs as
+  `<verbo>__formal` with only those two forms: the ids match no verb on purpose, so those
+  copies are used as they are and don't follow corrections in the Verb Editor.
 - **Landmine: a `practice_pods` doc's top-level `mode` field is a
   completely separate switch from `segment.speakingOnly`, and only
   `PracticeHub.jsx` reads it.** `segment.speakingOnly` (documented in the

@@ -5,6 +5,7 @@ import { getCachedCollection } from '../utils/firestoreCache';
 import { awardPoints } from '../utils/pointsHelper';
 import { fetchEvaluacionOptions, resolveCurrentEvalDia } from '../utils/evaluaciones';
 import WorkoutEngine from './WorkoutEngine';
+import { circleSegment } from '../utils/circleSegment';
 
 // WorkoutEngine's question-generation effect depends on this reference (see
 // its own [segment, history] dependency array) — a fresh `[]` literal here
@@ -100,7 +101,7 @@ export default function PracticeHub() {
           .filter((d) => (d.course === course || d.course === 'all') && Array.isArray(d.pods))
           .forEach((d) => {
             d.pods.forEach((pod) => {
-              const segment = pod.segments?.[0];
+              const segment = circleSegment(pod);
               if (!segment) return;
               // Re-resolve the día live against the current Evaluaciones
               // Sequencer calendar (by label match) instead of trusting the

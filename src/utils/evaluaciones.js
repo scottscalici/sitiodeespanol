@@ -1,6 +1,7 @@
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { getCachedCollection } from './firestoreCache';
+import { circleSegment } from './circleSegment';
 
 // The evaluación calendar a teacher edits in the Evaluaciones Sequencer
 // (curriculum_tracks/evaluaciones_master: { s2: [{dia,label}], s4: [{dia,label}] } ).
@@ -59,7 +60,7 @@ export const fetchGateCircles = async (course) => {
     .forEach((d) => {
       d.pods.forEach((pod) => {
         if (!pod.gateConfig || !pod.evalLink) return;
-        const segment = pod.segments?.[0];
+        const segment = circleSegment(pod);
         if (!segment) return;
         const currentDia = resolveCurrentEvalDia(currentEvalOptions, pod.evalLink);
         circles.push({
