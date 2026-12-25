@@ -5,6 +5,7 @@ import { PASAPALABRA_GAMES, SWITCHED_GAMES, fetchVisibility } from '../utils/pas
 import BeisbolTile from '../components/arcade/BeisbolTile';
 import ComidaTile from '../components/arcade/ComidaTile';
 import PenalesTile from '../components/arcade/PenalesTile';
+import { ChasquiTile, HotelTile, RuletaTile } from '../components/arcade/PracticeTiles';
 import { useActiveTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { parseHeaderGradientStyle } from '../utils/parseHeaderGradient';
@@ -33,6 +34,30 @@ const SCENE_GAMES = [
     frame: 'hover:border-emerald-500 hover:shadow-[0_0_30px_rgba(16,185,129,0.3)]',
     ink: 'group-hover:text-emerald-400',
     badge: 'text-emerald-400 border-emerald-500/50',
+  },
+  {
+    game: 'ruleta',
+    Art: RuletaTile,
+    blurb: 'Gira, di una letra y resuelve la frase. A solas o por equipos.',
+    frame: 'hover:border-amber-500 hover:shadow-[0_0_30px_rgba(245,158,11,0.3)]',
+    ink: 'group-hover:text-amber-400',
+    badge: 'text-amber-400 border-amber-500/50',
+  },
+  {
+    game: 'chasqui',
+    Art: ChasquiTile,
+    blurb: '¿Por o para? Corre por los Andes y pasa por la puerta correcta.',
+    frame: 'hover:border-rose-500 hover:shadow-[0_0_30px_rgba(244,63,94,0.3)]',
+    ink: 'group-hover:text-rose-400',
+    badge: 'text-rose-400 border-rose-500/50',
+  },
+  {
+    game: 'hotel',
+    Art: HotelTile,
+    blurb: '¿Pretérito o imperfecto? Abre la puerta correcta y enciende las cien ventanas.',
+    frame: 'hover:border-sky-500 hover:shadow-[0_0_30px_rgba(14,165,233,0.3)]',
+    ink: 'group-hover:text-sky-400',
+    badge: 'text-sky-400 border-sky-500/50',
   },
 ];
 

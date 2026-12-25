@@ -15,7 +15,8 @@ export function useGameRun(game) {
   const [pointsFlash, setPointsFlash] = useState(null);
 
   // `correct` differs from the score where the score isn't one per right answer.
-  const saveRun = async (score, correct = score) => {
+  // `extra` is anything else the game keeps about this student.
+  const saveRun = async (score, correct = score, extra = {}) => {
     if (!currentUser) return;
     try {
       const points = correct * POINTS_PER_CORRECT;
@@ -33,6 +34,7 @@ export function useGameRun(game) {
           name: userData?.firstName ? `${userData.firstName} ${userData.lastName}` : 'Jugador',
           personalBest,
           lastPlayedAt: new Date().toISOString(),
+          ...extra,
         },
         { merge: true }
       );

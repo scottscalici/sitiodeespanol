@@ -81,6 +81,10 @@ const PalabrasCruzadasPage = React.lazy(() => import('./student/PalabrasCruzadas
 const UnaDeCuatroPage = React.lazy(() => import('./student/UnaDeCuatroPage'));
 const BeisbolPage = React.lazy(() => import('./student/BeisbolPage'));
 const PenalesPage = React.lazy(() => import('./student/PenalesPage'));
+const RuletaPage = React.lazy(() => import('./student/RuletaPage'));
+const ChasquiPage = React.lazy(() => import('./student/ChasquiPage'));
+const HotelPage = React.lazy(() => import('./student/HotelPage'));
+const RuidoPage = React.lazy(() => import('./admin/managers/RuidoPage'));
 const EstadioPage = React.lazy(() => import('./student/EstadioPage'));
 const AvatarBuilderPage = React.lazy(() => import('./student/AvatarBuilderPage'));
 const MisCofresPage = React.lazy(() => import('./student/MisCofresPage'));
@@ -268,6 +272,9 @@ function AuthenticatedApp({ loading, user, role }) {
             <Route path="/juegos/palabras-cruzadas" element={<PalabrasCruzadasPage />} />
             <Route path="/juegos/beisbol" element={<BeisbolPage />} />
             <Route path="/juegos/penales" element={<PenalesPage />} />
+            <Route path="/juegos/ruleta" element={<RuletaPage />} />
+            <Route path="/juegos/chasqui" element={<ChasquiPage />} />
+            <Route path="/juegos/hotel" element={<HotelPage />} />
             <Route path="/juegos/una-de-cuatro" element={<UnaDeCuatroPage />} />
             <Route path="/practica/oraciones/:courseId/:targetDia" element={<SampleSentencesPage />} />
             <Route path="/curiosidades" element={<LoteriaPage />} />
@@ -290,6 +297,7 @@ function AuthenticatedApp({ loading, user, role }) {
             <Route path="/oral" element={<OralPage />} />
             <Route path="/oral/:id" element={<OralPage />} />
             <Route path="/admin-oral" element={<AdminRoute user={user} role={role}><OralManager /></AdminRoute>} />
+            <Route path="/admin-ruido" element={<AdminRoute user={user} role={role}><RuidoPage /></AdminRoute>} />
             <Route path="/tabu" element={<TabuPage />} />
             <Route path="/tabu/:setId/:section" element={<TabuPage />} />
             <Route path="/admin-tabu" element={<AdminRoute user={user} role={role}><TabuManager /></AdminRoute>} />

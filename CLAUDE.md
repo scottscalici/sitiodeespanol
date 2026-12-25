@@ -257,6 +257,12 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   WASD, because many keyboards can't send two arrows and the space bar at once. Hidden until
   its switch is on. Questions, chapter picker and buttons are shared with Béisbol, in
   `games/sports/`.
+- **La Ruleta, El Chasqui and Hotel Cien Puertas** (`/juegos/ruleta|chasqui|hotel`, `games/<name>/`; Dec 25, 2026),
+  rebuilt from the old `imagenes` repo: wheel of fortune (alone, or teams on one screen, which saves nothing), por vs.
+  para, and pretérito vs. imperfecto. Hidden until their switches are on; scores in `pasapalabra_scores`. The hotel also
+  keeps which windows are lit there (`luces`, one digit per door, in the order of `puertas.js`: don't reorder it), and a
+  window pays only once. Every sentence must allow just one answer, and every floor mixes both tenses.
+  `/admin-ruido` is a noise meter for the projector: a sleeping cat. It only measures; nothing is recorded.
 - **Quién necesita ayuda** (`/admin-ayuda`, logic in `classHelp.js`): last 30 days
   per section, counted on that section's own A/B class days. Words come from
   `users.missedWords` (written by `WorkoutEngine` at the end of a workout, no part

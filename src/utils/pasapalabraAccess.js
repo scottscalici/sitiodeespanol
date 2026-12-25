@@ -17,6 +17,9 @@ export const SWITCHED_GAMES = {
   comida_cultura: { name: 'Comida con Cultura', path: '/recreo/comida-cultura', flag: 'comidaCulturaVisible' },
   beisbol: { name: 'Béisbol', path: '/juegos/beisbol', flag: 'beisbolVisible' },
   penales: { name: 'Penales', path: '/juegos/penales', flag: 'penalesVisible' },
+  ruleta: { name: 'La Ruleta', path: '/juegos/ruleta', flag: 'ruletaVisible' },
+  chasqui: { name: 'El Chasqui', path: '/juegos/chasqui', flag: 'chasquiVisible' },
+  hotel: { name: 'Hotel Cien Puertas', path: '/juegos/hotel', flag: 'hotelVisible' },
 };
 
 const REF = () => doc(db, 'config', 'pasapalabra');

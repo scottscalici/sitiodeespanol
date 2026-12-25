@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
 
 const MESSAGES = {
-  loading: 'Abriendo el estadio...',
-  hidden: 'El estadio abre muy pronto.',
+  loading: 'Abriendo el juego...',
+  hidden: 'Este juego abre muy pronto.',
   error: 'No se pudo abrir el juego. Revisa tu conexión y vuelve a intentarlo.',
 };
 
