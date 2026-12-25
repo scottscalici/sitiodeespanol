@@ -85,8 +85,25 @@ const CourseCheckboxes = ({ courses, onToggle }) => (
   </div>
 );
 
+// Turns on the speaking rubric students fill in about themselves (see selfEvaluation.js).
+const RubricCheckbox = ({ item, onChange }) => (
+  <label
+    className={`flex items-center gap-1.5 ${item.externalLink ? 'opacity-40' : 'cursor-pointer'}`}
+    title={item.externalLink ? 'Esta conversación se abre en otra página, así que no puede llevarla.' : 'Al final, cada estudiante dice qué nivel lo describe mejor. Cualquier respuesta vale 100% en Español Práctico.'}
+  >
+    <input
+      type="checkbox"
+      checked={Boolean(item.rubrica) && !item.externalLink}
+      disabled={Boolean(item.externalLink)}
+      onChange={(e) => onChange(item.id, 'rubrica', e.target.checked)}
+      className="accent-teal-600 w-4 h-4"
+    />
+    <span className="text-xs font-bold text-slate-600">Con rúbrica</span>
+  </label>
+);
+
 const ConversacionRow = ({ item, calendarMap, onChange, onCourseToggle, onDiasChange, onOpenContent, onRemove }) => (
-  <div className="grid grid-cols-[2fr_2fr_2.5fr_1fr_1.6fr_auto_auto] gap-3 p-3 items-center border-b border-slate-100 hover:bg-slate-50 transition-colors">
+  <div className="grid grid-cols-[2fr_2fr_2.5fr_0.7fr_1.4fr_7.5rem_7rem_3rem] gap-3 p-3 items-center border-b border-slate-100 hover:bg-slate-50 transition-colors">
     <input
       type="text"
       value={item.titulo || ''}
@@ -125,6 +142,7 @@ const ConversacionRow = ({ item, calendarMap, onChange, onCourseToggle, onDiasCh
     </div>
     <CourseCheckboxes courses={item.courses || []} onToggle={(key) => onCourseToggle(item.id, key)} />
     <DiaChipsInput dias={item.dias || []} calendarMap={calendarMap} onChange={(dias) => onDiasChange(item.id, dias)} />
+    <RubricCheckbox item={item} onChange={onChange} />
     <button
       type="button"
       onClick={() => onOpenContent(item)}
@@ -329,12 +347,13 @@ export default function ConversacionesManager() {
 
         {/* Every conversación, for managing other days */}
         <div>
-          <div className="grid grid-cols-[2fr_2fr_2.5fr_1fr_1.6fr_auto_auto] gap-3 p-3 bg-slate-100 border-b border-slate-200 font-black text-[10px] uppercase tracking-widest text-slate-500">
+          <div className="grid grid-cols-[2fr_2fr_2.5fr_0.7fr_1.4fr_7.5rem_7rem_3rem] gap-3 p-3 bg-slate-100 border-b border-slate-200 font-black text-[10px] uppercase tracking-widest text-slate-500">
             <div>Título</div>
             <div>Subtítulo</div>
             <div>Imagen</div>
             <div>Cursos</div>
             <div>Días</div>
+            <div>Autoevaluación</div>
             <div>Contenido</div>
             <div>Quitar</div>
           </div>

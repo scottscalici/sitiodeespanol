@@ -1750,6 +1750,13 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   Scott asked for just coffees: no table of food, no bill, and nothing is saved (only the
   student's usual, in their browser). `/conversaciones` lists the ones the class has had;
   undated ones (the IB oral passages) are not listed there.
+- **Self-evaluation after a conversation** (`utils/selfEvaluation.js`, `cafe/SelfEvaluation.jsx`):
+  `rubrica: true` on a conversation (the "Con rúbrica" box in Conversación Manager) puts Scott's
+  speaking rubric at the end of its page. Handing it in is a 100 whatever the answers (his rule:
+  be honest, speak without fear), so never score the letters or rank one level over another.
+  Saved in `conversacion_notes` as `{uid}_{id}__rubrica` with `kind: 'rubrica'`, private to the
+  student and the teacher, and apart from the notes, which overwrite their own record. The
+  Gradebook and its CSV get an `[Español Práctico] <título>` column once the day has come.
 - **Listening clips are a radio** (`/radio`, `components/radio/`, `utils/radio.js`, from
   `audio_clips`). The needle's distance from the station is how many questions were tried,
   right or wrong (`progress.radio[id].contestadas`); a clip without questions tunes in when

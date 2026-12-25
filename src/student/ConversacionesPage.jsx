@@ -1,15 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import CafeStreet from '../components/scenes/CafeStreet';
+import { useAuth } from '../context/AuthContext';
 import useClassDays from '../hooks/useClassDays';
 import { topicsOf } from '../utils/cafe';
 import { longDate } from '../utils/examFlights';
 import { getCachedCollection } from '../utils/firestoreCache';
+import { fetchMySelfEvaluations, hasSelfEvaluation } from '../utils/selfEvaluation';
 
 // Every conversation this student's class has had, newest first, on the café's menu.
 export default function ConversacionesPage() {
   const { course, days, ready } = useClassDays();
+  const { currentUser } = useAuth();
+  const uid = currentUser && !currentUser.isAnonymous ? currentUser.uid : null;
   const [docs, setDocs] = useState(null);
+  const [evaluated, setEvaluated] = useState(null); // ids of the ones with a self-evaluation
   useEffect(() => {
     getCachedCollection('conversaciones')
       .then(setDocs)
@@ -27,6 +32,14 @@ export default function ConversacionesPage() {
         .sort((a, b) => b.fecha.localeCompare(a.fecha)),
     [docs, course, days]
   );
+
+  const anyRubric = past.some(hasSelfEvaluation);
+  useEffect(() => {
+    if (!uid || !anyRubric) return;
+    fetchMySelfEvaluations(uid)
+      .then(setEvaluated)
+      .catch((err) => console.error('Error loading the self-evaluations:', err));
+  }, [uid, anyRubric]);
 
   return (
     <div className="relative min-h-screen pb-20">
@@ -52,6 +65,9 @@ export default function ConversacionesPage() {
                         {longDate(c.fecha)}
                         {topics > 0 && `. ${topics === 1 ? '1 tema' : `${topics} temas`}`}
                       </span>
+                      {evaluated && hasSelfEvaluation(c) && (
+                        <span className="mt-1 block font-bold text-stone-900">{evaluated.has(c.id) ? '✓ Autoevaluación entregada' : 'Falta tu autoevaluación'}</span>
+                      )}
                     </Link>
                   </li>
                 );

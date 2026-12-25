@@ -6,8 +6,10 @@ import { useGymData } from '../hooks/useGymData';
 import { useAuth } from '../context/AuthContext';
 import useCoffee from '../hooks/useCoffee';
 import { topicsOf } from '../utils/cafe';
+import { hasSelfEvaluation } from '../utils/selfEvaluation';
 import CoffeeTable from './cafe/CoffeeTable';
 import Cup from './cafe/Cup';
+import SelfEvaluation from './cafe/SelfEvaluation';
 import Topic from './cafe/Topic';
 import CafeStreet from './scenes/CafeStreet';
 import Eslabones from './Eslabones';
@@ -924,6 +926,8 @@ const ConversacionLayout = ({ activity }) => {
           </div>
         </div>
 
+        {hasSelfEvaluation(raw) && <SelfEvaluation key={activity.id} activityId={activity.id} />}
+
         {/* Question zone — the simple style lists every question plainly
             (OneNote-style: read straight down, nothing to click), while the
             timed IA-prep style keeps the level-button random-draw below. */}
@@ -1186,4 +1190,4 @@ const DefaultLayout = ({ activity }) => (
   </div>
 );
 
-export default ActivityPage;
+export default ActivityPage;

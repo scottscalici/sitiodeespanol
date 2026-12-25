@@ -10,6 +10,7 @@ import {
   getUnitSummary,
   computeGradedPercent,
 } from '../../utils/learningPathProgress';
+import SelfEvaluationModal from './components/SelfEvaluationModal';
 import TeacherRecuperacionTab from './components/TeacherRecuperacionTab';
 import BadgeIcon from '../../components/BadgeIcon';
 import { getAllEarnedBadges, BADGE_TIER_LABELS } from '../../utils/gamification';
@@ -20,6 +21,7 @@ import {
   weightedAverageFromBreakdown,
 } from '../../utils/warmupBreakdown';
 import { fetchGateCircles } from '../../utils/evaluaciones';
+import { SELF_EVALUATION_GRADE, fetchAllSelfEvaluations, hasSelfEvaluation } from '../../utils/selfEvaluation';
 
 // Below 50 = flag red, below 70 = flag yellow, otherwise no flag.
 const getFlagClasses = (percent) => {
@@ -63,6 +65,10 @@ export default function TeacherGradebook() {
   const [attemptsByKey, setAttemptsByKey] = useState({});
 
   // course -> today's assigned calentamiento docId (or null)
+  // Conversations with the self-evaluation rubric, and everyone's answers by "${uid}__${id}".
+  const [selfEvalConversations, setSelfEvalConversations] = useState([]);
+  const [selfEvaluations, setSelfEvaluations] = useState({});
+  const [selfEvalModal, setSelfEvalModal] = useState(null); // { name, title, record }
   const [todaysWarmupByCourse, setTodaysWarmupByCourse] = useState({});
   // Every calentamiento doc (id, course, dia, title, excused), so we know
   // which warmups were actually assigned (and by when) for the
@@ -277,6 +283,16 @@ export default function TeacherGradebook() {
       }
     };
 
+    const fetchSelfEvaluationColumns = async () => {
+      try {
+        const [conversations, records] = await Promise.all([getCachedCollection('conversaciones', { force }), fetchAllSelfEvaluations()]);
+        setSelfEvalConversations(conversations.filter(hasSelfEvaluation));
+        setSelfEvaluations(records);
+      } catch (error) {
+        console.error('Error fetching the self-evaluations:', error);
+      }
+    };
+
     await Promise.all([
       fetchStudents(),
       fetchQuarters(),
@@ -284,6 +300,7 @@ export default function TeacherGradebook() {
       fetchLearningPaths(),
       fetchLearningPathColumns(),
       fetchEvaluacionColumns(),
+      fetchSelfEvaluationColumns(),
     ]);
   };
 
@@ -545,6 +562,19 @@ export default function TeacherGradebook() {
     return attempt?.status === 'finished' ? attempt.score : null;
   };
 
+  // One column per conversation with a self-evaluation, once its day has come (or
+  // somebody has done it), oldest first. Handing it in is the whole grade.
+  const visibleSelfEvalColumns = useMemo(() => {
+    const today = new Date().toLocaleDateString('en-CA');
+    return selfEvalConversations
+      .map((c) => ({ id: c.id, titulo: c.titulo, courses: [c.courses || []].flat(), dias: [c.dias || []].flat().map(Number) }))
+      .filter((col) => (
+        visibleStudents.some((s) => col.courses.includes(s.course)) &&
+        (col.dias.some((d) => calendarFechaByDia[d] && calendarFechaByDia[d] <= today) || visibleStudents.some((s) => selfEvaluations[`${s.uid}__${col.id}`]))
+      ))
+      .sort((a, b) => Math.min(...a.dias, 999) - Math.min(...b.dias, 999));
+  }, [selfEvalConversations, selfEvaluations, visibleStudents, calendarFechaByDia]);
+
   const getStudentDisplayName = (student) => (
     student.firstName || student.lastName
       ? `${student.firstName || ''} ${student.lastName || ''}`.trim()
@@ -569,6 +599,7 @@ export default function TeacherGradebook() {
       'ID de Schoology', 'Nombre', 'Email', 'Curso', 'Sección',
       ...visibleUnitColumns.map((col) => `[Dominio] ${col.titulo}`),
       ...visibleEvaluacionColumns.map((col) => `[Evaluación] ${col.evalLabel}`),
+      ...visibleSelfEvalColumns.map((col) => `[Español Práctico] ${col.titulo}`),
       '[Práctica] Promedio Calentamientos y Práctica',
     ];
     const rows = [header];
@@ -594,6 +625,7 @@ export default function TeacherGradebook() {
         student.section || '',
         ...unitCells,
         ...evaluacionCells,
+        ...visibleSelfEvalColumns.map((col) => (selfEvaluations[`${student.uid}__${col.id}`] ? SELF_EVALUATION_GRADE : '')),
         avgPercent == null ? '' : Math.round(avgPercent),
       ]);
     });
@@ -929,7 +961,9 @@ const handleResetPassword = async () => {
 
         {activeTab === 'gradebook' && (
           <p className="text-[11px] text-slate-500 mt-2 max-w-3xl">
-            Para Schoology: crea primero las tareas <span className="text-slate-300 font-bold">[Dominio]</span> y{' '}
+            Para Schoology: crea primero las tareas <span className="text-slate-300 font-bold">[Dominio]</span>,{' '}
+            <span className="text-slate-300 font-bold">[Evaluación]</span>,{' '}
+            <span className="text-slate-300 font-bold">[Español Práctico]</span> y{' '}
             <span className="text-slate-300 font-bold">[Práctica]</span> con esos mismos nombres (Puntos Máximos = 100) bajo
             esas categorías, luego en Gradebook → ⋮ → Import sube este archivo sin abrirlo/guardarlo antes en Excel
             (puede borrar ceros a la izquierda del ID) y empareja cada columna en la vista previa.
@@ -1053,13 +1087,19 @@ const handleResetPassword = async () => {
                       {col.evalLabel}
                     </th>
                   ))}
+                  {visibleSelfEvalColumns.map((col) => (
+                    <th key={col.id} className="p-4">
+                      {col.titulo}
+                      <span className="block text-[9px] font-mono text-slate-500 normal-case">Español Práctico</span>
+                    </th>
+                  ))}
                   <th className="p-4 text-center">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-700/50">
                 {visibleStudents.length === 0 ? (
                   <tr>
-                    <td colSpan={7 + visibleUnitColumns.length + visibleEvaluacionColumns.length} className="p-8 text-center text-slate-500 font-bold">
+                    <td colSpan={7 + visibleUnitColumns.length + visibleEvaluacionColumns.length + visibleSelfEvalColumns.length} className="p-8 text-center text-slate-500 font-bold">
                       No hay estudiantes en este filtro.
                     </td>
                   </tr>
@@ -1225,6 +1265,26 @@ const handleResetPassword = async () => {
                                 <span className={`inline-block border rounded-lg px-3 py-1.5 text-center min-w-[60px] font-black text-sm ${getFlagClasses(score)}`}>
                                   {Math.round(score)}%
                                 </span>
+                              )}
+                            </td>
+                          );
+                        })}
+
+                        {visibleSelfEvalColumns.map((col) => {
+                          const record = selfEvaluations[`${student.uid}__${col.id}`];
+                          return (
+                            <td key={col.id} className="p-4">
+                              {!record ? (
+                                <span className="text-slate-600 font-bold">—</span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setSelfEvalModal({ name: displayName, title: col.titulo, record })}
+                                  className={`inline-block border rounded-lg px-3 py-1.5 text-center min-w-[60px] font-black text-sm hover:brightness-125 cursor-pointer ${getFlagClasses(SELF_EVALUATION_GRADE)}`}
+                                  title="Ver su autoevaluación"
+                                >
+                                  {SELF_EVALUATION_GRADE}%
+                                </button>
                               )}
                             </td>
                           );
@@ -1526,6 +1586,8 @@ const handleResetPassword = async () => {
       )}
 
       {/* 📋 WARMUP BREAKDOWN MODAL — per-assignment scores behind a student's Promedio badge */}
+      {selfEvalModal && <SelfEvaluationModal {...selfEvalModal} onClose={() => setSelfEvalModal(null)} />}
+
       {breakdownModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 backdrop-blur-sm p-4">
           <div className="bg-slate-800 border border-slate-700 rounded-2xl p-6 w-full max-w-2xl max-h-[85vh] overflow-y-auto shadow-2xl">
@@ -1848,4 +1910,4 @@ const handleResetPassword = async () => {
       )}
     </div>
   );
-}
+}
