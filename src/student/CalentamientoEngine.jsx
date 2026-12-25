@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   collection,
   doc,
@@ -771,6 +771,10 @@ export default function CalentamientoEngine({ onClose }) {
         paused={!!(feedbackModal || restartChoice)}
       />
 
+      <div className="relative z-10 w-full max-w-3xl text-left">
+        <Link to="/calentamientos" className="inline-block py-3 font-bold text-amber-200 hover:text-white">← Mis calentamientos</Link>
+      </div>
+
       {/* HEADER BAR */}
       <header className="relative z-10 w-full max-w-3xl bg-slate-800 border border-slate-700 p-4 rounded-2xl flex justify-between items-center mb-6 shadow-md">
         <div>
@@ -1231,6 +1235,12 @@ export default function CalentamientoEngine({ onClose }) {
               >
                 🚀 Volver
               </button>
+              <Link
+                to="/calentamientos"
+                className="px-6 py-4 bg-amber-300 hover:bg-amber-200 text-slate-900 font-black rounded-2xl uppercase tracking-widest text-xs transition-all"
+              >
+                Mis calentamientos
+              </Link>
             </div>
           </div>
         )}

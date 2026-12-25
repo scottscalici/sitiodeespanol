@@ -682,9 +682,8 @@ const Dashboard = () => {
   
               {/* ⏱️ CALENTAMIENTO CARD — WORKOUT-APP STYLE */}
               <div className="relative group">
-                <Link
-                  to={`/calentamiento/${course}/${liveDia}`}
-                  className="relative block overflow-hidden rounded-2xl bg-gradient-to-br from-orange-500 via-red-500 to-rose-600 p-6 shadow-xl transition-all hover:shadow-2xl hover:-translate-y-1"
+                <div
+                  className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-orange-500 via-red-500 to-rose-600 p-6 shadow-xl transition-all hover:shadow-2xl hover:-translate-y-1"
                   style={cardTheme('calentamiento').style}
                 >
                   <CardOverlay overlay={cardTheme('calentamiento').overlay} />
@@ -724,12 +723,20 @@ const Dashboard = () => {
                     </div>
                   </div>
 
-                  <div className="mt-5 flex justify-end">
-                    <span className="bg-white/15 group-hover:bg-white text-white group-hover:text-red-600 font-black text-sm px-6 py-2.5 rounded-lg text-center uppercase tracking-wider transition-colors shadow-sm inline-flex items-center gap-2">
+                  {/* The whole card opens the day's calentamiento; the other link
+                      sits above that layer. */}
+                  <div className="mt-5 flex flex-col-reverse items-end justify-end gap-3 sm:flex-row sm:items-center">
+                    <Link to="/calentamientos" className="relative z-10 rounded-lg px-4 py-2.5 text-sm font-bold text-white underline underline-offset-4 hover:bg-white/15">
+                      Mis calentamientos
+                    </Link>
+                    <Link
+                      to={`/calentamiento/${course}/${liveDia}`}
+                      className="bg-white/15 group-hover:bg-white text-white group-hover:text-red-600 font-black text-sm px-6 py-2.5 rounded-lg text-center uppercase tracking-wider transition-colors shadow-sm inline-flex items-center gap-2 after:absolute after:inset-0"
+                    >
                       Iniciar Misión <span>→</span>
-                    </span>
+                    </Link>
                   </div>
-                </Link>
+                </div>
 
                 {warmupAverage !== null && (
                   <button

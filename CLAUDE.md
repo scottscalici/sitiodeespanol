@@ -1762,6 +1762,12 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   right or wrong (`progress.radio[id].contestadas`); a clip without questions tunes in when
   heard to the end (`escuchada`). No points, no grade, and never any effect on the sound.
   `pais` picks the station's capital.
+- **Mis calentamientos** (`/calentamientos`, `utils/taller.js`, `components/taller/Tool.jsx`):
+  every calentamiento the class has had, as tools on a workshop wall. Iron = done, red-hot =
+  started, chalk outline = not done. Each group of tenses has its own tool, chosen from the
+  questions' tenses, never the title. It reads the Dashboard's own cached query, so keep the
+  same cache key. The fire follows how many are done, not the grades. Excused ones say
+  "Opcional" and only count once done.
 - **Calentamiento forge** (`ForgeScene.jsx`, `forgeArt.jsx`,
   `ForgeCardDecorations.jsx`): the fire behind the calentamiento page, driven
   only by `heat` (pages moved past / total pages, never correct answers) and
