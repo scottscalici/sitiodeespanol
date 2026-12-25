@@ -1789,6 +1789,7 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   `/admin-tabu` opens chapters (`config/tabu.open`) and assigns a section to a día, which creates a
   `conversaciones` doc with `tabu: { set, section }` and `rubrica: true`: the rubric only comes with an assigned
   one. Never create those docs for unassigned sections, because every student visit reads that collection whole.
+  `fetchTabuIndex` leaves out the "referencias" sections (Scott's call: set phrases don't work); their cards stay saved.
   The older Tabú inside the vocabulary page (read clues, say the word) stays.
 - **Self-evaluation after a conversation** (`utils/selfEvaluation.js`, `cafe/SelfEvaluation.jsx`):
   `rubrica: true` on a conversation (the "Con rúbrica" box in Conversación Manager) puts Scott's

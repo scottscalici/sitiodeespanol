@@ -10,10 +10,16 @@ import { getAllowedTextbooks, getCanonicalTextbookName, TEXTBOOK_ORDER } from '.
 //   config/tabu: { sets: [{ id, textbook, chapter, sections: [{ id, n }] }], open: { [id]: true },
 //     ayudaS4: false hides the seniors' "Ver ayuda" }
 // A conversation with `tabu: { set, section }` is one of these assigned to a day.
-export const fetchTabuIndex = async () => (await getCachedDoc('config', 'tabu')) || { sets: [], open: {} };
+// The "referencias" sections (set phrases for emails and presentations) are left off every
+// list because they can't be guessed word for word. Their cards stay saved.
+const isReference = (section) => /referencias$/.test(section);
+export const fetchTabuIndex = async () => {
+  const index = (await getCachedDoc('config', 'tabu')) || { sets: [], open: {} };
+  return { ...index, sets: (index.sets || []).map((s) => ({ ...s, sections: s.sections.filter((x) => !isReference(x.id)) })) };
+};
 export const fetchTabuSet = (id) => getCachedDoc('tabu_sets', id);
 
-export const sectionName = (section) => (section === 'mas' ? 'Más palabras' : /referencias$/.test(section) ? `Vocabulario ${section.split('.')[0]}, referencias` : `Vocabulario ${section}`);
+export const sectionName = (section) => (section === 'mas' ? 'Más palabras' : isReference(section) ? `Vocabulario ${section.split('.')[0]}, referencias` : `Vocabulario ${section}`);
 export const wordCount = (n) => `${n} ${n === 1 ? 'palabra' : 'palabras'}`;
 export const tabuHref = (setId, section) => `/tabu/${setId}/${section}`;
 
