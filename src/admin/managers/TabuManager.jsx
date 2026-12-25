@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getCachedCollection } from '../../utils/firestoreCache';
-import { assignmentId, assignTabu, courseOfBook, fetchTabuIndex, saveTabuSettings, sectionName, sortSets, tabuHref } from '../../utils/tabu';
+import { assignmentId, assignTabu, courseOfBook, fetchTabuIndex, saveTabuSettings, sectionName, sortSets, tabuHref, wordCount } from '../../utils/tabu';
 
 const Section = ({ set, section, course, dias, onAssign }) => {
   const [value, setValue] = useState(dias.join(', '));
@@ -21,7 +21,7 @@ const Section = ({ set, section, course, dias, onAssign }) => {
   };
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
-      <Link to={tabuHref(set.id, section.id)} className="min-w-0 flex-1 basis-56 font-bold text-teal-800 underline underline-offset-4">{sectionName(section.id)} <span className="font-normal text-slate-600">({section.n} palabras)</span></Link>
+      <Link to={tabuHref(set.id, section.id)} className="min-w-0 flex-1 basis-56 font-bold text-teal-800 underline underline-offset-4">{sectionName(section.id)} <span className="font-normal text-slate-600">({wordCount(section.n)})</span></Link>
       <label className="flex items-center gap-2 text-slate-700">
         Día
         <input value={value} onChange={(e) => setValue(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} inputMode="numeric" className="w-20 rounded-lg border border-slate-400 bg-white p-2 text-center font-bold text-slate-900" />

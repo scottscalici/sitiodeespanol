@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import useClassDays from '../hooks/useClassDays';
 import { getCachedCollection } from '../utils/firestoreCache';
 import { hasSelfEvaluation } from '../utils/selfEvaluation';
-import { courseOfBook, fetchTabuIndex, isAssigned, openSets, sectionName, sortSets, tabuHref } from '../utils/tabu';
+import { courseOfBook, fetchTabuIndex, isAssigned, openSets, sectionName, sortSets, tabuHref, wordCount } from '../utils/tabu';
 
 const titleOf = (set) => (set.chapter === 'mas' ? 'Más palabras' : `Capítulo ${set.chapter}`);
 
@@ -25,7 +25,7 @@ const Menu = ({ sets, books }) => (
               {s.sections.map(({ id, n }) => (
                 <li key={id}>
                   <Link to={tabuHref(s.id, id)} className="flex min-h-12 items-center justify-between gap-3 rounded-lg bg-[#1d4a3a] px-4 py-3 text-lg font-bold text-white hover:bg-[#163a2d]">
-                    {sectionName(id)} <span className="shrink-0 text-base font-normal">{n} palabras</span>
+                    {sectionName(id)} <span className="shrink-0 text-base font-normal">{wordCount(n)}</span>
                   </Link>
                 </li>
               ))}

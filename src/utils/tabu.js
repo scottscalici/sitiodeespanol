@@ -14,6 +14,7 @@ export const fetchTabuIndex = async () => (await getCachedDoc('config', 'tabu'))
 export const fetchTabuSet = (id) => getCachedDoc('tabu_sets', id);
 
 export const sectionName = (section) => (section === 'mas' ? 'Más palabras' : /referencias$/.test(section) ? `Vocabulario ${section.split('.')[0]}, referencias` : `Vocabulario ${section}`);
+export const wordCount = (n) => `${n} ${n === 1 ? 'palabra' : 'palabras'}`;
 export const tabuHref = (setId, section) => `/tabu/${setId}/${section}`;
 
 export const cardsOf = (set, section) =>
