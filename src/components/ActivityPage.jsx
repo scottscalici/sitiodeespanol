@@ -926,7 +926,8 @@ const ConversacionLayout = ({ activity }) => {
           </div>
         </div>
 
-        {hasSelfEvaluation(raw) && <SelfEvaluation key={activity.id} activityId={activity.id} />}
+        {/* order-last: after the questions and the notes, wherever this layout puts them */}
+        {hasSelfEvaluation(raw) && <div className="order-last"><SelfEvaluation key={activity.id} activityId={activity.id} /></div>}
 
         {/* Question zone — the simple style lists every question plainly
             (OneNote-style: read straight down, nothing to click), while the
@@ -1035,7 +1036,7 @@ const ConversacionLayout = ({ activity }) => {
               </div>
             )}
 
-            <div className={`flex-1 min-h-0 overflow-y-auto flex flex-col gap-6 text-left ${activity.img ? '' : 'max-w-3xl w-full'}`}>
+            <div className={`flex-1 min-h-0 overflow-y-auto flex flex-col gap-6 text-left ${activity.img ? '' : `max-h-full w-full ${isOpenFormat && topics.length > 6 ? 'max-w-6xl' : 'max-w-3xl'}`}`}>
               {raw.escenario && (
                 <div className="text-left">
                   <h3 className="text-xs font-black uppercase tracking-widest text-indigo-500 mb-1">Escenario</h3>
@@ -1052,9 +1053,9 @@ const ConversacionLayout = ({ activity }) => {
                   const questions = topics.filter((t) => t.level);
                   if (questions.length === 0) return null;
                   return (
-                    <ul className="m-0 flex flex-col gap-1 p-0 text-left list-none">
+                    <ul className={`m-0 p-0 text-left list-none ${!activity.img && questions.length > 6 ? 'md:columns-2 md:gap-x-10' : ''}`}>
                       {questions.map((t) => (
-                        <li key={t.key}><Topic text={t.text} active={topic === t.key} onTalk={() => talkAbout(t.key)} className="text-xl font-semibold sm:text-2xl" /></li>
+                        <li key={t.key} className="mb-1 break-inside-avoid"><Topic text={t.text} active={topic === t.key} onTalk={() => talkAbout(t.key)} className="text-xl font-semibold sm:text-2xl" /></li>
                       ))}
                     </ul>
                   );
