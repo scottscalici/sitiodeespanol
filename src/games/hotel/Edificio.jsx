@@ -1,4 +1,4 @@
-import { PISOS } from './puertas';
+import { PISOS } from './pisos';
 
 // The hotel at night: a floor for each group of doors, a lit window for each one opened well.
 export default function Edificio({ luces, className = '' }) {

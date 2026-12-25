@@ -7,7 +7,7 @@ import PointsIndicator from '../components/PointsIndicator';
 import { useGameRun } from '../components/pasapalabra/useGameRun';
 import Edificio from '../games/hotel/Edificio';
 import Puertas from '../games/hotel/Puertas';
-import { PISOS, RAZONES, TOTAL } from '../games/hotel/puertas';
+import { PISOS, RAZONES, TOTAL } from '../games/hotel/pisos';
 import Closed from '../games/sports/Closed';
 import TopTen from '../games/sports/TopTen';
 import useOpen from '../games/useOpen';
