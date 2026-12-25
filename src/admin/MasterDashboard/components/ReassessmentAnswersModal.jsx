@@ -187,6 +187,7 @@ export default function ReassessmentAnswersModal({ attempt, studentName, evalLab
             <div className="bg-slate-900 border border-slate-700 rounded-xl p-4 text-center mb-4">
               <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Resultado actual</p>
               <p className="text-3xl font-black text-emerald-400">{localAttempt.score}%</p>
+              {localAttempt.version && <p className="text-xs font-bold text-slate-300 mt-1">Versión {localAttempt.version}</p>}
               {(localAttempt.tabSwitchLog || []).length > 0 && (
                 <p className="text-rose-400 text-xs font-bold mt-1">
                   ⚠️ Salió de la pestaña {localAttempt.tabSwitchLog.length}{' '}

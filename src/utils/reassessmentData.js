@@ -205,6 +205,7 @@ export const startReassessmentAttempt = async (uid, meta, questions, timeLimitSe
     studentName: meta.studentName,
     circleId: meta.circleId,
     evalLabel: meta.evalLabel,
+    version: meta.version || null, // 'A' or 'B', see examVersions.js
     status: 'in_progress',
     questions,
     answers: {},

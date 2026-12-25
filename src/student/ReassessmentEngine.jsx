@@ -24,6 +24,7 @@ import { awardPoints } from '../utils/pointsHelper';
 import { getQuizPointScale, computeQuizBonusPoints } from '../utils/quizPoints';
 import { fetchClassSchedule, fetchScheduleOverrideForDate, mergeScheduleBlocks, isReassessmentWindowOpen, isQuizStartWindowOpen } from '../utils/classSchedule';
 import { drawExamQuestions, shuffleExam, countLabel } from '../utils/examQuestions';
+import { VERSIONS, examVersion, otherVersion, versionFor } from '../utils/examVersions';
 import { fetchGateCircles } from '../utils/evaluaciones';
 import { fetchClassRecords, isMatchingQuiz, sectionQuizzes, windowAfter, writtenQuizzesOn } from '../utils/classQuizzes';
 import MatchingExam from '../components/evaluacion/MatchingExam';
@@ -115,6 +116,8 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
   const [windowInfo, setWindowInfo] = useState(null);
   const [overrideUntil, setOverrideUntil] = useState(null);
   const [config, setConfig] = useState(null);
+  const [earlierTry, setEarlierTry] = useState(null); // an attempt the teacher reset, or nothing
+  const [previewVersion, setPreviewVersion] = useState('A');
   const [verbGroupsById, setVerbGroupsById] = useState({});
   const [masterVerbsMap, setMasterVerbsMap] = useState({});
   const [sentenceBank, setSentenceBank] = useState([]);
@@ -251,6 +254,7 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
           return;
         }
 
+        setEarlierTry(existingAttempt?.history?.length ? existingAttempt : null);
         if (requireGatePass && !recupDoc?.passed) {
           setPhase('gate_locked');
           return;
@@ -286,6 +290,8 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
             const before = todays[place - 1]?.circle;
             const earlier = before && { label: before.evalLabel, attempt: await fetchReassessmentAttempt(uid, before.id) };
             windowResult = windowAfter(isQuizStartWindowOpen(userData?.section, effectiveBlocks, todaysCiclo), earlier);
+            // Some días meet twice: by the second date the class has seen it.
+            windowResult = { ...windowResult, secondDate: todays[place].dates[0] < todayStr };
           }
         }
         setWindowInfo(windowResult);
@@ -313,6 +319,16 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
     return Math.min(limit, Math.max(0, Math.round((windowInfo.classEndsAt - new Date()) / 1000)));
   };
 
+  // Which of the exam's two versions this student gets (see examVersions.js).
+  // Someone starting late, or for the second time, gets the one they haven't
+  // seen. A retake (/reevaluacion) always draws its own questions.
+  const wantedVersion = () => {
+    if (isPreview) return previewVersion;
+    if (earlierTry?.version) return otherVersion(earlierTry.version);
+    return versionFor(userData?.section, { late: Boolean(earlierTry || windowInfo?.secondDate) || (Boolean(overrideUntil) && !windowInfo?.open) });
+  };
+  const exam = requireGatePass ? { version: null, questions: [] } : examVersion(config, wantedVersion());
+
   const handleStart = async () => {
     setErrorMessage('');
     // The page may have been sitting open since the window was.
@@ -324,14 +340,14 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
     }
     try {
       // The quiz (/examen) uses a curated, fixed question SET when the
-      // teacher has saved one — every student gets the identical
+      // teacher has saved one — everyone in a class gets the identical
       // questions, just shuffled into a different order, so nobody's
       // random draw is harder/easier than anyone else's. /reevaluacion
       // always uses the random generators below regardless of whether a
       // curated set exists for this circle — that's the retake's deal.
       let generated;
-      if (!requireGatePass && config.curatedQuestions?.length) {
-        generated = shuffleExam(config.curatedQuestions);
+      if (exam.questions.length) {
+        generated = shuffleExam(exam.questions);
       } else {
         // Shuffled so each kind of question isn't clustered together.
         const source = { verbGroupsById, masterVerbsMap, sentenceBank, vocabulary };
@@ -344,7 +360,7 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
         setErrorMessage('No se pudieron generar preguntas — avísale a tu profesor.');
         return;
       }
-      const meta = { course: config.course, section: userData?.section, studentName, circleId, evalLabel: config.evalLabel };
+      const meta = { course: config.course, section: userData?.section, studentName, circleId, evalLabel: config.evalLabel, version: exam.version };
       const seconds = examSeconds();
       const newAttempt = isPreview
         ? { questions: generated }
@@ -655,9 +671,9 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
   }
 
   if (phase === 'ready') {
-    const curatedCount = requireGatePass ? 0 : config.curatedQuestions?.length || 0;
+    const curatedCount = exam.questions.length;
     const questionCount = curatedCount
-      ? countLabel(config.curatedQuestions)
+      ? countLabel(exam.questions)
       : countLabel([...(config.groups || []), ...(config.sentenceBlocks || []), ...(config.vocabBlocks || [])], (r) => r.count);
     return (
       <Shell title={shellTitle} backTo={shellBackTo}>
@@ -672,6 +688,21 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
                 <p className="text-xs text-amber-300 font-bold mt-2">
                   ⚠️ Todavía no has guardado las preguntas de este examen: cada estudiante recibiría preguntas distintas al azar.
                 </p>
+              )}
+              {config.curatedQuestionsB?.length > 0 && !requireGatePass && (
+                <div className="flex justify-center gap-2 mt-3" role="group" aria-label="Versión del examen">
+                  {VERSIONS.map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      aria-pressed={previewVersion === v}
+                      onClick={() => setPreviewVersion(v)}
+                      className={`rounded-lg px-4 py-2 text-sm font-bold ${previewVersion === v ? 'bg-sky-400 text-slate-950' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'}`}
+                    >
+                      Versión {v}
+                    </button>
+                  ))}
+                </div>
               )}
             </div>
           ) : (

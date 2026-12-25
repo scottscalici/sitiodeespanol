@@ -11,11 +11,13 @@ import { VERB_TENSES } from '../../../utils/verbTenses';
 import { getAllowedTextbooks, textbookMatches } from '../../../utils/textbookAccess';
 import { DEFAULT_QUIZ_POINT_SCALE } from '../../../utils/quizPoints';
 import { drawExamSet, examQuestionKey, isAskable } from '../../../utils/examQuestions';
+import { VERSIONS, VERSION_FIELD, drawTwinSet, otherVersion, repeatedQuestions } from '../../../utils/examVersions';
 import { defaultVocabConfig, isVocabQuiz } from '../../../utils/classQuizzes';
 import QuizPlanSettings from './QuizPlanSettings';
 import UpcomingExams from './UpcomingExams';
 
 const NO_PLAN = { delivery: null, format: 'typed', path: null };
+const NO_VERSIONS = { A: null, B: null };
 
 // Phase A of Reassessments: define, per gate-enabled Practice Hub circle
 // (the same circleId `${path_id}__${pod.id}` the recuperación gate already
@@ -43,7 +45,13 @@ export default function ReassessmentConfigManager() {
   const [secondsPerQuestion, setSecondsPerQuestion] = useState(30);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState('');
-  const [previewQuestions, setPreviewQuestions] = useState(null);
+  // The exam has two versions (see examVersions.js); everything about its
+  // questions below works on the one being looked at.
+  const [version, setVersion] = useState('A');
+  const [previews, setPreviews] = useState(NO_VERSIONS);
+  const previewQuestions = previews[version];
+  const setPreviewQuestions = (next) =>
+    setPreviews((prev) => ({ ...prev, [version]: typeof next === 'function' ? next(prev[version]) : next }));
   // The quiz-only curated set (see ReassessmentEngine.jsx's handleStart) —
   // null means "no curated set saved yet, /examen falls back to the same
   // random draw /reevaluacion always uses". Loaded alongside the rest of
@@ -51,7 +59,8 @@ export default function ReassessmentConfigManager() {
   // groups/sentenceBlocks/vocabBlocks (the pool definition, untouched
   // either way — /reevaluacion always draws from that pool at random,
   // curated or not).
-  const [curatedQuestions, setCuratedQuestions] = useState(null);
+  const [savedVersions, setSavedVersions] = useState(NO_VERSIONS);
+  const curatedQuestions = savedVersions[version];
   const [curatingStatus, setCuratingStatus] = useState('');
   // True once this evaluación has something saved to try out.
   const [hasSavedConfig, setHasSavedConfig] = useState(false);
@@ -72,7 +81,9 @@ export default function ReassessmentConfigManager() {
 
   const loadExistingConfig = async (circleId, { showQuestions = false, from = circles } = {}) => {
     setSelectedCircleId(circleId);
-    setPreviewQuestions(null);
+    setVersion('A');
+    setPreviews(NO_VERSIONS);
+    setSavedVersions(NO_VERSIONS);
     setStatus('');
     setCuratingStatus('');
     setHasSavedConfig(false);
@@ -81,7 +92,6 @@ export default function ReassessmentConfigManager() {
       setGroupRows([]);
       setSentenceRows([]);
       setVocabRows([]);
-      setCuratedQuestions(null);
       return;
     }
     try {
@@ -95,9 +105,9 @@ export default function ReassessmentConfigManager() {
         setVocabRows(data.vocabBlocks || []);
         setTimeLimitMinutes(Math.round((data.timeLimitSeconds || 900) / 60));
         setSecondsPerQuestion(data.secondsPerQuestion || 30);
-        const saved = data.curatedQuestions?.length ? data.curatedQuestions : null;
-        setCuratedQuestions(saved);
-        if (showQuestions && saved) setPreviewQuestions([...saved]);
+        const saved = Object.fromEntries(VERSIONS.map((v) => [v, data[VERSION_FIELD[v]]?.length ? data[VERSION_FIELD[v]] : null]));
+        setSavedVersions(saved);
+        if (showQuestions) setPreviews(saved);
       } else {
         // A vocab quiz nobody has set up starts with ten words of its section.
         const circle = from.find((c) => c.id === circleId);
@@ -107,7 +117,6 @@ export default function ReassessmentConfigManager() {
         setVocabRows(fresh?.vocabBlocks || []);
         setTimeLimitMinutes(fresh?.vocabBlocks.length ? 5 : 15);
         setSecondsPerQuestion(30);
-        setCuratedQuestions(null);
       }
     } catch (err) {
       console.error('Error loading reassessment config:', err);
@@ -265,7 +274,14 @@ export default function ReassessmentConfigManager() {
     [verbGroups, masterVerbsMap, sentenceBank, vocabulary]
   );
 
-  const handlePreview = () => setPreviewQuestions(drawExamSet(settingsPayload(), questionSource, selectedCircle.textbook));
+  const handlePreview = () =>
+    setPreviewQuestions(
+      version === 'B'
+        ? drawTwinSet(settingsPayload(), savedVersions.A, questionSource, selectedCircle.textbook)
+        : drawExamSet(settingsPayload(), questionSource, selectedCircle.textbook)
+    );
+
+  const inBoth = repeatedQuestions(savedVersions.A, savedVersions.B).length;
 
   const openExam = async (circle) => {
     setCourse(circle.course);
@@ -304,13 +320,13 @@ export default function ReassessmentConfigManager() {
     let candidates;
     if (q.type === 'sentence_recall') {
       candidates = generateSentenceRecallQuestions(
-        [{ label: q.topic, tag: q.topic, count: 6 }],
+        [{ label: q.topic, tag: q.topic, count: 30 }],
         sentenceBank,
         { withoutReplacement: true }
       );
     } else if (q.type === 'vocab_recall') {
       candidates = generateVocabRecallQuestions(
-        [{ label: q.topic, section: q.topic, count: 6, textbook: selectedCircle?.textbook || null, allowedTextbooks: allowedTextbooksForCircle }],
+        [{ label: q.topic, section: q.topic, count: 30, textbook: selectedCircle?.textbook || null, allowedTextbooks: allowedTextbooksForCircle }],
         vocabulary.filter(isAskable),
         { withoutReplacement: true }
       );
@@ -319,7 +335,7 @@ export default function ReassessmentConfigManager() {
       const sameVerbs = (row) => String(questionSource.verbGroupsById[row.groupId]?.verbIds) === String(q.allowedVerbs);
       const row = groupRows.find((r) => r.tense === q.tense && sameVerbs(r) && !!r.bonus === !!q.bonus);
       candidates = generateVerbQuestions(
-        [{ tense: q.tense, allowedVerbs: q.allowedVerbs, count: 6, specificVerb: 'any', targetSubject: row?.targetSubject || 'any' }],
+        [{ tense: q.tense, allowedVerbs: q.allowedVerbs, count: 30, specificVerb: 'any', targetSubject: row?.targetSubject || 'any' }],
         masterVerbsMap,
         { withoutReplacement: true }
       );
@@ -330,7 +346,9 @@ export default function ReassessmentConfigManager() {
       return;
     }
     const existingKeys = new Set(previewQuestions.map(examQuestionKey));
-    const replacement = candidates.find((c) => !existingKeys.has(examQuestionKey(c))) || candidates[0];
+    const otherKeys = new Set((savedVersions[otherVersion(version)] || []).map(examQuestionKey));
+    const unused = candidates.filter((c) => !existingKeys.has(examQuestionKey(c)));
+    const replacement = unused.find((c) => !otherKeys.has(examQuestionKey(c))) || unused[0] || candidates[0];
     setCuratingStatus('');
     const swapped = q.bonus ? { ...replacement, bonus: true } : replacement;
     setPreviewQuestions((prev) => prev.map((item, i) => (i === idx ? swapped : item)));
@@ -410,15 +428,21 @@ export default function ReassessmentConfigManager() {
     setSaving(true);
     setCuratingStatus('');
     try {
+      const fields = { [VERSION_FIELD[version]]: previewQuestions };
+      // Saving A the first time prepares B too.
+      const twin =
+        version === 'A' && !savedVersions.B ? drawTwinSet(settingsPayload(), previewQuestions, questionSource, selectedCircle.textbook) : null;
+      if (twin) fields.curatedQuestionsB = twin;
       await setDoc(
         doc(db, 'reassessment_configs', selectedCircle.id),
-        { ...settingsPayload(), curatedQuestions: previewQuestions, curatedQuestionsSavedAt: new Date().toISOString() },
+        { ...settingsPayload(), ...fields, curatedQuestionsSavedAt: new Date().toISOString() },
         { merge: true }
       );
-      setCuratedQuestions(previewQuestions);
+      setSavedVersions((prev) => ({ ...prev, [version]: previewQuestions, ...(twin ? { B: twin } : {}) }));
+      if (twin) setPreviews((prev) => ({ ...prev, B: twin }));
       setHasSavedConfig(true);
       setExamsVersion((v) => v + 1);
-      setCuratingStatus('✅ Preguntas guardadas');
+      setCuratingStatus(twin ? '✅ Versión A guardada. También preparé la versión B: revísala.' : `✅ Versión ${version} guardada`);
     } catch (err) {
       console.error('Error saving curated questions:', err);
       setCuratingStatus('❌ Error al guardar');
@@ -434,12 +458,18 @@ export default function ReassessmentConfigManager() {
     try {
       await setDoc(
         doc(db, 'reassessment_configs', selectedCircle.id),
-        { curatedQuestions: deleteField(), curatedQuestionsSavedAt: deleteField() },
+        version === 'A'
+          ? { curatedQuestions: deleteField(), curatedQuestionsB: deleteField(), curatedQuestionsSavedAt: deleteField() }
+          : { curatedQuestionsB: deleteField() },
         { merge: true }
       );
-      setCuratedQuestions(null);
+      setSavedVersions((prev) => (version === 'A' ? NO_VERSIONS : { ...prev, B: null }));
       setExamsVersion((v) => v + 1);
-      setCuratingStatus('✅ Preguntas borradas — el examen volverá a usar preguntas al azar');
+      setCuratingStatus(
+        version === 'A'
+          ? '✅ Versiones A y B borradas — el examen volverá a usar preguntas al azar'
+          : '✅ Versión B borrada — todos recibirán la versión A'
+      );
     } catch (err) {
       console.error('Error clearing curated questions:', err);
       setCuratingStatus('❌ Error al borrar');
@@ -812,10 +842,41 @@ export default function ReassessmentConfigManager() {
             <span className="text-xs text-slate-500 font-bold ml-auto">{totalQuestions} preguntas totales</span>
           </div>
 
-          <div className="pt-2 border-t border-slate-800">
-            {curatedQuestions ? (
+          <div className="pt-2 border-t border-slate-800 space-y-2">
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Versión del examen">
+              {VERSIONS.map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={version === v}
+                  onClick={() => {
+                    setVersion(v);
+                    setCuratingStatus('');
+                  }}
+                  className={`rounded-lg px-4 py-2 text-xs font-black ${version === v ? 'bg-sky-400 text-slate-950' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'}`}
+                >
+                  Versión {v}
+                  {savedVersions[v] ? ' ✓' : ''}
+                </button>
+              ))}
+              <span className="text-xs text-slate-300">
+                A: 4A. B: 1B y 4B. Quien lo hace tarde recibe la otra.
+              </span>
+            </div>
+            {inBoth > 0 && (
+              <p className="text-xs font-bold text-amber-300">
+                {inBoth === 1 ? '1 pregunta está' : `${inBoth} preguntas están`} en las dos versiones.
+              </p>
+            )}
+            {version === 'B' && !savedVersions.A ? (
+              <p className="text-xs font-bold text-amber-400">
+                Primero guarda la versión A. La B se prepara sola, con preguntas parecidas.
+              </p>
+            ) : version === 'B' && !curatedQuestions ? (
+              <p className="text-xs font-bold text-amber-400">⚠️ Todavía no hay versión B: todos recibirían la A.</p>
+            ) : curatedQuestions ? (
               <p className="text-xs font-bold text-emerald-400">
-                ✅ Examen listo: {curatedQuestions.length} preguntas guardadas. Todos los estudiantes reciben estas
+                ✅ Versión {version} lista: {curatedQuestions.length} preguntas guardadas. Toda la clase recibe estas
                 mismas preguntas, en distinto orden.
               </p>
             ) : (
@@ -830,7 +891,7 @@ export default function ReassessmentConfigManager() {
             <button
               type="button"
               onClick={handlePreview}
-              disabled={validRows.length === 0 && validSentenceRows.length === 0 && validVocabRows.length === 0}
+              disabled={(version === 'B' && !savedVersions.A) || (validRows.length === 0 && validSentenceRows.length === 0 && validVocabRows.length === 0)}
               className="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white text-xs font-black uppercase tracking-widest rounded-lg disabled:opacity-50"
             >
               🎲 {curatedQuestions ? 'Generar preguntas nuevas' : 'Generar preguntas'}
@@ -871,7 +932,7 @@ export default function ReassessmentConfigManager() {
         <div className="mt-6 bg-slate-900 border border-slate-700 rounded-xl p-5">
           <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
             <h3 className="font-bold text-white text-sm">
-              Preguntas del examen — {previewQuestions.length} de {totalQuestions}
+              Preguntas, versión {version} — {previewQuestions.length} de {totalQuestions}
             </h3>
             <div className="flex gap-2">
               <button
@@ -881,7 +942,7 @@ export default function ReassessmentConfigManager() {
                 className="text-[10px] font-black uppercase tracking-widest bg-violet-600 hover:bg-violet-500 px-3 py-1.5 rounded-lg disabled:opacity-50"
                 title="El examen usará exactamente estas preguntas"
               >
-                🔒 Guardar preguntas del examen
+                🔒 Guardar versión {version}
               </button>
               {curatedQuestions && (
                 <button
@@ -890,15 +951,15 @@ export default function ReassessmentConfigManager() {
                   disabled={saving}
                   className="text-[10px] font-black uppercase tracking-widest bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded-lg disabled:opacity-50"
                 >
-                  🗑️ Borrar preguntas guardadas
+                  🗑️ {version === 'A' ? 'Borrar las dos versiones' : 'Borrar versión B'}
                 </button>
               )}
               {curatingStatus && <span className="text-xs font-bold text-slate-400 self-center">{curatingStatus}</span>}
             </div>
           </div>
           <p className="text-xs text-slate-500 italic mb-3">
-            Quita una pregunta con ✕ o cámbiala por otra con 🔄. Cuando te gusten todas, guárdalas: todos los
-            estudiantes reciben exactamente estas, en distinto orden.
+            Quita una pregunta con ✕ o cámbiala por otra con 🔄. Cuando te gusten todas, guárdalas: toda la
+            clase recibe exactamente estas, en distinto orden.
           </p>
           {previewQuestions.length < totalQuestions && (
             <p className="text-amber-400 text-xs font-bold mb-3">

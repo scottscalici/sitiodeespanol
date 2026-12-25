@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { doc, setDoc } from 'firebase/firestore';
 import { db } from '../../../firebase';
 import { getCachedCollection, getCachedDoc, invalidateCollectionCache } from '../../../utils/firestoreCache';
-import { drawExamSet, examQuestionCount } from '../../../utils/examQuestions';
+import { examQuestionCount } from '../../../utils/examQuestions';
+import { missingVersions, repeatedQuestions } from '../../../utils/examVersions';
 import { isMatchingQuiz, isOralQuiz } from '../../../utils/classQuizzes';
 
 const today = () => new Date().toLocaleDateString('en-CA');
@@ -45,13 +46,13 @@ export default function UpcomingExams({ circles, evalsByCourse, source, onOpen, 
         const saved = config?.curatedQuestions?.length || 0;
         const oral = Boolean(circle) && isOralQuiz({ course, label, config, date: dates[0] });
         const matching = isMatchingQuiz(label, config);
-        return { key: `${course}-${dia}-${label}`, course, dia, label, dates, circle, config, saved, oral, matching };
+        return { key: `${course}-${dia}-${label}`, course, dia, label, dates, circle, config, saved, hasB: Boolean(config?.curatedQuestionsB?.length), oral, matching };
       })
     )
     .filter((e) => e.dates.length)
     .sort((a, b) => a.dates[0].localeCompare(b.dates[0]) || a.course.localeCompare(b.course));
   // An oral quiz gets its questions by itself, only if the class doesn't pass.
-  const missing = exams.filter((e) => e.config && !e.saved && !e.oral);
+  const missing = exams.filter((e) => e.config && (e.saved ? !e.hasB : !e.oral));
 
   const prepare = async (list) => {
     setBusy(true);
@@ -60,13 +61,13 @@ export default function UpcomingExams({ circles, evalsByCourse, source, onOpen, 
     const short = [];
     try {
       for (const e of list) {
-        const questions = drawExamSet(e.config, source, e.circle.textbook);
-        if (questions.length) {
+        const versions = missingVersions(e.config, source, e.circle.textbook);
+        const questions = versions.curatedQuestions || e.config.curatedQuestions || [];
+        if (versions.curatedQuestionsB) {
           await setDoc(
             doc(db, 'reassessment_configs', e.circle.id),
             {
-              curatedQuestions: questions,
-              curatedQuestionsSavedAt: new Date().toISOString(),
+              ...versions,
               // So a retake of this exam draws from the right book too.
               vocabBlocks: (e.config.vocabBlocks || []).map((b) => ({ ...b, textbook: e.circle.textbook || b.textbook || null })),
             },
@@ -107,7 +108,8 @@ export default function UpcomingExams({ circles, evalsByCourse, source, onOpen, 
         )}
       </div>
       <p className="text-xs text-slate-400 mb-3">
-        Escoge las preguntas de todos los exámenes de una vez. Después ábrelos, cambia las que no te gusten y guarda.
+        Escoge las preguntas de todos los exámenes de una vez, en dos versiones del mismo nivel. La A es para 4A y la B
+        para 1B y 4B. Después ábrelos, cambia las que no te gusten y guarda.
         Los que ya tienen preguntas no se tocan.
       </p>
       {status && <p className="text-xs font-bold text-slate-200 mb-3" role="status">{status}</p>}
@@ -123,15 +125,19 @@ export default function UpcomingExams({ circles, evalsByCourse, source, onOpen, 
             {e.oral && !e.saved ? (
               <span className="text-xs font-bold text-slate-300">No necesita preguntas</span>
             ) : e.saved ? (
-              <span className="text-xs font-bold text-emerald-400">✅ {e.saved} preguntas</span>
+              <span className="text-xs font-bold text-emerald-400">✅ {e.saved} preguntas{e.hasB ? ' · A y B' : ''}
+                {e.hasB && repeatedQuestions(e.config.curatedQuestions, e.config.curatedQuestionsB).length > 0 && (
+                  <span className="font-normal text-slate-300"> ({repeatedQuestions(e.config.curatedQuestions, e.config.curatedQuestionsB).length} iguales)</span>
+                )}
+              </span>
             ) : (
               <span className="text-xs font-bold text-amber-400">
                 {e.config ? 'Sin preguntas' : e.circle ? 'Falta configurar' : 'Sin círculo de práctica'}
               </span>
             )}
-            {e.config && !e.saved && !e.oral && (
+            {missing.includes(e) && (
               <button type="button" disabled={busy} onClick={() => prepare([e])} className={`${small} bg-slate-700 hover:bg-slate-600 text-white`}>
-                Preparar
+                {e.saved ? 'Preparar versión B' : 'Preparar'}
               </button>
             )}
             {e.circle && (

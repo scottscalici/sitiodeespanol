@@ -1546,6 +1546,12 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
       and half irregular, except Subjuntivo 1 and 2 (15), 3 (20) and Imperfecto de subjuntivo (20). Vocab is always 10. Two
       tenses on one quiz: 5 and 5. In perfect tenses "irregular" means the participle. Answers
       are right or wrong, no half points for *haber*.
+    - **Two versions of every exam** (`examVersions.js`, Scott's idea, Dec 25, 2026), because
+      4A and 1B take it on different days and see the answers when they finish: `curatedQuestions`
+      is A (4A), `curatedQuestionsB` is B (1B, 4B). Late, on a día's second date or after a reset,
+      a student gets the other one (`attempt.version` says which). `drawTwinSet` makes B question
+      by question: same tense, person and spelling change, or a noun for a noun. Saving A for the
+      first time makes B too; read either through `examVersion()`, never the fields directly.
     - **Extra credit**: `bonus: true` on a `groups` row (a box in the editor) and on its saved
       questions. It comes last, adds to the score and isn't in the total, so 8 + 2 extras
       reaches 125%. Mandatos (nosotros y vosotros) uses it; *irse* (vámonos) is always one.

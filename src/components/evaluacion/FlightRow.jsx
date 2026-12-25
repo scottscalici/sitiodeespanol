@@ -15,7 +15,7 @@ export function KindTag({ flight }) {
 const readyText = (flight) => {
   if (flight.oral) return flight.circle ? { ok: true, text: 'Sin preguntas: se hace en clase' } : { ok: false, text: '⚠ Sin círculo de práctica' };
   const saved = flight.config?.curatedQuestions?.length || 0;
-  if (saved) return { ok: true, text: `✓ ${saved} preguntas listas` };
+  if (saved) return { ok: true, text: `✓ ${saved} preguntas listas${flight.config.curatedQuestionsB?.length ? ', versiones A y B' : ''}` };
   if (flight.config) return { ok: false, text: '⚠ Sin preguntas' };
   return { ok: false, text: flight.circle ? '⚠ Sin configurar' : 'Sin examen en el sitio' };
 };

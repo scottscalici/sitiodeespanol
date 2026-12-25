@@ -1,7 +1,7 @@
 import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, query, setDoc, where, writeBatch } from 'firebase/firestore';
 import { db } from '../firebase';
 import { getCachedCollection, getCachedQuery, invalidateCollectionCache } from './firestoreCache';
-import { drawExamSet } from './examQuestions';
+import { missingVersions } from './examVersions';
 
 // How each class takes each quiz: written or oral, on which date, and what
 // happens when two land on the same day. The board, the exam page and the
@@ -183,11 +183,11 @@ export const scheduleWrittenQuiz = async (quiz, { config, after }) => {
   if (!config?.curatedQuestions?.length) {
     const setup = config?.vocabBlocks?.length ? config : { ...defaultVocabConfig(circle), ...(config || {}), vocabBlocks: defaultVocabConfig(circle).vocabBlocks };
     const vocabulary = await getCachedCollection('vocabulary');
-    const curatedQuestions = drawExamSet(setup, { verbGroupsById: {}, masterVerbsMap: {}, sentenceBank: [], vocabulary }, circle.textbook);
-    if (!curatedQuestions.length) throw new Error(`No words found for ${circle.evalLabel}`);
+    const versions = missingVersions(setup, { verbGroupsById: {}, masterVerbsMap: {}, sentenceBank: [], vocabulary }, circle.textbook);
+    if (!versions.curatedQuestions?.length) throw new Error(`No words found for ${circle.evalLabel}`);
     const saved = { ...setup };
     delete saved.id; // added when it was read, not part of the document
-    await setDoc(doc(db, 'reassessment_configs', circle.id), { ...saved, curatedQuestions, curatedQuestionsSavedAt: new Date().toISOString() }, { merge: true });
+    await setDoc(doc(db, 'reassessment_configs', circle.id), { ...saved, ...versions }, { merge: true });
     invalidateCollectionCache('reassessment_configs');
   }
   const record = { ...baseRecord(quiz), result: 'written', after };
