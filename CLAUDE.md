@@ -128,30 +128,13 @@ button's visibility/enabled-state is gated on `userData` without either
 locally hiding it on click or calling `refreshUserData()` afterward — worth
 checking if something similar is ever reported elsewhere.
 
-A second, related bug surfaced the same day once Scott actually reproduced
-the above in testing: on the exact chest his repeated clicks were racing
-against, he ended up with the chest gone from `pendingChests` AND no item
-ever actually granted — confirmed for real against his own account data,
-not just a UI glitch. Root cause: `handleOpen` used to do
-`pendingChests: arrayRemove(chest)` as its own FIRST, standalone
-`updateDoc` call, with the item/perk/points grant as separate round trips
-AFTER it. That left a real window where the chest had already been
-consumed server-side before the reward write had even started — if
-anything interrupted the sequence in between (a network hiccup, the tab
-closing), the student was left with nothing and no way to tell, since
-failures only logged to `console.error` with no user-facing error. Fixed
-by folding the chest removal and the ENTIRE item/perk/accessoryCounts/
-collectionReward grant into one combined `payload` object issued as a
-SINGLE `updateDoc` call per branch — atomic as one document write, so it's
-now all-or-nothing: either the chest is gone and the reward landed, or
-neither happened and the chest is still there to retry. `awardPoints`
-(itself already its own `runTransaction`, see `pointsHelper.js`) stays a
-separate call, deliberately issued AFTER the combined grant+removal
-write — the worst remaining failure mode is a missed points payout, not a
-lost item, and every chest tier currently pays 0 points anyway (see
-`config/chests` below). Keep this "one atomic update per branch, points
-last" shape if this handler is touched again — don't reintroduce a
-standalone chest-removal call ahead of the reward writes.
+**Opening chests is one function now** (`rollChests`, `utils/openChests.js`), for one chest or a whole
+pile ("Abrir los 42 cofres"). It returns ONE `updateDoc` payload with the chests' removal and every prize
+together, so it's all or nothing. It used to be two writes, and a student could lose the chest without
+getting the prize: never split it. Points go last, in their own call.
+Until Dec 25, 2026 no student ever won a power-up token: the token copied fields its item didn't have,
+and Firestore refuses a whole save over one `undefined`. Only copy fields that exist (`paramsOf`), here
+and anywhere else a record is built from a catalog item.
 
 ## Fixed landmine: WorkoutEngine's finishing score over-penalized retries, Dec 2026
 
