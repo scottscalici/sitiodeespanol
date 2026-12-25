@@ -18,7 +18,7 @@ export default function PracticeCardAdmin() {
   const [title, setTitle] = useState('Gustar');
   const [dia, setDia] = useState(1);
   const [course, setCourse] = useState('s2');
-  const [gradeWeight, setGradeWeight] = useState(1);
+  const [gradeWeight, setGradeWeight] = useState(5);
   const [excused, setExcused] = useState(false);
   const [topic, setTopic] = useState('');
   const [questions, setQuestions] = useState([emptyQuestion()]);

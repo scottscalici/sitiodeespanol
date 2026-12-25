@@ -1762,6 +1762,11 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   the 🎯 button in Grammar Notes Manager), not from the note, so re-uploading a note can't lose it.
   A row of the guide may be a category or one note's id, so a category split only to color it by
   chapter isn't needed: that is why the subjunctive uses are one category, "Subjuntivo (usos)".
+- **Práctica cards when a concept is introduced** (Scott, Dec 25, 2026): 8 simple questions
+  on what was just covered, one slightly harder at the end ("Un pequeño reto"), old vocabulary only,
+  explanations in English. They are meant to make students feel good about understanding it, so
+  keep them easy. Worth 5 points, like a calentamiento (the default for new cards; a saved card
+  without `gradeWeight` still counts 1). A card with a día that a student never does is a 0.
 - **Conversación café** (`components/cafe/`, `useCoffee.js`, in `ActivityPage` and its
   projector view): opening a conversation serves one coffee; it goes down over three minutes
   and tapping another topic refills it. In a timed one the cup follows the page's own clock.

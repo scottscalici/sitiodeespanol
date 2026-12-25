@@ -271,7 +271,7 @@ const PracticeCardsUploader = () => {
           title: item.title,
           course,
           dia: item.dia ?? null,
-          gradeWeight: Number(item.gradeWeight) || 1,
+          gradeWeight: Number(item.gradeWeight) || 5,
           excused: !!item.excused,
           topic: (item.topic || '').trim(),
           // Same transform the single-card editor runs at save time — lets a
