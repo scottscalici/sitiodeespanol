@@ -41,6 +41,8 @@ export const getRandomSubject = (targetPref, availableSubjects, includeVosotros 
 // is why callers must gate this on tense === 'presente' and never call it
 // for any other tense (e.g. "he spoke", not "he spokes").
 const IRREGULAR_THIRD_PERSON = { be: 'is', are: 'is', have: 'has', do: 'does', go: 'goes' };
+// These start with have or are in English, so they change too: "she has spoken".
+const HAVE_OR_ARE = ['pretérito_perfecto', 'subjuntivo_perfecto', 'presente_progresivo'];
 const conjugateThirdPersonSingular = (verb) => {
   const lower = verb.toLowerCase();
   if (IRREGULAR_THIRD_PERSON[lower]) return IRREGULAR_THIRD_PERSON[lower];
@@ -76,7 +78,7 @@ export const formatSubjectAndTranslation = (rawSubject, rawEnglish, tense) => {
     en = en.replace(/he\/she\/you(\s+\S+)?/i, (_match, tail) => {
       if (!tail) return choice.enPrefix;
       const [, space, verb] = tail.match(/^(\s+)(\S+)$/);
-      const word = choice.conjugate && tense === 'presente' ? conjugateThirdPersonSingular(verb) : verb;
+      const word = choice.conjugate && (tense === 'presente' || HAVE_OR_ARE.includes(tense)) ? conjugateThirdPersonSingular(verb) : verb;
       return `${choice.enPrefix}${space}${word}`;
     });
   } else if (rawSubject === 'ellos_ellas_uds') {
@@ -175,6 +177,7 @@ export const generateVerbQuestions = (configBlocks, masterVerbsMap, { includeVos
         traducción: finalEnglish,
         forma: formAnswer,
         allowedVerbs: block.allowedVerbs,
+        ...(block.bonus ? { bonus: true } : {}),
       });
     }
   }

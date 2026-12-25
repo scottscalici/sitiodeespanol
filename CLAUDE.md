@@ -1542,6 +1542,13 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
       `sectionQuizzes()`/`writtenQuizzesOn()`, never the evaluaciones list alone.
     - **Two written quizzes on one day** open one after the other: the second waits
       until the student finishes the first, and stays open until class ends.
+    - **Spanish 2 verb quizzes** (Scott's numbers, Dec 25, 2026): 10 questions, half regular
+      and half irregular, except Subjuntivo 1 and 2 (15) and 3 (20). Vocab is always 10. Two
+      tenses on one quiz: 5 and 5. In perfect tenses "irregular" means the participle. Answers
+      are right or wrong, no half points for *haber*.
+    - **Extra credit**: `bonus: true` on a `groups` row (a box in the editor) and on its saved
+      questions. It comes last, adds to the score and isn't in the total, so 8 + 2 extras
+      reaches 125%. Mandatos (nosotros y vosotros) uses it; *irse* (vámonos) is always one.
     - **`format: 'matching'`** (vocab only) changes `/examen` alone; retakes are
       always typed. A matching question's answer is the English prompt.
     - **Curated, same-set question pools** — `reassessment_configs` gained

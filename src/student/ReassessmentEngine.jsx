@@ -23,7 +23,7 @@ import {
 import { awardPoints } from '../utils/pointsHelper';
 import { getQuizPointScale, computeQuizBonusPoints } from '../utils/quizPoints';
 import { fetchClassSchedule, fetchScheduleOverrideForDate, mergeScheduleBlocks, isReassessmentWindowOpen, isQuizStartWindowOpen } from '../utils/classSchedule';
-import { drawExamQuestions } from '../utils/examQuestions';
+import { drawExamQuestions, shuffleExam, countLabel } from '../utils/examQuestions';
 import { fetchGateCircles } from '../utils/evaluaciones';
 import { fetchClassRecords, isMatchingQuiz, sectionQuizzes, windowAfter, writtenQuizzesOn } from '../utils/classQuizzes';
 import MatchingExam from '../components/evaluacion/MatchingExam';
@@ -331,11 +331,11 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
       // curated set exists for this circle — that's the retake's deal.
       let generated;
       if (!requireGatePass && config.curatedQuestions?.length) {
-        generated = [...config.curatedQuestions].sort(() => Math.random() - 0.5);
+        generated = shuffleExam(config.curatedQuestions);
       } else {
         // Shuffled so each kind of question isn't clustered together.
         const source = { verbGroupsById, masterVerbsMap, sentenceBank, vocabulary };
-        generated = drawExamQuestions(config, source, textbook).sort(() => Math.random() - 0.5);
+        generated = shuffleExam(drawExamQuestions(config, source, textbook));
       }
       if (!requireGatePass && isMatchingQuiz(config.evalLabel, config) && generated.every((q) => q.type === 'vocab_recall')) {
         generated = generated.map((q) => ({ ...q, format: 'matching' }));
@@ -558,6 +558,9 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
       <div className="flex justify-between items-center mb-2">
         <span className="text-xs font-black uppercase text-slate-600">
           {idx + 1}.{' '}
+          {q.bonus && (
+            <span className="bg-amber-100 text-amber-800 text-xs font-black px-2 py-0.5 rounded-full mr-1">⭐ Extra</span>
+          )}
           {q.type === 'sentence_recall' ? (
             // The authored line already carries its own infinitive/subject
             // hint (e.g. "hablar (yo) - todos los días ________") — unlike
@@ -653,10 +656,9 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
 
   if (phase === 'ready') {
     const curatedCount = requireGatePass ? 0 : config.curatedQuestions?.length || 0;
-    const totalQuestions = curatedCount ||
-      (config.groups || []).reduce((sum, r) => sum + (Number(r.count) || 0), 0) +
-      (config.sentenceBlocks || []).reduce((sum, r) => sum + (Number(r.count) || 0), 0) +
-      (config.vocabBlocks || []).reduce((sum, r) => sum + (Number(r.count) || 0), 0);
+    const questionCount = curatedCount
+      ? countLabel(config.curatedQuestions)
+      : countLabel([...(config.groups || []), ...(config.sentenceBlocks || []), ...(config.vocabBlocks || [])], (r) => r.count);
     return (
       <Shell title={shellTitle} backTo={shellBackTo}>
         <div className="bg-slate-900 border border-slate-700 rounded-2xl p-8 text-center space-y-4">
@@ -682,7 +684,7 @@ export default function ReassessmentEngine({ requireGatePass = true }) {
           )}
           <p className="text-sm text-slate-400">{config.evalLabel}</p>
           <p className="text-xs text-slate-500 font-mono">
-            {totalQuestions} preguntas · {Math.max(1, Math.round(examSeconds() / 60))} minutos
+            {questionCount} · {Math.max(1, Math.round(examSeconds() / 60))} minutos
           </p>
           {!requireGatePass && isMatchingQuiz(config.evalLabel, config) && (
             <p className="text-sm font-bold text-sky-300">Emparejar: une cada palabra con su traducción.</p>

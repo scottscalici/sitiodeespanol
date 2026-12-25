@@ -317,7 +317,7 @@ export default function ReassessmentConfigManager() {
     } else {
       // Keep to one person when that's how the exam is set up (only tú, say).
       const sameVerbs = (row) => String(questionSource.verbGroupsById[row.groupId]?.verbIds) === String(q.allowedVerbs);
-      const row = groupRows.find((r) => r.tense === q.tense && sameVerbs(r));
+      const row = groupRows.find((r) => r.tense === q.tense && sameVerbs(r) && !!r.bonus === !!q.bonus);
       candidates = generateVerbQuestions(
         [{ tense: q.tense, allowedVerbs: q.allowedVerbs, count: 6, specificVerb: 'any', targetSubject: row?.targetSubject || 'any' }],
         masterVerbsMap,
@@ -332,7 +332,8 @@ export default function ReassessmentConfigManager() {
     const existingKeys = new Set(previewQuestions.map(examQuestionKey));
     const replacement = candidates.find((c) => !existingKeys.has(examQuestionKey(c))) || candidates[0];
     setCuratingStatus('');
-    setPreviewQuestions((prev) => prev.map((item, i) => (i === idx ? replacement : item)));
+    const swapped = q.bonus ? { ...replacement, bonus: true } : replacement;
+    setPreviewQuestions((prev) => prev.map((item, i) => (i === idx ? swapped : item)));
   };
 
   // Global quiz-points scale (config/quiz_points) — applies to every quiz
@@ -661,6 +662,13 @@ export default function ReassessmentConfigManager() {
                     onChange={(e) => updateGroupRow(idx, { count: e.target.value })}
                     className="w-20 bg-slate-800 border border-slate-700 rounded-md p-2 text-center text-sm font-bold"
                   />
+                  <label
+                    className="flex items-center gap-1.5 min-h-11 text-xs font-bold text-amber-300"
+                    title="Crédito extra: sube la nota si está bien y no la baja si está mal"
+                  >
+                    <input type="checkbox" checked={!!row.bonus} onChange={(e) => updateGroupRow(idx, { bonus: e.target.checked })} />
+                    ⭐ Extra
+                  </label>
                   <button type="button" onClick={() => removeGroupRow(idx)} className="text-rose-400 hover:text-rose-300 text-xs font-black px-2">
                     ✕
                   </button>
@@ -945,6 +953,7 @@ export default function ReassessmentConfigManager() {
                 <div key={i} className="bg-slate-950 border border-slate-800 rounded-lg p-3 text-sm">
                   {removeBtn}
                   {rerollBtn}
+                  {q.bonus && <span className="text-amber-300 font-bold">⭐ Extra · </span>}
                   <span className="text-slate-400">{q.sujeto}</span> <span className="font-bold text-white">{q.palabra}</span>
                   <span className="text-slate-500"> ({q.tense})</span>
                   <p className="text-emerald-400 font-black mt-1">{q.forma}</p>

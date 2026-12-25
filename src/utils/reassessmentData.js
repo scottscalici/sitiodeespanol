@@ -116,7 +116,7 @@ export const questionReview = (q) => {
   if (q.format === 'matching') return { asked: `Empareja: ${q.forma}`, answer: q.prompt };
   if (q.type === 'sentence_recall') return { asked: q.subject, answer: q.forma };
   if (q.type === 'vocab_recall') return { asked: `Traduce: ${q.prompt}`, answer: q.forma };
-  return { asked: `${q.sujeto} (${q.palabra}, ${q.tense})`, answer: q.forma };
+  return { asked: `${q.bonus ? '⭐ Extra: ' : ''}${q.sujeto} (${q.palabra}, ${q.tense})`, answer: q.forma };
 };
 
 // Pure, no Firestore — shared between ReassessmentEngine (grading a
@@ -133,7 +133,10 @@ export const gradeAnswers = (questions, answerMap, overrides = {}) => {
     const userVal = (answerMap?.[idx] || '').trim();
     creditSum += gradeQuestionCredit(q, userVal, overrides, idx).credit;
   });
-  const total = (questions || []).length;
+  // Extra credit (`bonus`) adds to the score but isn't part of the total, so a
+  // perfect 8 plus 2 extras is 10 out of 8: 125%.
+  const regular = (questions || []).filter((q) => !q.bonus).length;
+  const total = regular || (questions || []).length;
   return { correct: creditSum, total, score: total > 0 ? Math.round((creditSum / total) * 100) : 0 };
 };
 

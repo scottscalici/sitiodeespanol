@@ -16,6 +16,19 @@ export const examQuestionCount = (config) =>
     0
   );
 
+// The order a student gets: mixed, with the extra credit always last.
+export const shuffleExam = (questions) => {
+  const mixed = [...questions].sort(() => Math.random() - 0.5);
+  return [...mixed.filter((q) => !q.bonus), ...mixed.filter((q) => q.bonus)];
+};
+
+// "8 preguntas + 2 extra"
+export const countLabel = (rows, size = () => 1) => {
+  const add = (list) => list.reduce((sum, r) => sum + (Number(size(r)) || 0), 0);
+  const extra = add(rows.filter((r) => r.bonus));
+  return `${add(rows.filter((r) => !r.bonus))} preguntas${extra ? ` + ${extra} extra` : ''}`;
+};
+
 // Words marked "not evaluated" stay out, and so do grammar notes and sentence
 // starters saved as vocabulary ("expresiones + subjuntivo", "desplazarse de...
 // a..."): nobody could type those back.
@@ -35,6 +48,7 @@ export const drawExamQuestions = (config, { verbGroupsById, masterVerbsMap, sent
     count: Number(row.count) || 0,
     specificVerb: 'any',
     targetSubject: row.targetSubject || 'any',
+    bonus: row.bonus,
   }));
   const sentenceBlocks = (config.sentenceBlocks || []).map((row) => ({ label: row.tag, tag: row.tag, count: Number(row.count) || 0 }));
   // Only used when the circle has no book of its own.
