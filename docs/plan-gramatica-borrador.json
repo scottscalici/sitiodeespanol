@@ -1,0 +1,538 @@
+{
+ "s2": [
+  {
+   "dia": 36,
+   "introText": "Mandatos formales: afirmativos y negativos (hable, no hable)\nMandatos formales: irregulares (dé, esté, vaya, sea, sepa)",
+   "repasoText": "",
+   "enlaces": "mandatos:usted_ustedes",
+   "recursos": "Mandatos formales (usted/ustedes)"
+  },
+  {
+   "dia": 37,
+   "introText": "Mandatos formales: con pronombres (dígame, no me diga)",
+   "repasoText": "Mandatos formales: regulares e irregulares",
+   "enlaces": "mandatos:usted_ustedes",
+   "recursos": "Mandatos formales (usted/ustedes)"
+  },
+  {
+   "dia": 38,
+   "introText": "Pronombres relativos: que, quien y lo que",
+   "repasoText": "Mandatos formales: usted y ustedes",
+   "enlaces": "relativos:que_quien, relativos:lo_que, mandatos:usted_ustedes",
+   "recursos": "Pronombres relativos, Mandatos formales (usted/ustedes)"
+  },
+  {
+   "dia": 49,
+   "introText": "Subjuntivo (usos): influencia (quiero que, recomiendo que)",
+   "repasoText": "Subjuntivo (presente): todos los verbos",
+   "enlaces": "subjuntivo_usos:influencia, subjuntivo_presente:pruebas, subjuntivo_presente:notas_generales",
+   "recursos": "Subjuntivo (usos), Subjuntivo (presente)"
+  },
+  {
+   "dia": 50,
+   "introText": "Subjuntivo (usos): influencia con objeto indirecto (te pido que, nos aconseja que)",
+   "repasoText": "Subjuntivo (usos): influencia",
+   "enlaces": "subjuntivo_usos:influencia",
+   "recursos": "Subjuntivo (usos)"
+  },
+  {
+   "dia": 51,
+   "introText": "Subjuntivo (usos): emoción (me alegro de que, me molesta que)",
+   "repasoText": "Subjuntivo (usos): influencia",
+   "enlaces": "subjuntivo_usos:emocion, subjuntivo_usos:influencia",
+   "recursos": "Subjuntivo (usos)"
+  },
+  {
+   "dia": 52,
+   "introText": "Subjuntivo (usos): duda y certeza (dudo que, creo que, no creo que)",
+   "repasoText": "Subjuntivo (usos): emoción",
+   "enlaces": "subjuntivo_usos:duda, subjuntivo_usos:emocion",
+   "recursos": "Subjuntivo (usos)"
+  },
+  {
+   "dia": 53,
+   "introText": "Subjuntivo (usos): frases impersonales (es importante que, es verdad que)\nSubjuntivo (usos): ojalá, quizás y tal vez",
+   "repasoText": "Subjuntivo (usos): duda y certeza",
+   "enlaces": "subjuntivo_usos:impersonales, subjuntivo_usos:expresiones, subjuntivo_usos:duda",
+   "recursos": "Subjuntivo (usos)"
+  },
+  {
+   "dia": 54,
+   "introText": "Mandatos (nosotros y vosotros): con nosotros (hablemos, vamos, no vayamos)",
+   "repasoText": "Subjuntivo (usos): influencia, emoción, duda y frases impersonales",
+   "enlaces": "mandatos:nosotros, subjuntivo_usos:weirdo",
+   "recursos": "Mandatos (nosotros y vosotros), Subjuntivo (usos)"
+  },
+  {
+   "dia": 55,
+   "introText": "Mandatos (nosotros y vosotros): con vosotros (hablad, no habléis)",
+   "repasoText": "Mandatos (nosotros y vosotros): con nosotros",
+   "enlaces": "mandatos:vosotros, mandatos:nosotros",
+   "recursos": "Mandatos (nosotros y vosotros)"
+  },
+  {
+   "dia": 56,
+   "introText": "Mandatos (nosotros y vosotros): con pronombres (levantémonos, vámonos)\nParticipios pasados: regulares (-ado, -ido)",
+   "repasoText": "Mandatos (nosotros y vosotros): con vosotros",
+   "enlaces": "mandatos:nosotros, mandatos:vosotros, participios:notas_generales",
+   "recursos": "Mandatos (nosotros y vosotros), Participios pasados"
+  },
+  {
+   "dia": 57,
+   "introText": "Participios pasados: irregulares (hecho, dicho, visto, escrito)",
+   "repasoText": "Mandatos (nosotros y vosotros): con nosotros y vosotros",
+   "enlaces": "participios:notas_generales, mandatos:nosotros, mandatos:vosotros",
+   "recursos": "Participios pasados, Mandatos (nosotros y vosotros)"
+  },
+  {
+   "dia": 58,
+   "introText": "Participios pasados: como adjetivos (la puerta está cerrada)",
+   "repasoText": "Participios pasados: regulares e irregulares",
+   "enlaces": "participios:notas_generales",
+   "recursos": "Participios pasados"
+  },
+  {
+   "dia": 59,
+   "introText": "Subjuntivo (usos): cláusulas adjetivas (busco a alguien que sepa)",
+   "repasoText": "Participios pasados: regulares",
+   "enlaces": "subjuntivo_usos:adjetivas, participios:notas_generales",
+   "recursos": "Subjuntivo (usos), Participios pasados"
+  },
+  {
+   "dia": 60,
+   "introText": "",
+   "repasoText": "Subjuntivo (usos): cláusulas adjetivas\nParticipios pasados: irregulares",
+   "enlaces": "subjuntivo_usos:adjetivas, participios:notas_generales",
+   "recursos": "Subjuntivo (usos), Participios pasados"
+  },
+  {
+   "dia": 61,
+   "introText": "Pretérito perfecto: he hablado, has comido",
+   "repasoText": "Participios pasados: irregulares y como adjetivos",
+   "enlaces": "perfectos:preterito_perfecto, participios:notas_generales",
+   "recursos": "Pretérito perfecto y pluscuamperfecto, Participios pasados"
+  },
+  {
+   "dia": 62,
+   "introText": "Pretérito perfecto de subjuntivo: espero que hayas comido",
+   "repasoText": "Participios pasados: todos\nPretérito perfecto: indicativo",
+   "enlaces": "perfectos:preterito_perfecto_subjuntivo, perfectos:preterito_perfecto, participios:notas_generales",
+   "recursos": "Pretérito perfecto y pluscuamperfecto, Participios pasados"
+  },
+  {
+   "dia": 63,
+   "introText": "Subjuntivo (usos): cláusulas adverbiales (cuando, para que, antes de que)",
+   "repasoText": "Pretérito perfecto: ¿indicativo o subjuntivo?",
+   "enlaces": "subjuntivo_usos:adverbiales, perfectos:preterito_perfecto, perfectos:preterito_perfecto_subjuntivo",
+   "recursos": "Subjuntivo (usos), Pretérito perfecto y pluscuamperfecto"
+  },
+  {
+   "dia": 64,
+   "introText": "Pluscuamperfecto: ya había comido cuando llegaste",
+   "repasoText": "Pretérito perfecto: indicativo y subjuntivo\nSubjuntivo (usos): cláusulas adverbiales",
+   "enlaces": "perfectos:pluscuamperfecto, perfectos:preterito_perfecto, perfectos:preterito_perfecto_subjuntivo, subjuntivo_usos:adverbiales",
+   "recursos": "Pretérito perfecto y pluscuamperfecto, Subjuntivo (usos)"
+  },
+  {
+   "dia": 65,
+   "introText": "",
+   "repasoText": "Pretérito perfecto: indicativo y subjuntivo\nPluscuamperfecto: formación y uso",
+   "enlaces": "perfectos:preterito_perfecto, perfectos:preterito_perfecto_subjuntivo, perfectos:pluscuamperfecto",
+   "recursos": "Pretérito perfecto y pluscuamperfecto"
+  },
+  {
+   "dia": 66,
+   "introText": "",
+   "repasoText": "Pluscuamperfecto: ¿he comido o había comido?",
+   "enlaces": "perfectos:pluscuamperfecto, perfectos:preterito_perfecto",
+   "recursos": "Pretérito perfecto y pluscuamperfecto"
+  },
+  {
+   "dia": 67,
+   "introText": "Futuro: regulares (hablaré)\nFuturo: irregulares (tendré, haré, diré)",
+   "repasoText": "Pluscuamperfecto: formación y uso",
+   "enlaces": "futuro:notas_generales, perfectos:pluscuamperfecto",
+   "recursos": "Futuro, Pretérito perfecto y pluscuamperfecto"
+  },
+  {
+   "dia": 68,
+   "introText": "Futuro: para expresar probabilidad (¿qué hora será?)",
+   "repasoText": "Futuro: regulares e irregulares",
+   "enlaces": "futuro:notas_generales",
+   "recursos": "Futuro"
+  },
+  {
+   "dia": 69,
+   "introText": "",
+   "repasoText": "Futuro: irregulares\nSubjuntivo (usos): cláusulas adverbiales (cuando llegue, te llamaré)",
+   "enlaces": "futuro:notas_generales, subjuntivo_usos:adverbiales",
+   "recursos": "Futuro, Subjuntivo (usos)"
+  },
+  {
+   "dia": 70,
+   "introText": "",
+   "repasoText": "Futuro: formación y usos",
+   "enlaces": "futuro:notas_generales",
+   "recursos": "Futuro"
+  },
+  {
+   "dia": 71,
+   "introText": "Condicional: regulares e irregulares (hablaría, tendría)",
+   "repasoText": "Futuro: formación y usos",
+   "enlaces": "condicional:notas_generales, futuro:notas_generales",
+   "recursos": "Condicional, Futuro"
+  },
+  {
+   "dia": 72,
+   "introText": "Condicional: cortesía, consejos y probabilidad (¿podría ayudarme?)",
+   "repasoText": "Condicional: regulares e irregulares",
+   "enlaces": "condicional:notas_generales",
+   "recursos": "Condicional"
+  },
+  {
+   "dia": 73,
+   "introText": "",
+   "repasoText": "Condicional: formación y usos",
+   "enlaces": "condicional:notas_generales",
+   "recursos": "Condicional"
+  },
+  {
+   "dia": 74,
+   "introText": "Futuro perfecto: habré terminado para el viernes",
+   "repasoText": "Futuro: formación y usos\nCondicional: formación y usos",
+   "enlaces": "perfectos:futuro_perfecto, futuro:notas_generales, condicional:notas_generales",
+   "recursos": "Futuro perfecto, Futuro, Condicional"
+  },
+  {
+   "dia": 75,
+   "introText": "Condicional perfecto: habría ido, pero no pude",
+   "repasoText": "Futuro perfecto: formación y uso",
+   "enlaces": "perfectos:condicional_perfecto, perfectos:futuro_perfecto",
+   "recursos": "Condicional perfecto y pluscuamperfecto de subjuntivo, Futuro perfecto"
+  },
+  {
+   "dia": 76,
+   "introText": "",
+   "repasoText": "Futuro perfecto: formación y uso\nCondicional perfecto: formación y uso",
+   "enlaces": "perfectos:futuro_perfecto, perfectos:condicional_perfecto",
+   "recursos": "Futuro perfecto, Condicional perfecto y pluscuamperfecto de subjuntivo"
+  },
+  {
+   "dia": 77,
+   "introText": "",
+   "repasoText": "Futuro perfecto: formación y uso\nCondicional perfecto: formación y uso\nPretérito: la forma de ellos (hablaron, tuvieron, hicieron)",
+   "enlaces": "perfectos:futuro_perfecto, perfectos:condicional_perfecto, preterito:regulares, preterito:cambios_morfologicos",
+   "recursos": "Futuro perfecto, Condicional perfecto y pluscuamperfecto de subjuntivo, Pretérito"
+  },
+  {
+   "dia": 78,
+   "introText": "Subjuntivo (imperfecto): formación (hablaron → hablara, tuvieron → tuviera)",
+   "repasoText": "Pretérito: la forma de ellos",
+   "enlaces": "subjuntivo_imperfecto:conjugaciones, preterito:regulares, preterito:cambios_morfologicos",
+   "recursos": "Subjuntivo (imperfecto), Pretérito"
+  },
+  {
+   "dia": 79,
+   "introText": "Subjuntivo (imperfecto): usos (quería que vinieras)",
+   "repasoText": "Subjuntivo (imperfecto): formación",
+   "enlaces": "subjuntivo_imperfecto:usos, subjuntivo_imperfecto:conjugaciones",
+   "recursos": "Subjuntivo (imperfecto)"
+  },
+  {
+   "dia": 80,
+   "introText": "Pluscuamperfecto de subjuntivo: hubiera sabido",
+   "repasoText": "Subjuntivo (imperfecto): formación y usos",
+   "enlaces": "perfectos:pluscuamperfecto_subjuntivo, subjuntivo_imperfecto:conjugaciones, subjuntivo_imperfecto:usos",
+   "recursos": "Condicional perfecto y pluscuamperfecto de subjuntivo, Subjuntivo (imperfecto)"
+  },
+  {
+   "dia": 81,
+   "introText": "Oraciones con si: si tuviera tiempo, viajaría",
+   "repasoText": "Subjuntivo (imperfecto): formación y usos\nPluscuamperfecto de subjuntivo: formación",
+   "enlaces": "condicionales:si_clausulas, subjuntivo_imperfecto:conjugaciones, subjuntivo_imperfecto:usos, perfectos:pluscuamperfecto_subjuntivo",
+   "recursos": "Oraciones con si, Subjuntivo (imperfecto), Condicional perfecto y pluscuamperfecto de subjuntivo"
+  },
+  {
+   "dia": 82,
+   "introText": "",
+   "repasoText": "Repaso para el examen final",
+   "enlaces": "",
+   "recursos": ""
+  },
+  {
+   "dia": 83,
+   "introText": "",
+   "repasoText": "Oraciones con si: hipótesis en el presente y en el pasado\nPluscuamperfecto de subjuntivo: formación y uso",
+   "enlaces": "condicionales:si_clausulas, perfectos:pluscuamperfecto_subjuntivo",
+   "recursos": "Oraciones con si, Condicional perfecto y pluscuamperfecto de subjuntivo"
+  }
+ ],
+ "s4": [
+  {
+   "dia": 44,
+   "introText": "",
+   "repasoText": "Subjuntivo (usos): cláusulas adverbiales (ESCAPA, cuando, aunque)\nSubjuntivo (imperfecto): formación y usos",
+   "enlaces": "subjuntivo_usos:adverbiales, subjuntivo_imperfecto:conjugaciones, subjuntivo_imperfecto:usos",
+   "recursos": "Subjuntivo (usos), Subjuntivo (imperfecto)"
+  },
+  {
+   "dia": 45,
+   "introText": "",
+   "repasoText": "Futuro: formación y usos\nCondicional: formación y usos\nOraciones con si: si tuviera tiempo, viajaría",
+   "enlaces": "futuro:notas_generales, condicional:notas_generales, condicionales:si_clausulas",
+   "recursos": "Futuro, Condicional, Oraciones con si"
+  },
+  {
+   "dia": 46,
+   "introText": "",
+   "repasoText": "Participios pasados: regulares e irregulares\nPretérito perfecto: indicativo y subjuntivo",
+   "enlaces": "participios:notas_generales, perfectos:preterito_perfecto, perfectos:preterito_perfecto_subjuntivo",
+   "recursos": "Participios pasados, Pretérito perfecto y pluscuamperfecto"
+  },
+  {
+   "dia": 47,
+   "introText": "Pluscuamperfecto: ya había comido cuando llegaste",
+   "repasoText": "Pretérito perfecto: indicativo y subjuntivo",
+   "enlaces": "perfectos:pluscuamperfecto, perfectos:preterito_perfecto, perfectos:preterito_perfecto_subjuntivo",
+   "recursos": "Pretérito perfecto y pluscuamperfecto"
+  },
+  {
+   "dia": 48,
+   "introText": "Futuro perfecto: habré terminado para el viernes",
+   "repasoText": "Pluscuamperfecto: formación y uso",
+   "enlaces": "perfectos:futuro_perfecto, perfectos:pluscuamperfecto",
+   "recursos": "Futuro perfecto, Pretérito perfecto y pluscuamperfecto"
+  },
+  {
+   "dia": 49,
+   "introText": "Condicional perfecto: habría ido, pero no pude",
+   "repasoText": "Futuro perfecto: formación y uso",
+   "enlaces": "perfectos:condicional_perfecto, perfectos:futuro_perfecto",
+   "recursos": "Condicional perfecto y pluscuamperfecto de subjuntivo, Futuro perfecto"
+  },
+  {
+   "dia": 50,
+   "introText": "Pluscuamperfecto de subjuntivo: ojalá hubiera sabido",
+   "repasoText": "Condicional perfecto: formación y uso",
+   "enlaces": "perfectos:pluscuamperfecto_subjuntivo, perfectos:condicional_perfecto",
+   "recursos": "Condicional perfecto y pluscuamperfecto de subjuntivo"
+  },
+  {
+   "dia": 51,
+   "introText": "Oraciones con si: hipótesis en el pasado (si hubiera estudiado, habría aprobado)",
+   "repasoText": "Pluscuamperfecto de subjuntivo: formación y uso",
+   "enlaces": "condicionales:si_clausulas, perfectos:pluscuamperfecto_subjuntivo, perfectos:condicional_perfecto",
+   "recursos": "Oraciones con si, Condicional perfecto y pluscuamperfecto de subjuntivo"
+  },
+  {
+   "dia": 52,
+   "introText": "",
+   "repasoText": "Oraciones con si: los tres tipos",
+   "enlaces": "condicionales:si_clausulas",
+   "recursos": "Oraciones con si"
+  },
+  {
+   "dia": 53,
+   "introText": "",
+   "repasoText": "Pretérito e imperfecto: cuándo se usa cada uno",
+   "enlaces": "preterito_vs_imperfecto:notas_generales, pasados_combinados:notas_generales",
+   "recursos": "Pretérito e Imperfecto"
+  },
+  {
+   "dia": 54,
+   "introText": "Pretérito e imperfecto: verbos que cambian de significado (supe, sabía)",
+   "repasoText": "Pretérito e imperfecto: marcadores temporales",
+   "enlaces": "preterito_vs_imperfecto:significado_verbos, preterito_vs_imperfecto:marcadores_temporales",
+   "recursos": "Pretérito e Imperfecto"
+  },
+  {
+   "dia": 55,
+   "introText": "Por y para: usos",
+   "repasoText": "",
+   "enlaces": "por_para:usos, por_para:expresiones",
+   "recursos": "Por vs. Para"
+  },
+  {
+   "dia": 56,
+   "introText": "Usos de se: impersonal, pasivo y accidental",
+   "repasoText": "Por y para: usos",
+   "enlaces": "se:impersonal_pasiva, se:accidental, por_para:usos",
+   "recursos": "Usos de se, Por vs. Para"
+  },
+  {
+   "dia": 57,
+   "introText": "Pronombres relativos: que, quien y lo que",
+   "repasoText": "Usos de se: impersonal, pasivo y accidental",
+   "enlaces": "relativos:que_quien, relativos:lo_que, se:impersonal_pasiva, se:accidental",
+   "recursos": "Pronombres relativos, Usos de se"
+  },
+  {
+   "dia": 58,
+   "introText": "Pronombres relativos: el que, el cual y cuyo",
+   "repasoText": "Pronombres relativos: que, quien y lo que",
+   "enlaces": "relativos:el_que_el_cual, relativos:cuyo, relativos:que_quien",
+   "recursos": "Pronombres relativos"
+  },
+  {
+   "dia": 59,
+   "introText": "",
+   "repasoText": "Ser vs. estar: comparación",
+   "enlaces": "ser_estar:comparacion",
+   "recursos": "Ser vs. Estar"
+  },
+  {
+   "dia": 60,
+   "introText": "",
+   "repasoText": "Pronombres: directo e indirecto juntos (se lo di)",
+   "enlaces": "pronombres:doble_objeto",
+   "recursos": "Pronombres"
+  },
+  {
+   "dia": 61,
+   "introText": "",
+   "repasoText": "Subjuntivo (presente): formación e irregulares",
+   "enlaces": "subjuntivo_presente:formacion, subjuntivo_presente:yo_irregulares, subjuntivo_presente:irregulares, subjuntivo_presente:cambios_de_raiz",
+   "recursos": "Subjuntivo (presente)"
+  },
+  {
+   "dia": 62,
+   "introText": "",
+   "repasoText": "Subjuntivo (usos): influencia, emoción, duda y frases impersonales",
+   "enlaces": "subjuntivo_usos:weirdo, subjuntivo_usos:influencia, subjuntivo_usos:emocion, subjuntivo_usos:duda, subjuntivo_usos:impersonales",
+   "recursos": "Subjuntivo (usos)"
+  },
+  {
+   "dia": 63,
+   "introText": "",
+   "repasoText": "Subjuntivo (usos): cláusulas adjetivas y adverbiales",
+   "enlaces": "subjuntivo_usos:adjetivas, subjuntivo_usos:adverbiales",
+   "recursos": "Subjuntivo (usos)"
+  },
+  {
+   "dia": 64,
+   "introText": "",
+   "repasoText": "Subjuntivo (imperfecto): formación y usos",
+   "enlaces": "subjuntivo_imperfecto:conjugaciones, subjuntivo_imperfecto:usos",
+   "recursos": "Subjuntivo (imperfecto)"
+  },
+  {
+   "dia": 65,
+   "introText": "",
+   "repasoText": "Oraciones con si: los tres tipos",
+   "enlaces": "condicionales:si_clausulas",
+   "recursos": "Oraciones con si"
+  },
+  {
+   "dia": 66,
+   "introText": "",
+   "repasoText": "Futuro: planes y probabilidad\nCondicional: cortesía, consejos y probabilidad",
+   "enlaces": "futuro:notas_generales, condicional:notas_generales",
+   "recursos": "Futuro, Condicional"
+  },
+  {
+   "dia": 67,
+   "introText": "",
+   "repasoText": "Participios pasados: irregulares y como adjetivos",
+   "enlaces": "participios:notas_generales",
+   "recursos": "Participios pasados"
+  },
+  {
+   "dia": 68,
+   "introText": "",
+   "repasoText": "Pretérito perfecto: ¿he comido o comí?",
+   "enlaces": "perfectos:preterito_perfecto",
+   "recursos": "Pretérito perfecto y pluscuamperfecto"
+  },
+  {
+   "dia": 69,
+   "introText": "",
+   "repasoText": "Pretérito perfecto: ¿indicativo o subjuntivo?",
+   "enlaces": "perfectos:preterito_perfecto, perfectos:preterito_perfecto_subjuntivo",
+   "recursos": "Pretérito perfecto y pluscuamperfecto"
+  },
+  {
+   "dia": 70,
+   "introText": "",
+   "repasoText": "Pretérito perfecto: indicativo y subjuntivo\nPluscuamperfecto: formación y uso",
+   "enlaces": "perfectos:preterito_perfecto, perfectos:preterito_perfecto_subjuntivo, perfectos:pluscuamperfecto",
+   "recursos": "Pretérito perfecto y pluscuamperfecto"
+  },
+  {
+   "dia": 71,
+   "introText": "",
+   "repasoText": "Pluscuamperfecto: formación y uso\nPluscuamperfecto de subjuntivo: formación y uso",
+   "enlaces": "perfectos:pluscuamperfecto, perfectos:pluscuamperfecto_subjuntivo",
+   "recursos": "Pretérito perfecto y pluscuamperfecto, Condicional perfecto y pluscuamperfecto de subjuntivo"
+  },
+  {
+   "dia": 72,
+   "introText": "",
+   "repasoText": "Pluscuamperfecto de subjuntivo: formación y uso\nFuturo: regulares e irregulares",
+   "enlaces": "perfectos:pluscuamperfecto_subjuntivo, futuro:notas_generales",
+   "recursos": "Condicional perfecto y pluscuamperfecto de subjuntivo, Futuro"
+  },
+  {
+   "dia": 73,
+   "introText": "",
+   "repasoText": "Futuro: formación y usos\nFuturo perfecto: formación y uso",
+   "enlaces": "futuro:notas_generales, perfectos:futuro_perfecto",
+   "recursos": "Futuro, Futuro perfecto"
+  },
+  {
+   "dia": 74,
+   "introText": "",
+   "repasoText": "Futuro perfecto: formación y uso",
+   "enlaces": "perfectos:futuro_perfecto",
+   "recursos": "Futuro perfecto"
+  },
+  {
+   "dia": 75,
+   "introText": "",
+   "repasoText": "Condicional: regulares e irregulares",
+   "enlaces": "condicional:notas_generales",
+   "recursos": "Condicional"
+  },
+  {
+   "dia": 76,
+   "introText": "",
+   "repasoText": "Condicional: cortesía, consejos y probabilidad\nCondicional perfecto: formación y uso",
+   "enlaces": "condicional:notas_generales, perfectos:condicional_perfecto",
+   "recursos": "Condicional, Condicional perfecto y pluscuamperfecto de subjuntivo"
+  },
+  {
+   "dia": 77,
+   "introText": "",
+   "repasoText": "Condicional: formación y usos\nCondicional perfecto: formación y uso",
+   "enlaces": "condicional:notas_generales, perfectos:condicional_perfecto",
+   "recursos": "Condicional, Condicional perfecto y pluscuamperfecto de subjuntivo"
+  },
+  {
+   "dia": 78,
+   "introText": "",
+   "repasoText": "Condicional perfecto: formación y uso",
+   "enlaces": "perfectos:condicional_perfecto",
+   "recursos": "Condicional perfecto y pluscuamperfecto de subjuntivo"
+  },
+  {
+   "dia": 79,
+   "introText": "",
+   "repasoText": "Pretérito: la forma de ellos (hablaron, tuvieron)\nSubjuntivo (imperfecto): formación",
+   "enlaces": "preterito:regulares, preterito:cambios_morfologicos, subjuntivo_imperfecto:conjugaciones",
+   "recursos": "Pretérito, Subjuntivo (imperfecto)"
+  },
+  {
+   "dia": 80,
+   "introText": "",
+   "repasoText": "Subjuntivo (imperfecto): formación y usos",
+   "enlaces": "subjuntivo_imperfecto:conjugaciones, subjuntivo_imperfecto:usos",
+   "recursos": "Subjuntivo (imperfecto)"
+  },
+  {
+   "dia": 81,
+   "introText": "",
+   "repasoText": "Subjuntivo (imperfecto): formación y usos\nOraciones con si: si tuviera tiempo, viajaría",
+   "enlaces": "subjuntivo_imperfecto:conjugaciones, subjuntivo_imperfecto:usos, condicionales:si_clausulas",
+   "recursos": "Subjuntivo (imperfecto), Oraciones con si"
+  }
+ ]
+}

@@ -1,5 +1,5 @@
 import { parseIds } from './gramaticaIds';
-import { categoryOf, findCategory, mainPageFor, normalizeGrammarId, topicHref, topicWords } from './grammarPages';
+import { categoryOf, findCategory, fold, mainPageFor, normalizeGrammarId, topicHref, topicWords } from './grammarPages';
 
 // "Categoría: resto" files a line under that category. The part before the colon
 // has to name a real one; otherwise the colon is just part of the sentence.
@@ -49,19 +49,37 @@ export function buildDictionaryEntries(lesson, pages) {
     );
   };
 
+  // "Pretérito perfecto de subjuntivo" is a note, not a topic, so a linked note that
+  // has every word of the name comes before a topic that has only some of them.
+  const topicNamed = (name) => {
+    const said = topicWords(name);
+    return (
+      categories.find((c) => fold(c) === fold(name)) ||
+      closest(said, linked, [], (shared) => shared === said.size) ||
+      findCategory(name, categories)
+    );
+  };
+
+  // The heading can stand in for the name only if it says the same thing: under
+  // "Pretérito perfecto y pluscuamperfecto", "Pluscuamperfecto: formación" keeps its name.
+  const saysIt = (name, category) => {
+    const said = topicWords(name);
+    return [...topicWords(category.replace(/\(.*?\)/g, ''))].every((w) => said.has(w));
+  };
+
   const sensesOf = (type, text) => {
     const senses = [];
     let heading = null;
     (text || '').split('\n').map((l) => l.trim()).filter(Boolean).forEach((line) => {
       const [, name, rest] = line.match(PREFIX) || [];
-      const named = name && findCategory(name, categories);
+      const named = name && topicNamed(name);
       if (named && !rest) {
         // "Presente de subjuntivo:" alone is a heading for the lines under it.
         heading = named;
         return;
       }
       if (named) heading = null;
-      const sense = { type, category: named || heading || topicOf(line), text: named ? rest.replaceAll(`; ${name}: `, '; ') : line };
+      const sense = { type, category: named || heading || topicOf(line), text: named && saysIt(name, named) ? rest.replaceAll(`; ${name}: `, '; ') : line };
       const before = senses.at(-1);
       // A list typed on several lines ("regulares," / "irregulares") reads as one.
       if (before?.text.endsWith(',') && before.category === sense.category) before.text += ` ${sense.text}`;

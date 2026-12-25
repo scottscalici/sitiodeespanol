@@ -1762,6 +1762,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   the 🎯 button in Grammar Notes Manager), not from the note, so re-uploading a note can't lose it.
   A row of the guide may be a category or one note's id, so a category split only to color it by
   chapter isn't needed: that is why the subjunctive uses are one category, "Subjuntivo (usos)".
+  `docs/plan-gramatica-borrador.json` is the drafted rest of the year (rows of `gramatica_master`),
+  waiting for Scott's OK; delete it once it's saved to the database.
 - **Conversación café** (`components/cafe/`, `useCoffee.js`, in `ActivityPage` and its
   projector view): opening a conversation serves one coffee; it goes down over three minutes
   and tapping another topic refills it. In a timed one the cup follows the page's own clock.
