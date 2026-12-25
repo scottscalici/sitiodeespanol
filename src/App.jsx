@@ -30,6 +30,8 @@ const RutasPage = React.lazy(() => import('./student/RutasPage'));
 const MisExamenesPage = React.lazy(() => import('./student/MisExamenesPage'));
 const PostalesPage = React.lazy(() => import('./student/PostalesPage'));
 const RadioPage = React.lazy(() => import('./student/RadioPage'));
+const EscribirPage = React.lazy(() => import('./student/EscribirPage'));
+const EscritosManager = React.lazy(() => import('./admin/managers/EscritosManager'));
 const RadioIBPage = React.lazy(() => import('./student/RadioIBPage'));
 const ConversacionesPage = React.lazy(() => import('./student/ConversacionesPage'));
 const MusicaEngine = React.lazy(() => import('./student/MusicaEngine'));
@@ -282,6 +284,9 @@ function AuthenticatedApp({ loading, user, role }) {
             <Route path="/radio/ib" element={<RadioIBPage />} />
             <Route path="/radio/:id" element={<RadioPage />} />
             <Route path="/conversaciones" element={<ConversacionesPage />} />
+            <Route path="/escribir" element={<EscribirPage />} />
+            <Route path="/escribir/:id" element={<EscribirPage />} />
+            <Route path="/admin-escritos" element={<AdminRoute user={user} role={role}><EscritosManager /></AdminRoute>} />
             <Route path="/oral" element={<OralPage />} />
             <Route path="/oral/:id" element={<OralPage />} />
             <Route path="/admin-oral" element={<AdminRoute user={user} role={role}><OralManager /></AdminRoute>} />

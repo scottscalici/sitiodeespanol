@@ -65,6 +65,13 @@ const Papel = () => (
   </Art>
 );
 
+const Hoja = () => (
+  <Art>
+    <path d="M24 6h32v26H24Z" fill="#fffdf6" stroke="#9aa8a3" /><path d="M29 13h22M29 19h22M29 25h13" stroke="#9aa8a3" strokeWidth="2" />
+    <rect x="10" y="30" width="60" height="7" rx="3.500" fill="#1f2a2e" /><path d="M16 37h48l6 19H10Z" fill="#1f7a54" /><path d="M19 43h42M17 49h46" stroke="#f4ead0" strokeWidth="3" strokeDasharray="3 4" />
+  </Art>
+);
+
 const Earlier = ({ to, title, dia }) => (
   <Link to={to} className={LINK}>{title} <span className="font-normal whitespace-nowrap">(Día {dia})</span></Link>
 );
@@ -88,6 +95,7 @@ export default function OtrosDias({ dia, today, earlier }) {
     { key: 'oraciones', name: 'oraciones', art: <Board />, line: 'La pizarra está limpia', list: earlier.oraciones },
     // Always here: the library is for any day.
     { key: 'biblioteca', name: 'lecturas', art: <Book />, line: today.lectura ? 'Hay muchas lecturas más' : 'Hoy no hay lectura', to: '/biblioteca', link: 'Ir a la Biblioteca' },
+    { key: 'escribir', name: 'textos', art: <Hoja />, line: 'La máquina de escribir está libre', to: '/escribir', link: 'Escribir algo' },
     { key: 'curiosidad', name: 'curiosidades', art: <Tabla />, line: 'Hoy no hay carta nueva', to: '/curiosidades', link: 'Mi tabla de lotería' },
     { key: 'destacado', name: 'postales', art: <Postcards />, line: 'Hoy no llegó ninguna postal', to: '/postales', link: 'Mis postales' },
   ].filter((r) => r && !today[r.key] && (r.to || r.list.length));

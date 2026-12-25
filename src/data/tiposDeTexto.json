@@ -1,0 +1,257 @@
+{
+ "articulo": {
+  "nombre": "Artículo",
+  "proposito": "Informar, explicar u opinar para un público general.",
+  "convenciones": [
+   "Un título que llame la atención",
+   "El nombre del autor",
+   "Una introducción que presente el tema",
+   "Párrafos con subtítulos",
+   "Una conclusión con una reflexión"
+  ],
+  "frases": [
+   "Según los expertos…",
+   "En la actualidad…",
+   "Es importante destacar que…",
+   "Por otro lado…"
+  ]
+ },
+ "columna": {
+  "nombre": "Columna de opinión",
+  "proposito": "Defender una opinión sobre un tema actual.",
+  "convenciones": [
+   "Un título que deje ver tu opinión",
+   "Una referencia a la noticia o al tema",
+   "Argumentos con ejemplos",
+   "Un tono persuasivo",
+   "Un final que invite a actuar"
+  ],
+  "frases": [
+   "A mi juicio…",
+   "No se puede negar que…",
+   "Es imprescindible que…",
+   "Hago un llamado a…"
+  ]
+ },
+ "blog": {
+  "nombre": "Blog",
+  "proposito": "Compartir experiencias y opiniones con tus lectores.",
+  "convenciones": [
+   "Un título",
+   "Un saludo a los lectores",
+   "La primera persona",
+   "Un tono cercano",
+   "Una invitación a comentar"
+  ],
+  "frases": [
+   "¡Hola a todos!",
+   "Hoy quiero compartir…",
+   "La verdad es que…",
+   "¿Y ustedes qué opinan?"
+  ]
+ },
+ "diario": {
+  "nombre": "Diario personal",
+  "proposito": "Contar y pensar en lo que te pasó, solo para ti.",
+  "convenciones": [
+   "La fecha",
+   "Un saludo al diario",
+   "La primera persona",
+   "Sentimientos y reflexión",
+   "Una despedida"
+  ],
+  "frases": [
+   "Querido diario:",
+   "Hoy ha sido un día…",
+   "No puedo dejar de pensar en…",
+   "Mañana será otro día."
+  ]
+ },
+ "instrucciones": {
+  "nombre": "Instrucciones",
+  "proposito": "Explicar con claridad cómo hacer algo.",
+  "convenciones": [
+   "Un título",
+   "Pasos en orden, con números o viñetas",
+   "Mandatos",
+   "Advertencias o consejos",
+   "Una frase final que anime"
+  ],
+  "frases": [
+   "Primero…",
+   "A continuación…",
+   "No olvides…",
+   "Es necesario que…"
+  ]
+ },
+ "correo_formal": {
+  "nombre": "Correo o carta formal",
+  "proposito": "Pedir, quejarse o informar a alguien que no conoces bien.",
+  "convenciones": [
+   "Un saludo formal",
+   "El motivo en el primer párrafo",
+   "«Usted» en todo el texto",
+   "Una petición clara",
+   "Una despedida formal y tu nombre"
+  ],
+  "frases": [
+   "Estimada señora Ruiz:",
+   "Me dirijo a usted para…",
+   "Le agradecería que…",
+   "Atentamente,"
+  ]
+ },
+ "correo_informal": {
+  "nombre": "Correo o carta informal",
+  "proposito": "Contar algo o proponer un plan a alguien cercano.",
+  "convenciones": [
+   "Un saludo cariñoso",
+   "«Tú» en todo el texto",
+   "Preguntas para la otra persona",
+   "Un tono natural",
+   "Una despedida cariñosa y tu nombre"
+  ],
+  "frases": [
+   "¡Hola, Ana! ¿Cómo estás?",
+   "Te escribo porque…",
+   "¿Te parece si…?",
+   "Un abrazo,"
+  ]
+ },
+ "cronica": {
+  "nombre": "Crónica de noticias",
+  "proposito": "Informar de un hecho sin dar tu opinión.",
+  "convenciones": [
+   "Un titular claro",
+   "Qué, quién, cuándo, dónde y por qué",
+   "La tercera persona",
+   "Las palabras de un testigo",
+   "Un tono objetivo"
+  ],
+  "frases": [
+   "Según las autoridades…",
+   "El incidente tuvo lugar en…",
+   "Los testigos afirman que…",
+   "Hasta el momento…"
+  ]
+ },
+ "discurso": {
+  "nombre": "Discurso",
+  "proposito": "Convencer o inspirar a un público que te escucha.",
+  "convenciones": [
+   "Un saludo al público",
+   "El tema desde el principio",
+   "Preguntas retóricas",
+   "Conectores claros",
+   "Un final fuerte y las gracias"
+  ],
+  "frases": [
+   "Queridos compañeros:",
+   "Hoy estoy aquí para…",
+   "¿Realmente queremos…?",
+   "Muchas gracias por su atención."
+  ]
+ },
+ "ensayo": {
+  "nombre": "Ensayo",
+  "proposito": "Analizar un tema de manera ordenada.",
+  "convenciones": [
+   "Una introducción con tu tesis",
+   "Un párrafo para cada idea",
+   "Ejemplos",
+   "Conectores lógicos",
+   "Una conclusión que vuelva a la tesis"
+  ],
+  "frases": [
+   "En primer lugar…",
+   "Por un lado… por otro lado…",
+   "Como resultado…",
+   "En definitiva…"
+  ]
+ },
+ "entrevista": {
+  "nombre": "Entrevista",
+  "proposito": "Presentar a una persona con sus propias palabras.",
+  "convenciones": [
+   "Un título",
+   "Una presentación de la persona",
+   "Preguntas y respuestas",
+   "Preguntas abiertas",
+   "Un cierre con las gracias"
+  ],
+  "frases": [
+   "¿Podría explicarnos…?",
+   "¿Qué le hizo pensar que…?",
+   "Según usted…",
+   "Muchas gracias por su tiempo."
+  ]
+ },
+ "folleto": {
+  "nombre": "Folleto",
+  "proposito": "Informar y animar a la gente a participar.",
+  "convenciones": [
+   "Un título breve y un eslogan",
+   "Secciones cortas con subtítulos",
+   "Listas",
+   "Información práctica: fecha, lugar, contacto",
+   "Mandatos"
+  ],
+  "frases": [
+   "¡No te lo pierdas!",
+   "Participa en…",
+   "¿Sabías que…?",
+   "Para más información…"
+  ]
+ },
+ "informe": {
+  "nombre": "Informe",
+  "proposito": "Presentar hechos y recomendaciones de forma objetiva.",
+  "convenciones": [
+   "Un título, la fecha y el destinatario",
+   "El objetivo del informe",
+   "Secciones con subtítulos",
+   "Un tono objetivo",
+   "Conclusiones y recomendaciones"
+  ],
+  "frases": [
+   "El objetivo de este informe es…",
+   "Se observa que…",
+   "Los datos indican que…",
+   "Se recomienda…"
+  ]
+ },
+ "resena": {
+  "nombre": "Reseña",
+  "proposito": "Valorar una obra o un lugar y ayudar al lector a decidir.",
+  "convenciones": [
+   "Un título",
+   "Los datos de la obra o del lugar",
+   "Un resumen sin contar el final",
+   "Tu opinión con razones",
+   "Una recomendación"
+  ],
+  "frases": [
+   "La historia gira en torno a…",
+   "Lo más destacado es…",
+   "Lo que menos me convenció fue…",
+   "Se lo recomiendo a…"
+  ]
+ },
+ "publicacion": {
+  "nombre": "Publicación en redes o en un foro",
+  "proposito": "Compartir una opinión y buscar respuestas.",
+  "convenciones": [
+   "Un comienzo que llame la atención",
+   "Un tono informal",
+   "Una opinión clara",
+   "Una pregunta para los demás",
+   "Etiquetas (#)"
+  ],
+  "frases": [
+   "¿Soy la única persona que…?",
+   "Les cuento lo que me pasó:",
+   "¿Qué opinan ustedes?",
+   "Los leo en los comentarios."
+  ]
+ }
+}

@@ -1794,6 +1794,12 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   **Student recordings go in `conversacion_notes`, never in Storage**, where every file is public. A document
   holds under 1 MB, so the sound is in separate pieces (`kind: 'oral_audio'`): any new query on that collection
   must filter by `kind`, or it downloads everybody's audio. `useRecorder` is reusable anywhere.
+- **Escribir** (`/escribir`, `utils/escritura.js`, `components/escritura/`; Dec 25, 2026): ten guided paragraphs for
+  Spanish 2 and fifteen IB Paper 1 tasks for Spanish 4 (choosing the text type is part of the task), plus a timed
+  practice exam. Tasks are in `escritura/_bundle`; what students write is in `conversacion_notes` with
+  `kind: 'escrito'`, private to them and the teacher. `/admin-escritos` is where he taps a sentence to leave a note,
+  and where he assigns a task (it becomes an "Escribir" tarea with a link). Never a grade. A long paste is counted and
+  shown to the teacher, and the page tells the student so.
 - **Listening clips are a radio** (`/radio`, `components/radio/`, `utils/radio.js`, from
   `audio_clips`). The needle's distance from the station is how many questions were tried,
   right or wrong (`progress.radio[id].contestadas`); a clip without questions tunes in when
