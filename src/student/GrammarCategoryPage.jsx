@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { getCachedCollection, getCachedDoc } from '../utils/firestoreCache';
 import { resolveCategoryColor } from '../utils/grammarCategoryColors';
+import { categoryOf, fold, isEmptyNote } from '../utils/grammarPages';
 import RolodexStrip from './RolodexStrip';
 
 // Fallback category hub for a category that has no `type: 'landing'` note
@@ -43,7 +44,7 @@ export default function GrammarCategoryPage() {
 
   const label = decodeURIComponent(categoryName || '');
   const notesInCategory = pages
-    .filter((p) => p.type !== 'landing' && (p.category || 'General').toLowerCase() === label.toLowerCase())
+    .filter((p) => p.type !== 'landing' && !isEmptyNote(p) && fold(categoryOf(p)) === fold(label))
     .sort((a, b) => (a.title || a.id).localeCompare(b.title || b.id));
 
   const cards = notesInCategory.map((page) => ({
@@ -54,14 +55,14 @@ export default function GrammarCategoryPage() {
   }));
 
   return (
-    <div className="min-h-screen bg-slate-900 text-white p-6 md:p-12 font-sans flex flex-col items-center pb-24">
+    <div className="min-h-screen bg-slate-900 text-white p-6 md:p-12 text-left font-sans flex flex-col items-center pb-24">
       <div className="w-full max-w-4xl">
         <div className="flex justify-between items-center mb-6 pb-4 border-b border-slate-800">
           <Link
             to="/gramatica"
             className="px-4 py-2 bg-indigo-950/40 hover:bg-indigo-900/60 text-indigo-300 rounded-xl text-xs font-black uppercase tracking-wider transition-all border border-indigo-800/50"
           >
-            📚 Índice Completo
+            📚 Toda la gramática
           </Link>
         </div>
 

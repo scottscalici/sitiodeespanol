@@ -8,6 +8,8 @@ import { resolveCardTheme } from '../utils/resolveCardTheme';
 import { resolveOverrideMain } from '../utils/resolveOverrideColor';
 import { CardCornerDecoration, CardOverlay } from '../components/CardDecorations';
 import { BLOCK_TYPES } from '../shared/noteBlocks';
+import { normalizeGrammarId } from '../utils/grammarPages';
+import NotePractice from '../components/gramatica/NotePractice';
 import RolodexStrip from './RolodexStrip';
 
 // Renders one note's `blocks` array via the shared block-type registry —
@@ -53,7 +55,7 @@ export default function GrammarNoteViewer() {
       setLoading(true);
       setShowEnglish(false);
       try {
-        const docId = noteId.trim().toLowerCase().replace(/\s+/g, '_');
+        const docId = normalizeGrammarId(noteId);
         const [snap, pages] = await Promise.all([getDoc(doc(db, 'grammar_pages', docId)), getCachedCollection('grammar_pages')]);
         setAllPages(pages);
         if (snap.exists()) {
@@ -106,7 +108,7 @@ export default function GrammarNoteViewer() {
   // existing flat accentColor so a theme with cardOverrides.notaGramatica
   // but no named cardStyle keeps working exactly as before.
   const cardTheme = resolveCardTheme(theme, 'notaGramatica');
-  const resolvedId = noteId ? noteId.trim().toLowerCase().replace(/\s+/g, '_') : '';
+  const resolvedId = normalizeGrammarId(noteId);
   const isLandingForPrint = noteData?.type === 'landing';
   const topicPrintIds = isLandingForPrint
     ? [resolvedId, ...(noteData.subtopics || []).map((s) => s.id).filter((id) => existingIds.has(id))]
@@ -125,11 +127,11 @@ export default function GrammarNoteViewer() {
   const hasEnglishContent = isBlockNote && (noteData.blocks || []).some((b) => b.textEn || (b.items || []).some?.((it) => it?.en));
 
   return (
-    <div className="min-h-screen bg-slate-900 text-white p-6 md:p-12 font-sans flex flex-col items-center pb-24">
+    <div className="min-h-screen bg-slate-900 text-white p-4 sm:p-6 md:p-12 text-left font-sans flex flex-col items-center pb-24">
       <div className="w-full max-w-4xl">
         {/* TOP NAVIGATION BAR */}
-        <div className="flex justify-between items-center mb-6 pb-4 border-b border-slate-800">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap justify-between items-center gap-3 mb-6 pb-4 border-b border-slate-800">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => navigate(-1)}
               className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-black uppercase tracking-wider transition-all border border-slate-700"
@@ -140,10 +142,10 @@ export default function GrammarNoteViewer() {
               to="/gramatica"
               className="px-4 py-2 bg-indigo-950/40 hover:bg-indigo-900/60 text-indigo-300 rounded-xl text-xs font-black uppercase tracking-wider transition-all border border-indigo-800/50"
             >
-              📚 Índice Completo
+              📚 Toda la gramática
             </Link>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {noteData && (
               <Link
                 to={`/gramatica/imprimir?ids=${encodeURIComponent(isLandingForPrint ? topicPrintIds.join(',') : resolvedId)}`}
@@ -172,7 +174,7 @@ export default function GrammarNoteViewer() {
 
         {/* CONTENT CARD */}
         <div
-          className="relative overflow-hidden bg-white border border-slate-200 p-8 md:p-12 rounded-2xl shadow-xl"
+          className="relative overflow-hidden bg-white border border-slate-200 p-5 sm:p-8 md:p-12 rounded-2xl shadow-xl"
           style={accentColor ? { borderTopColor: accentColor, borderTopWidth: 4 } : undefined}
         >
           <CardOverlay overlay={cardTheme.overlay} />
@@ -214,6 +216,7 @@ export default function GrammarNoteViewer() {
               <div ref={legacyContentRef} className="grammar-doc prose max-w-none text-slate-700 leading-relaxed space-y-4" dangerouslySetInnerHTML={{ __html: noteData.htmlContent }} />
             </div>
           )}
+          {noteData && <NotePractice noteId={resolvedId} />}
         </div>
       </div>
     </div>

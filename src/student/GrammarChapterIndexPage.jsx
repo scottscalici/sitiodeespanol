@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { getCachedCollection, getCachedDoc } from '../utils/firestoreCache';
-import { resolveCategoryColor } from '../utils/grammarCategoryColors';
+import { categoryPaint } from '../utils/grammarCategoryColors';
+import { categoryOf, topicHref } from '../utils/grammarPages';
 
 // A curated, ordered subset of grammar_pages for one course+chapter — see
 // GrammarChapterIndexManager.jsx (the admin editor that builds the
@@ -73,7 +74,7 @@ export default function GrammarChapterIndexPage() {
     (activeIndex.noteIds || []).forEach((noteId) => {
       const page = pagesById.get(noteId);
       if (!page) return; // a referenced note id that no longer exists — skip rather than break the page
-      const categoryName = page.category || 'General';
+      const categoryName = categoryOf(page);
       if (!byCategory.has(categoryName)) {
         order.push(categoryName);
         byCategory.set(categoryName, []);
@@ -81,12 +82,7 @@ export default function GrammarChapterIndexPage() {
       byCategory.get(categoryName).push(page);
     });
     return order.map((categoryName) => {
-      const notesInGroup = byCategory.get(categoryName);
-      const landing = pages.find((p) => p.type === 'landing' && (p.category || 'General') === categoryName);
-      const href = landing
-        ? `/gramatica/${encodeURIComponent(landing.id)}`
-        : `/gramatica/categoria/${encodeURIComponent(categoryName)}`;
-      return { categoryName, href, notes: notesInGroup };
+      return { categoryName, href: topicHref(categoryName, pages), notes: byCategory.get(categoryName) };
     });
   }, [activeIndex, pagesById, pages]);
 
@@ -99,7 +95,7 @@ export default function GrammarChapterIndexPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 p-4 sm:p-8 font-sans text-slate-800 pb-24">
+    <div className="min-h-screen bg-slate-50 p-4 sm:p-8 text-left font-sans text-slate-800 pb-24">
       <div className="max-w-4xl mx-auto">
         <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4 bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
           <div>
@@ -111,7 +107,7 @@ export default function GrammarChapterIndexPage() {
             </h1>
           </div>
           <Link to="/gramatica" className="text-slate-500 hover:text-slate-800 font-bold text-sm bg-slate-100 hover:bg-slate-200 px-5 py-2.5 rounded-xl transition-colors">
-            📚 Índice Completo
+            📚 Toda la gramática
           </Link>
         </header>
 
@@ -144,8 +140,8 @@ export default function GrammarChapterIndexPage() {
               <div key={group.categoryName} className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
                 <Link
                   to={group.href}
-                  className="block px-5 py-3 text-white font-black uppercase tracking-tight hover:opacity-90 transition-opacity"
-                  style={{ backgroundColor: resolveCategoryColor(group.categoryName, categoryColors) }}
+                  className="block px-5 py-3 font-black uppercase tracking-tight hover:opacity-90 transition-opacity"
+                  style={categoryPaint(group.categoryName, categoryColors)}
                 >
                   {group.categoryName}
                 </Link>

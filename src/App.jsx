@@ -51,6 +51,7 @@ const VocabPage = React.lazy(() => import('./student/VocabPage'));
 const VocabIndexPage = React.lazy(() => import('./student/VocabIndexPage'));
 const GrammarIndexPage = React.lazy(() => import('./student/GrammarIndexPage'));
 const GrammarCategoryPage = React.lazy(() => import('./student/GrammarCategoryPage'));
+const GrammarDaysPage = React.lazy(() => import('./student/GrammarDaysPage'));
 const GrammarChapterIndexPage = React.lazy(() => import('./student/GrammarChapterIndexPage'));
 const GrammarPrintView = React.lazy(() => import('./student/GrammarPrintView'));
 const LecturaPage = React.lazy(() => import('./student/LecturaPage'));
@@ -296,6 +297,7 @@ function AuthenticatedApp({ loading, user, role }) {
             <Route path="/lectura/tarjeta/:courseId/:targetDia" element={<ReadingCardEngine />} />
             <Route path="/gramatica" element={<GrammarIndexPage />} />
             <Route path="/gramatica/imprimir" element={<GrammarPrintView />} />
+            <Route path="/gramatica/dias" element={<GrammarDaysPage />} />
             <Route path="/gramatica/categoria/:categoryName" element={<GrammarCategoryPage />} />
             <Route path="/gramatica/capitulo/:course/:chapter" element={<GrammarChapterIndexPage />} />
             <Route path="/gramatica/:noteId" element={<GrammarNoteViewer />} />

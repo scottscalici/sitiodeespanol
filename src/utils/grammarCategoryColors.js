@@ -27,3 +27,18 @@ const fallbackCategoryColor = (name) => {
 // before a teacher has customized anything.
 export const resolveCategoryColor = (categoryName, colorMap) =>
   colorMap?.[categoryName] || fallbackCategoryColor(categoryName);
+
+// White, or dark on a color as light as yellow, so the words can always be read.
+export const textOn = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) < 3 ? '#1c1917' : '#ffffff';
+};
+
+// Background and text together, for anything painted in a category's color.
+export const categoryPaint = (categoryName, colorMap) => {
+  const backgroundColor = resolveCategoryColor(categoryName, colorMap);
+  return { backgroundColor, color: textOn(backgroundColor) };
+};

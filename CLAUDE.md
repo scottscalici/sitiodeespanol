@@ -1753,6 +1753,15 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
 - **Grammar keeps its own look.** Scott tried a print-shop version (Dec 24, 2026: wood type,
   drawers, pages that print) and had it removed as change for its own sake. The home card
   stays the dictionary entries.
+- **How a day's grammar reaches the card** (`gramaticaDictionaryEntries.js`, `grammarPages.js`):
+  each line of `gramatica_master` goes under the topic it names ("Imperfecto: ...") or the topic
+  of the linked note it shares most words with. `recursos` is only a hint, because the sequencer
+  never takes old topics off it. A topic's heading opens its main page (`mainPageFor`). The same
+  entries make `/gramatica/dias` (every class so far). "Practica este tema" under a note comes
+  from `config/grammar_practice` (`{ noteId: [{ type: 'circulo'|'ruta', course, id, label }] }`,
+  the 🎯 button in Grammar Notes Manager), not from the note, so re-uploading a note can't lose it.
+  A row of the guide may be a category or one note's id, so a category split only to color it by
+  chapter isn't needed: that is why the subjunctive uses are one category, "Subjuntivo (usos)".
 - **Conversación café** (`components/cafe/`, `useCoffee.js`, in `ActivityPage` and its
   projector view): opening a conversation serves one coffee; it goes down over three minutes
   and tapping another topic refills it. In a timed one the cup follows the page's own clock.

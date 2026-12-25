@@ -7,6 +7,7 @@ import GrammarNoteBlocksModal from './GrammarNoteBlocksModal';
 import GrammarLandingSubtopicsModal from './GrammarLandingSubtopicsModal';
 import GrammarCategoryColorsModal from './GrammarCategoryColorsModal';
 import GrammarSequenceModal from './GrammarSequenceModal';
+import GrammarPracticeModal from './GrammarPracticeModal';
 
 // grammar_pages is a flat, one-document-per-note collection (no _bundle
 // pattern) — see GrammarIndexPage/GrammarNoteViewer, the collection's only
@@ -35,6 +36,8 @@ const GrammarNotesManager = () => {
   const [categoryColors, setCategoryColors] = useState({});
   const [colorsModalOpen, setColorsModalOpen] = useState(false);
   const [sequences, setSequences] = useState({ s2: [], s4: [] });
+  const [practice, setPractice] = useState({}); // config/grammar_practice: note id -> links
+  const [practiceModalItem, setPracticeModalItem] = useState(null);
   const [sequenceModalCourse, setSequenceModalCourse] = useState(null); // null | 's2' | 's4'
   // Chapter-index usage ("which chapter indexes is this note in") — lazily
   // fetched once, the first time any row's indicator is opened, rather than
@@ -46,10 +49,12 @@ const GrammarNotesManager = () => {
   useEffect(() => {
     const fetchConfig = async () => {
       try {
-        const [colorsSnap, sequencesSnap] = await Promise.all([
+        const [colorsSnap, sequencesSnap, practiceSnap] = await Promise.all([
           getDoc(doc(db, 'config', 'grammar_categories')),
           getDoc(doc(db, 'config', 'grammar_sequences')),
+          getDoc(doc(db, 'config', 'grammar_practice')),
         ]);
+        if (practiceSnap.exists()) setPractice(practiceSnap.data());
         if (colorsSnap.exists()) setCategoryColors(colorsSnap.data());
         if (sequencesSnap.exists()) {
           const data = sequencesSnap.data();
@@ -228,6 +233,13 @@ const GrammarNotesManager = () => {
     await setDoc(doc(db, 'config', 'grammar_sequences'), next);
     invalidateDocCache('config', 'grammar_sequences');
     setSequences(next);
+  };
+
+  // Only this note's list is written: merge replaces the array and keeps the other notes.
+  const handleSavePractice = async (noteId, links) => {
+    await setDoc(doc(db, 'config', 'grammar_practice'), { [noteId]: links }, { merge: true });
+    invalidateDocCache('config', 'grammar_practice');
+    setPractice((prev) => ({ ...prev, [noteId]: links }));
   };
 
   const handleSaveAll = async () => {
@@ -447,6 +459,15 @@ const GrammarNotesManager = () => {
                 >
                   🧩 {item.blocks.length}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setPracticeModalItem(item)}
+                  disabled={item.isNew}
+                  className="text-[10px] font-black uppercase tracking-widest text-amber-700 hover:text-amber-900 bg-amber-50 hover:bg-amber-100 rounded-lg px-2 py-1.5 border border-amber-200 transition-colors disabled:opacity-30"
+                  title="Elegir los círculos y rutas para practicar esta nota"
+                >
+                  🎯 {(practice[item.id] || []).length}
+                </button>
                 {item.noteType === 'landing' && (
                   <button
                     type="button"
@@ -513,6 +534,14 @@ const GrammarNotesManager = () => {
           note={items[subtopicsModalItem]}
           onClose={() => setSubtopicsModalItem(null)}
           onSave={(subtopics) => handleSaveSubtopics(subtopicsModalItem, subtopics)}
+        />
+      )}
+      {practiceModalItem && (
+        <GrammarPracticeModal
+          note={practiceModalItem}
+          links={practice[practiceModalItem.id] || []}
+          onClose={() => setPracticeModalItem(null)}
+          onSave={(links) => handleSavePractice(practiceModalItem.id, links)}
         />
       )}
       {colorsModalOpen && (
