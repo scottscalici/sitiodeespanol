@@ -27,6 +27,7 @@ export const ADMIN_SECTIONS = [
       { to: '/admin-ticotalk', label: 'TicoTalk y Cine', emoji: '🍿' },
       { to: '/admin-daily-plan-audio', label: 'Audio', emoji: '🎧' },
       { to: '/admin-daily-plan-conversaciones', label: 'Conversación', emoji: '🗣️' },
+      { to: '/admin-tabu', label: 'Tabú: describe la palabra', emoji: '🤐' },
     ],
   },
   {

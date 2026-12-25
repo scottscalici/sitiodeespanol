@@ -1780,6 +1780,16 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   Scott asked for just coffees: no table of food, no bill, and nothing is saved (only the
   student's usual, in their browser). `/conversaciones` lists the ones the class has had;
   undated ones (the IB oral passages) are not listed there.
+- **Tabú: describe la palabra** (`/tabu`, `utils/tabu.js`, `components/tabu/`; Scott, Dec 25, 2026): the student
+  makes the clue. Every word has a sentence starter, four helper words with English, and what not to say.
+  Sophomores always see that help, all year in the same format; seniors see the word alone, with a "Ver ayuda"
+  button he can turn off (their vocab quizzes are oral). Any word may be chosen or passed; partners don't split the
+  words. Cards are in `tabu_sets/<vocab bundle id>` (`_mas` = the book's words without a section), one read per
+  chapter, separate from `vocabulary`, so a new word there needs a card added by hand on the section's page.
+  `/admin-tabu` opens chapters (`config/tabu.open`) and assigns a section to a día, which creates a
+  `conversaciones` doc with `tabu: { set, section }` and `rubrica: true`: the rubric only comes with an assigned
+  one. Never create those docs for unassigned sections, because every student visit reads that collection whole.
+  The older Tabú inside the vocabulary page (read clues, say the word) stays.
 - **Self-evaluation after a conversation** (`utils/selfEvaluation.js`, `cafe/SelfEvaluation.jsx`):
   `rubrica: true` on a conversation (the "Con rúbrica" box in Conversación Manager) puts Scott's
   speaking rubric at the end of its page. Handing it in is a 100 whatever the answers (his rule:

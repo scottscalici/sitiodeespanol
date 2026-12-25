@@ -49,6 +49,7 @@ export default function ConversacionesPage() {
         <main className="rounded-2xl bg-[#fffdf7] p-5 shadow-lg ring-1 ring-[#d3bf86] sm:p-8">
           <h1 className="text-3xl! sm:text-4xl! font-black! tracking-tight! text-stone-900! m-0!">Conversaciones</h1>
           <p className="mt-1! text-lg">Todas las que ha tenido tu clase. Puedes volver a practicar cualquiera.</p>
+          <Link to="/tabu" className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-[#1d4a3a] px-5 py-3 font-bold text-white hover:bg-[#163a2d]">Tabú: describe la palabra</Link>
           {docs === null || !ready ? (
             <p className="mt-6! text-lg">Abriendo el café…</p>
           ) : past.length === 0 ? (

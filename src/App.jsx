@@ -20,6 +20,8 @@ import PageLoading from './components/PageLoading';
 // 🎓 Student pages
 const PublicPlanPage = React.lazy(() => import('./student/PublicPlanPage'));
 const LoteriaPage = React.lazy(() => import('./student/LoteriaPage'));
+const TabuPage = React.lazy(() => import('./student/TabuPage'));
+const TabuManager = React.lazy(() => import('./admin/managers/TabuManager'));
 const PracticasPage = React.lazy(() => import('./student/PracticasPage'));
 const CalentamientosPage = React.lazy(() => import('./student/CalentamientosPage'));
 const RutasPage = React.lazy(() => import('./student/RutasPage'));
@@ -276,6 +278,9 @@ function AuthenticatedApp({ loading, user, role }) {
             <Route path="/radio" element={<RadioPage />} />
             <Route path="/radio/:id" element={<RadioPage />} />
             <Route path="/conversaciones" element={<ConversacionesPage />} />
+            <Route path="/tabu" element={<TabuPage />} />
+            <Route path="/tabu/:setId/:section" element={<TabuPage />} />
+            <Route path="/admin-tabu" element={<AdminRoute user={user} role={role}><TabuManager /></AdminRoute>} />
             <Route path="/musica" element={<MusicaEngine />} />
             <Route path="/musica/:id" element={<MusicaEngine />} />
             <Route path="/student-learning-path/:targetDia?" element={<StudentLearningPath />} />

@@ -596,6 +596,7 @@ export default function VocabPage() {
               <span className="text-slate-400 font-bold text-xs uppercase tracking-widest">
                 {studyDeck.length} Pistas en juego
               </span>
+              <Link to="/tabu" className="py-1 text-sm font-bold text-rose-700 underline underline-offset-4">Descríbelas tú</Link>
               <span className="text-rose-500 font-mono font-bold tracking-widest uppercase text-xs bg-rose-50 px-3 py-1 rounded-md">
                 Pista {activeCardIndex + 1} / {studyDeck.length}
               </span>

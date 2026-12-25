@@ -12,6 +12,7 @@ import Cup from './cafe/Cup';
 import SelfEvaluation from './cafe/SelfEvaluation';
 import Topic from './cafe/Topic';
 import CafeStreet from './scenes/CafeStreet';
+import TabuTable from './tabu/TabuTable';
 import Eslabones from './Eslabones';
 
 const ActivityPage = () => {
@@ -54,7 +55,7 @@ const ActivityPage = () => {
         </Link>
 
         {/* 🔀 THE TRAFFIC COP */}
-        {type === 'conversacion' && <ConversacionLayout activity={activityData} />}
+        {type === 'conversacion' && (activityData.raw?.tabu ? <TabuConversation activity={activityData} /> : <ConversacionLayout activity={activityData} />)}
         {type === 'eslabones' && <Eslabones gameData={activityData.raw} />}
         {type === 'musica' && <MusicaLayout activity={activityData} />}
         {type === 'lectura' && <LecturaLayout activity={activityData} />}
@@ -232,6 +233,13 @@ const formatConvTime = (s) => {
   const m = Math.floor(abs / 60);
   const sec = abs % 60;
   return `${sign}${m}:${sec.toString().padStart(2, '0')}`;
+};
+
+// Tabú assigned to a day (see utils/tabu.js).
+const TabuConversation = ({ activity: { id, raw } }) => {
+  const { userData } = useAuth();
+  const course = userData?.role === 'admin' ? [raw.courses || []].flat()[0] : userData?.course;
+  return <TabuTable setId={raw.tabu.set} section={raw.tabu.section} course={course} activityId={hasSelfEvaluation(raw) ? id : null} />;
 };
 
 const pickRandomQuestion = (pool) => pool[Math.floor(Math.random() * pool.length)];
@@ -1191,4 +1199,4 @@ const DefaultLayout = ({ activity }) => (
   </div>
 );
 
-export default ActivityPage;
+export default ActivityPage;
