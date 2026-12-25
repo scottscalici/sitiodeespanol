@@ -26,6 +26,11 @@ prune/update entries once they're stale rather than letting them pile up.
   Each live deploy costs him money, so don't offer or ask to push live either;
   the same goes for the scheduler and Life Bricks.
 
+## This repository is public
+
+Never write a student's name, email, score or anything else about a student in
+the code, this file or a commit message. Describe the case without the person.
+
 ## Before every commit
 
 1. `git stash` → `npx eslint <changed files>` → compare against the same
@@ -3366,7 +3371,7 @@ object, so compare its `.credit`.
 article slash in `forma`, so a perfectly correct answer like `lleno`
 scored 0 against a `forma` of `lleno/a`.** Reported by Scott reviewing
 `ReassessmentAnswersModal.jsx`'s per-question view for a "Vocabulario
-2.1" attempt scored 30% (Alayna Oxley) — two questions (`lleno/a`,
+2.1" attempt scored 30% — two questions (`lleno/a`,
 `lento/a`) showed students' entirely valid masculine-form answers marked
 wrong. Root cause: `gradeVocabRecallAnswer`'s `candidates` used to be a
 bare `correctStr.split(',')` — unlike `checkAnswer.js`'s
@@ -3394,15 +3399,8 @@ every `finished` `reassessment_attempts` doc's real stored
 `questions`/`answers` against the corrected grading before touching
 anything, not just unit-tested in isolation — **7 of 23 attempts had a
 stale `score`** (graded under whatever version of this logic existed at
-submission time, never retroactively recomputed): Aarika Devendran
-(Vocab 2.2 55→60%, Vocab 2.3 80→100%), Alayna Oxley (Vocab 2.1 30→95%,
-across the two regrade passes), Natalie Khoshi (Vocab 2.3 90→100%), Larsa
-Jamoua (Vocab 2.2 90→100%, Vocab 2.3 20→100%), Manreet Kaur (Vocab 2.3
-30→95%) — all 7 docs backed up to `backups/` before any write. **Three of
-these were already marked `enteredInGradebook: true`** (Natalie, Larsa's
-2.3, Manreet) — their Schoology entries were made from the old, too-strict
-scores and need manual correction; the other 4 were never entered yet, so
-nothing outside Firestore needs fixing for them. A reassessment attempt's
+submission time, never retroactively recomputed), and all 7 were
+regraded, three of them after they had already been entered in Schoology. A reassessment attempt's
 `score` is a frozen-at-submission-time snapshot by design (matches
 `questions`/`answers` also being frozen, so grading is reproducible) — but
 that means ANY future improvement to either grading function needs the
