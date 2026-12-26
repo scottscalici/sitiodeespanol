@@ -12,6 +12,7 @@ const LONGEST = 100 * 60; // for when it's not class time and nothing else stops
 const RATINGS = [['bien', 'Bien'], ['alto', 'Un poco alto'], ['demasiado', 'Demasiado'], ['no', 'No la cuentes']];
 const BUTTON = 'min-h-11 rounded-lg bg-white px-4 font-bold ring-2 ring-stone-900 ring-inset hover:bg-stone-100 disabled:opacity-40';
 const nameOf = (id) => ACTIVITIES.find((a) => a.id === id).name;
+const titleOf = ({ activity, music }) => `${nameOf(activity)}${music ? ' con música' : ''}`;
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 // Weeks of only listening, to learn how loud each kind of class really is before the cat
@@ -20,8 +21,9 @@ export default function Medir({ onStrikes }) {
   const [classes, setClasses] = useState({ sections: [], now: '', endsAt: null });
   const [picked, setPicked] = useState('');
   const [level, setLevel] = useState(0);
-  const [now, setNow] = useState(null); // { activity, section, seconds, marks } while measuring
-  const [ask, setAsk] = useState(null); // { id, activity } a stretch waiting for "how was it?"
+  const [now, setNow] = useState(null); // { activity, music, section, seconds, marks } while measuring
+  const [ask, setAsk] = useState(null); // { id, activity, music } a stretch waiting for "how was it?"
+  const [music, setMusic] = useState(false);
   const [failed, setFailed] = useState(false);
   const [why, setWhy] = useState(''); // why it stopped by itself
   const [table, setTable] = useState(null); // null | 'loading' | 'error' | rows
@@ -39,14 +41,14 @@ export default function Medir({ onStrikes }) {
     setNow(null);
     if (!s || secondsOf(s) < SHORTEST) return;
     save(s);
-    setAsk({ id: s.id, activity: s.data.activity });
+    setAsk({ id: s.id, activity: s.data.activity, music: s.data.music });
   };
 
-  const { status, muted, mic, start, stop } = useNoise((heard, halt) => {
+  const { status, muted, mic, start, stop, removeMusic } = useNoise((heard, halt, clean) => {
     const s = stretch.current;
     if (!s) return;
     setLevel(heard);
-    const awake = addReading(s, heard, performance.now());
+    const awake = addReading(s, heard, performance.now(), clean);
     const seconds = secondsOf(s);
     const over = s.endsAt ? Date.now() >= s.endsAt : seconds >= LONGEST;
     if (!awake || over) {
@@ -55,7 +57,7 @@ export default function Medir({ onStrikes }) {
       close();
       return;
     }
-    setNow((old) => (old && old.seconds === seconds ? old : { activity: s.data.activity, section: s.data.section, seconds, marks: s.data.marks.length }));
+    setNow((old) => (old && old.seconds === seconds ? old : { activity: s.data.activity, music: s.data.music, section: s.data.section, seconds, marks: s.data.marks.length }));
     if (seconds - savedAt.current >= SAVE_EVERY) {
       savedAt.current = seconds;
       save(s);
@@ -78,16 +80,22 @@ export default function Medir({ onStrikes }) {
   useEffect(() => () => closeNow.current(), []);
   useEffect(() => { if (status === 'lost') closeNow.current(); }, [status]);
 
-  const measure = async (activity) => {
-    if (now?.activity === activity) return;
+  const measure = async (activity, withMusic = music) => {
+    if (now?.activity === activity && now.music === withMusic) return;
     setWhy('');
     close();
     const [found, ok] = await Promise.all([look(), start()]);
     if (!ok) return;
+    removeMusic(withMusic);
     const forClass = picked || found.now;
     savedAt.current = 0;
-    stretch.current = { ...newStretch(activity, forClass, mic.current), endsAt: forClass === found.now ? found.endsAt : null };
-    setNow({ activity, section: forClass, seconds: 0, marks: 0 });
+    stretch.current = { ...newStretch(activity, forClass, mic.current, withMusic), endsAt: forClass === found.now ? found.endsAt : null };
+    setNow({ activity, music: withMusic, section: forClass, seconds: 0, marks: 0 });
+  };
+  // The time with music is a stretch of its own.
+  const turnMusic = () => {
+    setMusic(!music);
+    if (now) measure(now.activity, !music);
   };
   const halt = () => {
     close();
@@ -125,7 +133,7 @@ export default function Medir({ onStrikes }) {
       <main className="mx-auto max-w-5xl px-5 py-6">
         <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
           <div className="min-w-0 flex-1 basis-72">
-            <h1 className="m-0! text-2xl! leading-tight! font-black! tracking-tight! text-stone-900! sm:text-4xl!">{now ? `Midiendo: ${nameOf(now.activity)}` : 'Solo medir'}</h1>
+            <h1 className="m-0! text-2xl! leading-tight! font-black! tracking-tight! text-stone-900! sm:text-4xl!">{now ? `Midiendo: ${titleOf(now)}` : 'Solo medir'}</h1>
             <p className="m-0! mt-1! text-lg tabular-nums">{now ? `${now.section || 'Sin clase'}, ${clock(now.seconds)}. Los estudiantes no ven nada.` : 'El gato escucha y aprende. No hay strikes ni avisos.'}</p>
           </div>
           {now && <button type="button" onClick={halt} className="min-h-14 min-w-40 rounded-xl bg-stone-900 px-6 text-xl font-black text-white hover:bg-stone-700">Parar</button>}
@@ -135,7 +143,7 @@ export default function Medir({ onStrikes }) {
 
         {ask && (
           <section aria-label="Última medición" className="mt-5 rounded-2xl bg-white p-4 ring-2 ring-stone-900 ring-inset">
-            <h2 className="m-0! text-xl! font-black! text-stone-900!">¿Cómo estuvo el ruido en {nameOf(ask.activity)}?</h2>
+            <h2 className="m-0! text-xl! font-black! text-stone-900!">¿Cómo estuvo el ruido en {titleOf(ask)}?</h2>
             <div className="mt-3 flex flex-wrap gap-2">
               {RATINGS.map(([id, name]) => <button key={id} type="button" onClick={() => rate(id)} className={BUTTON}>{name}</button>)}
             </div>
@@ -163,6 +171,11 @@ export default function Medir({ onStrikes }) {
               </button>
             );
           })}
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <button type="button" aria-pressed={music} disabled={status === 'asking'} onClick={turnMusic} className={`min-h-14 rounded-xl px-6 text-lg font-black ring-2 ring-stone-900 ring-inset disabled:opacity-60 ${music ? 'bg-stone-900 text-white' : 'bg-white hover:bg-stone-100'}`}>{music ? 'Con música' : 'Sin música'}</button>
+          <p className="m-0! min-w-0 flex-1 basis-64">{music ? 'Tócalo cuando se apague la música.' : 'Tócalo cuando pongas música. Ese tiempo se mide aparte.'}</p>
         </div>
 
         <fieldset disabled={Boolean(now)} className="m-0 mt-6 border-0 p-0">

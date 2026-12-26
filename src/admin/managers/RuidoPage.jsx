@@ -4,7 +4,7 @@ import Gato from '../../components/ruido/Gato';
 import Medir from '../../components/ruido/Medir';
 import useNoise from '../../hooks/useNoise';
 import { findClasses, sendWarning } from '../../utils/gatoAviso';
-import { GLARES, MAX_LIMIT, MIN_LIMIT, PROBLEMS, STRIKES, fresh, limitFrom, stageOf, tick } from '../../utils/ruido';
+import { GLARES, MAX_LIMIT, MIN_LIMIT, PROBLEMS, STRIKES, TOO_LOUD, fresh, limitFrom, limitWithMusic, stageOf, tick } from '../../utils/ruido';
 
 const SAYS = ['El gato duerme.', 'El gato se movió. Por ahora.', 'Un ojo abierto. Está tomando nota.'];
 const AGAIN = 'El gato ya dijo lo que tenía que decir.'; // noise after the third strike
@@ -19,9 +19,9 @@ const load = () => {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY)) || {};
     const same = Date.now() - (saved.at || 0) < CLASS_MS;
-    return { settings: { ...DEFAULTS, ...saved.settings }, strikes: same ? saved.strikes || 0 : 0, used: same && Boolean(saved.used), picked: (same && saved.picked) || '' };
+    return { settings: { ...DEFAULTS, ...saved.settings }, strikes: same ? saved.strikes || 0 : 0, used: same && Boolean(saved.used), picked: (same && saved.picked) || '', music: (same && saved.music) || 0 };
   } catch {
-    return { settings: DEFAULTS, strikes: 0, used: false, picked: '' };
+    return { settings: DEFAULTS, strikes: 0, used: false, picked: '', music: 0 };
   }
 };
 
@@ -60,6 +60,9 @@ function Strikes({ onMeasure }) {
   const [open, setOpen] = useState(false);
   const [full, setFull] = useState(false);
   const [calibrating, setCalibrating] = useState(null); // seconds left
+  const [learning, setLearning] = useState('room'); // what it's calibrating with: 'room' | 'music'
+  const [music, setMusic] = useState(saved.music); // how loud the music alone is; 0 without music
+  const [aboutMusic, setAboutMusic] = useState('');
   const [classes, setClasses] = useState({ sections: [], now: '' });
   const [picked, setPicked] = useState(saved.picked); // a class chosen by hand; otherwise, the one in class now
   const [unsent, setUnsent] = useState(false);
@@ -68,7 +71,7 @@ function Strikes({ onMeasure }) {
   const main = useRef(null);
   const rules = useRef(cat); // the same cat, up to date between renders
   const last = useRef(0);
-  const sample = useRef(null); // { until, levels, thenStop } while calibrating
+  const sample = useRef(null); // { until, levels, thenStop, what } while calibrating
 
   const put = (next) => {
     rules.current = next;
@@ -96,21 +99,26 @@ function Strikes({ onMeasure }) {
     put({ ...fresh(), strikes: rules.current.strikes });
   };
 
+  const limit = limitWithMusic(settings.limit, music);
   const { status, muted, start, stop } = useNoise((now, halt) => {
     const t = performance.now();
     const seconds = Math.min(1, (t - last.current) / 1000);
     last.current = t;
     setLevel(now);
     if (sample.current) {
-      const { until, levels, thenStop } = sample.current;
+      const { until, levels, thenStop, what } = sample.current;
       levels.push(now);
       setCalibrating(Math.max(1, Math.ceil((until - t) / 1000)));
       if (t < until) return;
       sample.current = null;
       setCalibrating(null);
-      const silent = Math.max(...levels) < 0.02;
-      if (!silent) set({ limit: limitFrom(levels) });
-      setHeard(silent ? 'No se oyó nada. Revisa el micrófono y vuelve a calibrar.' : 'Listo: el límite quedó justo encima de ese volumen.');
+      const loudest = Math.max(...levels);
+      const silent = loudest < 0.02;
+      if (what === 'music') {
+        if (!silent) setMusic(loudest);
+        setAboutMusic(silent ? 'No se oyó la música. Revisa el volumen y vuelve a tocar Música.' : loudest > TOO_LOUD ? 'La música está tan alta que el gato casi no oirá a la clase. Bájala y tócala otra vez.' : '');
+      } else if (!silent) set({ limit: limitFrom(levels) });
+      if (what === 'room') setHeard(silent ? 'No se oyó nada. Revisa el micrófono y vuelve a calibrar.' : 'Listo: el límite quedó justo encima de ese volumen.');
       if (thenStop) {
         halt();
         settle();
@@ -118,7 +126,7 @@ function Strikes({ onMeasure }) {
       return;
     }
     const before = rules.current;
-    const after = tick(before, now > settings.limit, seconds, settings);
+    const after = tick(before, now > limit, seconds, settings);
     put(after);
     if (after.strikes > before.strikes) warn(after.strikes);
     if (after.strikes === STRIKES && before.strikes < STRIKES) {
@@ -144,20 +152,27 @@ function Strikes({ onMeasure }) {
     if (ok) setUsed(true);
   };
   const toggle = () => (on ? rest() : listen());
-  const calibrate = async () => {
+  const calibrate = async (what) => {
     setHeard('');
+    setAboutMusic('');
+    setLearning(what);
     const thenStop = !on;
     put({ ...fresh(), strikes: rules.current.strikes });
-    sample.current = { until: Infinity, levels: [], thenStop };
+    sample.current = { until: Infinity, levels: [], thenStop, what };
     setCalibrating(CALIBRATES / 1000);
-    if (on || (await start())) sample.current = { until: performance.now() + CALIBRATES, levels: [], thenStop };
+    if (on || (await start())) sample.current = { until: performance.now() + CALIBRATES, levels: [], thenStop, what };
     else {
       sample.current = null;
       setCalibrating(null);
     }
   };
+  const noMusic = () => {
+    setMusic(0);
+    setAboutMusic('');
+  };
   const nextClass = () => {
     rest();
+    noMusic();
     put(fresh());
     setUsed(false);
     setPicked('');
@@ -177,10 +192,10 @@ function Strikes({ onMeasure }) {
     try {
       const old = JSON.parse(localStorage.getItem(KEY)) || {};
       const at = savedStrikes.current === null || savedStrikes.current === mark ? old.at : Date.now();
-      localStorage.setItem(KEY, JSON.stringify({ settings, strikes: cat.strikes, used, picked, at }));
+      localStorage.setItem(KEY, JSON.stringify({ settings, strikes: cat.strikes, used, picked, music, at }));
     } catch { /* a browser that saves nothing still works until it's reloaded */ }
     savedStrikes.current = mark;
-  }, [settings, cat.strikes, used, picked]);
+  }, [settings, cat.strikes, used, picked, music]);
 
   useEffect(() => {
     const change = () => setFull(Boolean(document.fullscreenElement));
@@ -198,8 +213,8 @@ function Strikes({ onMeasure }) {
     return () => window.removeEventListener('keydown', key);
   });
 
-  const title = calibrating !== null ? `Escuchando el salón… ${calibrating}` : !on ? 'La siesta del gato' : stage === 3 ? (cat.strikes === STRIKES ? AGAIN : GLARES[cat.strikes]) : SAYS[stage];
-  const under = calibrating !== null ? 'Trabajen al volumen que está bien para hoy.' : waits ? `Nada cuenta por ${waits} segundos.` : !on ? (used ? 'En pausa. El gato no escucha.' : 'El gato no está de servicio. No escucha hasta que empieces.') : '';
+  const title = calibrating !== null ? `Escuchando ${learning === 'music' ? 'la música' : 'el salón'}… ${calibrating}` : !on ? 'La siesta del gato' : stage === 3 ? (cat.strikes === STRIKES ? AGAIN : GLARES[cat.strikes]) : SAYS[stage];
+  const under = calibrating !== null ? (learning === 'music' ? 'La clase, en silencio un momento.' : 'Trabajen al volumen que está bien para hoy.') : waits ? `Nada cuenta por ${waits} segundos.` : !on ? (used ? 'En pausa. El gato no escucha.' : 'El gato no está de servicio. No escucha hasta que empieces.') : '';
   const problem = PROBLEMS[status] || (muted && PROBLEMS.muted);
 
   return (
@@ -239,20 +254,24 @@ function Strikes({ onMeasure }) {
             {problem && <p role="alert" className="mt-3! mb-0! text-lg font-bold text-[#a50f1a]">{problem}</p>}
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <div className="relative h-7 min-w-60 flex-1 overflow-hidden rounded-full bg-[#e3cf9c]" aria-hidden="true">
-                <div className="h-full rounded-full" style={{ width: `${level * 100}%`, background: level > settings.limit ? '#c1121f' : '#3f8a4c' }} />
-                <div className="absolute inset-y-0 w-1 bg-stone-900" style={{ left: `${settings.limit * 100}%` }} />
+                <div className="h-full rounded-full" style={{ width: `${level * 100}%`, background: level > limit ? '#c1121f' : '#3f8a4c' }} />
+                <div className="absolute inset-y-0 w-1 bg-stone-900" style={{ left: `${limit * 100}%` }} />
               </div>
               <p className="m-0! font-bold">{screens ? `Avisa a ${screens}` : 'Sin avisos'}</p>
+              <button type="button" aria-pressed={music > 0} disabled={calibrating !== null || status === 'asking'} onClick={() => { main.current.focus(); if (music) noMusic(); else calibrate('music'); }} className={music ? `${BUTTON} bg-stone-900! text-white` : BUTTON}>{music ? 'Con música' : 'Música'}</button>
+              {music > 0 && <button type="button" disabled={calibrating !== null || status === 'asking'} onClick={() => { main.current.focus(); calibrate('music'); }} className={BUTTON}>Cambié el volumen</button>}
               <button type="button" aria-expanded={open} onClick={() => { setOpen(!open); main.current.focus(); }} className={BUTTON}>{open ? 'Cerrar ajustes' : 'Ajustes'}</button>
               <button type="button" onClick={() => { main.current.focus(); if (full) document.exitFullscreen(); else page.current.requestFullscreen?.(); }} className={BUTTON}>{full ? 'Salir' : 'Pantalla completa'}</button>
             </div>
+
+            {aboutMusic && <p role="status" className="mt-3! mb-0! font-bold">{aboutMusic}</p>}
 
             {open && (
               <div className="mt-5 grid gap-x-10 gap-y-5 border-t-2 border-stone-900/20 pt-5 md:grid-cols-2">
                 <div>
                   <Slider name="Sensibilidad" note={settings.limit < 0.4 ? 'Alta' : settings.limit < 0.7 ? 'Media' : 'Baja'} min={MIN_LIMIT} max={MAX_LIMIT} step="0.01" value={Number((MIN_LIMIT + MAX_LIMIT - settings.limit).toFixed(2))} onChange={(v) => { setHeard(''); set({ limit: Number((MIN_LIMIT + MAX_LIMIT - v).toFixed(2)) }); }} />
-                  <button type="button" onClick={calibrate} disabled={calibrating !== null || status === 'asking'} className={BUTTON}>Calibrar con este salón</button>
-                  <p role="status" className="m-0! mt-2!">{heard || 'La clase trabaja cinco segundos al volumen que te parece bien, y el límite queda justo encima.'}</p>
+                  <button type="button" onClick={() => calibrate('room')} disabled={calibrating !== null || music > 0 || status === 'asking'} className={BUTTON}>Calibrar con este salón</button>
+                  <p role="status" className="m-0! mt-2!">{heard || (music ? 'Para calibrar, apaga la música y toca «Con música».' : 'La clase trabaja cinco segundos al volumen que te parece bien, y el límite queda justo encima.')}</p>
                 </div>
                 <div>
                   <Slider name="Ruido seguido para un strike" note={`${settings.hold} segundos`} min="6" max="40" step="1" value={settings.hold} onChange={(hold) => set({ hold })} />

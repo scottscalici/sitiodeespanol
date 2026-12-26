@@ -36,6 +36,10 @@ export function stageOf(s, { hold, cooldown }) {
   return s.heat >= (hold * 2) / 3 ? 2 : s.heat >= hold / 3 ? 1 : 0;
 }
 
+// What the meter calls 0 and 1.
+export const QUIET_DB = -58; // an empty classroom
+export const LOUD_DB = -12; // everybody shouting
+
 export const MIN_LIMIT = 0.15;
 export const MAX_LIMIT = 0.95;
 // The limit goes just above the noise of a class working the way the teacher likes it.
@@ -44,6 +48,16 @@ export function limitFrom(levels) {
   const usual = sorted[Math.floor(sorted.length * 0.9)] ?? 0;
   return Math.round(Math.min(MAX_LIMIT, Math.max(MIN_LIMIT, usual + 0.06)) * 100) / 100;
 }
+
+// The limit while music plays: the class gets the same room for noise as without it, on top of
+// the music. `music` is the loudest the music got while the class was quiet; 0 is no music.
+export function limitWithMusic(limit, music) {
+  if (!music) return limit;
+  const power = (level) => 10 ** ((QUIET_DB + level * (LOUD_DB - QUIET_DB)) / 10);
+  const both = (10 * Math.log10(power(limit) + power(music)) - QUIET_DB) / (LOUD_DB - QUIET_DB);
+  return Math.min(MAX_LIMIT, Math.max(both, music + 0.06));
+}
+export const TOO_LOUD = 0.75; // music that hides the class from the microphone
 
 // What to check when the microphone doesn't work, by the hook's status.
 export const PROBLEMS = {

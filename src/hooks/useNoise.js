@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { LOUD_DB, QUIET_DB } from '../utils/ruido';
 
 const EVERY = 100;
-const QUIET_DB = -58; // an empty classroom
-const LOUD_DB = -12; // everybody shouting
 const DEAF_DB = -100; // even an empty room is louder: the microphone is muted
 const DEAF_AFTER = 4000;
 const RUMBLE_HZ = 200; // heating, air conditioning and bumped desks sound below this; voices, mostly above
@@ -19,7 +18,29 @@ const everyTick = (run) => {
   };
 };
 
-// How loud the room is, from 0 to 1, ten times a second; `onLevel` also gets a way to stop. Nothing is recorded or sent.
+// The browser's own cleaning would hide exactly the noise to be measured. Only `noMusic` uses
+// a part of it: it takes away what this same computer is playing, as in a video call.
+const openMic = (noMusic) => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: noMusic, noiseSuppression: false, autoGainControl: false } });
+
+// Reads how loud a microphone is now: { db, level }, the level from 0 to 1.
+const meterFor = (context, stream) => {
+  const meter = context.createAnalyser();
+  meter.fftSize = 2048;
+  const noRumble = new BiquadFilterNode(context, { type: 'highpass', frequency: RUMBLE_HZ });
+  context.createMediaStreamSource(stream).connect(noRumble).connect(meter);
+  const data = new Float32Array(meter.fftSize);
+  let level = 0;
+  return () => {
+    meter.getFloatTimeDomainData(data);
+    const db = 20 * Math.log10(Math.sqrt(data.reduce((sum, x) => sum + x * x, 0) / data.length) || 1e-6);
+    const now = Math.min(1, Math.max(0, (db - QUIET_DB) / (LOUD_DB - QUIET_DB)));
+    level += (now - level) * (now > level ? 0.45 : 0.12); // up quickly, down slowly
+    return { db, level };
+  };
+};
+
+// How loud the room is, from 0 to 1, ten times a second. `onLevel` also gets a way to stop
+// and, after `removeMusic(true)`, the level without the music. Nothing is recorded or sent.
 export default function useNoise(onLevel) {
   const [status, setStatus] = useState('off'); // off | asking | on | denied | none | busy | lost | error
   const [muted, setMuted] = useState(false);
@@ -33,7 +54,7 @@ export default function useNoise(onLevel) {
     live.current = null;
     if (now) {
       now.quit();
-      now.stream.getTracks().forEach((t) => t.stop());
+      [now.stream, now.clean?.stream].forEach((s) => s?.getTracks().forEach((t) => t.stop()));
       now.context.close().catch(() => {});
     }
     setMuted(false);
@@ -53,28 +74,19 @@ export default function useNoise(onLevel) {
     if (live.current || status === 'asking') return Boolean(live.current);
     setStatus('asking');
     try {
-      // The browser's own cleaning would hide exactly the noise to be measured.
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      const stream = await openMic(false);
       if (gone.current) {
         stream.getTracks().forEach((t) => t.stop());
         return false;
       }
       const context = new AudioContext();
-      const meter = context.createAnalyser();
-      meter.fftSize = 2048;
-      const noRumble = new BiquadFilterNode(context, { type: 'highpass', frequency: RUMBLE_HZ });
-      context.createMediaStreamSource(stream).connect(noRumble).connect(meter);
-      const data = new Float32Array(meter.fftSize);
-      let level = 0;
+      const read = meterFor(context, stream);
       let heardAt = performance.now();
       const quit = everyTick(() => {
-        meter.getFloatTimeDomainData(data);
-        const db = 20 * Math.log10(Math.sqrt(data.reduce((sum, x) => sum + x * x, 0) / data.length) || 1e-6);
+        const { db, level } = read();
         if (db > DEAF_DB) heardAt = performance.now();
         setMuted(performance.now() - heardAt > DEAF_AFTER);
-        const now = Math.min(1, Math.max(0, (db - QUIET_DB) / (LOUD_DB - QUIET_DB)));
-        level += (now - level) * (now > level ? 0.45 : 0.12); // up quickly, down slowly
-        listener.current(level, stop);
+        listener.current(level, stop, live.current?.clean?.read().level ?? null);
       });
       live.current = { stream, context, quit };
       mic.current = String([...stream.getTracks()[0].label].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 99991, 7));
@@ -88,5 +100,24 @@ export default function useNoise(onLevel) {
       return false;
     }
   };
-  return { status, muted, mic, start, stop };
+
+  // A second reading of the same microphone, without the music. The first one never changes.
+  const removeMusic = async (on) => {
+    const now = live.current;
+    if (!now || Boolean(now.removing) === on) return;
+    now.removing = on;
+    if (!on) {
+      now.clean?.stream.getTracks().forEach((t) => t.stop());
+      now.clean = null;
+      return;
+    }
+    try {
+      const stream = await openMic(true);
+      if (live.current === now && now.removing && !now.clean) now.clean = { stream, read: meterFor(now.context, stream) };
+      else stream.getTracks().forEach((t) => t.stop());
+    } catch (err) {
+      console.error('No reading without the music:', err); // the ordinary one is enough
+    }
+  };
+  return { status, muted, mic, start, stop, removeMusic };
 }
