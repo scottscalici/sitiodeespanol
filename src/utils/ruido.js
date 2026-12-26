@@ -44,3 +44,13 @@ export function limitFrom(levels) {
   const usual = sorted[Math.floor(sorted.length * 0.9)] ?? 0;
   return Math.round(Math.min(MAX_LIMIT, Math.max(MIN_LIMIT, usual + 0.06)) * 100) / 100;
 }
+
+// What to check when the microphone doesn't work, by the hook's status.
+export const PROBLEMS = {
+  denied: 'El navegador no dio permiso para usar el micrófono. Tócalo en el candado, junto a la dirección, y vuelve a intentarlo.',
+  none: 'No encontré un micrófono en esta computadora.',
+  busy: 'Otro programa está usando el micrófono. Ciérralo y vuelve a intentarlo.',
+  lost: 'Se perdió el micrófono. Revisa que esté conectado y vuelve a empezar.',
+  error: 'No pude usar el micrófono. Vuelve a cargar la página e inténtalo otra vez.',
+  muted: 'El micrófono está encendido, pero no se oye nada. Revisa que no esté en silencio.',
+};

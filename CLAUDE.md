@@ -284,6 +284,11 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   can be read without a login, so never put the extra task or anything typed in it. Students' pages listen to it only during their own class time
   (calendar + Horario de Clases), never show it in an exam, and never listen to anything that changes more often than a
   strike. The class in session is chosen by itself. To try it at any hour: preview a section on the Dashboard in a second tab.
+  **It opens in "Solo medir"** (`ruido/Medir.jsx`; Scott, Dec 26, 2026): a couple of weeks of only listening, by activity (Trabajo,
+  Hablar, Presento yo, Examen), with nothing for students, until there's enough to give each activity its own limit. That's the
+  next step: replay the saved `levels` through `tick()` and choose limits that catch his `marks` and leave the "bien" stretches alone.
+  Volume only, in `ruido_medidas` (shape in `utils/ruidoMedidas.js`). The strikes are behind "Usar el gato con strikes", per browser. The meter's
+  clock is a worker, so it keeps up in a hidden tab, and it ignores sounds under 200 Hz: changing that makes older measurements useless.
 - **Quién necesita ayuda** (`/admin-ayuda`, logic in `classHelp.js`): last 30 days
   per section, counted on that section's own A/B class days. Words come from
   `users.missedWords` (written by `WorkoutEngine` at the end of a workout, no part

@@ -1,32 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Gato from '../../components/ruido/Gato';
+import Medir from '../../components/ruido/Medir';
 import useNoise from '../../hooks/useNoise';
-import { sectionKey } from '../../utils/classQuizzes';
-import { blocksOf, cycleOf, dateKey, inClass, sendWarning } from '../../utils/gatoAviso';
-import { GLARES, MAX_LIMIT, MIN_LIMIT, STRIKES, fresh, limitFrom, stageOf, tick } from '../../utils/ruido';
+import { findClasses, sendWarning } from '../../utils/gatoAviso';
+import { GLARES, MAX_LIMIT, MIN_LIMIT, PROBLEMS, STRIKES, fresh, limitFrom, stageOf, tick } from '../../utils/ruido';
 
 const SAYS = ['El gato duerme.', 'El gato se movió. Por ahora.', 'Un ojo abierto. Está tomando nota.'];
 const AGAIN = 'El gato ya dijo lo que tenía que decir.'; // noise after the third strike
-const PROBLEMS = {
-  denied: 'El navegador no dio permiso para usar el micrófono. Tócalo en el candado, junto a la dirección, y vuelve a intentarlo.',
-  none: 'No encontré un micrófono en esta computadora.',
-  busy: 'Otro programa está usando el micrófono. Ciérralo y vuelve a intentarlo.',
-  lost: 'Se perdió el micrófono. Revisa que esté conectado y vuelve a empezar.',
-  error: 'No pude usar el micrófono. Vuelve a cargar la página e inténtalo otra vez.',
-};
 const DEFAULTS = { limit: 0.55, hold: 12, cooldown: 30, screens: true, task: '', reward: false, rewardText: 'Cero strikes. El gato casi los respeta.' };
 const CALIBRATES = 5000;
-
-// Every section, and the one that has class now or in the next few minutes.
-const SOON = 15 * 60 * 1000;
-const findClasses = async () => {
-  const today = dateKey();
-  const [cycle, blocks] = await Promise.all([cycleOf(today), blocksOf(today)]);
-  const sections = blocks.map((b) => sectionKey(b.section)).filter(Boolean);
-  const meets = (at) => sections.find((s) => inClass(s, blocks, cycle, new Date(at)));
-  return { sections, now: meets(Date.now()) || meets(Date.now() + SOON) || '' };
-};
 
 // Settings and strikes stay in this browser, so a reload in the middle of class loses
 // nothing. Strikes older than three hours belong to another class.
@@ -39,6 +22,16 @@ const load = () => {
     return { settings: { ...DEFAULTS, ...saved.settings }, strikes: same ? saved.strikes || 0 : 0, used: same && Boolean(saved.used), picked: (same && saved.picked) || '' };
   } catch {
     return { settings: DEFAULTS, strikes: 0, used: false, picked: '' };
+  }
+};
+
+// Only measuring, until the teacher turns the strikes on.
+const STRIKES_ON = 'siestaDelGatoStrikes';
+const strikesOn = () => {
+  try {
+    return localStorage.getItem(STRIKES_ON) === 'si';
+  } catch {
+    return false;
   }
 };
 
@@ -57,7 +50,7 @@ function Slider({ name, note, ...input }) {
 // La siesta del gato: noise for too long wakes the cat, and that's a strike for the whole
 // class. For the projector. The microphone is only listened to in the browser; nothing is
 // recorded, saved or sent. The class's own screens hear only that there was a strike.
-export default function RuidoPage() {
+function Strikes({ onMeasure }) {
   const [saved] = useState(load);
   const [settings, setSettings] = useState(saved.settings);
   const [used, setUsed] = useState(saved.used); // has it listened to this class?
@@ -207,7 +200,7 @@ export default function RuidoPage() {
 
   const title = calibrating !== null ? `Escuchando el salón… ${calibrating}` : !on ? 'La siesta del gato' : stage === 3 ? (cat.strikes === STRIKES ? AGAIN : GLARES[cat.strikes]) : SAYS[stage];
   const under = calibrating !== null ? 'Trabajen al volumen que está bien para hoy.' : waits ? `Nada cuenta por ${waits} segundos.` : !on ? (used ? 'En pausa. El gato no escucha.' : 'El gato no está de servicio. No escucha hasta que empieces.') : '';
-  const problem = PROBLEMS[status] || (muted && 'El micrófono está encendido, pero no se oye nada. Revisa que no esté en silencio.');
+  const problem = PROBLEMS[status] || (muted && PROBLEMS.muted);
 
   return (
     <div ref={page} className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-[#f2c879] text-left text-stone-900">
@@ -287,6 +280,7 @@ export default function RuidoPage() {
                 <div className="flex flex-wrap gap-3 md:col-span-2">
                   <button type="button" disabled={!cat.strikes} onClick={() => put({ ...rules.current, strikes: rules.current.strikes - 1 })} className={BUTTON}>Quitar un strike</button>
                   <button type="button" onClick={endClass} className={BUTTON}>Terminar la clase</button>
+                  <button type="button" onClick={onMeasure} className={BUTTON}>Volver a solo medir</button>
                   <p className="m-0! basis-72 flex-1 self-center text-sm">Terminar borra los strikes para la próxima clase. La barra espaciadora empieza y pausa. Solo mide el volumen: no graba, guarda ni envía sonido.</p>
                 </div>
               </div>
@@ -296,4 +290,15 @@ export default function RuidoPage() {
       )}
     </div>
   );
+}
+
+export default function RuidoPage() {
+  const [strikes, setStrikes] = useState(strikesOn);
+  const turn = (on) => {
+    try {
+      localStorage.setItem(STRIKES_ON, on ? 'si' : 'no');
+    } catch { /* it lasts until the page is reloaded */ }
+    setStrikes(on);
+  };
+  return strikes ? <Strikes onMeasure={() => turn(false)} /> : <Medir onStrikes={() => turn(true)} />;
 }

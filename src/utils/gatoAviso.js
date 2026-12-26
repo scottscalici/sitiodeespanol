@@ -24,6 +24,18 @@ export const blocksOf = async (today) => {
 };
 export const inClass = (section, blocks, cycle, now = new Date()) => isReassessmentWindowOpen(section, blocks, cycle, now).open;
 
+// Every section, the one that has class now or in the next few minutes, and when each class of today ends.
+const SOON = 15 * 60 * 1000;
+export const findClasses = async () => {
+  const today = dateKey();
+  const [cycle, blocks] = await Promise.all([cycleOf(today), blocksOf(today)]);
+  const sections = blocks.map((b) => sectionKey(b.section)).filter(Boolean);
+  const meets = (at) => sections.find((s) => inClass(s, blocks, cycle, new Date(at)));
+  const now = meets(Date.now()) || meets(Date.now() + SOON) || '';
+  const end = blocks.find((b) => now && sectionKey(b.section) === now)?.end;
+  return { sections, now, endsAt: end ? new Date(`${today}T${end}:00`).getTime() : null };
+};
+
 const FRESH = 2 * 60 * 1000; // older than this, it was a bad connection catching up
 const JUST_NOW = 15 * 1000; // for a page opened, or reloaded, right after a strike
 export const isFresh = (warning, opening, now = Date.now()) => Math.abs(now - Date.parse(warning?.at)) < (opening ? JUST_NOW : FRESH);
