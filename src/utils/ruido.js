@@ -1,0 +1,44 @@
+// The rules of the noise meter: what each moment of noise does to the cat.
+// No browser and no React here, so they can be tested with invented noise.
+export const STRIKES = 3;
+const WINDOW = 3; // seconds looked back on
+const STARTS = 0.7; // this much of the window has to be loud before anything counts,
+const KEEPS = 0.4; // and this much keeps it going, so a pause between words is no escape
+const GLARE = 6; // seconds of staring after a strike
+const EASE = 4; // seconds in each stage on the way back to sleep after that
+
+export const fresh = () => ({ recent: [], sustained: false, heat: 0, since: Infinity, strikes: 0 });
+
+// `hold`: seconds of noise that make a strike. `cooldown`: seconds after one when nothing counts.
+export function tick(s, loud, seconds, { hold, cooldown }) {
+  const since = s.since + seconds;
+  if (since < cooldown) return { ...s, since };
+
+  const recent = [...s.recent, [loud, seconds]];
+  let total = recent.reduce((sum, [, t]) => sum + t, 0);
+  while (total - recent[0][1] >= WINDOW) total -= recent.shift()[1];
+  const noisy = recent.reduce((sum, [on, t]) => sum + (on ? t : 0), 0);
+  const sustained = noisy / WINDOW >= (s.sustained ? KEEPS : STARTS);
+
+  let { heat } = s;
+  // The seconds it took to be sure were noise too.
+  if (loud && sustained) heat = s.sustained ? heat + seconds : Math.max(heat + seconds, noisy);
+  else if (!loud && !sustained) heat = Math.max(0, heat - seconds);
+  if (heat < hold) return { ...s, since, recent, sustained, heat };
+  return { ...fresh(), since: 0, strikes: Math.min(STRIKES, s.strikes + 1) };
+}
+
+// 0 asleep, 1 stirring, 2 one eye open, 3 glaring.
+export function stageOf(s, { hold, cooldown }) {
+  if (s.since < cooldown) return s.since < GLARE ? 3 : s.since < GLARE + EASE ? 2 : s.since < GLARE + 2 * EASE ? 1 : 0;
+  return s.heat >= (hold * 2) / 3 ? 2 : s.heat >= hold / 3 ? 1 : 0;
+}
+
+export const MIN_LIMIT = 0.15;
+export const MAX_LIMIT = 0.95;
+// The limit goes just above the noise of a class working the way the teacher likes it.
+export function limitFrom(levels) {
+  const sorted = [...levels].sort((a, b) => a - b);
+  const usual = sorted[Math.floor(sorted.length * 0.9)] ?? 0;
+  return Math.round(Math.min(MAX_LIMIT, Math.max(MIN_LIMIT, usual + 0.06)) * 100) / 100;
+}

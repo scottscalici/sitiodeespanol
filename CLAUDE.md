@@ -275,7 +275,11 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   para, and pretérito vs. imperfecto. Hidden until their switches are on; scores in `pasapalabra_scores`. The hotel also
   keeps which windows are lit there (`luces`, one digit per door, in the order of `pisos.js`: don't reorder it), and a
   window pays only once. Every sentence must allow just one answer, and every floor mixes both tenses.
-  `/admin-ruido` is a noise meter for the projector: a sleeping cat. It only measures; nothing is recorded.
+- **La siesta del gato** (`/admin-ruido`, teacher only, for the projector; rebuilt Dec 26, 2026, Scott's spec): too much
+  noise for too long wakes the cat, and that's a strike for the whole class, never for a student. Three strikes show the
+  extra task he typed. Rules are pure functions in `utils/ruido.js`, tested with invented coughs, laughs and dropped books:
+  test again after changing a number. The volume never leaves the browser; settings and strikes are in localStorage. Keep
+  it dry and funny, for high school. Planned, not built: a banner on students' screens, from one small record per class.
 - **Quién necesita ayuda** (`/admin-ayuda`, logic in `classHelp.js`): last 30 days
   per section, counted on that section's own A/B class days. Words come from
   `users.missedWords` (written by `WorkoutEngine` at the end of a workout, no part
