@@ -27,4 +27,13 @@ export default defineConfig([
       globals: globals.node,
     },
   },
+  {
+    // The Firebase function behind the Gradebook's Reset button.
+    files: ['functions/*.js'],
+    extends: [js.configs.recommended],
+    languageOptions: {
+      sourceType: 'commonjs',
+      globals: globals.node,
+    },
+  },
 ])

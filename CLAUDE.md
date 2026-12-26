@@ -41,6 +41,13 @@ the code, this file or a commit message. Describe the case without the person.
 2. `npx vite build` — must come back clean.
 3. Only then commit + push.
 
+## Student passwords
+
+District email blocks Firebase's reset emails, so the Gradebook's 🔑 Reset button sets a new password through
+the Firebase function `adminResetPassword` (`functions/index.js`), which only answers the teacher's own account
+and must never log the password. **Editing the file changes nothing by itself**: this sandbox isn't allowed to
+publish functions, so Scott pastes it into Google Cloud (Cloud Run → `adminresetpassword` → Source).
+
 ## Landmine: two copies of Tailwind run on the live site
 
 `index.html` loads Tailwind 3 from `cdn.tailwindcss.com` (for the header colors
