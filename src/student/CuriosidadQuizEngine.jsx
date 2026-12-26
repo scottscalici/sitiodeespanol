@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { doc, getDoc, setDoc, arrayRemove } from 'firebase/firestore';
+import { doc, getDoc, arrayRemove } from 'firebase/firestore';
 import { db } from '../firebase.js';
 import { useAuth } from '../context/AuthContext';
-import { getWeekKey, getMonthKey, getTodayDateKey, bumpStreak, isAdminPreview } from '../utils/pointsHelper';
+import { getWeekKey, getMonthKey, getTodayDateKey, bumpStreak, isAdminPreview, saveToProfile } from '../utils/pointsHelper';
 import { computeChestAward } from '../utils/chests';
 import { applyActiveMultiplier, multiplierFieldUpdate } from '../utils/perkMultiplier';
 import { applyStreakFreeze } from '../utils/perkStreakFreeze';
@@ -151,90 +151,89 @@ export default function CuriosidadQuizEngine() {
     }
 
     setSaveState('saving');
+    setFinished(true);
     try {
-      const userRef = doc(db, 'users', userData.uid);
-      const snap = await getDoc(userRef);
-      const data = snap.exists() ? snap.data() : {};
-      const existingEntry = data.progress?.curiosidades?.[curiosidadId];
-      const existingGrade = existingEntry?.grade ?? -1;
-      const attemptsSoFar = existingEntry?.attempts || 0;
-      const bestGrade = Math.max(grade, existingGrade);
-      // Frozen the very first time this is completed — this is what a
-      // future "champion of the day" comparison reads, specifically so a
-      // later catch-up attempt can't quietly outrank someone who nailed it
-      // the first time (completion credit, separately, is a flat 1/1 the
-      // instant `completed` is true, regardless of accuracy or attempt).
-      const firstAttemptGrade = existingEntry?.firstAttemptGrade ?? grade;
+      await saveToProfile(userData.uid, async (data) => {
+        const existingEntry = data.progress?.curiosidades?.[curiosidadId];
+        const existingGrade = existingEntry?.grade ?? -1;
+        const attemptsSoFar = existingEntry?.attempts || 0;
+        const bestGrade = Math.max(grade, existingGrade);
+        // Frozen the very first time this is completed — this is what a
+        // future "champion of the day" comparison reads, specifically so a
+        // later catch-up attempt can't quietly outrank someone who nailed it
+        // the first time (completion credit, separately, is a flat 1/1 the
+        // instant `completed` is true, regardless of accuracy or attempt).
+        const firstAttemptGrade = existingEntry?.firstAttemptGrade ?? grade;
 
-      // Generous on purpose, and deliberately front-loaded: attempt 1 pays
-      // half your percentage (100% -> 50, 50% -> 25) since the grade itself
-      // is just a flat completion credit with no accuracy incentive built
-      // in. Attempt 2 pays a SECOND-RATE bonus (half of attempt 1's rate)
-      // on only the improvement over attempt 1 — e.g. 50% then 100% nets
-      // round((100-50) * 0.25) = 13 more, for 38 total, not the full 50 —
-      // so catching up later is worth something but never as much as
-      // getting it right the first time. Nothing is ever earned (or lost)
-      // on a third attempt or beyond.
-      let pointsEarned = 0;
-      if (attemptsSoFar === 0) {
-        pointsEarned = Math.round(grade * 0.5);
-      } else if (attemptsSoFar === 1) {
-        const improvement = Math.max(0, grade - firstAttemptGrade);
-        pointsEarned = Math.round(improvement * 0.25);
-      }
-      setPointsAwarded(pointsEarned);
-      setAttemptNumber(attemptsSoFar + 1);
+        // Generous on purpose, and deliberately front-loaded: attempt 1 pays
+        // half your percentage (100% -> 50, 50% -> 25) since the grade itself
+        // is just a flat completion credit with no accuracy incentive built
+        // in. Attempt 2 pays a SECOND-RATE bonus (half of attempt 1's rate)
+        // on only the improvement over attempt 1 — e.g. 50% then 100% nets
+        // round((100-50) * 0.25) = 13 more, for 38 total, not the full 50 —
+        // so catching up later is worth something but never as much as
+        // getting it right the first time. Nothing is ever earned (or lost)
+        // on a third attempt or beyond.
+        let pointsEarned = 0;
+        if (attemptsSoFar === 0) {
+          pointsEarned = Math.round(grade * 0.5);
+        } else if (attemptsSoFar === 1) {
+          const improvement = Math.max(0, grade - firstAttemptGrade);
+          pointsEarned = Math.round(improvement * 0.25);
+        }
+        setPointsAwarded(pointsEarned);
+        setAttemptNumber(attemptsSoFar + 1);
 
-      const updatePayload = {
-        progress: {
-          curiosidades: {
-            [curiosidadId]: {
-              completed: true,
-              grade: bestGrade,
-              firstAttemptGrade,
-              attempts: attemptsSoFar + 1,
-              timestamp: new Date().toISOString(),
-              // When it was first finished: decides the section's first lotería.
-              completedAt: existingEntry?.completedAt || existingEntry?.timestamp || new Date().toISOString(),
+        const updatePayload = {
+          progress: {
+            curiosidades: {
+              [curiosidadId]: {
+                completed: true,
+                grade: bestGrade,
+                firstAttemptGrade,
+                attempts: attemptsSoFar + 1,
+                timestamp: new Date().toISOString(),
+                // When it was first finished: decides the section's first lotería.
+                completedAt: existingEntry?.completedAt || existingEntry?.timestamp || new Date().toISOString(),
+              },
             },
           },
-        },
-      };
+        };
 
-      if (pointsEarned > 0) {
-        const weekKey = getWeekKey();
-        const monthKey = getMonthKey();
-        const dayKey = getTodayDateKey();
-        // Double-points multiplies the award before any running total sees
-        // it, same as every other point-award site — see perkMultiplier.js.
-        const { points: effectivePoints, clearMultiplier } = applyActiveMultiplier(data, pointsEarned);
-        let newTotal = effectivePoints + (data.total_points || data.current_path_points || 0);
-        let newMonthly = effectivePoints + (data.monthKey === monthKey ? data.monthly_points || 0 : 0);
-        let newWeekly = effectivePoints + (data.weekKey === weekKey ? data.weekly_points || 0 : 0);
-        let newDaily = effectivePoints + (data.dayKey === dayKey ? data.daily_points || 0 : 0);
+        if (pointsEarned > 0) {
+          const weekKey = getWeekKey();
+          const monthKey = getMonthKey();
+          const dayKey = getTodayDateKey();
+          // Double-points multiplies the award before any running total sees
+          // it, same as every other point-award site — see perkMultiplier.js.
+          const { points: effectivePoints, clearMultiplier } = applyActiveMultiplier(data, pointsEarned);
+          let newTotal = effectivePoints + (data.total_points || data.current_path_points || 0);
+          let newMonthly = effectivePoints + (data.monthKey === monthKey ? data.monthly_points || 0 : 0);
+          let newWeekly = effectivePoints + (data.weekKey === weekKey ? data.weekly_points || 0 : 0);
+          let newDaily = effectivePoints + (data.dayKey === dayKey ? data.daily_points || 0 : 0);
 
-        updatePayload.total_points = newTotal;
-        updatePayload.current_path_points = newTotal;
-        updatePayload.monthly_points = newMonthly;
-        updatePayload.weekly_points = newWeekly;
-        updatePayload.daily_points = newDaily;
-        updatePayload.weekKey = weekKey;
-        updatePayload.monthKey = monthKey;
-        updatePayload.dayKey = dayKey;
-        const { streakFields, tokenToRemove } = applyStreakFreeze(data, bumpStreak(data));
-        Object.assign(updatePayload, streakFields);
-        Object.assign(updatePayload, await computeChestAward(data, effectivePoints, streakFields.streak_count));
-        Object.assign(updatePayload, multiplierFieldUpdate(clearMultiplier));
-        if (tokenToRemove) updatePayload.perkTokens = arrayRemove(tokenToRemove);
-      }
+          updatePayload.total_points = newTotal;
+          updatePayload.current_path_points = newTotal;
+          updatePayload.monthly_points = newMonthly;
+          updatePayload.weekly_points = newWeekly;
+          updatePayload.daily_points = newDaily;
+          updatePayload.weekKey = weekKey;
+          updatePayload.monthKey = monthKey;
+          updatePayload.dayKey = dayKey;
+          const { streakFields, tokenToRemove } = applyStreakFreeze(data, bumpStreak(data));
+          Object.assign(updatePayload, streakFields);
+          Object.assign(updatePayload, await computeChestAward(data, effectivePoints, streakFields.streak_count));
+          Object.assign(updatePayload, multiplierFieldUpdate(clearMultiplier));
+          if (tokenToRemove) updatePayload.perkTokens = arrayRemove(tokenToRemove);
+        }
 
-      await setDoc(userRef, updatePayload, { merge: true });
+        return updatePayload;
+      });
       setSaveState('saved');
     } catch (err) {
       console.error('Error saving curiosidad quiz grade:', err);
       setSaveState('error');
     }
-    setFinished(true);
   };
 
   const handleAdvance = () => {
@@ -360,8 +359,13 @@ export default function CuriosidadQuizEngine() {
         <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
           {saveState === 'saving' && '💾 Guardando tu progreso...'}
           {saveState === 'saved' && '✅ Progreso guardado'}
-          {saveState === 'error' && '⚠️ Hubo un problema guardando. Intenta de nuevo antes de salir.'}
+          {saveState === 'error' && '⚠️ No se guardó: hay un problema con la conexión. Guarda otra vez antes de salir.'}
         </p>
+        {saveState === 'error' && (
+          <button onClick={handleFinishQuiz} className="px-8 py-4 bg-amber-300 hover:bg-amber-200 text-stone-950 font-black rounded-2xl shadow-lg">
+            Guardar otra vez
+          </button>
+        )}
         {saveState === 'saved' && (
           <button onClick={() => navigate('/curiosidades')} className="px-8 py-4 bg-amber-300 hover:bg-amber-200 text-stone-950 font-black rounded-2xl shadow-lg">
             Poner el frijol en mi tabla

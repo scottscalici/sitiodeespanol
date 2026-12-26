@@ -4,7 +4,6 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   collection,
   doc,
-  getDoc,
   getDocs,
   query,
   where,
@@ -13,7 +12,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../firebase.js';
 import { useAuth } from '../context/AuthContext';
-import { getWeekKey, getMonthKey, getTodayDateKey, bumpStreak, isAdminPreview } from '../utils/pointsHelper';
+import { getWeekKey, getMonthKey, getTodayDateKey, bumpStreak, isAdminPreview, saveToProfile } from '../utils/pointsHelper';
 import { computeChestAward } from '../utils/chests';
 import { applyActiveMultiplier, multiplierFieldUpdate } from '../utils/perkMultiplier';
 import { applyStreakFreeze } from '../utils/perkStreakFreeze';
@@ -614,102 +613,91 @@ export default function CalentamientoEngine({ onClose }) {
     // unless they've opted into adminPlayMode. See isAdminPreview.
     if (userData && userData.uid && !isAdminPreview(userData)) {
       try {
-        const userRef = doc(db, 'users', userData.uid);
-        // We pull the ABSOLUTE FRESHEST data directly from the database
-        const snap = await getDoc(userRef);
+        await saveToProfile(userData.uid, async (existingData) => {
+          const weekKey = getWeekKey();
+          const monthKey = getMonthKey();
+          const dayKey = getTodayDateKey();
 
-        const weekKey = getWeekKey();
-        const monthKey = getMonthKey();
-        const dayKey = getTodayDateKey();
+          // The previous best grade, if there is one
+          const existingGrade = existingData.progress?.warmups?.[warmupData.docId]?.grade ?? -1;
 
-        let existingGrade = -1;
-        let existingData = {};
+          // Double-points multiplies the award before any running total sees
+          // it, same as every other point-award site — see perkMultiplier.js.
+          const { points: effectivePoints, clearMultiplier } = applyActiveMultiplier(existingData, pointsEarnedThisSession);
 
-        if (snap.exists()) {
-          existingData = snap.data();
+          let newTotal = effectivePoints;
+          let newMonthly = effectivePoints;
+          let newWeekly = effectivePoints;
+          let newDaily = effectivePoints;
+          const data = existingData;
+          newTotal += data.total_points || data.current_path_points || 0;
+          if (data.monthKey === monthKey) newMonthly += data.monthly_points || 0;
+          if (data.weekKey === weekKey) newWeekly += data.weekly_points || 0;
+          if (data.dayKey === dayKey) newDaily += data.daily_points || 0;
 
-          // Safely grab the previous best grade, if it exists
-          if (existingData.progress?.warmups?.[warmupData.docId]) {
-             existingGrade = existingData.progress.warmups[warmupData.docId].grade ?? -1;
-          }
-        }
+          const isNewHighScore = percentageGrade > existingGrade;
 
-        // Double-points multiplies the award before any running total sees
-        // it, same as every other point-award site — see perkMultiplier.js.
-        const { points: effectivePoints, clearMultiplier } = applyActiveMultiplier(existingData, pointsEarnedThisSession);
+          console.log("🏁 --- CALENTAMIENTO SAVE DIAGNOSTICS ---");
+          console.log("Warmup ID:", warmupData.docId);
+          console.log("Previous High Score:", existingGrade);
+          console.log("Just Scored:", percentageGrade);
+          console.log("Is New High Score?:", isNewHighScore);
 
-        let newTotal = effectivePoints;
-        let newMonthly = effectivePoints;
-        let newWeekly = effectivePoints;
-        let newDaily = effectivePoints;
-        const data = existingData;
-        newTotal += data.total_points || data.current_path_points || 0;
-        if (data.monthKey === monthKey) newMonthly += data.monthly_points || 0;
-        if (data.weekKey === weekKey) newWeekly += data.weekly_points || 0;
-        if (data.dayKey === dayKey) newDaily += data.daily_points || 0;
+          // 1. ALWAYS award the XP Points for playing
+          const { streakFields, tokenToRemove } = applyStreakFreeze(existingData, bumpStreak(existingData));
+          const chestFields = await computeChestAward(existingData, effectivePoints, streakFields.streak_count);
+          const updatePayload = {
+            total_points: newTotal,
+            current_path_points: newTotal,
+            monthly_points: newMonthly,
+            weekly_points: newWeekly,
+            daily_points: newDaily,
+            weekKey,
+            monthKey,
+            dayKey,
+            ...streakFields,
+            ...chestFields,
+            ...multiplierFieldUpdate(clearMultiplier),
+            ...(tokenToRemove ? { perkTokens: arrayRemove(tokenToRemove) } : {}),
+          };
 
-        const isNewHighScore = percentageGrade > existingGrade;
-
-        console.log("🏁 --- CALENTAMIENTO SAVE DIAGNOSTICS ---");
-        console.log("Warmup ID:", warmupData.docId);
-        console.log("Previous High Score:", existingGrade);
-        console.log("Just Scored:", percentageGrade);
-        console.log("Is New High Score?:", isNewHighScore);
-
-        // 1. ALWAYS award the XP Points for playing
-        const { streakFields, tokenToRemove } = applyStreakFreeze(existingData, bumpStreak(existingData));
-        const chestFields = await computeChestAward(existingData, effectivePoints, streakFields.streak_count);
-        const updatePayload = {
-          total_points: newTotal,
-          current_path_points: newTotal,
-          monthly_points: newMonthly,
-          weekly_points: newWeekly,
-          daily_points: newDaily,
-          weekKey,
-          monthKey,
-          dayKey,
-          ...streakFields,
-          ...chestFields,
-          ...multiplierFieldUpdate(clearMultiplier),
-          ...(tokenToRemove ? { perkTokens: arrayRemove(tokenToRemove) } : {}),
-        };
-
-        // 2. Keep a snapshot of the submitted answers (marked `submitted`)
-        // instead of deleting the draft — this is what lets a student reopen
-        // an already-graded warmup later to review or edit their answers.
-        updatePayload.progress = {
-          warmups_draft: {
-            [warmupData.docId]: {
-              verbInputs,
-              verbResults,
-              checkedOnce,
-              firstAttemptErrors,
-              completedModules,
-              currentModule,
-              ...(sessionVerbs ? { sessionVerbs } : {}),
-              submitted: true,
-              savedAt: new Date().toISOString(),
-            },
-          },
-        };
-
-        // 3. ONLY attach the graded progress object if we beat the high score
-        if (isNewHighScore) {
-          console.log("📈 Saving new academic high score!");
-          updatePayload.progress.warmups = {
-            [warmupData.docId]: {
-              completed: true,
-              grade: percentageGrade,
-              rawScore: `${totalGrade.toFixed(1)}/5`,
-              errors: firstAttemptErrors,
-              timestamp: new Date().toISOString(),
+          // 2. Keep a snapshot of the submitted answers (marked `submitted`)
+          // instead of deleting the draft — this is what lets a student reopen
+          // an already-graded warmup later to review or edit their answers.
+          updatePayload.progress = {
+            warmups_draft: {
+              [warmupData.docId]: {
+                verbInputs,
+                verbResults,
+                checkedOnce,
+                firstAttemptErrors,
+                completedModules,
+                currentModule,
+                ...(sessionVerbs ? { sessionVerbs } : {}),
+                submitted: true,
+                savedAt: new Date().toISOString(),
+              },
             },
           };
-        } else {
-           console.log("🛡️ Score was lower. Keeping previous high score. Only saving XP.");
-        }
 
-        await setDoc(userRef, updatePayload, { merge: true });
+          // 3. ONLY attach the graded progress object if we beat the high score
+          if (isNewHighScore) {
+            console.log("📈 Saving new academic high score!");
+            updatePayload.progress.warmups = {
+              [warmupData.docId]: {
+                completed: true,
+                grade: percentageGrade,
+                rawScore: `${totalGrade.toFixed(1)}/5`,
+                errors: firstAttemptErrors,
+                timestamp: new Date().toISOString(),
+              },
+            };
+          } else {
+             console.log("🛡️ Score was lower. Keeping previous high score. Only saving XP.");
+          }
+
+          return updatePayload;
+        });
         setSaveState('saved');
       } catch (err) {
         console.error('Error saving calentamiento points:', err);
@@ -1218,8 +1206,13 @@ export default function CalentamientoEngine({ onClose }) {
             <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
               {saveState === 'saving' && '💾 Guardando tu progreso...'}
               {saveState === 'saved' && '✅ Progreso guardado automáticamente'}
-              {saveState === 'error' && '⚠️ Hubo un problema guardando. Intenta de nuevo antes de salir.'}
+              {saveState === 'error' && '⚠️ No se guardó: hay un problema con la conexión. Guarda otra vez antes de salir.'}
             </p>
+            {saveState === 'error' && (
+              <button onClick={handleFinishSession} className="px-8 py-4 bg-amber-300 hover:bg-amber-200 text-stone-950 font-black rounded-2xl shadow-lg">
+                Guardar otra vez
+              </button>
+            )}
 
             <div className="flex flex-wrap items-center justify-center gap-3">
               <button
@@ -1325,4 +1318,4 @@ export default function CalentamientoEngine({ onClose }) {
       )}
     </div>
   );
-}
+}

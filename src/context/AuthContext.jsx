@@ -7,7 +7,7 @@ import {
   onAuthStateChanged,
   sendPasswordResetEmail,
 } from 'firebase/auth';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDocFromServer, setDoc } from 'firebase/firestore';
 import { app, db } from '../firebase';
 
 const auth = getAuth(app);
@@ -21,6 +21,8 @@ export function useAuth() {
 // The oldest accounts have no `uid` stored in their own doc. Pages check
 // `userData.uid` before saving and silently skip the save without it, so it's
 // always filled in from the doc's real id.
+// It's read from the server only: offline, a plain getDoc() can answer with nothing but
+// an autosave waiting to be sent, and the page would think the student starts from zero.
 const profileFrom = (docSnap) => ({ ...docSnap.data(), uid: docSnap.id });
 
 export function AuthProvider({ children }) {
@@ -81,7 +83,7 @@ const register = async (email, password, firstName, lastName, course, section) =
   const refreshUserData = async () => {
     if (!currentUser) return;
     try {
-      const docSnap = await getDoc(doc(db, 'users', currentUser.uid));
+      const docSnap = await getDocFromServer(doc(db, 'users', currentUser.uid));
       if (docSnap.exists()) setUserData(profileFrom(docSnap));
     } catch (error) {
       console.error('Error refreshing user profile:', error);
@@ -100,7 +102,7 @@ const register = async (email, password, firstName, lastName, course, section) =
         const docRef = doc(db, 'users', user.uid);
         const fetchUserData = async () => {
           try {
-            const docSnap = await getDoc(docRef);
+            const docSnap = await getDocFromServer(docRef);
             if (docSnap.exists()) setUserData(profileFrom(docSnap));
           } catch (error) {
             console.error('Error fetching user profile:', error);

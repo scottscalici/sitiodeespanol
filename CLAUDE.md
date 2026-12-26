@@ -94,6 +94,12 @@ the next poll tick. **Don't add a live `onSnapshot` back onto this doc** —
 if something needs faster-than-30s updates, that's a real tradeoff to
 re-raise, not a bug to silently "fix."
 
+**A total must never be counted from a plain `getDoc()`** (Dec 26, 2026). Offline, with an autosave
+still waiting to be sent, `getDoc()` answers with a profile holding only that autosave; adding to it and
+saving put two students' totals back near zero. Anything that adds to a student's numbers goes through
+`awardPoints()` or `saveToProfile()` (`pointsHelper.js`), which read the real profile or fail, and the
+page then shows "Guardar otra vez". `AuthContext` reads with `getDocFromServer` for the same reason.
+
 A second, related gotcha this surfaced: **a prop passed into
 `WorkoutEngine` that's rebuilt as a new array/object on every render of its
 parent will re-trigger its whole question-generation effect** (that

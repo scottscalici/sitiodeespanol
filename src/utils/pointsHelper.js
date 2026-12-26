@@ -52,6 +52,31 @@ export const bumpStreak = (data = {}) => {
   };
 };
 
+// Every save that adds to a student's own numbers goes through here (or awardPoints).
+// `build` gets the profile and returns what to merge into it. A plain getDoc() is not
+// safe for this: on a bad connection, with an autosave still waiting to be sent, it
+// answers with only that autosave, and two students' totals started over from zero.
+// A transaction always reads the real profile, or fails. It is tried three times
+// (over about half a minute), then throws so the page can offer to save again.
+const RETRY_WAITS = [3000, 10000];
+const CONNECTION_ERRORS = ['unavailable', 'deadline-exceeded', 'aborted', 'failed-precondition'];
+export const saveToProfile = async (uid, build) => {
+  const userRef = doc(db, 'users', uid);
+  for (let i = 0; ; i++) {
+    try {
+      await runTransaction(db, async (tx) => {
+        const snap = await tx.get(userRef);
+        if (!snap.exists()) throw new Error('This account has no profile.');
+        tx.set(userRef, await build(snap.data()), { merge: true });
+      });
+      return;
+    } catch (err) {
+      if (i >= RETRY_WAITS.length || !CONNECTION_ERRORS.includes(err.code)) throw err;
+      await new Promise((done) => setTimeout(done, RETRY_WAITS[i]));
+    }
+  }
+};
+
 // Snapshots the top 3 scorers of a just-ended week/month into
 // leaderboard_history, the first time anyone in that course earns points in
 // the following period (see awardPoints below) — otherwise that period's

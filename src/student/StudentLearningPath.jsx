@@ -7,7 +7,7 @@ import StudentAvatar from '../components/StudentAvatar';
 import MountainScene, { SUMMIT_SPACE, BASE_SPACE } from '../components/scenes/MountainScene';
 import { Llama } from '../components/scenes/mountainArt';
 import { useAuth } from '../context/AuthContext';
-import { getWeekKey, getMonthKey, getTodayDateKey, bumpStreak, isAdminPreview } from '../utils/pointsHelper';
+import { getWeekKey, getMonthKey, getTodayDateKey, bumpStreak, isAdminPreview, saveToProfile } from '../utils/pointsHelper';
 import { computeChestAward } from '../utils/chests';
 import { getAssignedDominioTasks, buildGradedProgressNode } from '../utils/learningPathProgress';
 import { applyActiveMultiplier, multiplierFieldUpdate } from '../utils/perkMultiplier';
@@ -678,124 +678,126 @@ export default function StudentLearningPath() {
               }
             }
 
-            // --- 3. FIRESTORE SAVE (flat for a new-shape path, nested under
-            //     the legacy branch key for a path built before the split) ---
-            // Admins can freely browse/test any pod already (see isLocked below,
-            // untouched by adminPlayMode) and by default shouldn't rack up
-            // scores/progress meant for students — unless they've opted into
-            // adminPlayMode (Scott's own account, Dec 2026), in which case this
-            // write runs exactly like it would for a student. See isAdminPreview.
-            if (!isAdminPreview(userData) && userData && userData.uid && selectedPathId) {
-              try {
-                const userRef = doc(db, 'users', userData.uid);
-                const snap = await getDoc(userRef);
+            const saveAndTell = async () => {
+              // --- 3. FIRESTORE SAVE (flat for a new-shape path, nested under
+              //     the legacy branch key for a path built before the split) ---
+              // Admins can freely browse/test any pod already (see isLocked below,
+              // untouched by adminPlayMode) and by default shouldn't rack up
+              // scores/progress meant for students — unless they've opted into
+              // adminPlayMode (Scott's own account, Dec 2026), in which case this
+              // write runs exactly like it would for a student. See isAdminPreview.
+              if (!isAdminPreview(userData) && userData && userData.uid && selectedPathId) {
+                // A save normally takes under a second; say so only when it's slow.
+                const slow = setTimeout(() => setFeedbackModal({ tone: 'warning', emoji: '💾', title: 'Guardando…', message: 'La conexión está lenta. No cierres la página.' }), 1500);
+                try {
+                  await saveToProfile(userData.uid, async (existingData) => {
+                    const weekKey = getWeekKey();
+                    const monthKey = getMonthKey();
+                    const dayKey = getTodayDateKey();
 
-                const weekKey = getWeekKey();
-                const monthKey = getMonthKey();
-                const dayKey = getTodayDateKey();
+                    const existingPathProgress = existingData.progress?.[selectedPathId];
 
-                let existingData = {};
-                let existingPathProgress;
+                    // Double-points multiplies the award before any running total
+                    // sees it, same as every other point-award site — see
+                    // perkMultiplier.js.
+                    const { points: effectivePointsEarned, clearMultiplier } = applyActiveMultiplier(existingData, totalPointsEarned);
 
-                if (snap.exists()) {
-                   existingData = snap.data();
-                   existingPathProgress = existingData.progress?.[selectedPathId];
+                    let newTotal = effectivePointsEarned;
+                    let newMonthly = effectivePointsEarned;
+                    let newWeekly = effectivePointsEarned;
+                    let newDaily = effectivePointsEarned;
+                    let newPathPoints = effectivePointsEarned;
+                    const data = existingData;
+                    newTotal += (data.total_points || data.current_path_points || 0);
+                    if (data.monthKey === monthKey) newMonthly += (data.monthly_points || 0);
+                    if (data.weekKey === weekKey) newWeekly += (data.weekly_points || 0);
+                    if (data.dayKey === dayKey) newDaily += (data.daily_points || 0);
+                    newPathPoints += (legacyBranchKey
+                      ? existingPathProgress?.[legacyBranchKey]?.path_points
+                      : existingPathProgress?.path_points) || 0;
+
+                    // Due-date/penalty grading only applies to a current flat-shape
+                    // path with its Dominio tarea opted in (enforceDueDate) — a
+                    // legacy branched path can no longer be newly authored, so it
+                    // never gets this treatment, and an un-enforced task's node
+                    // comes back byte-identical to the old { podIndex, segmentIndex }.
+                    const gradedFields = (!legacyBranchKey && selectedTask)
+                      ? buildGradedProgressNode({
+                          existingProgressNode: existingPathProgress,
+                          newPodIndex: newPodIdx,
+                          newSegmentIndex: newSegIdx,
+                          meta: { isFlat: true, pods: pods.map((p) => ({ segmentCount: p.segments?.length || 0, isBonus: !!p.isBonus })), totalPods: pods.length },
+                          task: selectedTask,
+                          fechaByDia,
+                        })
+                      : { podIndex: newPodIdx, segmentIndex: newSegIdx };
+
+                    const newProgressNode = { path_points: newPathPoints, ...gradedFields };
+                    const { streakFields, tokenToRemove } = applyStreakFreeze(existingData, bumpStreak(existingData));
+                    const chestFields = await computeChestAward(existingData, effectivePointsEarned, streakFields.streak_count);
+
+                    return {
+                      total_points: newTotal,
+                      current_path_points: newTotal,
+                      monthly_points: newMonthly,
+                      weekly_points: newWeekly,
+                      daily_points: newDaily,
+                      weekKey,
+                      monthKey,
+                      dayKey,
+                      ...streakFields,
+                      ...chestFields,
+                      ...multiplierFieldUpdate(clearMultiplier),
+                      ...(tokenToRemove ? { perkTokens: arrayRemove(tokenToRemove) } : {}),
+                      progress: {
+                        [selectedPathId]: legacyBranchKey ? { [legacyBranchKey]: newProgressNode } : newProgressNode,
+                      }
+                    };
+                  });
+
+                  // Without this, the next node/pod only unlocks once the
+                  // AuthContext poll ticks (up to 30s) — see userData/poll
+                  // landmine in CLAUDE.md. The path's locked/current state
+                  // above is derived straight from userData, so a student
+                  // otherwise has to manually refresh to see they advanced.
+                  await refreshUserData();
+
+                } catch (error) {
+                  console.error('Error saving to Firestore:', error);
+                  setFeedbackModal({
+                    tone: 'error',
+                    emoji: '⚠️',
+                    title: 'No se guardó',
+                    message: `Obtuviste un ${score}%, pero hay un problema con la conexión. Guarda otra vez antes de salir.`,
+                    retry: saveAndTell,
+                  });
+                  return;
+                } finally {
+                  clearTimeout(slow);
                 }
+              }
 
-                // Double-points multiplies the award before any running total
-                // sees it, same as every other point-award site — see
-                // perkMultiplier.js.
-                const { points: effectivePointsEarned, clearMultiplier } = applyActiveMultiplier(existingData, totalPointsEarned);
-
-                let newTotal = effectivePointsEarned;
-                let newMonthly = effectivePointsEarned;
-                let newWeekly = effectivePointsEarned;
-                let newDaily = effectivePointsEarned;
-                let newPathPoints = effectivePointsEarned;
-                const data = existingData;
-                newTotal += (data.total_points || data.current_path_points || 0);
-                if (data.monthKey === monthKey) newMonthly += (data.monthly_points || 0);
-                if (data.weekKey === weekKey) newWeekly += (data.weekly_points || 0);
-                if (data.dayKey === dayKey) newDaily += (data.daily_points || 0);
-                newPathPoints += (legacyBranchKey
-                  ? existingPathProgress?.[legacyBranchKey]?.path_points
-                  : existingPathProgress?.path_points) || 0;
-
-                // Due-date/penalty grading only applies to a current flat-shape
-                // path with its Dominio tarea opted in (enforceDueDate) — a
-                // legacy branched path can no longer be newly authored, so it
-                // never gets this treatment, and an un-enforced task's node
-                // comes back byte-identical to the old { podIndex, segmentIndex }.
-                const gradedFields = (!legacyBranchKey && selectedTask)
-                  ? buildGradedProgressNode({
-                      existingProgressNode: existingPathProgress,
-                      newPodIndex: newPodIdx,
-                      newSegmentIndex: newSegIdx,
-                      meta: { isFlat: true, pods: pods.map((p) => ({ segmentCount: p.segments?.length || 0, isBonus: !!p.isBonus })), totalPods: pods.length },
-                      task: selectedTask,
-                      fechaByDia,
-                    })
-                  : { podIndex: newPodIdx, segmentIndex: newSegIdx };
-
-                const newProgressNode = { path_points: newPathPoints, ...gradedFields };
-                const { streakFields, tokenToRemove } = applyStreakFreeze(existingData, bumpStreak(existingData));
-                const chestFields = await computeChestAward(existingData, effectivePointsEarned, streakFields.streak_count);
-
-                await setDoc(userRef, {
-                  total_points: newTotal,
-                  current_path_points: newTotal,
-                  monthly_points: newMonthly,
-                  weekly_points: newWeekly,
-                  daily_points: newDaily,
-                  weekKey,
-                  monthKey,
-                  dayKey,
-                  ...streakFields,
-                  ...chestFields,
-                  ...multiplierFieldUpdate(clearMultiplier),
-                  ...(tokenToRemove ? { perkTokens: arrayRemove(tokenToRemove) } : {}),
-                  progress: {
-                    [selectedPathId]: legacyBranchKey ? { [legacyBranchKey]: newProgressNode } : newProgressNode,
-                  }
-                }, { merge: true });
-
-                // Without this, the next node/pod only unlocks once the
-                // AuthContext poll ticks (up to 30s) — see userData/poll
-                // landmine in CLAUDE.md. The path's locked/current state
-                // above is derived straight from userData, so a student
-                // otherwise has to manually refresh to see they advanced.
-                await refreshUserData();
-
-              } catch (error) {
-                console.error('Error saving to Firestore:', error);
+              // --- 4. FEEDBACK --- (same pass bar as the advance check above,
+              // not the fixed 80/90/100 multiplier scale, which never moves)
+              if (score >= masteryThreshold) {
+                setLastFailedAttempt(null);
                 setFeedbackModal({
-                  tone: 'error',
-                  emoji: '⚠️',
-                  title: 'Error de Firebase',
-                  message: error.message,
+                  tone: 'success',
+                  emoji: '🎉',
+                  title: '¡Excelente! ¡Aprobaste!',
+                  message: `Obtuviste un ${score}%. Multiplicador: ${multiplier}x (+${totalPointsEarned} pts)`,
+                });
+              } else {
+                setLastFailedAttempt({ segId, score, masteryThreshold });
+                setFeedbackModal({
+                  tone: 'warning',
+                  emoji: '💪',
+                  title: '¡Buen esfuerzo!',
+                  message: `Obtuviste un ${score}%. Necesitas al menos ${masteryThreshold}% para avanzar — ¡puedes intentarlo de nuevo! (+${totalPointsEarned} pts de práctica)`,
                 });
               }
-            }
-
-            // --- 4. FEEDBACK --- (same pass bar as the advance check above,
-            // not the fixed 80/90/100 multiplier scale, which never moves)
-            if (score >= masteryThreshold) {
-              setLastFailedAttempt(null);
-              setFeedbackModal({
-                tone: 'success',
-                emoji: '🎉',
-                title: '¡Excelente! ¡Aprobaste!',
-                message: `Obtuviste un ${score}%. Multiplicador: ${multiplier}x (+${totalPointsEarned} pts)`,
-              });
-            } else {
-              setLastFailedAttempt({ segId, score, masteryThreshold });
-              setFeedbackModal({
-                tone: 'warning',
-                emoji: '💪',
-                title: '¡Buen esfuerzo!',
-                message: `Obtuviste un ${score}%. Necesitas al menos ${masteryThreshold}% para avanzar — ¡puedes intentarlo de nuevo! (+${totalPointsEarned} pts de práctica)`,
-              });
-            }
+            };
+            await saveAndTell();
           }}
         />
       )}
@@ -804,7 +806,7 @@ export default function StudentLearningPath() {
       {feedbackModal && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-6"
-          onClick={closeFeedbackModal}
+          onClick={feedbackModal.retry ? undefined : closeFeedbackModal}
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -839,6 +841,17 @@ export default function StudentLearningPath() {
                 📈 Usar Bono de Nota (+{gradeBumpToken.params?.boostPercent ?? 0}%)
               </button>
             )}
+            {feedbackModal.retry && (
+              <button
+                onClick={() => {
+                  closeFeedbackModal();
+                  feedbackModal.retry();
+                }}
+                className="mb-3 w-full px-6 py-3 rounded-xl font-black text-sm text-stone-950 bg-amber-300 hover:bg-amber-200"
+              >
+                Guardar otra vez
+              </button>
+            )}
             <button
               onClick={closeFeedbackModal}
               className={`px-8 py-3 rounded-xl font-black text-xs uppercase tracking-widest text-white shadow-md transition-all hover:scale-105 ${
@@ -849,7 +862,7 @@ export default function StudentLearningPath() {
                   : 'bg-amber-600 hover:bg-amber-700'
               }`}
             >
-              Continuar
+              {feedbackModal.retry ? 'Salir sin guardar' : 'Continuar'}
             </button>
           </div>
         </div>
