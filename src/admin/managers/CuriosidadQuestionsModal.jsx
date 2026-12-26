@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import ImageUploadField from '../shared/ImageUploadField';
 import QuestionPoolPickerModal from '../shared/QuestionPoolPickerModal';
 import { addPoolQuestion } from '../../utils/questionPool';
 import {
@@ -22,6 +23,13 @@ const reconstructEditableFields = (rawQuestions) => (rawQuestions || []).map(rec
 
 const CuriosidadQuestionsModal = ({ curiosidad, onClose, onSave }) => {
   const [questions, setQuestions] = useState(() => reconstructEditableFields(curiosidad.questions));
+  // Short texts with a picture; each question can be about one of them.
+  const [readings, setReadings] = useState(() => curiosidad.readings || []);
+  const updateReading = (id, patch) => setReadings((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  const removeReading = (id) => {
+    setReadings((prev) => prev.filter((r) => r.id !== id));
+    setQuestions((prev) => prev.map((q) => (q.reading === id ? { ...q, reading: '' } : q)));
+  };
   const [minSeconds, setMinSeconds] = useState(curiosidad.minSeconds ?? 60);
   // How many points this is worth toward the pooled "Promedio Calentamientos"
   // class grade (completion-only, same as practice cards' own gradeWeight) —
@@ -186,6 +194,7 @@ const CuriosidadQuestionsModal = ({ curiosidad, onClose, onSave }) => {
 
       await onSave({
         questions: modeCorrectedQuestions,
+        readings,
         minSeconds: Number(minSeconds) || 60,
         gradeWeight: Number(gradeWeight) || 1,
         excused,
@@ -280,6 +289,47 @@ const CuriosidadQuestionsModal = ({ curiosidad, onClose, onSave }) => {
             </label>
           </div>
 
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-black text-slate-700 uppercase tracking-widest">Lecturas</p>
+                <p className="text-[10px] text-slate-400 mt-0.5">Textos cortos con foto. Debajo, cada pregunta elige su lectura.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReadings((prev) => [...prev, { id: `l${Date.now().toString(36)}`, title: '', img: '', text: '' }])}
+                className="shrink-0 px-3 py-2 rounded-lg bg-white border border-slate-300 text-xs font-bold text-indigo-600"
+              >
+                + Lectura
+              </button>
+            </div>
+            {readings.map((r, i) => (
+              <div key={r.id} className="bg-white border border-slate-200 rounded-lg p-3 space-y-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-black text-slate-400">{i + 1}</span>
+                  <input
+                    type="text"
+                    value={r.title}
+                    onChange={(e) => updateReading(r.id, { title: e.target.value })}
+                    placeholder="Título"
+                    className="flex-1 border border-slate-300 rounded-lg p-2 text-sm font-bold"
+                  />
+                  <button type="button" onClick={() => removeReading(r.id)} className="text-rose-500 hover:text-rose-700 text-xs font-black uppercase">
+                    🗑️ Quitar
+                  </button>
+                </div>
+                <textarea
+                  value={r.text}
+                  onChange={(e) => updateReading(r.id, { text: e.target.value })}
+                  rows={5}
+                  placeholder="Texto"
+                  className="w-full border border-slate-300 rounded-lg p-2 text-sm"
+                />
+                <ImageUploadField value={r.img} onChange={(url) => updateReading(r.id, { img: url })} folder="curiosidades" />
+              </div>
+            ))}
+          </div>
+
           {questions.length === 0 && (
             <p className="text-sm text-slate-400 italic text-center py-6">
               Todavía no hay preguntas. Agrega una abajo.
@@ -335,6 +385,22 @@ const CuriosidadQuestionsModal = ({ curiosidad, onClose, onSave }) => {
                     </button>
                   </div>
                 </div>
+
+                {readings.length > 0 && (
+                  <label className="mb-3 flex items-center gap-2 text-xs font-bold text-slate-500">
+                    Lectura
+                    <select
+                      value={q.reading || ''}
+                      onChange={(e) => updateQuestion(qIdx, { reading: e.target.value })}
+                      className="border border-slate-300 rounded-lg p-1.5 bg-white"
+                    >
+                      <option value="">Ninguna</option>
+                      {readings.map((r, i) => (
+                        <option key={r.id} value={r.id}>{i + 1}. {r.title || 'Sin título'}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
 
                 {TypeEditor && (
                   <TypeEditor

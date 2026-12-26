@@ -164,6 +164,7 @@ const CuriosidadesUploader = () => {
           s2_dia: item.s2_dia != null ? Number(item.s2_dia) : null,
           s4_dia: item.s4_dia != null ? Number(item.s4_dia) : null,
           ...(questions.length > 0 ? { questions } : {}),
+          ...(Array.isArray(item.readings) && item.readings.length > 0 ? { readings: item.readings } : {}),
           ...(item.minSeconds != null ? { minSeconds: Number(item.minSeconds) } : {}),
           ...(item.gradeWeight != null ? { gradeWeight: Number(item.gradeWeight) } : {}),
           ...(item.excused != null ? { excused: !!item.excused } : {}),

@@ -1739,6 +1739,11 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   section's first goes by when the beans were placed (`completedAt`), worked out from
   classmates' profiles, not by who opened the page first. Won prizes are in
   `progress.loteria[tabla]`. The page gives them by itself; the home ticket only announces.
+- **Curiosidades with several readings** (días 46, 52, 54; Dec 26, 2026): `readings: [{ id, title, img, text }]` on the
+  curiosidad and `reading: '<id>'` on each question; the text shows beside its own questions instead of `student_note`.
+  Edited in the 🧩 questions window. **A `cur-NN` id is last year's number, not the día.** Scott's own Schoology versions
+  of 37, 41-44, 46-48 and 50-54 are in, 59 comes from his `imagenes/curiosidad/personajes` pictures, and a few of his old
+  facts were reworded because they were wrong: don't put the old wording back.
 - **Home page: a card only shows on a day that has one** (Scott, Dec 24, 2026). Evaluación,
   calentamiento, grammar and vocabulary always show, vocabulary right under grammar. The rest
   hide, and `OtrosDias.jsx` ("De otros días", folded, last on the main strip) links to what

@@ -9,6 +9,21 @@ import { applyActiveMultiplier, multiplierFieldUpdate } from '../utils/perkMulti
 import { applyStreakFreeze } from '../utils/perkStreakFreeze';
 import { QUESTION_TYPES, getItemCount } from '../shared/questionTypes';
 
+// A short text with its own picture that some questions are about. A curiosidad
+// can have several (`readings`), and each question names its own (`reading`).
+const ReadingCard = ({ reading, number, total }) => (
+  <section className="mb-6 flex w-full max-w-3xl flex-col gap-4 rounded-2xl border border-sky-900 bg-sky-950/60 p-5 text-left sm:flex-row">
+    {reading.img && (
+      <img src={reading.img} alt="" className="max-h-56 w-full shrink-0 self-start rounded-xl object-contain sm:max-h-72 sm:w-56" />
+    )}
+    <div className="min-w-0">
+      {total > 1 && <p className="m-0! text-xs font-bold text-sky-300">Lectura {number} de {total}</p>}
+      <h2 className="m-0! mb-2! text-xl! font-black text-white!">{reading.title}</h2>
+      <p className="m-0! text-base! leading-relaxed text-sky-50 whitespace-pre-line">{reading.text}</p>
+    </div>
+  </section>
+);
+
 export default function CuriosidadQuizEngine() {
   const { curiosidadId } = useParams();
   const { userData } = useAuth();
@@ -91,6 +106,13 @@ export default function CuriosidadQuizEngine() {
   useEffect(() => {
     setCurrentAllCorrect(false);
   }, [currentQuestion]);
+
+  // A new reading starts at the top of the page; on a phone the student would
+  // otherwise land below it.
+  const readingId = curiosidad?.questions?.[currentQuestion]?.reading || '';
+  useEffect(() => {
+    if (readingId) window.scrollTo({ top: 0 });
+  }, [readingId]);
 
   const totalItems = curiosidad
     ? curiosidad.questions.reduce((sum, q) => sum + getItemCount(q), 0)
@@ -387,6 +409,8 @@ export default function CuriosidadQuizEngine() {
   const isLastCategoryRemaining = hasCategories && completedCategories.length === categoryGroups.length - 1;
   const isMultipleChoice = question.type === 'multiple_choice';
   const TypeRenderer = QUESTION_TYPES[question.type]?.Renderer;
+  const readings = curiosidad.readings || [];
+  const readingIdx = question.reading ? readings.findIndex((r) => r.id === question.reading) : -1;
 
   return (
     <div className="min-h-screen bg-slate-900 text-white p-6 font-sans flex flex-col items-center pb-20">
@@ -417,7 +441,10 @@ export default function CuriosidadQuizEngine() {
         </button>
       </header>
 
-      {!showCategoryPicker && curiosidad.student_note && (
+      {!showCategoryPicker && readingIdx >= 0 && (
+        <ReadingCard reading={readings[readingIdx]} number={readingIdx + 1} total={readings.length} />
+      )}
+      {!showCategoryPicker && readingIdx < 0 && curiosidad.student_note && (
         <p className="w-full max-w-3xl mb-6 rounded-2xl border border-sky-900 bg-sky-950/60 px-6 py-4 text-left text-base leading-relaxed text-sky-50 whitespace-pre-line">
           {curiosidad.student_note}
         </p>
