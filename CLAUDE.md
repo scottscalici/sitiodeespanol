@@ -1722,7 +1722,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   hide, and `OtrosDias.jsx` ("De otros días", folded, last on the main strip) links to what
   the class already had, always to a page that keeps it all. A new daily card needs a row
   there, with `today` telling it when to hide. Sentences are kept in `/pizarras`: each set
-  is a whiteboard with "SAVE" on it, and only the teacher can tap a blank for its answer.
+  is a whiteboard (`Pizarra.jsx`, also the day's own page, bigger, for the projector). A past
+  one says "SAVE", and only the teacher can tap a blank for its answer.
 - **La Biblioteca** (`/biblioteca`, `components/biblioteca/`, `utils/lecturas.js`): the 378
   cultural topics (two levels each) and 25 IB practice exams already in `lecturas`.
   **Student pages must never read the whole `lecturas` collection** (831 documents, one
@@ -3227,7 +3228,7 @@ Bulk-import format (Sentence Manager's paste box) is pipe-delimited, NOT this JS
   "updatedAt": "2026-09-14T13:35:00.000Z"
 }
 ```
-`SampleSentencesPage.jsx` (route `/practica/oraciones/:courseId/:targetDia`) pools every doc matching that course+día into one flat line list, using the first match's `title` — unless an optional `?set=<doc id>` query param is present, in which case it narrows to just that one doc (added for the Dashboard's Oraciones whiteboard card, below, so a specific merged set's own title can link to just itself; omitting the param keeps the original pool-everything behavior for any older link).
+`SampleSentencesPage.jsx` (route `/practica/oraciones/:courseId/:targetDia`) shows one whiteboard per doc matching that course+día, or just one with `?set=<doc id>` (how the home card links).
 
 ---
 
