@@ -3,9 +3,9 @@ import useClassDays from './useClassDays';
 import { fetchClips } from '../utils/clips';
 
 // The listening clips of this student's course: `past`, the ones their class has
-// had (newest first), and `any`, whether there is one at all.
+// had (newest first), and `first`, the date of the first one of all.
 export default function useClassClips() {
-  const { course, days, ready } = useClassDays();
+  const { course, days, dates, ready } = useClassDays();
   const [clips, setClips] = useState(null);
   useEffect(() => {
     fetchClips()
@@ -24,5 +24,10 @@ export default function useClassClips() {
         .sort((a, b) => b.fecha.localeCompare(a.fecha)),
     [mine, days]
   );
-  return { course, mine, past, loading: clips === null || !ready };
+  // When the first one comes, for a class that hasn't had any yet.
+  const first = useMemo(
+    () => mine.map((c) => dates.get(Number(c.dia))).filter(Boolean).sort()[0],
+    [mine, dates]
+  );
+  return { course, mine, past, first, loading: clips === null || !ready };
 }

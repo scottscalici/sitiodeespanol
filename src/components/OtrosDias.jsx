@@ -7,7 +7,6 @@ import { CardCornerDecoration, CardOverlay } from './CardDecorations';
 import Cup from './cafe/Cup';
 import Radio from './radio/Radio';
 
-const SHOWN = 3;
 const LINK = 'block py-3 text-left leading-snug font-bold text-sky-800 underline underline-offset-4 hover:text-sky-950';
 
 const Art = ({ children }) => <svg viewBox="0 0 80 64" aria-hidden="true" className="h-full w-full">{children}</svg>;
@@ -31,7 +30,11 @@ const Board = () => (
   <Art>
     <rect x="6" y="7" width="68" height="46" rx="4" fill="#94a3b8" />
     <rect x="10" y="11" width="60" height="38" rx="2" fill="#fff" />
-    <path d="M18 22c12-5 20 5 34-1M18 32c8-3 14 2 22 0" fill="none" stroke="#dbe3ec" strokeWidth="4" strokeLinecap="round" />
+    <path d="M17 20h16M17 28h26M17 36h26M17 43h18" fill="none" stroke="#1d4ed8" strokeWidth="2.500" strokeLinecap="round" />
+    <g transform="rotate(-6 56 20)">
+      <rect x="42" y="14" width="26" height="12" rx="1" fill="#fff" stroke="#b91c1c" strokeWidth="1.500" />
+      <text x="55" y="23.500" textAnchor="middle" fontSize="9.500" fontWeight="900" fill="#b91c1c">SAVE</text>
+    </g>
     <rect x="22" y="52" width="36" height="5" rx="2.500" fill="#334155" />
   </Art>
 );
@@ -72,17 +75,12 @@ const Hoja = () => (
   </Art>
 );
 
-const Earlier = ({ to, title, dia }) => (
-  <Link to={to} className={LINK}>{title} <span className="font-normal whitespace-nowrap">(Día {dia})</span></Link>
-);
-
-// What today doesn't have, folded away at the end of the day's cards: a page for the
-// ones that keep everything, or the last few links for the ones that don't.
-// `today` says which cards are showing; `earlier` holds the lists, newest first.
-export default function OtrosDias({ dia, today, earlier }) {
+// What today doesn't have, folded away at the end of the day's cards: each one links
+// to the page that keeps everything. `today` says which cards are showing.
+export default function OtrosDias({ dia, today }) {
   const { theme } = useActiveTheme() || {};
   const { style, overlay, cornerDecoration, headingColor, textColor } = resolveCardTheme(theme, 'recursos');
-  const { mine, past } = useClassClips();
+  const { mine } = useClassClips();
   const [open, setOpen] = useState(false);
   const panel = useId();
 
@@ -90,15 +88,15 @@ export default function OtrosDias({ dia, today, earlier }) {
     { key: 'practica', name: 'prácticas', art: <Papel />, line: 'Hoy no hay práctica', to: '/practicas', link: 'Mis prácticas' },
     { key: 'conversacion', name: 'conversaciones', art: <Cup closed className="h-full w-full -translate-y-2 scale-150" />, line: 'El café está cerrado hoy', to: '/conversaciones', link: 'Conversaciones anteriores' },
     { key: 'musica', name: 'música', art: <Disc />, line: 'Hoy no hay canción nueva', to: '/musica', link: 'Tienda de Discos' },
-    past.length > 0 && !mine.some((c) => Number(c.dia) === Number(dia)) && { key: 'audio', name: 'audios', art: <Radio off className="h-full w-full" />, line: 'La radio está apagada', to: '/radio', link: 'Audios anteriores' },
+    !mine.some((c) => Number(c.dia) === Number(dia)) && { key: 'audio', name: 'audios', art: <Radio off className="h-full w-full" />, line: 'La radio está apagada', to: '/radio', link: 'Audios anteriores' },
     { key: 'video', name: 'videos', art: <Curtain />, line: 'Hoy no hay función', to: '/cine', link: 'Entrar al cine' },
-    { key: 'oraciones', name: 'oraciones', art: <Board />, line: 'La pizarra está limpia', list: earlier.oraciones },
+    { key: 'oraciones', name: 'oraciones', art: <Board />, line: 'La pizarra está limpia', to: '/pizarras', link: 'Pizarras guardadas' },
     // Always here: the library is for any day.
     { key: 'biblioteca', name: 'lecturas', art: <Book />, line: today.lectura ? 'Hay muchas lecturas más' : 'Hoy no hay lectura', to: '/biblioteca', link: 'Ir a la Biblioteca' },
     { key: 'escribir', name: 'textos', art: <Hoja />, line: 'La máquina de escribir está libre', to: '/escribir', link: 'Escribir algo' },
     { key: 'curiosidad', name: 'curiosidades', art: <Tabla />, line: 'Hoy no hay carta nueva', to: '/curiosidades', link: 'Mi tabla de lotería' },
     { key: 'destacado', name: 'postales', art: <Postcards />, line: 'Hoy no llegó ninguna postal', to: '/postales', link: 'Mis postales' },
-  ].filter((r) => r && !today[r.key] && (r.to || r.list.length));
+  ].filter((r) => r && !today[r.key]);
   if (!rows.length) return null;
 
   const names = rows.map((r) => r.name);
@@ -132,13 +130,7 @@ export default function OtrosDias({ dia, today, earlier }) {
                 <div className="mt-1 flex h-16 w-20 shrink-0 items-center justify-center">{r.art}</div>
                 <div className="min-w-0">
                   <p className="m-0! text-slate-700">{r.line}</p>
-                  {r.to ? (
-                    <Link to={r.to} className={LINK}>{r.link}</Link>
-                  ) : (
-                    <div className="flex flex-col items-start divide-y divide-slate-200">
-                      {r.list.slice(0, SHOWN).map((e) => <Earlier key={e.to} {...e} />)}
-                    </div>
-                  )}
+                  <Link to={r.to} className={LINK}>{r.link}</Link>
                 </div>
               </li>
             ))}

@@ -6,7 +6,7 @@ import { CardCornerDecoration, CardOverlay } from './CardDecorations';
 import { getVocabUnitWord } from '../utils/vocabUnitLabel';
 import { getCanonicalTextbookName } from '../utils/textbookAccess';
 import { getChapterSections, getFirstChapterSection } from '../utils/vocabChapterSections';
-import { formatVocabSectionLabel } from '../utils/vocabSectionLabel';
+import { formatVocabSectionLabel, isReferenceSection } from '../utils/vocabSectionLabel';
 import { loadGoogleFont } from '../utils/loadGoogleFont';
 
 // Hovering the card previews the back (mouse only) — but the front also
@@ -20,13 +20,14 @@ import { loadGoogleFont } from '../utils/loadGoogleFont';
 // can never disappear out from under an approaching cursor.
 const HOVER_INTENT_DELAY_MS = 200;
 
+const BACK_LINK = 'inline-flex min-h-11 min-w-14 items-center justify-center rounded-lg bg-white/15 px-3 text-lg font-bold text-white transition-colors hover:bg-white/30';
 const cardBoxShadow = '3px 4px 0 0 rgba(0,0,0,0.18), 0 10px 22px rgba(0,0,0,0.14)';
 
 // One physical flashcard: a front (chapter + two quick links) and a 3D-
 // flipped back (every section in this chapter, plus "todo el capítulo").
 // Only the current FRONT card in a stack is hoverable/flippable — a card
 // peeking out from behind just waits for a click to be brought forward.
-function FlipCard({ bundleId, bundle, isAdmin, course, cardTheme, transform, zIndex, isFront, onBringToFront }) {
+function FlipCard({ bundleId, bundle, isAdmin, course, quizSection, cardTheme, transform, zIndex, isFront, onBringToFront }) {
   // `flipped` is the single source of truth for which face shows — hover
   // and click both just set it, rather than being two separate booleans
   // ANDed/ORed together. That union was the bug: with hover and "clicked"
@@ -73,8 +74,9 @@ function FlipCard({ bundleId, bundle, isAdmin, course, cardTheme, transform, zIn
   };
   const handleMouseMove = (e) => {
     if (!isFront || lockedByClick) return;
-    if (e.target.closest('a')) {
-      // Over a real link — never let it vanish out from under the cursor.
+    if (e.target.closest('[data-front] a')) {
+      // Over one of the front's links — never let it vanish out from under the cursor.
+      // (Never the back's own links: turning the card there put the front's button under the click.)
       clearTimeout(hoverTimerRef.current);
       hoverTimerRef.current = null;
       setFlipped(false);
@@ -109,7 +111,8 @@ function FlipCard({ bundleId, bundle, isAdmin, course, cardTheme, transform, zIn
   const adminQuery = isAdmin ? `?course=${course}` : '';
   const adminQueryAmp = isAdmin ? `&course=${course}` : '';
   const sections = useMemo(() => getChapterSections(bundle), [bundle]);
-  const firstSection = useMemo(() => getFirstChapterSection(bundle), [bundle]);
+  // The section the class is on: the one of the next vocab quiz in this chapter.
+  const currentSection = sections.find((s) => s === quizSection) || getFirstChapterSection(bundle);
   const unitWord = bundle ? getVocabUnitWord(bundle.textbook) : '';
   const chapterLabel = bundle ? `${unitWord} ${bundle.chapter}` : bundleId.replace(/_/g, ' ');
   const textbookLabel = bundle ? getCanonicalTextbookName(bundle.textbook) : '';
@@ -137,6 +140,7 @@ function FlipCard({ bundleId, bundle, isAdmin, course, cardTheme, transform, zIn
         >
           {/* FRONT */}
           <div
+            data-front=""
             className="absolute inset-0 rounded-2xl border-2 border-black/10 p-6 flex flex-col justify-between bg-teal-700"
             style={faceStyle}
           >
@@ -171,13 +175,13 @@ function FlipCard({ bundleId, bundle, isAdmin, course, cardTheme, transform, zIn
               >
                 Vocabulario
               </span>
-              {firstSection && (
+              {currentSection && (
                 <Link
-                  to={`/vocabulario/${bundleId}?section=${encodeURIComponent(firstSection)}${adminQueryAmp}`}
+                  to={`/vocabulario/${bundleId}?section=${encodeURIComponent(currentSection)}${adminQueryAmp}`}
                   onClick={stopBubble}
                   className="text-[11px] font-black uppercase tracking-widest px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/30 text-white transition-colors"
                 >
-                  Sección {firstSection} →
+                  Sección {currentSection} →
                 </Link>
               )}
             </div>
@@ -194,26 +198,23 @@ function FlipCard({ bundleId, bundle, isAdmin, course, cardTheme, transform, zIn
             >
               Secciones
             </span>
-            <ul className="space-y-2">
+            {/* All in sight at once: a list used to hide the last ones below the edge. */}
+            <div className="flex flex-wrap gap-2">
               {sections.map((sec) => (
-                <li key={sec}>
-                  <Link
-                    to={`/vocabulario/${bundleId}?section=${encodeURIComponent(sec)}${adminQueryAmp}`}
-                    onClick={stopBubble}
-                    className="text-white/90 hover:text-white font-bold text-lg underline decoration-white/30 hover:decoration-white underline-offset-2"
-                  >
-                    {formatVocabSectionLabel(sec)}
-                  </Link>
-                </li>
+                <Link
+                  key={sec}
+                  to={`/vocabulario/${bundleId}?section=${encodeURIComponent(sec)}${adminQueryAmp}`}
+                  onClick={stopBubble}
+                  aria-label={formatVocabSectionLabel(sec)}
+                  className={BACK_LINK}
+                >
+                  {isReferenceSection(sec) ? 'Referencias' : sec}
+                </Link>
               ))}
-            </ul>
-            <Link
-              to={`/vocabulario/${bundleId}${adminQuery}`}
-              onClick={stopBubble}
-              className="mt-4 inline-block text-[11px] font-black uppercase tracking-widest px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/30 text-white transition-colors"
-            >
-              Todo el capítulo →
-            </Link>
+              <Link to={`/vocabulario/${bundleId}${adminQuery}`} onClick={stopBubble} className={BACK_LINK}>
+                Todo el capítulo
+              </Link>
+            </div>
           </div>
         </div>
       </div>
@@ -221,10 +222,18 @@ function FlipCard({ bundleId, bundle, isAdmin, course, cardTheme, transform, zIn
   );
 }
 
+// "Vocabulario 3.5" -> "3.5", from the first quiz of this chapter that hasn't passed.
+const nextQuizSection = (evals, liveDia, chapter) =>
+  evals
+    .filter((e) => Number(e.dia) >= Number(liveDia))
+    .sort((a, b) => a.dia - b.dia)
+    .map((e) => /vocab\S*\s+(\d+\.\d+)/i.exec(e.label)?.[1])
+    .find((s) => s?.split('.')[0] === String(chapter));
+
 const STACK_OFFSET_PX = 22;
 const STACK_TILT_DEG = 1.6;
 
-export default function VocabFlashcard({ bundleIds = [], bundleDetails = {}, isAdmin, course }) {
+export default function VocabFlashcard({ bundleIds = [], bundleDetails = {}, evals = [], liveDia, isAdmin, course }) {
   const { theme } = useActiveTheme() || {};
   const cardTheme = resolveCardTheme(theme, 'vocabulario');
 
@@ -299,6 +308,7 @@ export default function VocabFlashcard({ bundleIds = [], bundleDetails = {}, isA
             key={bundleId}
             bundleId={bundleId}
             bundle={bundleDetails[bundleId]}
+            quizSection={nextQuizSection(evals, liveDia, bundleDetails[bundleId]?.chapter)}
             isAdmin={isAdmin}
             course={course}
             cardTheme={cardTheme}

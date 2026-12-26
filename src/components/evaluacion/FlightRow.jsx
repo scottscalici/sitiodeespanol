@@ -84,7 +84,7 @@ export default function FlightRow({ row, teacher, showBothDays, showClass, study
                 </Link>
               )}
               {pathHref && (
-                <Link to={pathHref} title={row.path.title} className="font-bold text-slate-200 underline underline-offset-4 decoration-white/40 hover:decoration-white">
+                <Link to={pathHref} title={row.path.title} className="inline-block rounded-lg border-2 border-amber-300 px-4 py-1 font-black text-amber-200 transition-colors hover:bg-amber-300 hover:text-slate-900">
                   Mi ruta
                 </Link>
               )}

@@ -1720,8 +1720,9 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
 - **Home page: a card only shows on a day that has one** (Scott, Dec 24, 2026). Evaluación,
   calentamiento, grammar and vocabulary always show, vocabulary right under grammar. The rest
   hide, and `OtrosDias.jsx` ("De otros días", folded, last on the main strip) links to what
-  the class already had: a page where there is one, else the last three sentences. A new
-  daily card needs a row there, with `today` telling it when to hide.
+  the class already had, always to a page that keeps it all. A new daily card needs a row
+  there, with `today` telling it when to hide. Sentences are kept in `/pizarras`: each set
+  is a whiteboard with "SAVE" on it, and only the teacher can tap a blank for its answer.
 - **La Biblioteca** (`/biblioteca`, `components/biblioteca/`, `utils/lecturas.js`): the 378
   cultural topics (two levels each) and 25 IB practice exams already in `lecturas`.
   **Student pages must never read the whole `lecturas` collection** (831 documents, one

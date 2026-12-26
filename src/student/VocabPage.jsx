@@ -231,6 +231,12 @@ export default function VocabPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allSections]);
 
+  // The list always shows the whole chapter, so a link to one section starts there.
+  const requestedSection = searchParams.get('section');
+  useEffect(() => {
+    if (allSections.includes(requestedSection)) document.getElementById(`seccion-${requestedSection}`)?.scrollIntoView();
+  }, [allSections, requestedSection]);
+
   // 4. Build the Randomized Study Deck based on active filters
   const shuffleAndSetDeck = useCallback((sectionsToInclude) => {
     if (!bundleData || !bundleData.words) return;
@@ -454,7 +460,7 @@ export default function VocabPage() {
             {Object.entries(groupedWords).map(([section, wordsInSection], index) => {
               const theme = sectionThemes[index % sectionThemes.length];
               return (
-                <section key={section} className={`bg-white rounded-2xl shadow-sm p-6 sm:p-8 border-l-4 ${theme.border}`}>
+                <section key={section} id={`seccion-${section}`} className={`scroll-mt-4 bg-white rounded-2xl shadow-sm p-6 sm:p-8 border-l-4 ${theme.border}`}>
                   <h2 className={`text-xl font-bold mb-4 ${theme.text}`}>
                     {isReferenceSection(section) ? 'Referencias' : `Sección ${section}`}
                   </h2>

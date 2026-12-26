@@ -191,8 +191,6 @@ const Dashboard = () => {
   // the first match (see the Oraciones whiteboard card below, which merges
   // every matching set into one card instead of silently dropping extras).
   const [sentenceSets, setSentenceSets] = useState([]);
-  // The ones from earlier días, newest first, for the "De otros días" panel.
-  const [pastSentences, setPastSentences] = useState([]);
   // Oraciones whiteboard: starts wiped clean each día; the eraser-wipe
   // reveal (hover on desktop, first tap on touch — see the card's own
   // onMouseEnter/onClick below) sets this true.
@@ -372,13 +370,6 @@ const Dashboard = () => {
           (set.assignments || []).some((a) => a.course === course && Number(a.dia) === Number(liveDia))
         );
         setSentenceSets(matching.map((s) => ({ id: s.id, title: s.title || 'Oraciones' })));
-        setPastSentences(
-          allSets.flatMap((s) =>
-            (s.assignments || [])
-              .filter((a) => a.course === course && Number(a.dia) < Number(liveDia))
-              .map((a) => ({ to: `/practica/oraciones/${course}/${a.dia}?set=${s.id}`, title: s.title || 'Oraciones', dia: Number(a.dia) }))
-          ).sort((a, b) => b.dia - a.dia)
-        );
       } catch (error) {
         console.error('Error checking sentence sets:', error);
       }
@@ -727,7 +718,7 @@ const Dashboard = () => {
                   {/* The whole card opens the day's calentamiento; the other link
                       sits above that layer. */}
                   <div className="mt-5 flex flex-col-reverse items-end justify-end gap-3 sm:flex-row sm:items-center">
-                    <Link to="/calentamientos" className="relative z-10 rounded-lg px-4 py-2.5 text-sm font-bold text-white underline underline-offset-4 hover:bg-white/15">
+                    <Link to="/calentamientos" className="relative z-10 rounded-lg border-2 border-white/70 px-5 py-2 text-sm font-black uppercase tracking-wider text-white transition-colors hover:bg-white hover:text-red-600">
                       Mis calentamientos
                     </Link>
                     <Link
@@ -788,6 +779,8 @@ const Dashboard = () => {
               <VocabFlashcard
                 bundleIds={activeVocabBundles}
                 bundleDetails={vocabBundleDetails}
+                evals={data?.evals?.[course] || NO_EVALS}
+                liveDia={liveDia}
                 isAdmin={isAdmin}
                 course={course}
               />
@@ -1125,7 +1118,6 @@ const Dashboard = () => {
                   curiosidad: activeCuriosidades.length > 0,
                   destacado: activeDestacados.length > 0,
                 }}
-                earlier={{ oraciones: pastSentences }}
               />
             </div>
   

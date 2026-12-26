@@ -73,6 +73,7 @@ const TriviaLobbyPage = React.lazy(() => import('./student/TriviaLobbyPage'));
 const TriviaRoomPage = React.lazy(() => import('./student/TriviaRoomPage'));
 const ZasLobbyPage = React.lazy(() => import('./student/ZasLobbyPage'));
 const ZasRoomPage = React.lazy(() => import('./student/ZasRoomPage'));
+const PizarrasPage = React.lazy(() => import('./student/PizarrasPage'));
 const SampleSentencesPage = React.lazy(() => import('./student/SampleSentencesPage'));
 const SilabasPage = React.lazy(() => import('./student/SilabasPage'));
 const SillaAzulPage = React.lazy(() => import('./student/SillaAzulPage'));
@@ -277,6 +278,7 @@ function AuthenticatedApp({ loading, user, role }) {
             <Route path="/juegos/hotel" element={<HotelPage />} />
             <Route path="/juegos/una-de-cuatro" element={<UnaDeCuatroPage />} />
             <Route path="/practica/oraciones/:courseId/:targetDia" element={<SampleSentencesPage />} />
+            <Route path="/pizarras" element={<PizarrasPage />} />
             <Route path="/curiosidades" element={<LoteriaPage />} />
             <Route path="/practicas" element={<PracticasPage />} />
             <Route path="/calentamientos" element={<CalentamientosPage />} />

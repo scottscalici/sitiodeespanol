@@ -28,11 +28,11 @@ const GramaticaLabel = () => {
       >
         la gramática de hoy
       </span>
-      <span className="relative inline-block font-sans text-xs font-bold tracking-wide text-stone-500 transition-colors duration-300 group-hover:text-stone-400">
+      <span className="relative inline-block rounded bg-[#fdfaf3] px-2 py-1 font-sans text-sm font-bold text-stone-700">
         hoy&rsquo;s gramática
         <span
           aria-hidden="true"
-          className="absolute left-0 top-1/2 h-[2px] bg-red-600 transition-all duration-500 ease-out w-0 group-hover:w-full"
+          className="absolute left-2 top-1/2 h-[2px] bg-red-600 transition-all duration-500 ease-out w-0 group-hover:w-[calc(100%-1rem)]"
           style={{ transform: 'translateY(-50%) rotate(-2deg)' }}
         />
       </span>

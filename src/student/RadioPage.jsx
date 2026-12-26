@@ -49,7 +49,7 @@ function IbLink({ course }) {
   );
 }
 
-function ClipList({ past, loading, course }) {
+function ClipList({ past, first, loading, course }) {
   return (
     <Room>
       <Shelf><Radio off className="mx-auto w-full max-w-sm" /></Shelf>
@@ -57,7 +57,7 @@ function ClipList({ past, loading, course }) {
       {loading ? (
         <p className="mt-3! text-lg">Encendiendo la radio…</p>
       ) : past.length === 0 ? (
-        <p className="mt-3! text-lg">Tu clase todavía no ha escuchado ninguno.</p>
+        <p className="mt-3! text-lg">Tu clase todavía no ha escuchado ninguno.{first && ` El primero es el ${longDate(first)}.`}</p>
       ) : (
         <ul className="m-0 mt-4 list-none space-y-3 p-0">
           {past.map((clip) => {
@@ -153,8 +153,8 @@ function ClipPage({ clip, fecha }) {
 
 export default function RadioPage() {
   const { id } = useParams();
-  const { course, mine, past, loading } = useClassClips();
-  if (!id) return <ClipList past={past} loading={loading} course={course} />;
+  const { course, mine, past, first, loading } = useClassClips();
+  if (!id) return <ClipList past={past} first={first} loading={loading} course={course} />;
   const clip = mine.find((c) => c.id === id);
   if (clip) return <ClipPage key={id} clip={clip} fecha={past.find((c) => c.id === id)?.fecha} />;
   return (
