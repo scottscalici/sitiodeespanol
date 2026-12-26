@@ -1,6 +1,8 @@
 // The rules of the noise meter: what each moment of noise does to the cat.
 // No browser and no React here, so they can be tested with invented noise.
 export const STRIKES = 3;
+// What the cat has to say about each strike, on the projector and on students' screens.
+export const GLARES = ['', 'Strike 1 de 3. No está enojado. Está decepcionado.', 'Strike 2 de 3. Ya se lo está tomando personal.', 'Tres de tres. El gato ya habló.'];
 const WINDOW = 3; // seconds looked back on
 const STARTS = 0.7; // this much of the window has to be loud before anything counts,
 const KEEPS = 0.4; // and this much keeps it going, so a pause between words is no escape

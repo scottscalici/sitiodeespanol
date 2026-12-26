@@ -279,7 +279,11 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   noise for too long wakes the cat, and that's a strike for the whole class, never for a student. Three strikes show the
   extra task he typed. Rules are pure functions in `utils/ruido.js`, tested with invented coughs, laughs and dropped books:
   test again after changing a number. The volume never leaves the browser; settings and strikes are in localStorage. Keep
-  it dry and funny, for high school. Planned, not built: a banner on students' screens, from one small record per class.
+  it dry and funny, for high school. Each strike also shows for ten seconds on that class's own screens
+  (`ruido/GatoAviso.jsx`, on every page; `utils/gatoAviso.js`), from `config/gato_<section>`: `{ strikes, at }`. That record
+  can be read without a login, so never put the extra task or anything typed in it. Students' pages listen to it only during their own class time
+  (calendar + Horario de Clases), never show it in an exam, and never listen to anything that changes more often than a
+  strike. The class in session is chosen by itself. To try it at any hour: preview a section on the Dashboard in a second tab.
 - **Quién necesita ayuda** (`/admin-ayuda`, logic in `classHelp.js`): last 30 days
   per section, counted on that section's own A/B class days. Words come from
   `users.missedWords` (written by `WorkoutEngine` at the end of a workout, no part

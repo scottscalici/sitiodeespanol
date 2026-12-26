@@ -16,10 +16,11 @@ const CSS = `
 const LIDS = [[1, 1], [1, 1], [1, 0.08], [0.4, 0.4]];
 
 // The cat's nap on a sunny windowsill. stage: 0 asleep, 1 stirring, 2 one eye open, 3 glaring.
-export default function Gato({ stage, className = '' }) {
+// `face`: only its face, for a small space.
+export default function Gato({ stage, face, className = '' }) {
   const ears = [[0, 0], [0, 24], [0, 8], [-14, 14]][stage];
   return (
-    <svg viewBox="0 0 800 424" role="img" aria-label={['El gato duerme', 'El gato mueve una oreja', 'El gato abrió un ojo', 'El gato mira fijamente a la clase'][stage]} className={`gt-${stage} ${className}`} preserveAspectRatio="xMidYMax meet">
+    <svg viewBox={face ? '205 95 220 210' : '0 0 800 424'} role="img" aria-label={['El gato duerme', 'El gato mueve una oreja', 'El gato abrió un ojo', 'El gato mira fijamente a la clase'][stage]} className={`gt-${stage} ${className}`} preserveAspectRatio={face ? 'xMidYMid slice' : 'xMidYMax meet'}>
       <style>{CSS}</style>
       <rect width="800" height="460" fill="#f2c879" />
       <path d="M150 24H650V372H150Z" fill="#8fd0e8" /><path d="M150 372V292L250 222L340 286L440 206L560 296L650 240V372Z" fill="#7da453" /><path d="M452 372V270H560V372ZM574 372V300H650V372ZM440 272L506 226L572 272ZM566 302L612 268L650 292V302Z" fill="#fff4d6" /><path d="M440 272L506 226L572 272ZM566 302L612 268L650 292V302Z" fill="#c8553d" /><circle cx="236" cy="92" r="34" fill="#ffd95a" />

@@ -11,6 +11,7 @@ import Login from './student/Login';
 import Dashboard from './student/Dashboard';
 
 import MakeupAlerts from './components/makeup/MakeupAlerts';
+import GatoAviso from './components/ruido/GatoAviso';
 import ErrorBoundary from './components/ErrorBoundary';
 import PageLoading from './components/PageLoading';
 
@@ -221,6 +222,7 @@ function AuthenticatedApp({ loading, user, role }) {
     <ThemeProvider>
       <ReassessmentLockGuard />
       <MakeupAlerts />
+      <GatoAviso />
       <div className="min-h-screen bg-slate-50 flex flex-col">
         {user?.isAnonymous && (
           <div className="print:hidden sticky top-0 z-50 bg-gradient-to-r from-amber-500 to-orange-600 text-white shadow-md">
