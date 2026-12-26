@@ -8,21 +8,7 @@ import { computeChestAward } from '../utils/chests';
 import { applyActiveMultiplier, multiplierFieldUpdate } from '../utils/perkMultiplier';
 import { applyStreakFreeze } from '../utils/perkStreakFreeze';
 import { QUESTION_TYPES, getItemCount } from '../shared/questionTypes';
-
-// A short text with its own picture that some questions are about. A curiosidad
-// can have several (`readings`), and each question names its own (`reading`).
-const ReadingCard = ({ reading, number, total }) => (
-  <section className="mb-6 flex w-full max-w-3xl flex-col gap-4 rounded-2xl border border-sky-900 bg-sky-950/60 p-5 text-left sm:flex-row">
-    {reading.img && (
-      <img src={reading.img} alt="" className="max-h-56 w-full shrink-0 self-start rounded-xl object-contain sm:max-h-72 sm:w-56" />
-    )}
-    <div className="min-w-0">
-      {total > 1 && <p className="m-0! text-xs font-bold text-sky-300">Lectura {number} de {total}</p>}
-      <h2 className="m-0! mb-2! text-xl! font-black text-white!">{reading.title}</h2>
-      <p className="m-0! text-base! leading-relaxed text-sky-50 whitespace-pre-line">{reading.text}</p>
-    </div>
-  </section>
-);
+import CuriosidadReading from '../components/CuriosidadReading';
 
 export default function CuriosidadQuizEngine() {
   const { curiosidadId } = useParams();
@@ -442,7 +428,7 @@ export default function CuriosidadQuizEngine() {
       </header>
 
       {!showCategoryPicker && readingIdx >= 0 && (
-        <ReadingCard reading={readings[readingIdx]} number={readingIdx + 1} total={readings.length} />
+        <CuriosidadReading key={question.reading} reading={readings[readingIdx]} number={readingIdx + 1} total={readings.length} />
       )}
       {!showCategoryPicker && readingIdx < 0 && curiosidad.student_note && (
         <p className="w-full max-w-3xl mb-6 rounded-2xl border border-sky-900 bg-sky-950/60 px-6 py-4 text-left text-base leading-relaxed text-sky-50 whitespace-pre-line">

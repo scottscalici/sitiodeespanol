@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import ImageUploadField from '../shared/ImageUploadField';
+import { playableUrl } from '../../utils/videos';
 import QuestionPoolPickerModal from '../shared/QuestionPoolPickerModal';
 import { addPoolQuestion } from '../../utils/questionPool';
 import {
@@ -293,11 +294,11 @@ const CuriosidadQuestionsModal = ({ curiosidad, onClose, onSave }) => {
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-black text-slate-700 uppercase tracking-widest">Lecturas</p>
-                <p className="text-[10px] text-slate-400 mt-0.5">Textos cortos con foto. Debajo, cada pregunta elige su lectura.</p>
+                <p className="text-[10px] text-slate-400 mt-0.5">Textos cortos con foto o video. Debajo, cada pregunta elige su lectura.</p>
               </div>
               <button
                 type="button"
-                onClick={() => setReadings((prev) => [...prev, { id: `l${Date.now().toString(36)}`, title: '', img: '', text: '' }])}
+                onClick={() => setReadings((prev) => [...prev, { id: `l${Date.now().toString(36)}`, title: '', img: '', video: '', text: '' }])}
                 className="shrink-0 px-3 py-2 rounded-lg bg-white border border-slate-300 text-xs font-bold text-indigo-600"
               >
                 + Lectura
@@ -326,6 +327,13 @@ const CuriosidadQuestionsModal = ({ curiosidad, onClose, onSave }) => {
                   className="w-full border border-slate-300 rounded-lg p-2 text-sm"
                 />
                 <ImageUploadField value={r.img} onChange={(url) => updateReading(r.id, { img: url })} folder="curiosidades" />
+                <input
+                  type="text"
+                  value={r.video || ''}
+                  onChange={(e) => updateReading(r.id, { video: playableUrl(e.target.value) })}
+                  placeholder="Video en vez de foto: enlace de Google Drive o YouTube (YouTube no funciona en la escuela)"
+                  className="w-full border border-slate-300 rounded-lg p-2 text-sm"
+                />
               </div>
             ))}
           </div>
