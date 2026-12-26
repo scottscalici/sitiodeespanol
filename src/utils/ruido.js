@@ -2,7 +2,7 @@
 // No browser and no React here, so they can be tested with invented noise.
 export const STRIKES = 3;
 // What the cat has to say about each strike, on the projector and on students' screens.
-export const GLARES = ['', 'Strike 1 de 3. No está enojado. Está decepcionado.', 'Strike 2 de 3. Ya se lo está tomando personal.', 'Tres de tres. El gato ya habló.'];
+export const GLARES = ['', 'Strike 1 de 3. No está enojado. Está decepcionado.', 'Strike 2 de 3. Ya se lo está tomando personal.', 'Strike 3 de 3. Ponchados. El gato ya habló.'];
 const WINDOW = 3; // seconds looked back on
 const STARTS = 0.7; // this much of the window has to be loud before anything counts,
 const KEEPS = 0.4; // and this much keeps it going, so a pause between words is no escape
@@ -30,7 +30,7 @@ export function tick(s, loud, seconds, { hold, cooldown }) {
   return { ...fresh(), since: 0, strikes: Math.min(STRIKES, s.strikes + 1) };
 }
 
-// 0 asleep, 1 stirring, 2 one eye open, 3 glaring.
+// 0 asleep, 1 stirring, 2 one eye open, 3 calling a strike.
 export function stageOf(s, { hold, cooldown }) {
   if (s.since < cooldown) return s.since < GLARE ? 3 : s.since < GLARE + EASE ? 2 : s.since < GLARE + 2 * EASE ? 1 : 0;
   return s.heat >= (hold * 2) / 3 ? 2 : s.heat >= hold / 3 ? 1 : 0;

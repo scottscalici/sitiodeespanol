@@ -74,7 +74,7 @@ export default function GatoAviso() {
       {warning && !busy && (
         <div key={warning.at} className="gt-aviso flex w-full max-w-xl items-center gap-4 overflow-hidden rounded-2xl bg-[#fff4d6] text-left text-stone-900 shadow-2xl ring-2 ring-stone-900">
           <style>{CSS}</style>
-          <Gato stage={3} face className="h-24 w-24 shrink-0 self-stretch sm:h-28 sm:w-32" />
+          <Gato stage={3} face className="h-24 w-28 shrink-0 self-stretch sm:h-28 sm:w-32" />
           <p className="m-0! py-3 pr-4 text-base leading-snug font-bold sm:text-xl">{GLARES[warning.strikes]}{warning.strikes === 3 && ' Mira la pantalla del salón.'}</p>
         </div>
       )}
