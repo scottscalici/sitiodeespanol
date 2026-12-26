@@ -1754,7 +1754,7 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   student was already told ("se vendió", a stall opening) is kept in `lastSeen.js`.
 - **Grammar keeps its own look.** Scott tried a print-shop version (Dec 24, 2026: wood type,
   drawers, pages that print) and had it removed as change for its own sake. The home card
-  stays the dictionary entries.
+  stays the dictionary entries, with thumb tabs on its edge (Hoy, Otros días, Índice: his pick, Dec 26, 2026).
 - **How a day's grammar reaches the card** (`gramaticaDictionaryEntries.js`, `grammarPages.js`):
   each line of `gramatica_master` goes under the topic it names ("Imperfecto: ...") or the topic
   of the linked note it shares most words with. `recursos` is only a hint, because the sequencer
