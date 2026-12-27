@@ -245,6 +245,12 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   has a switch there too (off; Scott, Dec 24, 2026: students don't play it yet), so the
   chest's Chancla should wait for it. In Una de Cuatro only the right answer is swapped
   after each question (`replaceAnswer`): the other three words must stay where they are.
+- **Palabra misteriosa** (working title "Miércoles Misterioso"; Scott's brief, Dec 27, 2026, built in four steps, stopping after each): a
+  weekly puzzle, the same for Spanish 2 and 4, whose answers' first letters spell a word. Step 1 done: `/admin-misterio`. Rules are pure
+  functions in `utils/misterio.js`, saving in `misterioData.js`. A puzzle is `misterio_puzzles/{date it opens}` with its own copy of the
+  clues, so the bank can change freely. Dates are Michigan's (`today()`, `opensAt()`), never class days. `config/misterio` holds the
+  settings and the list of dates and can be read without a login: never a word or clue there. Hiding future puzzles from students for
+  real needs a rule (`opensAt <= request.time`, plus `isPrivate()`), which comes with step 2.
 - **Béisbol** (`/juegos/beisbol`, solo; Dec 24, 2026): no Phaser, just drawings moved by
   the browser. Rules are pure functions in `games/beisbol/rules.js`, questions in
   `games/sports/questions.js`, drawings in `art.jsx`, movement in `Field.jsx`. Pitches get harder by help

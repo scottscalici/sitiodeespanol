@@ -152,6 +152,7 @@ const ImageCardsManager = React.lazy(() => import('./admin/managers/ImageCardsMa
 const QuestionPoolManager = React.lazy(() => import('./admin/managers/QuestionPoolManager'));
 const ArcadeTilesManager = React.lazy(() => import('./admin/managers/ArcadeTilesManager'));
 const PasapalabraBankManager = React.lazy(() => import('./admin/managers/PasapalabraBankManager'));
+const MisterioManager = React.lazy(() => import('./admin/managers/MisterioManager'));
 const MediaMigrationManager = React.lazy(() => import('./admin/managers/MediaMigrationManager'));
 const DestacadoManager = React.lazy(() => import('./admin/managers/DestacadoManager'));
 const MusicaEditor = React.lazy(() => import('./admin/managers/MusicaEditor'));
@@ -903,6 +904,14 @@ function AuthenticatedApp({ loading, user, role }) {
               element={
                 <AdminRoute user={user} role={role}>
                   <PasapalabraClueUploader />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/admin-misterio"
+              element={
+                <AdminRoute user={user} role={role}>
+                  <MisterioManager />
                 </AdminRoute>
               }
             />

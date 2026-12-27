@@ -105,6 +105,7 @@ export const ADMIN_SECTIONS = [
       { to: '/admin-secret-portal-silabas', label: 'Sílabas', emoji: '🔤' },
       { to: '/admin-pasapalabra-bank', label: 'Pasapalabra (Banco)', emoji: '🪑' },
       { to: '/admin-pasapalabra-upload', label: 'Importar Pasapalabra', emoji: '📥' },
+      { to: '/admin-misterio', label: 'Palabra misteriosa', emoji: '🔎' },
       { to: '/admin-arcade-tiles', label: 'Imágenes de El Recreo', emoji: '🕹️' },
     ],
   },
