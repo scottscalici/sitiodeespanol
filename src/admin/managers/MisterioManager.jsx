@@ -17,8 +17,6 @@ const short = (date) => formatDate(date, { day: 'numeric', month: 'short' });
 const NUMBERS = [
   ['pointsPerClue', 'Puntos por pista'],
   ['pointsWord', 'Puntos por la palabra misteriosa'],
-  ['wordTries', 'Intentos para la palabra', 1],
-  ['earlyBonus', 'Bono por resolverla con la mitad de las pistas en blanco (0 = apagado)'],
 ];
 
 function Settings({ settings, onSaved }) {
@@ -28,7 +26,7 @@ function Settings({ settings, onSaved }) {
     setStatus('');
     setDraft((d) => ({ ...d, [key]: value }));
   };
-  const valid = draft.name.trim() && NUMBERS.every(([key, , min = 0]) => Number.isInteger(draft[key]) && draft[key] >= min);
+  const valid = draft.name.trim() && NUMBERS.every(([key]) => Number.isInteger(draft[key]) && draft[key] >= 0);
 
   const save = async () => {
     const clean = { name: draft.name.trim(), weekday: draft.weekday, ...Object.fromEntries(NUMBERS.map(([key]) => [key, draft[key]])) };
@@ -56,12 +54,12 @@ function Settings({ settings, onSaved }) {
             {WEEKDAYS.map((name, i) => <option key={name} value={i}>{name}</option>)}
           </select>
         </label>
-        {NUMBERS.map(([key, label, min = 0]) => (
+        {NUMBERS.map(([key, label]) => (
           <label key={key} className="text-xs font-bold text-slate-600">
             {label}
             <input
               type="number"
-              min={min}
+              min={0}
               value={draft[key]}
               onChange={(e) => set(key, e.target.value === '' ? '' : Number(e.target.value))}
               className={`${FIELD} block w-full mt-1`}
@@ -69,7 +67,7 @@ function Settings({ settings, onSaved }) {
           </label>
         ))}
       </div>
-      <p className="text-xs text-slate-500 mt-3!">Cambiar el día no mueve los puzzles que ya guardaste.</p>
+      <p className="text-xs text-slate-500 mt-3!">Los estudiantes pueden intentar cada pista y la palabra las veces que quieran. Cambiar el día no mueve los puzzles que ya guardaste.</p>
       <div className="flex items-center gap-3 mt-3">
         <button onClick={save} disabled={!valid} className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-sm font-bold px-4 py-2 rounded-lg">Guardar ajustes</button>
         <span className="text-sm font-bold text-slate-700">{status}</span>
@@ -278,6 +276,7 @@ export default function MisterioManager() {
         {puzzle.word} <span className="text-xs font-bold text-slate-500">{puzzle.rows.length} pistas</span>
         {puzzle.date <= now && <span className="ml-2 text-xs font-bold text-emerald-700">ya abrió</span>}
       </span>
+      <Link to={`/juegos/misterio/${puzzle.date}`} className={`${SMALL} inline-flex items-center`}>👁️ Ver</Link>
       <button onClick={() => open(puzzle)} className={SMALL}>✏️ Editar</button>
       <button onClick={() => remove(puzzle)} className={`${SMALL} text-rose-700!`}>🗑️ Borrar</button>
     </li>

@@ -166,14 +166,14 @@ export const drawRosco = (byLetter) =>
 
 // Accents, capitals and a leading article never matter, and one slip in a long
 // word is forgiven: the show is spoken, so spelling isn't what's being tested.
-export const isRoscoAnswer = (typed, clue) => {
-  const said = plainWord(typed).replace(/^(el|la|los|las|un|una) /, '');
-  if (!said) return false;
-  return [clue.answer, ...(clue.alternates || [])].some((answer) => {
-    const word = plainWord(answer);
-    return said === word || (word.length >= 6 && osaDistance(said, word) === 1);
-  });
+const withoutArticle = (word) => plainWord(word).replace(/^(el|la|los|las|un|una) /, '');
+export const saysWord = (typed, answer) => {
+  const said = withoutArticle(typed);
+  const word = withoutArticle(answer);
+  return !!said && (said === word || (word.length >= 6 && osaDistance(said, word) === 1));
 };
+
+export const isRoscoAnswer = (typed, clue) => [clue.answer, ...(clue.alternates || [])].some((answer) => saysWord(typed, answer));
 
 // --- Themes (Una de Cuatro, Palabras Cruzadas) ------------------------------
 

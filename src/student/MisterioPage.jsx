@@ -1,0 +1,239 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { Cap, Pane, SignStyles, Wall } from '../components/misterio/Sign';
+import { checkRow, checkWord, formatDate, plain, progressFields, readProgress, today } from '../utils/misterio';
+import { fetchPuzzle, fetchSettings } from '../utils/misterioData';
+import { fetchVisibility } from '../utils/pasapalabraAccess';
+import { isAdminPreview, saveToProfile } from '../utils/pointsHelper';
+
+const FIELD = 'w-full min-w-0 rounded-lg px-3 py-2.5 text-base font-bold uppercase text-slate-900 bg-white border-2 border-slate-300 focus:border-amber-400 focus:outline-2 focus:outline-amber-300';
+const CHECK = 'shrink-0 min-h-12 px-4 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-sm font-black';
+const TYPING = { autoComplete: 'off', autoCorrect: 'off', autoCapitalize: 'none', spellCheck: false };
+
+const MESSAGES = {
+  wrong: 'Todavía no. Intenta otra vez.',
+  other: '¡Buena idea! Busca otra palabra.',
+};
+
+function ClueRow({ id, row, letter, solved, known, onRight }) {
+  const [typed, setTyped] = useState('');
+  const [message, setMessage] = useState('');
+
+  const submit = (e) => {
+    e.preventDefault();
+    if (!typed.trim()) return;
+    const verdict = checkRow(typed, row);
+    if (verdict === 'right') onRight();
+    else setMessage(MESSAGES[verdict]);
+  };
+
+  return (
+    <li className="misterio-pane flex">
+      <Pane letter={letter} lit={solved} known={known} />
+      <div className="flex-1 min-w-0 grid sm:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] gap-x-6 gap-y-2.5 sm:items-center px-3 sm:px-6 py-4 bg-slate-950/65 border-b border-white/10">
+        <p id={id} className="m-0! text-base text-slate-100 leading-snug">{row.clue}</p>
+        <div className="sm:order-first min-w-0">
+          {solved ? (
+            <p className="m-0! text-xl font-black tracking-wide break-words">
+              <span className="text-amber-300">{row.answer[0]}</span>
+              {row.answer.slice(1)}
+            </p>
+          ) : (
+            <form onSubmit={submit} className="flex gap-2">
+              <input
+                data-clue=""
+                value={typed}
+                onChange={(e) => {
+                  setTyped(e.target.value);
+                  setMessage('');
+                }}
+                aria-labelledby={id}
+                className={FIELD}
+                {...TYPING}
+              />
+              <button type="submit" className={CHECK}>Revisar</button>
+            </form>
+          )}
+          <p role="status" className={`text-sm font-bold text-rose-200 ${message && !solved ? 'mt-1.5!' : 'm-0!'}`}>{solved ? '' : message}</p>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function WordBox({ word, solved, onRight }) {
+  const [typed, setTyped] = useState('');
+  const [message, setMessage] = useState('');
+
+  const submit = (e) => {
+    e.preventDefault();
+    if (!typed.trim()) return;
+    if (checkWord(typed, word)) onRight();
+    else setMessage(MESSAGES.wrong);
+  };
+
+  if (solved) return <p className="m-0! text-3xl sm:text-4xl font-black tracking-[0.18em] text-amber-300 break-words">{word}</p>;
+  return (
+    <form onSubmit={submit}>
+      <label className="block font-black text-lg">
+        ¿Cuál es la palabra misteriosa?
+        <span className="flex gap-2 mt-2">
+          <input
+            value={typed}
+            onChange={(e) => {
+              setTyped(e.target.value);
+              setMessage('');
+            }}
+            className={FIELD}
+            {...TYPING}
+          />
+          <button type="submit" className={CHECK}>Revisar</button>
+        </span>
+      </label>
+      <p role="status" className={`text-sm font-bold text-rose-200 ${message ? 'mt-1.5!' : 'm-0!'}`}>{message}</p>
+    </form>
+  );
+}
+
+function Puzzle({ puzzle, name, preview }) {
+  const { currentUser, userData, refreshUserData } = useAuth();
+  const [mine, setMine] = useState({ rows: [], word: false }); // solved on this visit
+  const [unsaved, setUnsaved] = useState(false);
+  const list = useRef(null);
+
+  const keeps = !preview && currentUser && !currentUser.isAnonymous && !isAdminPreview(userData);
+  const saved = keeps ? readProgress(userData, puzzle.date) : { rows: [], word: false };
+  const join = (extra) => ({ rows: [...new Set([...saved.rows, ...extra.rows])], word: saved.word || extra.word });
+  const done = join(mine);
+
+  const save = async (progress) => {
+    if (!keeps) return;
+    try {
+      await saveToProfile(currentUser.uid, () => progressFields(puzzle.date, progress));
+      setUnsaved(false);
+      refreshUserData();
+    } catch (err) {
+      console.error('Error saving the mystery word:', err);
+      setUnsaved(true);
+    }
+  };
+
+  const solve = (extra) => {
+    const next = { rows: [...new Set([...mine.rows, ...(extra.rows || [])])], word: mine.word || !!extra.word };
+    setMine(next);
+    save(join(next));
+  };
+  // The next empty box, so a student on a keyboard can keep going.
+  const solveRow = (i) => {
+    const boxes = [...list.current.children].map((li) => li.querySelector('[data-clue]'));
+    const next = [...boxes.slice(i + 1), ...boxes.slice(0, i)].find(Boolean);
+    solve({ rows: [i] });
+    next?.focus();
+  };
+
+  const letters = [...puzzle.word].filter((c) => /[A-ZÑ]/.test(plain(c)));
+  const total = puzzle.rows.length;
+  const count = puzzle.rows.filter((_, i) => done.rows.includes(i)).length;
+  const complete = count === total && done.word;
+
+  return (
+    <Wall light={done.word ? 1 : count / total}>
+      <SignStyles />
+      <main className={`max-w-5xl mx-auto px-3 sm:px-6 py-5 text-left ${complete ? 'misterio-done' : ''}`}>
+        <Link to="/recreo" className="inline-flex items-center min-h-11 text-sm font-bold text-amber-200 hover:text-white">← Volver al Recreo</Link>
+        <h1 className="text-3xl! sm:text-5xl! font-black! m-0! mt-2! text-white!">{name}</h1>
+        <p className="m-0! mt-1! text-sm text-slate-300">{formatDate(puzzle.date)}</p>
+        {preview && (
+          <p className="mt-3! rounded-lg bg-amber-200 text-slate-950 text-sm font-bold px-4 py-2.5">
+            Vista previa para ti: este puzzle todavía no abre, y aquí no se guarda nada.
+          </p>
+        )}
+        <p className="mt-4! max-w-2xl text-base text-slate-100">
+          Responde las pistas en el orden que quieras. Las primeras letras, de arriba abajo, forman una palabra misteriosa. Puedes intentarlo todas las veces que quieras, y los acentos no importan.
+        </p>
+        <p className="mt-3! mb-4! font-black text-amber-200">{count} de {total} pistas</p>
+
+        <Cap />
+        <ol ref={list} className="list-none m-0 p-0">
+          {puzzle.rows.map((row, i) => (
+            <ClueRow
+              key={i}
+              id={`pista-${i}`}
+              row={row}
+              letter={done.word ? letters[i] : plain(row.answer)[0]}
+              solved={done.rows.includes(i)}
+              known={done.word}
+              onRight={() => solveRow(i)}
+            />
+          ))}
+        </ol>
+        <Cap bottom />
+
+        <section className="mt-6 rounded-2xl bg-slate-950/75 border-2 border-amber-500/60 p-5 sm:p-7">
+          <WordBox word={puzzle.word} solved={done.word} onRight={() => solve({ word: true })} />
+          <p role="status" className={`text-base font-bold ${done.word ? 'mt-3!' : 'm-0!'}`}>
+            {complete && '¡Puzzle completo! Encontraste la palabra y todas las pistas.'}
+            {done.word && !complete && '¡Esa es! Ahora sus letras te ayudan con las pistas que faltan.'}
+          </p>
+        </section>
+      </main>
+
+      {unsaved && (
+        <div role="alert" className="sticky bottom-0 z-20 bg-rose-700 text-white px-4 py-3 flex flex-wrap items-center justify-center gap-3 font-bold text-sm">
+          No se guardó tu última respuesta. Revisa tu conexión.
+          <button onClick={() => save(done)} className="min-h-11 px-4 rounded-lg bg-white text-rose-800 font-black">Guardar otra vez</button>
+        </div>
+      )}
+    </Wall>
+  );
+}
+
+const Notice = ({ children }) => (
+  <Wall light={0}>
+    <div className="min-h-screen flex flex-col items-center justify-center gap-5 p-6 text-center">
+      <p className="m-0! max-w-md text-lg font-bold">{children}</p>
+      <Link to="/recreo" className="inline-flex items-center min-h-11 font-bold text-amber-200 hover:text-white">← Volver al Recreo</Link>
+    </div>
+  </Wall>
+);
+
+// `fecha` is the date a puzzle opened; without one, the newest that is already open.
+const load = async (fecha, isAdmin) => {
+  const [settings, visible] = await Promise.all([fetchSettings(), isAdmin || fetchVisibility().then((games) => games.misterio)]);
+  if (!visible) return { status: 'hidden' };
+  const now = today();
+  const next = settings.dates.find((d) => d > now);
+  const date = fecha || settings.dates.findLast((d) => d <= now);
+  if (!date || (date > now && !isAdmin)) return { status: 'closed', next };
+  const puzzle = await fetchPuzzle(date);
+  return puzzle ? { status: 'ready', puzzle, name: settings.name, preview: date > now } : { status: 'closed', next };
+};
+
+function Loader({ fecha, isAdmin }) {
+  const [state, setState] = useState({ status: 'loading' });
+
+  useEffect(() => {
+    load(fecha, isAdmin).then(setState, (err) => {
+      console.error('Error loading the mystery word:', err);
+      setState({ status: 'error' });
+    });
+  }, [fecha, isAdmin]);
+
+  if (state.status === 'ready') return <Puzzle puzzle={state.puzzle} name={state.name} preview={state.preview} />;
+  return (
+    <Notice>
+      {state.status === 'loading' && 'Cargando...'}
+      {state.status === 'hidden' && 'Este juego todavía no está disponible. ¡Vuelve pronto!'}
+      {state.status === 'error' && 'No se pudo cargar el puzzle. Revisa tu conexión y vuelve a intentarlo.'}
+      {state.status === 'closed' && (state.next ? `Todavía no hay un puzzle abierto aquí. El próximo llega el ${formatDate(state.next)}.` : 'Todavía no hay un puzzle abierto aquí. ¡Vuelve pronto!')}
+    </Notice>
+  );
+}
+
+export default function MisterioPage() {
+  const { fecha } = useParams();
+  const { userData } = useAuth();
+  const isAdmin = userData?.role === 'admin';
+  return <Loader key={`${fecha}-${isAdmin}`} fecha={fecha} isAdmin={isAdmin} />;
+}

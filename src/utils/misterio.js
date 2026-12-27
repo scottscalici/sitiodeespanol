@@ -1,3 +1,5 @@
+import { saysWord } from './pasapalabraGame';
+
 // The weekly mystery word: answer the clues, and the first letters of the answers
 // spell it. Pure rules only (no Firestore, no React). A puzzle keeps its own copy
 // of the clues, so later changes to the bank never touch it.
@@ -5,10 +7,10 @@
 export const DEFAULT_SETTINGS = {
   name: 'Miércoles Misterioso',
   weekday: 3, // 0 = Sunday
+  // Any number of tries, for the clues and for the word, and no bonus for being
+  // first or fast: Scott's call, so nobody gains by passing the word around.
   pointsPerClue: 2,
   pointsWord: 10,
-  wordTries: 3,
-  earlyBonus: 0, // 0 = off
 };
 
 // --- Words and letters -----------------------------------------------------
@@ -109,6 +111,31 @@ export const spells = (word, rows) => {
   const letters = lettersOf(word);
   return letters.length > 0 && letters.length === rows.length && rows.every((r, i) => r && plain(r.answer)[0] === letters[i]);
 };
+
+// --- Checking an answer ----------------------------------------------------
+
+// 'right', 'wrong', or 'other': a good answer that starts with another letter, so
+// it would spoil the mystery word (PALTA for AGUACATE).
+export const checkRow = (typed, { answer, alternates = [] }) => {
+  const fits = (word) => plain(word)[0] === plain(answer)[0];
+  if ([answer, ...alternates.filter(fits)].some((word) => saysWord(typed, word))) return 'right';
+  return alternates.some((word) => saysWord(typed, word)) ? 'other' : 'wrong';
+};
+
+export const checkWord = (typed, word) => saysWord(typed, word);
+
+// --- What a student has done -------------------------------------------------
+
+// progress.misterio[date] = { filas: { '0': true, ... }, palabra: true }. Only which
+// ones, never what was typed: classmates can read each other's profiles.
+export const readProgress = (userData, date) => {
+  const saved = userData?.progress?.misterio?.[date] || {};
+  return { rows: Object.keys(saved.filas || {}).map(Number), word: saved.palabra === true };
+};
+
+export const progressFields = (date, { rows, word }) => ({
+  progress: { misterio: { [date]: { filas: Object.fromEntries(rows.map((i) => [i, true])), ...(word ? { palabra: true } : {}) } } },
+});
 
 // --- Dates: always the calendar in Michigan, whatever the computer's clock says
 
