@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import PointsIndicator from '../components/PointsIndicator';
 import { Cap, Pane, SignStyles, Wall } from '../components/misterio/Sign';
-import { checkRow, checkWord, formatDate, plain, progressFields, readProgress, today } from '../utils/misterio';
-import { fetchPuzzle, fetchSettings } from '../utils/misterioData';
+import { checkRow, checkWord, formatDate, plain, readProgress, today } from '../utils/misterio';
+import { fetchPuzzle, fetchSettings, saveSolved } from '../utils/misterioData';
 import { fetchVisibility } from '../utils/pasapalabraAccess';
-import { isAdminPreview, saveToProfile } from '../utils/pointsHelper';
+import { isAdminPreview } from '../utils/pointsHelper';
 
 const FIELD = 'w-full min-w-0 rounded-lg px-3 py-2.5 text-base font-bold uppercase text-slate-900 bg-white border-2 border-slate-300 focus:border-amber-400 focus:outline-2 focus:outline-amber-300';
 const CHECK = 'shrink-0 min-h-12 px-4 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-sm font-black';
@@ -96,10 +97,12 @@ function WordBox({ word, solved, onRight }) {
   );
 }
 
-function Puzzle({ puzzle, name, preview }) {
+function Puzzle({ puzzle, settings, preview }) {
   const { currentUser, userData, refreshUserData } = useAuth();
   const [mine, setMine] = useState({ rows: [], word: false }); // solved on this visit
   const [unsaved, setUnsaved] = useState(false);
+  const [flash, setFlash] = useState(null);
+  const lastSave = useRef(0);
   const list = useRef(null);
 
   const keeps = !preview && currentUser && !currentUser.isAnonymous && !isAdminPreview(userData);
@@ -107,15 +110,18 @@ function Puzzle({ puzzle, name, preview }) {
   const join = (extra) => ({ rows: [...new Set([...saved.rows, ...extra.rows])], word: saved.word || extra.word });
   const done = join(mine);
 
+  // Each save carries everything solved so far, so only the newest one matters.
   const save = async (progress) => {
     if (!keeps) return;
+    const turn = ++lastSave.current;
     try {
-      await saveToProfile(currentUser.uid, () => progressFields(puzzle.date, progress));
-      setUnsaved(false);
+      const points = await saveSolved(currentUser.uid, puzzle.date, progress, settings);
+      if (points) setFlash({ amount: points });
+      if (turn === lastSave.current) setUnsaved(false);
       refreshUserData();
     } catch (err) {
       console.error('Error saving the mystery word:', err);
-      setUnsaved(true);
+      if (turn === lastSave.current) setUnsaved(true);
     }
   };
 
@@ -140,9 +146,10 @@ function Puzzle({ puzzle, name, preview }) {
   return (
     <Wall light={done.word ? 1 : count / total}>
       <SignStyles />
+      <PointsIndicator flash={flash} />
       <main className={`max-w-5xl mx-auto px-3 sm:px-6 py-5 text-left ${complete ? 'misterio-done' : ''}`}>
         <Link to="/recreo" className="inline-flex items-center min-h-11 text-sm font-bold text-amber-200 hover:text-white">← Volver al Recreo</Link>
-        <h1 className="text-3xl! sm:text-5xl! font-black! m-0! mt-2! text-white!">{name}</h1>
+        <h1 className="text-3xl! sm:text-5xl! font-black! m-0! mt-2! text-white!">{settings.name}</h1>
         <p className="m-0! mt-1! text-sm text-slate-300">{formatDate(puzzle.date)}</p>
         {preview && (
           <p className="mt-3! rounded-lg bg-amber-200 text-slate-950 text-sm font-bold px-4 py-2.5">
@@ -150,7 +157,7 @@ function Puzzle({ puzzle, name, preview }) {
           </p>
         )}
         <p className="mt-4! max-w-2xl text-base text-slate-100">
-          Responde las pistas en el orden que quieras. Las primeras letras, de arriba abajo, forman una palabra misteriosa. Puedes intentarlo todas las veces que quieras, y los acentos no importan.
+          Responde las pistas en el orden que quieras. Las primeras letras, de arriba abajo, forman una palabra misteriosa. Cada pista vale {settings.pointsPerClue} puntos y la palabra, {settings.pointsWord}. Puedes intentarlo todas las veces que quieras, y los acentos no importan.
         </p>
         <p className="mt-3! mb-4! font-black text-amber-200">{count} de {total} pistas</p>
 
@@ -207,7 +214,7 @@ const load = async (fecha, isAdmin) => {
   const date = fecha || settings.dates.findLast((d) => d <= now);
   if (!date || (date > now && !isAdmin)) return { status: 'closed', next };
   const puzzle = await fetchPuzzle(date);
-  return puzzle ? { status: 'ready', puzzle, name: settings.name, preview: date > now } : { status: 'closed', next };
+  return puzzle ? { status: 'ready', puzzle, settings, preview: date > now } : { status: 'closed', next };
 };
 
 function Loader({ fecha, isAdmin }) {
@@ -220,7 +227,7 @@ function Loader({ fecha, isAdmin }) {
     });
   }, [fecha, isAdmin]);
 
-  if (state.status === 'ready') return <Puzzle puzzle={state.puzzle} name={state.name} preview={state.preview} />;
+  if (state.status === 'ready') return <Puzzle puzzle={state.puzzle} settings={state.settings} preview={state.preview} />;
   return (
     <Notice>
       {state.status === 'loading' && 'Cargando...'}

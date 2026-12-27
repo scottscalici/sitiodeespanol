@@ -1,6 +1,7 @@
 import { Timestamp, collection, doc, getDoc, getDocs, writeBatch } from 'firebase/firestore';
 import { db } from '../firebase';
-import { DEFAULT_SETTINGS, opensAt } from './misterio';
+import { DEFAULT_SETTINGS, newWork, opensAt } from './misterio';
+import { awardPoints, withRetries } from './pointsHelper';
 
 // misterio_puzzles/{date it opens}: { date, opensAt, word, rows: [{ clueId, answer, clue, alternates }], updatedAt }
 // config/misterio: the settings, plus `dates`, every puzzle's date. That record can be
@@ -21,6 +22,10 @@ export const fetchPuzzle = async (date) => {
     throw err;
   }
 };
+
+// Saves everything a student has solved and pays for the part that is new. Returns the
+// points given.
+export const saveSolved = (uid, date, done, settings) => withRetries(() => awardPoints(uid, (profile) => newWork(profile, date, done, settings)));
 
 // Teacher only: the future ones too.
 export const fetchAllPuzzles = async () => {

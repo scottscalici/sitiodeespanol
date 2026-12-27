@@ -60,21 +60,29 @@ export const bumpStreak = (data = {}) => {
 // (over about half a minute), then throws so the page can offer to save again.
 const RETRY_WAITS = [3000, 10000];
 const CONNECTION_ERRORS = ['unavailable', 'deadline-exceeded', 'aborted', 'failed-precondition'];
-export const saveToProfile = async (uid, build) => {
-  const userRef = doc(db, 'users', uid);
+
+// Only for a save that is safe to repeat: a connection can drop after the save went
+// through but before the answer came back.
+export const withRetries = async (save) => {
   for (let i = 0; ; i++) {
     try {
-      await runTransaction(db, async (tx) => {
-        const snap = await tx.get(userRef);
-        if (!snap.exists()) throw new Error('This account has no profile.');
-        tx.set(userRef, await build(snap.data()), { merge: true });
-      });
-      return;
+      return await save();
     } catch (err) {
       if (i >= RETRY_WAITS.length || !CONNECTION_ERRORS.includes(err.code)) throw err;
       await new Promise((done) => setTimeout(done, RETRY_WAITS[i]));
     }
   }
+};
+
+export const saveToProfile = (uid, build) => {
+  const userRef = doc(db, 'users', uid);
+  return withRetries(() =>
+    runTransaction(db, async (tx) => {
+      const snap = await tx.get(userRef);
+      if (!snap.exists()) throw new Error('This account has no profile.');
+      tx.set(userRef, await build(snap.data()), { merge: true });
+    })
+  );
 };
 
 // Snapshots the top 3 scorers of a just-ended week/month into
@@ -167,6 +175,13 @@ export const formatMonthLabel = (monthKey) => {
 // feeds the chestPoints/chestDayKey counter, so "100 points of schoolwork
 // = 1 chest" stays literally true and chest-opening can't earn more chests.
 //
+// `points` can also be a function: it gets the profile and returns { points, fields },
+// or null when there is nothing left to pay. `fields` (the mark that says "already
+// paid") is saved together with the points, so the same work can never pay twice,
+// from a refresh, a second tab or a repeated save.
+//
+// Returns the points really given, after any double-points bonus.
+//
 // This is one of the most frequently-called functions in the app (every
 // point-earning action, across every activity type, for every student), so
 // it deliberately does exactly ONE Firestore read per call — reusing the
@@ -184,13 +199,17 @@ export const awardPoints = async (uid, points, options = {}) => {
 
   let rollover = null;
 
-  await runTransaction(db, async (tx) => {
+  const given = await runTransaction(db, async (tx) => {
+    rollover = null;
     const snap = await tx.get(userRef);
     const data = snap.exists() ? snap.data() : {};
 
     // Admins testing content shouldn't rack up scores meant for students —
     // unless they've opted into adminPlayMode. See isAdminPreview above.
-    if (isAdminPreview(data)) return;
+    if (isAdminPreview(data)) return 0;
+
+    const award = typeof points === 'function' ? points(data) : { points };
+    if (!award) return 0;
 
     if (data.course) {
       const lastInitial = data.lastName ? `${data.lastName.trim().charAt(0).toUpperCase()}.` : '';
@@ -209,7 +228,7 @@ export const awardPoints = async (uid, points, options = {}) => {
     // Double-points: multiplies the award BEFORE any of the period totals or
     // the chest counter see it, so it's a genuine multiplier on everything
     // downstream, not a display trick on one number. See perkMultiplier.js.
-    const { points: effectivePoints, clearMultiplier } = applyActiveMultiplier(data, points);
+    const { points: effectivePoints, clearMultiplier } = applyActiveMultiplier(data, award.points);
 
     const weeklyPoints = data.weekKey === weekKey ? (data.weekly_points || 0) + effectivePoints : effectivePoints;
     const monthlyPoints = data.monthKey === monthKey ? (data.monthly_points || 0) + effectivePoints : effectivePoints;
@@ -218,6 +237,7 @@ export const awardPoints = async (uid, points, options = {}) => {
     const chestFields = await computeChestAward(data, countsTowardChest ? effectivePoints : 0, streakFields.streak_count);
 
     tx.set(userRef, {
+      ...award.fields,
       total_points: increment(effectivePoints),
       current_path_points: increment(effectivePoints),
       daily_points: dailyPoints,
@@ -231,8 +251,10 @@ export const awardPoints = async (uid, points, options = {}) => {
       ...multiplierFieldUpdate(clearMultiplier),
       ...(tokenToRemove ? { perkTokens: arrayRemove(tokenToRemove) } : {}),
     }, { merge: true });
+    return effectivePoints;
   });
 
   if (rollover?.weekly) await archivePeriodIfNeeded('weekly', rollover.weekly.key, rollover.course, rollover.weekly);
   if (rollover?.monthly) await archivePeriodIfNeeded('monthly', rollover.monthly.key, rollover.course, rollover.monthly);
+  return given;
 };

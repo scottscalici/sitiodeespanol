@@ -133,9 +133,23 @@ export const readProgress = (userData, date) => {
   return { rows: Object.keys(saved.filas || {}).map(Number), word: saved.palabra === true };
 };
 
-export const progressFields = (date, { rows, word }) => ({
-  progress: { misterio: { [date]: { filas: Object.fromEntries(rows.map((i) => [i, true])), ...(word ? { palabra: true } : {}) } } },
-});
+const progressFields = (date, { rows, word }) => {
+  const solved = {};
+  // Left out when empty: Firestore would replace the saved clues with an empty list.
+  if (rows.length) solved.filas = Object.fromEntries(rows.map((i) => [i, true]));
+  if (word) solved.palabra = true;
+  return { progress: { misterio: { [date]: solved } } };
+};
+
+// What to save and pay for `done`, given the profile as it really is: only what isn't
+// marked there yet. null when all of it was already paid.
+export const newWork = (userData, date, done, { pointsPerClue, pointsWord }) => {
+  const saved = readProgress(userData, date);
+  const rows = done.rows.filter((i) => !saved.rows.includes(i));
+  const word = done.word && !saved.word;
+  if (!rows.length && !word) return null;
+  return { points: rows.length * pointsPerClue + (word ? pointsWord : 0), fields: progressFields(date, { rows, word }) };
+};
 
 // --- Dates: always the calendar in Michigan, whatever the computer's clock says
 

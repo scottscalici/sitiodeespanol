@@ -247,14 +247,16 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   after each question (`replaceAnswer`): the other three words must stay where they are.
 - **Palabra misteriosa** (working title "Miércoles Misterioso"; Scott's brief, Dec 27, 2026, built in four steps, stopping after each): a
   weekly puzzle, the same for Spanish 2 and 4, whose answers' first letters spell a word. Done: 1, `/admin-misterio`; 2, the student page,
-  `/juegos/misterio` (newest open one) and `/juegos/misterio/{date}`. To do: 3, points; 4, the El Recreo tile and archive. **Scoring is flat,
+  `/juegos/misterio` (newest open one) and `/juegos/misterio/{date}`; 3, points. To do: 4, the El Recreo tile and archive. **Scoring is flat,
   on purpose: 2 per clue, 10 for the word, unlimited tries for both, no bonus for being early** (it would make students pass the word
   around, and knowing it helps with clues that are hard for everybody). Rules are pure functions in `utils/misterio.js`, saving in
   `misterioData.js`. A puzzle is `misterio_puzzles/{date it opens}` with its own copy of the clues, so the bank can change freely. Dates are
   Michigan's (`today()`, `opensAt()`), never class days. `config/misterio` holds the settings and the list of dates and can be read without
   a login: never a word or clue there. Students may only `get` a puzzle that is already open (a rule, by the server's clock), so never list
   that collection on a student page. Progress is `progress.misterio[date]`: which rows are solved, never what was typed, because classmates
-  can read profiles. The Dec 30, 2026 puzzle is Scott's own: keep it; Jan 6, 2027 is the first on a school day.
+  can read profiles. That mark also means "paid": `saveSolved()` gives `awardPoints()` a function instead of a number, which saves the points
+  and the mark together, so nothing pays twice. Do the same in any new game that pays once. Never merge an empty map into a profile:
+  Firestore replaces what was there. The Dec 30, 2026 puzzle is Scott's own: keep it; Jan 6, 2027 is the first on a school day.
 - **Béisbol** (`/juegos/beisbol`, solo; Dec 24, 2026): no Phaser, just drawings moved by
   the browser. Rules are pure functions in `games/beisbol/rules.js`, questions in
   `games/sports/questions.js`, drawings in `art.jsx`, movement in `Field.jsx`. Pitches get harder by help
