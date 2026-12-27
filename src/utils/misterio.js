@@ -43,14 +43,15 @@ const givesItAway = (clue, word) => {
 
 // The bank's clues that can go in this puzzle, by letter.
 export const usableClues = (bank, word) => {
-  const mystery = lettersOf(word).join('');
+  // REYES MAGOS: no clue may have the phrase, or either of its words.
+  const mystery = [lettersOf(word).join(''), ...plain(word).split(' ')].filter((w, i) => !i || w.length > 3);
   const byLetter = {};
   bank.forEach((c) => {
     const answer = plain(c.answer);
     const letter = answer[0];
     if (!answer || !c.clue || c.excludeFromLetterGame || (c.type || 'empieza') !== 'empieza') return;
     if (plain(c.letter || c.answer)[0] !== letter) return;
-    if (alike(answer.replace(/ /g, ''), mystery) || givesItAway(c.clue, answer) || givesItAway(c.clue, mystery)) return;
+    if (givesItAway(c.clue, answer) || mystery.some((w) => alike(answer.replace(/ /g, ''), w) || givesItAway(c.clue, w))) return;
     (byLetter[letter] ||= []).push(c);
   });
   return byLetter;
@@ -122,7 +123,10 @@ export const checkRow = (typed, { answer, alternates = [] }) => {
   return alternates.some((word) => saysWord(typed, word)) ? 'other' : 'wrong';
 };
 
-export const checkWord = (typed, word) => saysWord(typed, word);
+// A phrase counts with or without its spaces (REYES MAGOS, REYESMAGOS), and with or
+// without an article in front.
+const spellings = (text) => [plain(text), plain(text).replace(/^(EL|LA|LOS|LAS) /, '')].map((t) => lettersOf(t).join(''));
+export const checkWord = (typed, word) => spellings(typed).some((said) => spellings(word).some((right) => saysWord(said, right)));
 
 // --- What a student has done -------------------------------------------------
 

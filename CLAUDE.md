@@ -258,7 +258,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   that collection on a student page. Progress is `progress.misterio[date]`: which rows are solved and how many there are, never what was typed, because classmates
   can read profiles. That mark also means "paid": `saveSolved()` gives `awardPoints()` a function instead of a number, which saves the points
   and the mark together, so nothing pays twice. Do the same in any new game that pays once. Never merge an empty map into a profile:
-  Firestore replaces what was there. The Dec 30, 2026 puzzle is Scott's own: keep it; Jan 6, 2027 is the first on a school day.
+  Firestore replaces what was there. The word can be a phrase (REYES MAGOS): one row per
+  letter, accepted with or without the space, and nothing on the page hints that it is two words (his call). The Dec 30, 2026 puzzle is Scott's own: keep it; Jan 6, 2027 is the first on a school day.
 - **Béisbol** (`/juegos/beisbol`, solo; Dec 24, 2026): no Phaser, just drawings moved by
   the browser. Rules are pure functions in `games/beisbol/rules.js`, questions in
   `games/sports/questions.js`, drawings in `art.jsx`, movement in `Field.jsx`. Pitches get harder by help
