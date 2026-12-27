@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import PointsIndicator from '../components/PointsIndicator';
+import SaveAgain from '../components/semanal/SaveAgain';
+import { useSaves } from '../components/semanal/useWeekly';
 import { Cap, Pane, SignStyles, Wall } from '../components/misterio/Sign';
 import { checkRow, checkWord, formatDate, plain, readProgress, splitDates, today } from '../utils/misterio';
 import { fetchPuzzle, fetchSettings, saveSolved } from '../utils/misterioData';
 import { fetchVisibility } from '../utils/pasapalabraAccess';
-import { isAdminPreview } from '../utils/pointsHelper';
 
 const FIELD = 'w-full min-w-0 rounded-lg px-3 py-2.5 text-base font-bold uppercase text-slate-900 bg-white border-2 border-slate-300 focus:border-amber-400 focus:outline-2 focus:outline-amber-300';
 const CHECK = 'shrink-0 min-h-12 px-4 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-sm font-black';
@@ -98,33 +99,14 @@ function WordBox({ word, solved, onRight }) {
 }
 
 function Puzzle({ puzzle, settings, next, preview }) {
-  const { currentUser, userData, refreshUserData } = useAuth();
-  const [mine, setMine] = useState({ rows: [], word: false }); // solved on this visit
-  const [unsaved, setUnsaved] = useState(false);
-  const [flash, setFlash] = useState(null);
-  const lastSave = useRef(0);
-  const list = useRef(null);
   const total = puzzle.rows.length;
+  const { keeps, save, unsaved, flash, userData } = useSaves((uid, progress) => saveSolved(uid, puzzle.date, { ...progress, total }, settings), preview);
+  const [mine, setMine] = useState({ rows: [], word: false }); // solved on this visit
+  const list = useRef(null);
 
-  const keeps = !preview && currentUser && !currentUser.isAnonymous && !isAdminPreview(userData);
   const saved = keeps ? readProgress(userData, puzzle.date) : { rows: [], word: false };
   const join = (extra) => ({ rows: [...new Set([...saved.rows, ...extra.rows])], word: saved.word || extra.word });
   const done = join(mine);
-
-  // Each save carries everything solved so far, so only the newest one matters.
-  const save = async (progress) => {
-    if (!keeps) return;
-    const turn = ++lastSave.current;
-    try {
-      const points = await saveSolved(currentUser.uid, puzzle.date, { ...progress, total }, settings);
-      if (points) setFlash({ amount: points });
-      if (turn === lastSave.current) setUnsaved(false);
-      refreshUserData();
-    } catch (err) {
-      console.error('Error saving the mystery word:', err);
-      if (turn === lastSave.current) setUnsaved(true);
-    }
-  };
 
   const solve = (extra) => {
     const next = { rows: [...new Set([...mine.rows, ...(extra.rows || [])])], word: mine.word || !!extra.word };
@@ -191,12 +173,7 @@ function Puzzle({ puzzle, settings, next, preview }) {
         </div>
       </main>
 
-      {unsaved && (
-        <div role="alert" className="sticky bottom-0 z-20 bg-rose-700 text-white px-4 py-3 flex flex-wrap items-center justify-center gap-3 font-bold text-sm">
-          No se guardó tu última respuesta. Revisa tu conexión.
-          <button onClick={() => save(done)} className="min-h-11 px-4 rounded-lg bg-white text-rose-800 font-black">Guardar otra vez</button>
-        </div>
-      )}
+      {unsaved && <SaveAgain onClick={() => save(done)} />}
     </Wall>
   );
 }

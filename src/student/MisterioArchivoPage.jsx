@@ -1,10 +1,8 @@
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
 import { Wall } from '../components/misterio/Sign';
+import { useWeeklySettings } from '../components/semanal/useWeekly';
 import { formatDate, readProgress, splitDates } from '../utils/misterio';
 import { fetchSettings } from '../utils/misterioData';
-import { fetchVisibility } from '../utils/pasapalabraAccess';
 
 const statusOf = ({ rows, word, total }) => {
   if (!rows.length && !word) return 'Sin empezar';
@@ -23,24 +21,7 @@ const Bulbs = ({ rows, total }) => (
 
 // Every puzzle that is already open. Only the list of dates is read, not the puzzles.
 export default function MisterioArchivoPage() {
-  const { userData } = useAuth();
-  const isAdmin = userData?.role === 'admin';
-  const [settings, setSettings] = useState(null);
-  const [problem, setProblem] = useState('');
-
-  useEffect(() => {
-    Promise.all([fetchSettings(), isAdmin || fetchVisibility().then((games) => games.misterio)]).then(
-      ([loaded, visible]) => {
-        if (visible) setSettings(loaded);
-        else setProblem('Este juego todavía no está disponible. ¡Vuelve pronto!');
-      },
-      (err) => {
-        console.error('Error loading the mystery word archive:', err);
-        setProblem('No se pudo cargar la lista. Revisa tu conexión y vuelve a intentarlo.');
-      }
-    );
-  }, [isAdmin]);
-
+  const { settings, problem, userData } = useWeeklySettings('misterio', fetchSettings);
   const { open, next } = splitDates(settings?.dates || []);
 
   return (

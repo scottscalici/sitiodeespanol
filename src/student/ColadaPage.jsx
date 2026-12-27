@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import PointsIndicator from '../components/PointsIndicator';
+import SaveAgain from '../components/semanal/SaveAgain';
+import { useSaves } from '../components/semanal/useWeekly';
 import { INK, Lobby, Mascot, Rope, Tiles } from '../components/colada/Line';
-import { addedAt, checkAnswer } from '../utils/colada';
-import { fetchPuzzle, fetchSettings } from '../utils/coladaData';
+import { addedAt, checkAnswer, readProgress } from '../utils/colada';
+import { fetchPuzzle, fetchSettings, saveProgress } from '../utils/coladaData';
 import { formatDate, splitDates, today } from '../utils/misterio';
 import { fetchVisibility } from '../utils/pasapalabraAccess';
 
@@ -100,24 +103,33 @@ function Pair({ index, pair, letter, solved, hinted, cost, onRight, onHint }) {
 function Puzzle({ puzzle, settings, next, preview }) {
   const { letter, pairs } = puzzle;
   // Words are counted 0 to 9: the first and second of each pair, in order.
-  const [done, setDone] = useState([]);
-  const [hints, setHints] = useState([]);
+  const [mine, setMine] = useState({ words: [], hints: [] }); // on this visit
+  const { keeps, save, unsaved, flash, userData } = useSaves((uid, progress) => saveProgress(uid, puzzle.id, progress, settings), preview);
   const list = useRef(null);
+
+  const saved = keeps ? readProgress(userData, puzzle.id) : { words: [], hints: [] };
+  const join = (a, b) => ({ words: [...new Set([...a.words, ...(b.words || [])])], hints: [...new Set([...a.hints, ...(b.hints || [])])] });
+  const done = join(saved, mine);
+  const add = (extra) => {
+    const next = join(mine, extra);
+    setMine(next);
+    save(join(saved, next));
+  };
 
   const boxes = () => [...list.current.querySelectorAll('[data-word]')];
   const solve = (i, which) => {
     // The next empty box, so a student on a keyboard can keep going.
     const all = boxes();
     const at = all.findIndex((box) => box.dataset.word === `p${i}-${which}`);
-    setDone((d) => [...new Set([...d, i * 2 + which])]);
+    add({ words: [i * 2 + which] });
     (all[at + 1] || all.find((_, j) => j !== at))?.focus();
   };
   const askHint = (i) => {
-    setHints((h) => [...h, i]);
+    add({ hints: [i] });
     boxes().find((box) => box.dataset.word === `p${i}-1`)?.focus();
   };
 
-  const solved = pairs.map((_, i) => [done.includes(i * 2), done.includes(i * 2 + 1)]);
+  const solved = pairs.map((_, i) => [done.words.includes(i * 2), done.words.includes(i * 2 + 1)]);
   const taken = solved.map((both) => both.every(Boolean));
   const count = taken.filter(Boolean).length;
   const complete = count === pairs.length;
@@ -125,6 +137,7 @@ function Puzzle({ puzzle, settings, next, preview }) {
 
   return (
     <Lobby>
+      <PointsIndicator flash={flash} />
       <main className="max-w-5xl mx-auto px-3 sm:px-6 py-5 text-left">
         <Link to="/recreo" className={LINK}>← Volver al Recreo</Link>
         <h1 className="text-3xl! sm:text-5xl! font-black! m-0! mt-1!" style={{ color: INK }}>{settings.name}</h1>
@@ -162,7 +175,7 @@ function Puzzle({ puzzle, settings, next, preview }) {
               pair={pair}
               letter={letter}
               solved={solved[i]}
-              hinted={hints.includes(i)}
+              hinted={done.hints.includes(i)}
               cost={pointsHint}
               onRight={(which) => solve(i, which)}
               onHint={() => askHint(i)}
@@ -170,8 +183,12 @@ function Puzzle({ puzzle, settings, next, preview }) {
           ))}
         </ol>
 
-        {next && <p className="mt-5! text-base font-black">El próximo puzzle llega el {formatDate(next)}.</p>}
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+          <p className="m-0! text-base font-black">{next && `El próximo puzzle llega el ${formatDate(next)}.`}</p>
+          <Link to="/juegos/colada/archivo" className={LINK}>Todos los puzzles →</Link>
+        </div>
       </main>
+      {unsaved && <SaveAgain onClick={() => save(done)} />}
     </Lobby>
   );
 }
@@ -194,7 +211,7 @@ const load = async (id, isAdmin) => {
   const chosen = settings.puzzles.find((p) => (id ? p.id === id : p.date === open[0]));
   if (!chosen || (chosen.date > now && !isAdmin)) return { status: 'closed', next };
   const puzzle = await fetchPuzzle(chosen.id);
-  return puzzle ? { status: 'ready', puzzle, settings, next, preview: chosen.date > now } : { status: 'closed', next };
+  return puzzle ? { status: 'ready', puzzle: { ...puzzle, id: chosen.id }, settings, next, preview: chosen.date > now } : { status: 'closed', next };
 };
 
 function Loader({ id, isAdmin }) {

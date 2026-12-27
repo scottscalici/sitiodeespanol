@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { getArcadeTileImages, ARCADE_TILE_FALLBACK_IMAGES } from '../utils/arcadeTiles';
 import { PASAPALABRA_GAMES, SWITCHED_GAMES, fetchVisibility } from '../utils/pasapalabraAccess';
 import BeisbolTile from '../components/arcade/BeisbolTile';
+import ColadaTile from '../components/arcade/ColadaTile';
 import ComidaTile from '../components/arcade/ComidaTile';
 import MisterioTile from '../components/arcade/MisterioTile';
 import PenalesTile from '../components/arcade/PenalesTile';
@@ -10,10 +11,17 @@ import { ChasquiTile, HotelTile, RuletaTile } from '../components/arcade/Practic
 import { useActiveTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { formatDate, splitDates } from '../utils/misterio';
-import { fetchSettings } from '../utils/misterioData';
+import * as colada from '../utils/coladaData';
+import * as misterio from '../utils/misterioData';
 import { parseHeaderGradientStyle } from '../utils/parseHeaderGradient';
 
-// The weekly puzzle's tile says which one is open and when the next one arrives.
+// The weekly puzzles, with where each one keeps its dates.
+const WEEKLY = {
+  misterio: () => misterio.fetchSettings(),
+  colada: () => colada.fetchSettings().then((s) => ({ ...s, dates: s.puzzles.map((p) => p.date) })),
+};
+
+// A weekly puzzle's tile says which one is open and when the next one arrives.
 const puzzleNews = (dates) => {
   const { open, next } = splitDates(dates);
   return [
@@ -31,6 +39,17 @@ const SCENE_GAMES = [
     ink: 'group-hover:text-pink-400',
     badge: 'text-pink-400 border-pink-500/50',
     label: 'Cada semana',
+    news: 'text-pink-300',
+  },
+  {
+    game: 'colada',
+    Art: ColadaTile,
+    blurb: 'Una letra se cuela en cinco palabras y las convierte en otras. ¡Encuentra las parejas!',
+    frame: 'hover:border-yellow-500 hover:shadow-[0_0_30px_rgba(234,179,8,0.3)]',
+    ink: 'group-hover:text-yellow-400',
+    badge: 'text-yellow-400 border-yellow-500/50',
+    label: 'Cada semana',
+    news: 'text-yellow-300',
   },
   {
     game: 'comida_cultura',
@@ -87,10 +106,10 @@ const RecreoHub = () => {
   // Hidden until this loads, so students never see a tile flash by. The games'
   // own pages check the same switches (see usePasapalabra.js).
   const [visibleGames, setVisibleGames] = useState({});
-  const [weekly, setWeekly] = useState(null); // the weekly puzzle's settings
+  const [weekly, setWeekly] = useState({}); // the weekly puzzles' settings
   const { userData } = useAuth();
   const isAdmin = userData?.role === 'admin';
-  const showsWeekly = visibleGames.misterio || isAdmin;
+  const shownWeekly = Object.keys(WEEKLY).filter((game) => visibleGames[game] || isAdmin).join();
   const { theme } = useActiveTheme();
   const pageBgClass = theme?.styles?.pageBackground || 'bg-slate-900';
   const pageBgStyle = parseHeaderGradientStyle(pageBgClass);
@@ -105,13 +124,14 @@ const RecreoHub = () => {
   }, []);
 
   useEffect(() => {
-    if (!showsWeekly) return;
-    fetchSettings()
-      .then(setWeekly)
-      .catch((err) => console.error('Error loading the weekly puzzle dates:', err));
-  }, [showsWeekly]);
+    shownWeekly.split(',').filter(Boolean).forEach((game) =>
+      WEEKLY[game]()
+        .then((settings) => setWeekly((all) => ({ ...all, [game]: settings })))
+        .catch((err) => console.error('Error loading the weekly puzzle dates:', err))
+    );
+  }, [shownWeekly]);
 
-  const nameOf = (game) => (game === 'misterio' && weekly?.name) || SWITCHED_GAMES[game].name;
+  const nameOf = (game) => weekly[game]?.name || SWITCHED_GAMES[game].name;
   const imageFor = (tileId) => tileImages[tileId] || ARCADE_TILE_FALLBACK_IMAGES[tileId];
 
   // Opt-in per-theme tile treatments (set in FormTemas.jsx's "Tarjetas en
@@ -354,7 +374,7 @@ const RecreoHub = () => {
               switches are next to the Pasapalabra ones. */}
           {SCENE_GAMES
             .filter(({ game }) => visibleGames[game] || userData?.role === 'admin')
-            .map(({ game, Art, blurb, frame, ink, badge, label = 'Nuevo' }) => (
+            .map(({ game, Art, blurb, frame, ink, badge, news, label = 'Nuevo' }) => (
               <Link key={game} to={SWITCHED_GAMES[game].path} className={`group relative bg-slate-800 border-2 border-slate-700 rounded-2xl p-6 transition-all duration-300 hover:-translate-y-2 overflow-hidden ${frame}`}>
                 <div className={`absolute top-4 right-4 z-20 bg-slate-900 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border ${badge}`} style={monoLabelStyle}>
                   {visibleGames[game] ? label : 'Solo admin'}
@@ -373,8 +393,8 @@ const RecreoHub = () => {
                 <h2 className={`${nameOf(game).split(' ').some((word) => word.length > 9) ? 'text-2xl!' : 'text-3xl'} text-white font-black uppercase tracking-tight mb-2 transition-colors ${ink}`}>{nameOf(game)}</h2>
                 <p className="text-slate-400 text-sm font-medium mb-8">
                   {blurb}
-                  {game === 'misterio' && weekly && puzzleNews(weekly.dates).map((line) => (
-                    <span key={line} className="block mt-2 font-bold text-pink-300">{line}</span>
+                  {weekly[game] && puzzleNews(weekly[game].dates).map((line) => (
+                    <span key={line} className={`block mt-2 font-bold ${news}`}>{line}</span>
                   ))}
                 </p>
                 <div className={`font-black uppercase text-xs tracking-widest flex items-center gap-2 ${badge}`} style={monoLabelStyle}>

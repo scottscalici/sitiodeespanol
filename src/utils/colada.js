@@ -102,6 +102,40 @@ export const readJson = (json, saved) => {
   return { puzzles: all.filter((p) => !repeated.includes(p)), repeated, errors };
 };
 
+// --- What a student has done ---------------------------------------------------
+
+// progress.colada[id] = { palabras: { '0': true, ... }, ayudas: { '2': true } }: the words
+// solved (0 to 9, both of each pair in order) and the pairs where the hint was used. Never
+// what was typed: classmates can read each other's profiles. A hint is true until a word
+// has paid for it, and then false.
+export const readProgress = (userData, id) => {
+  const { palabras = {}, ayudas = {} } = userData?.progress?.colada?.[id] || {};
+  return { words: Object.keys(palabras).map(Number), hints: Object.keys(ayudas).map(Number), unpaid: Object.keys(ayudas).filter((i) => ayudas[i]).map(Number) };
+};
+
+const marks = (list, value) => Object.fromEntries(list.map((i) => [i, value]));
+
+// What to save and pay for `done` ({ words, hints }), given the profile as it really is:
+// only what isn't marked there yet. null when there is nothing new. Points are only ever
+// added: a hint takes its points off the next word of that pair, never off the total.
+export const newWork = (userData, id, done, { pointsPerWord, pointsHint, pointsFinish }) => {
+  const saved = readProgress(userData, id);
+  const words = done.words.filter((i) => !saved.words.includes(i));
+  const hints = done.hints.filter((i) => !saved.hints.includes(i));
+  if (!words.length && !hints.length) return null;
+  const pays = (pair) => words.some((i) => i >> 1 === pair);
+  const paid = [...saved.unpaid, ...hints].filter(pays);
+  const finished = words.length > 0 && saved.words.length + words.length === PAIRS * 2;
+  // Left out when empty: Firestore would replace what is saved with an empty list.
+  const fields = {};
+  if (words.length) fields.palabras = marks(words, true);
+  if (hints.length || paid.length) fields.ayudas = { ...marks(hints, true), ...marks(paid, false) };
+  return {
+    points: Math.max(0, words.length * pointsPerWord - paid.length * pointsHint) + (finished ? pointsFinish : 0),
+    fields: { progress: { colada: { [id]: fields } } },
+  };
+};
+
 // --- The queue ---------------------------------------------------------------
 
 export const isOpen = (puzzle, now = today()) => !!puzzle.date && puzzle.date <= now;

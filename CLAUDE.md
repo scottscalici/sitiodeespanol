@@ -262,13 +262,15 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   letter, accepted with or without the space, and nothing on the page hints that it is two words (his call). The Dec 30, 2026 puzzle is Scott's own: keep it; Jan 6, 2027 is the first on a school day.
 - **La Letra Colada** (working title "Lunes: La Letra Colada"; Scott's brief, Dec 27, 2026, five steps, stopping after each): a puzzle is
   one letter and five pairs where the second word is the first plus that letter (año / baño). Done: 1, `/admin-colada` (JSON import, pair
-  check, queue); 2, `/juegos/colada` and `/juegos/colada/{id}`, behind its own switch, which saves nothing yet. To do: 3, points, saved
-  progress, tile and archive; 4, copy the clues to `pasapalabra_clues` as `empieza`, skipping
+  check, queue); 2, `/juegos/colada` (newest) and `/juegos/colada/{id}`; 3, points, tile and `/juegos/colada/archivo`. To do: 4, copy the clues to `pasapalabra_clues` as `empieza`, skipping
   exact repeats; 5, pair finder. Rules in `utils/colada.js`, saving in `coladaData.js`; dates, opening and hiding work like the mystery
   word's, and its code is reused. **The queue is just dates**: every save (`saveAll`) works them out again for the puzzles that haven't
   opened, from the list of opening days, so nothing has to run on the day. Open puzzles never move. `config/colada` is public: only ids
   and dates, never a letter. **Points (his numbers): 2 per word, a hint makes the next word of that pair pay 1, 10 for finishing even with
-  hints. A total can never go down.** Answers are exact here, unlike the mystery word: ANO is not AÑO, and no typo is forgiven.
+  hints. A total can never go down.** Answers are exact here, unlike the mystery word: ANO is not AÑO, and no typo is forgiven. Hidden until
+  its switch is on: **remind Scott to turn it on** when he puts the site live. Progress is `progress.colada[id]`: words solved and hints
+  used, where a hint is `true` until a word has paid for it and then `false`. What both weekly games share on a student's page is in
+  `components/semanal/`.
 - **Béisbol** (`/juegos/beisbol`, solo; Dec 24, 2026): no Phaser, just drawings moved by
   the browser. Rules are pure functions in `games/beisbol/rules.js`, questions in
   `games/sports/questions.js`, drawings in `art.jsx`, movement in `Field.jsx`. Pitches get harder by help

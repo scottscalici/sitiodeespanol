@@ -81,6 +81,7 @@ const SillaAzulPage = React.lazy(() => import('./student/SillaAzulPage'));
 const RoscoPage = React.lazy(() => import('./student/RoscoPage'));
 const MisterioPage = React.lazy(() => import('./student/MisterioPage'));
 const ColadaPage = React.lazy(() => import('./student/ColadaPage'));
+const ColadaArchivoPage = React.lazy(() => import('./student/ColadaArchivoPage'));
 const MisterioArchivoPage = React.lazy(() => import('./student/MisterioArchivoPage'));
 const PalabrasCruzadasPage = React.lazy(() => import('./student/PalabrasCruzadasPage'));
 const UnaDeCuatroPage = React.lazy(() => import('./student/UnaDeCuatroPage'));
@@ -278,6 +279,7 @@ function AuthenticatedApp({ loading, user, role }) {
             <Route path="/juegos/silla-azul" element={<SillaAzulPage />} />
             <Route path="/juegos/rosco" element={<RoscoPage />} />
             <Route path="/juegos/colada" element={<ColadaPage />} />
+            <Route path="/juegos/colada/archivo" element={<ColadaArchivoPage />} />
             <Route path="/juegos/colada/:id" element={<ColadaPage />} />
             <Route path="/juegos/misterio" element={<MisterioPage />} />
             <Route path="/juegos/misterio/archivo" element={<MisterioArchivoPage />} />

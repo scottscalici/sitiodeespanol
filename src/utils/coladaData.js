@@ -1,8 +1,9 @@
 import { Timestamp, collection, doc, getDoc, getDocs, writeBatch } from 'firebase/firestore';
 import { db } from '../firebase';
-import { DEFAULT_SETTINGS, isOpen, schedule } from './colada';
+import { DEFAULT_SETTINGS, isOpen, newWork, schedule } from './colada';
 import { opensAt, today } from './misterio';
 import { readPuzzle } from './misterioData';
+import { awardPoints, withRetries } from './pointsHelper';
 
 // colada_puzzles/{id}: { letter, pairs: [{ first, second }], date, opensAt, order, pinned, updatedAt },
 // where first and second are { answer, clue, alternates }.
@@ -16,6 +17,10 @@ export const newId = () => doc(collection(db, PUZZLES)).id;
 export const fetchSettings = async () => ({ ...DEFAULT_SETTINGS, puzzles: [], ...(await getDoc(SETTINGS())).data() });
 
 export const fetchPuzzle = (id) => readPuzzle(PUZZLES, id);
+
+// Saves everything a student has done and pays for the part that is new. Returns the
+// points given.
+export const saveProgress = (uid, id, done, settings) => withRetries(() => awardPoints(uid, (profile) => newWork(profile, id, done, settings)));
 
 // Teacher only: the ones still waiting too.
 export const fetchAllPuzzles = async () => {

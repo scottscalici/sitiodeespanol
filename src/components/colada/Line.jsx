@@ -29,7 +29,7 @@ export const Lobby = ({ children }) => (
 );
 
 // 64 x 78, drawn from its top left corner.
-const Sneak = ({ text, still = false }) => (
+export const Sneak = ({ text, still = false }) => (
   <g>
     <path d="M20 62v10h-7M44 62v7l-7 4" fill="none" stroke={INK} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
     <rect x="2" y="2" width="60" height="62" rx="11" fill={RED} />
@@ -72,6 +72,15 @@ export const Rope = ({ letter, taken }) => (
       </g>
     ))}
   </svg>
+);
+
+// One mark per word: red once it's solved.
+export const Marks = ({ total, done }) => (
+  <span aria-hidden="true" className="flex gap-1.5">
+    {Array.from({ length: total }, (_, i) => (
+      <span key={i} className={`w-3 h-4 rounded-sm ${i % 2 && i < total - 1 ? 'mr-1.5' : ''}`} style={{ background: done.includes(i) ? RED : '#d5d7e3' }} />
+    ))}
+  </span>
 );
 
 const TILE = 'flex-1 min-w-0 max-w-11 aspect-[5/6] flex items-center justify-center rounded-md font-black text-xl sm:text-2xl leading-none';
