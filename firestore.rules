@@ -166,10 +166,13 @@ service cloud.firestore {
       allow update: if hasAccount() && isMine() && willBeMine();
     }
 
-    // --- WEEKLY MYSTERY WORD ---
+    // --- WEEKLY PUZZLES (mystery word, La Letra Colada) ---
     // A puzzle can't be read before the moment it opens, by this server's clock,
     // not the student's. Only the teacher can list them, or read one early.
     match /misterio_puzzles/{date} {
+      allow get: if isLoggedIn() && resource.data.opensAt <= request.time;
+    }
+    match /colada_puzzles/{id} {
       allow get: if isLoggedIn() && resource.data.opensAt <= request.time;
     }
 
@@ -331,7 +334,7 @@ service cloud.firestore {
       return collection in [
         'users', 'studentData', 'recuperaciones', 'reassessment_attempts', 'quiz_sessions',
         'conversacion_notes', 'lectura_completions', 'seating_notes', 'lesson_plan_notes',
-        'song_submissions', 'chest_alerts', 'trade_listings', 'bookings', 'misterio_puzzles'
+        'song_submissions', 'chest_alerts', 'trade_listings', 'bookings', 'misterio_puzzles', 'colada_puzzles'
       ];
     }
     match /{collection}/{document=**} {

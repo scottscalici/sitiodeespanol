@@ -1,0 +1,127 @@
+import { addDays, plain, today, weekdayOf } from './misterio';
+
+// La Letra Colada: five pairs of words, where the second is the first plus the
+// week's letter (año / baño). Pure rules only; dates and saving work like the
+// mystery word's (misterio.js), except that these puzzles wait in a queue.
+
+export const PAIRS = 5;
+
+export const DEFAULT_SETTINGS = {
+  name: 'Lunes: La Letra Colada',
+  days: [1], // opening days, 0 = Sunday
+  start: '2027-01-04', // the queue opens nothing before this
+  pointsPerWord: 2,
+  pointsHint: 1, // taken off the next word solved in that pair
+  // For finishing, hints or not: a bonus for using no hints would make asking a
+  // friend for the answer worth more than asking the game for help.
+  pointsFinish: 10,
+};
+
+export const maxPoints = (s) => PAIRS * 2 * s.pointsPerWord + s.pointsFinish;
+
+// --- Pairs -------------------------------------------------------------------
+
+// Where the letter was added, or -1 if the pair doesn't work. In PERRO either R could
+// be the new one: always the second.
+export const addedAt = (first, second, letter) => {
+  const [a, b] = [plain(first), plain(second)];
+  return a ? [...b].findLastIndex((c, i) => c === letter && b.slice(0, i) + b.slice(i + 1) === a) : -1;
+};
+
+export const pairError = ({ first, second }, letter) => {
+  const missing = [first, second].flatMap((w, i) => [
+    !w.answer && `falta la ${i ? 'segunda' : 'primera'} palabra`,
+    !w.clue && `falta la pista de la ${i ? 'segunda' : 'primera'} palabra`,
+  ]).filter(Boolean);
+  if (missing.length) return missing.join(' y ');
+  const odd = [first, second].find((w) => !/^[A-ZÑ]+$/.test(plain(w.answer)));
+  if (odd) return `«${odd.answer}» tiene que ser una sola palabra, solo con letras`;
+  if (addedAt(first.answer, second.answer, letter) < 0) return `si le quitas una ${letter} a ${second.answer}, no queda ${first.answer}`;
+  return '';
+};
+
+const isLetter = (letter) => /^[A-ZÑ]$/.test(letter);
+
+// What stops a puzzle from being saved; [] when it's ready.
+export const puzzleErrors = ({ letter, pairs }) => {
+  const errors = [];
+  if (!isLetter(letter)) errors.push('Falta la letra (una sola).');
+  if (pairs.length !== PAIRS) errors.push(`Tiene ${pairs.length} parejas y deben ser ${PAIRS}.`);
+  if (!isLetter(letter)) return errors;
+  const seen = new Set();
+  pairs.forEach((pair, i) => {
+    const error = pairError(pair, letter);
+    if (error) errors.push(`Pareja ${i + 1} (${pair.first.answer || '?'} / ${pair.second.answer || '?'}): ${error}.`);
+    [pair.first, pair.second].map((w) => plain(w.answer)).filter(Boolean).forEach((word) => {
+      if (seen.has(word)) errors.push(`${word} está dos veces.`);
+      seen.add(word);
+    });
+  });
+  return errors;
+};
+
+const text = (value) => (typeof value === 'string' ? value.trim() : '');
+const toWord = (word) => ({
+  answer: text(word?.answer).toLocaleUpperCase('es'),
+  clue: text(word?.clue),
+  alternates: Array.isArray(word?.alternates) ? word.alternates.map(text).filter(Boolean) : [],
+});
+export const toPuzzle = (raw) => ({
+  letter: plain(text(raw?.letter)),
+  pairs: (Array.isArray(raw?.pairs) ? raw.pairs : []).map((pair) => ({ first: toWord(pair?.first), second: toWord(pair?.second) })),
+});
+export const emptyPuzzle = () => toPuzzle({ pairs: Array.from({ length: PAIRS }, () => ({})) });
+
+export const wordsOf = (puzzle) => puzzle.pairs.map((p) => `${p.first.answer} / ${p.second.answer}`);
+const sameWords = (a, b) => a.letter === b.letter && wordsOf(a).map(plain).sort().join() === wordsOf(b).map(plain).sort().join();
+
+// One puzzle or a list. Nothing is imported while there is any error. A puzzle that is
+// already saved is left out and named in `repeated`.
+export const readJson = (json, saved) => {
+  let raw;
+  try {
+    raw = JSON.parse(json);
+  } catch (err) {
+    return { puzzles: [], repeated: [], errors: [`El JSON no se puede leer: ${err.message}`] };
+  }
+  const all = (Array.isArray(raw) ? raw : [raw]).map(toPuzzle);
+  const errors = all.flatMap((p, i) => puzzleErrors(p).map((e) => `Puzzle ${i + 1}${p.letter ? ` (+${p.letter})` : ''}. ${e}`));
+  if (!all.length) errors.push('El JSON no tiene ningún puzzle.');
+  if (errors.length) return { puzzles: [], repeated: [], errors };
+  const repeated = all.filter((p, i) => [...saved, ...all.slice(0, i)].some((other) => sameWords(p, other)));
+  return { puzzles: all.filter((p) => !repeated.includes(p)), repeated, errors };
+};
+
+// --- The queue ---------------------------------------------------------------
+
+export const isOpen = (puzzle, now = today()) => !!puzzle.date && puzzle.date <= now;
+
+const waitingOnes = (puzzles, now) => puzzles.filter((p) => !isOpen(p, now)).sort((a, b) => a.order - b.order);
+
+// Gives every waiting puzzle its date: a pinned one keeps its own, and the rest take the
+// opening days that are left, in order, starting tomorrow. Open ones never move. Returns
+// them all by date.
+export const schedule = (puzzles, { days, start }, now = today()) => {
+  const waiting = waitingOnes(puzzles, now);
+  const taken = new Set(waiting.filter((p) => p.pinned).map((p) => p.date));
+  let day = addDays(now, 1) > start ? addDays(now, 1) : start;
+  const dated = waiting.map((p, order) => {
+    if (p.pinned) return { ...p, order };
+    while (!days.includes(weekdayOf(day)) || taken.has(day)) day = addDays(day, 1);
+    taken.add(day);
+    return { ...p, order, date: day };
+  });
+  return [...puzzles.filter((p) => isOpen(p, now)), ...dated].sort((a, b) => a.date.localeCompare(b.date));
+};
+
+// Trades places with the puzzle before (-1) or after (1) it in the queue. Pinned ones
+// aren't in line.
+export const move = (puzzles, id, step, now = today()) => {
+  const line = waitingOnes(puzzles, now).filter((p) => !p.pinned);
+  const i = line.findIndex((p) => p.id === id);
+  const other = line[i + step];
+  if (i < 0 || !other) return puzzles;
+  return puzzles.map((p) => (p.id === id ? { ...p, order: other.order } : p.id === other.id ? { ...p, order: line[i].order } : p));
+};
+
+export const weeksLeft = (puzzles, { days }, now = today()) => waitingOnes(puzzles, now).length / days.length;

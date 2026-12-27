@@ -5,13 +5,10 @@ import {
   DEFAULT_SETTINGS, addDays, buildPuzzle, formatDate, lettersOf, mondayOf, nextWeekday,
   pickClue, plain, recentAnswers, spells, today, toRow, usableClues, weekdayOf, alike,
 } from '../../utils/misterio';
+import { BOX, FIELD, SMALL, WEEKDAYS } from '../shared/puzzleAdmin';
 import { deletePuzzle, fetchAllPuzzles, fetchSettings, savePuzzle, saveSettings } from '../../utils/misterioData';
 
 const WEEKS_AHEAD = 8;
-const WEEKDAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-const BOX = 'bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 mb-6';
-const FIELD = 'border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white text-slate-800';
-const SMALL = 'min-h-11 sm:min-h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-600 hover:border-slate-400';
 const short = (date) => formatDate(date, { day: 'numeric', month: 'short' });
 
 const NUMBERS = [
