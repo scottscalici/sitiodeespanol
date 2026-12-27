@@ -262,7 +262,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   letter, accepted with or without the space, and nothing on the page hints that it is two words (his call). The Dec 30, 2026 puzzle is Scott's own: keep it; Jan 6, 2027 is the first on a school day.
 - **La Letra Colada** (working title "Lunes: La Letra Colada"; Scott's brief, Dec 27, 2026, five steps, stopping after each): a puzzle is
   one letter and five pairs where the second word is the first plus that letter (año / baño). Done: 1, `/admin-colada` (JSON import, pair
-  check, queue). To do: 2, student page; 3, points, tile and archive; 4, copy the clues to `pasapalabra_clues` as `empieza`, skipping
+  check, queue); 2, `/juegos/colada` and `/juegos/colada/{id}`, behind its own switch, which saves nothing yet. To do: 3, points, saved
+  progress, tile and archive; 4, copy the clues to `pasapalabra_clues` as `empieza`, skipping
   exact repeats; 5, pair finder. Rules in `utils/colada.js`, saving in `coladaData.js`; dates, opening and hiding work like the mystery
   word's, and its code is reused. **The queue is just dates**: every save (`saveAll`) works them out again for the puzzles that haven't
   opened, from the list of opening days, so nothing has to run on the day. Open puzzles never move. `config/colada` is public: only ids

@@ -40,6 +40,16 @@ export const pairError = ({ first, second }, letter) => {
   return '';
 };
 
+// Only the exact word counts: capitals, accents, spaces and a leading el or la don't
+// matter, but the Ñ does. 'enye' = right except for that; 'other' = its partner's answer.
+export const checkAnswer = (typed, answer, partner) => {
+  const text = plain(typed);
+  const says = (word, change = (t) => t) => [text, text.replace(/^(EL|LA) /, '')].some((t) => change(t.replaceAll(' ', '')) === change(plain(word)));
+  if (says(answer)) return 'right';
+  if (says(partner)) return 'other';
+  return says(answer, (t) => t.replaceAll('Ñ', 'N')) ? 'enye' : 'wrong';
+};
+
 const isLetter = (letter) => /^[A-ZÑ]$/.test(letter);
 
 // What stops a puzzle from being saved; [] when it's ready.

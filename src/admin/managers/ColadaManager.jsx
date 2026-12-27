@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { BOX, FIELD, SMALL, WEEKDAYS } from '../shared/puzzleAdmin';
 import {
   PAIRS, addedAt, emptyPuzzle, isOpen, maxPoints, move, pairError, puzzleErrors, readJson, toPuzzle, weeksLeft, wordsOf,
@@ -196,6 +197,7 @@ function QueueRow({ puzzle, now, first, last, saving, onMove, onPin, onEdit, onR
             {!open && (puzzle.pinned
               ? <button onClick={() => onPin(null)} disabled={saving} className={SMALL}>Volver a la cola</button>
               : <button onClick={() => setChoosing((c) => !c)} aria-expanded={choosing} className={SMALL}>📌 Fijar fecha</button>)}
+            <Link to={`/juegos/colada/${puzzle.id}`} className={`${SMALL} inline-flex items-center`}>👁️ Ver</Link>
             <button onClick={onEdit} className={SMALL}>✏️ Editar</button>
             <button onClick={onRemove} disabled={saving} className={`${SMALL} text-rose-700!`}>🗑️ Borrar</button>
           </div>

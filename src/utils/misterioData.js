@@ -11,16 +11,21 @@ const SETTINGS = () => doc(db, 'config', 'misterio');
 
 export const fetchSettings = async () => ({ ...DEFAULT_SETTINGS, dates: [], ...(await getDoc(SETTINGS())).data() });
 
-// One puzzle, or null when it doesn't exist or isn't open yet: the rules refuse a
-// student who asks for a future one.
-export const fetchPuzzle = async (date) => {
+// A weekly puzzle of either game, or null when it doesn't exist or isn't open yet: the
+// rules refuse a student who asks for a future one.
+export const readPuzzle = async (puzzles, id) => {
   try {
-    const snap = await getDoc(doc(db, PUZZLES, date));
-    return snap.exists() ? { ...snap.data(), date } : null;
+    const snap = await getDoc(doc(db, puzzles, id));
+    return snap.exists() ? snap.data() : null;
   } catch (err) {
     if (err.code === 'permission-denied') return null;
     throw err;
   }
+};
+
+export const fetchPuzzle = async (date) => {
+  const puzzle = await readPuzzle(PUZZLES, date);
+  return puzzle && { ...puzzle, date };
 };
 
 // Saves everything a student has solved and pays for the part that is new. Returns the

@@ -20,11 +20,13 @@ const BRICKS = `url("data:image/svg+xml,${encodeURIComponent(
 )}")`;
 
 // `light` (0 to 1) is how much of the sign is lit: it warms the wall around it.
+// Fixed, because the site's own column stops at 1126px.
 export const Wall = ({ light, children }) => (
-  <div className="relative min-h-screen text-slate-100" style={{ background: `${BRICKS} #211b2e` }}>
+  <div className="relative min-h-screen text-slate-100">
+    <div aria-hidden="true" className="fixed inset-0" style={{ background: `${BRICKS} #211b2e` }} />
     <div
       aria-hidden="true"
-      className="absolute inset-0 pointer-events-none"
+      className="fixed inset-0"
       style={{ background: 'linear-gradient(90deg, rgba(251,113,51,.34), rgba(244,63,94,.12) 45%, transparent 80%)', opacity: light, transition: 'opacity 900ms' }}
     />
     <div className="relative z-10">{children}</div>

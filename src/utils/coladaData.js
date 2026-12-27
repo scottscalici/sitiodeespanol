@@ -2,6 +2,7 @@ import { Timestamp, collection, doc, getDoc, getDocs, writeBatch } from 'firebas
 import { db } from '../firebase';
 import { DEFAULT_SETTINGS, isOpen, schedule } from './colada';
 import { opensAt, today } from './misterio';
+import { readPuzzle } from './misterioData';
 
 // colada_puzzles/{id}: { letter, pairs: [{ first, second }], date, opensAt, order, pinned, updatedAt },
 // where first and second are { answer, clue, alternates }.
@@ -13,6 +14,8 @@ const SETTINGS = () => doc(db, 'config', 'colada');
 export const newId = () => doc(collection(db, PUZZLES)).id;
 
 export const fetchSettings = async () => ({ ...DEFAULT_SETTINGS, puzzles: [], ...(await getDoc(SETTINGS())).data() });
+
+export const fetchPuzzle = (id) => readPuzzle(PUZZLES, id);
 
 // Teacher only: the ones still waiting too.
 export const fetchAllPuzzles = async () => {

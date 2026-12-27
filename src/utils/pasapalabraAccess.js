@@ -15,6 +15,7 @@ export const PASAPALABRA_GAMES = {
 export const SWITCHED_GAMES = {
   ...PASAPALABRA_GAMES,
   misterio: { name: 'Palabra misteriosa', path: '/juegos/misterio', flag: 'misterioVisible' },
+  colada: { name: 'La Letra Colada', path: '/juegos/colada', flag: 'coladaVisible' },
   comida_cultura: { name: 'Comida con Cultura', path: '/recreo/comida-cultura', flag: 'comidaCulturaVisible' },
   beisbol: { name: 'Béisbol', path: '/juegos/beisbol', flag: 'beisbolVisible' },
   penales: { name: 'Penales', path: '/juegos/penales', flag: 'penalesVisible' },
