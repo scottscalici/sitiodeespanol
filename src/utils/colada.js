@@ -124,6 +124,39 @@ export const toBankClue = ({ answer, clue, alternates }) => ({
   answer, clue, letter: plain(answer)[0], type: 'empieza', themes: [], split: null, alternates,
 });
 
+const pairKey = (first, second) => `${plain(first)} ${plain(second)}`;
+
+// Every pair hiding in the bank, by letter, the letter with the most pairs first:
+// [{ letter, pairs: [{ first: { answer, clues }, second }] }], where clues are
+// [{ clue, alternates }]. Leaves out phrases, plurals (casa / casas), pairs already in a
+// puzzle, and the clues kept out of the letter games.
+export const findPairs = (bank, puzzles) => {
+  const words = new Map(); // by its letters: PAPA and PAPÁ share a place
+  bank.filter((c) => !c.excludeFromLetterGame && c.answer && c.clue).forEach((c) => {
+    const { answer, clue, alternates } = toWord(c);
+    const letters = plain(answer);
+    if (!/^[A-ZÑ]{2,}$/.test(letters)) return;
+    if (!words.has(letters)) words.set(letters, new Map());
+    const spellings = words.get(letters);
+    if (!spellings.has(answer)) spellings.set(answer, { answer, clues: [] });
+    const { clues } = spellings.get(answer);
+    if (!clues.some((other) => other.clue === clue)) clues.push({ clue, alternates });
+  });
+  const used = new Set(puzzles.flatMap((p) => p.pairs.map((pair) => pairKey(pair.first.answer, pair.second.answer))));
+  const byLetter = new Map();
+  words.forEach((seconds, long) => {
+    const shorter = new Map([...long].map((letter, i) => [long.slice(0, i) + long.slice(i + 1), letter]));
+    shorter.forEach((letter, short) => {
+      if (!words.has(short) || long === `${short}S` || used.has(pairKey(short, long))) return;
+      if (!byLetter.has(letter)) byLetter.set(letter, []);
+      words.get(short).forEach((first) => seconds.forEach((second) => byLetter.get(letter).push({ first, second })));
+    });
+  });
+  return [...byLetter]
+    .map(([letter, pairs]) => ({ letter, pairs: pairs.sort((a, b) => a.first.answer.localeCompare(b.first.answer, 'es')) }))
+    .sort((a, b) => b.pairs.length - a.pairs.length || a.letter.localeCompare(b.letter, 'es'));
+};
+
 // --- What a student has done ---------------------------------------------------
 
 // progress.colada[id] = { palabras: { '0': true, ... }, ayudas: { '2': true } }: the words

@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BOX, FIELD, SMALL, WEEKDAYS } from '../shared/puzzleAdmin';
 import {
-  PAIRS, addedAt, emptyPuzzle, isOpen, maxPoints, move, pairError, puzzleErrors, readJson, toPuzzle, weeksLeft, wordsOf,
+  PAIRS, addedAt, emptyPuzzle, findPairs, isOpen, maxPoints, move, pairError, puzzleErrors, readJson, toPuzzle, weeksLeft, wordsOf,
 } from '../../utils/colada';
 import { checkBank, fetchAllPuzzles, fetchSettings, newId, saveAll } from '../../utils/coladaData';
+import { getCachedCollection } from '../../utils/firestoreCache';
 import { formatDate, plain, today } from '../../utils/misterio';
 
 const MAIN = 'bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-sm font-bold px-4 py-2.5 rounded-lg';
@@ -212,6 +213,103 @@ const Marked = ({ pair, letter }) => {
   );
 };
 
+// One letter's pairs. The teacher ticks up to five, picks a clue for each word, and they
+// open in the editor.
+function LetterPairs({ letter, pairs, onUse }) {
+  const [picked, setPicked] = useState([]); // places in `pairs`, in the order ticked
+  const [clues, setClues] = useState({}); // which clue, by word
+  const clueOf = (word) => word.clues[clues[word.answer] || 0];
+  const toDraft = (word) => ({ answer: word.answer, ...clueOf(word) });
+  const words = picked.flatMap((i) => [pairs[i].first.answer, pairs[i].second.answer]);
+
+  return (
+    <details className="border border-slate-200 rounded-xl p-3 sm:p-4">
+      <summary className="cursor-pointer font-black text-slate-800">
+        +{letter} <span className="font-bold text-sm text-slate-600">{count(pairs.length, 'pareja', 'parejas')}</span>
+      </summary>
+      <ul className="mt-2 list-none p-0 divide-y divide-slate-100">
+        {pairs.map((pair, i) => {
+          const isPicked = picked.includes(i);
+          const clash = !isPicked && [pair.first, pair.second].some((w) => words.includes(w.answer));
+          return (
+            <li key={`${pair.first.answer} ${pair.second.answer}`} className="py-2.5">
+              <label className={`inline-flex items-center gap-3 min-h-9 text-sm text-slate-900 ${clash ? 'opacity-50' : 'cursor-pointer'}`}>
+                <input
+                  type="checkbox"
+                  checked={isPicked}
+                  disabled={!isPicked && (clash || picked.length === PAIRS)}
+                  onChange={() => setPicked(isPicked ? picked.filter((j) => j !== i) : [...picked, i])}
+                  className="w-4 h-4 accent-indigo-600"
+                />
+                <Marked pair={pair} letter={letter} />
+                {clash && <span className="text-xs">ya elegiste una de estas palabras</span>}
+              </label>
+              {[pair.first, pair.second].map((word) => (
+                <div key={word.answer} className="pl-7 mt-1 text-sm text-slate-600">
+                  <span className="font-bold">{word.answer}:</span>{' '}
+                  {word.clues.length === 1 ? word.clues[0].clue : (
+                    <select
+                      value={clues[word.answer] || 0}
+                      onChange={(e) => setClues({ ...clues, [word.answer]: Number(e.target.value) })}
+                      aria-label={`Pista de ${word.answer}`}
+                      className={`${FIELD} max-w-full`}
+                    >
+                      {word.clues.map(({ clue }, j) => <option key={clue} value={j}>{clue}</option>)}
+                    </select>
+                  )}
+                </div>
+              ))}
+            </li>
+          );
+        })}
+      </ul>
+      <div className="flex flex-wrap items-center gap-3 mt-3">
+        <button onClick={() => onUse(letter, picked.map((i) => ({ first: toDraft(pairs[i].first), second: toDraft(pairs[i].second) })))} disabled={!picked.length} className={MAIN}>
+          {picked.length ? `Hacer un puzzle con ${picked.length === 1 ? 'esta pareja' : `estas ${picked.length} parejas`}` : 'Hacer un puzzle'}
+        </button>
+        <span className="text-sm text-slate-600">
+          {picked.length === PAIRS ? 'Puzzle completo.' : `Elige ${PAIRS}. Si son menos, escribes las que faltan.`}
+        </span>
+      </div>
+    </details>
+  );
+}
+
+function PairFinder({ puzzles, onUse }) {
+  const [bank, setBank] = useState(null);
+  const [status, setStatus] = useState('');
+  const groups = useMemo(() => bank && findPairs(bank, puzzles), [bank, puzzles]);
+
+  const search = async () => {
+    setStatus('Buscando...');
+    try {
+      setBank(await getCachedCollection('pasapalabra_clues'));
+      setStatus('');
+    } catch (err) {
+      console.error('Error reading the clue bank:', err);
+      setStatus('❌ No se pudo leer el banco de pistas. Intenta de nuevo.');
+    }
+  };
+
+  return (
+    <details className={BOX}>
+      <summary className="cursor-pointer text-lg font-black text-slate-800">🔎 Buscar parejas en el banco</summary>
+      <p className="mt-2! text-sm text-slate-600">
+        Encuentra palabras del banco de El Rosco que solo cambian por una letra más. No salen los plurales, las frases ni las parejas que ya usaste.
+      </p>
+      <div className="flex flex-wrap items-center gap-3 mt-3">
+        <button onClick={search} disabled={status === 'Buscando...'} className={MAIN}>{groups ? 'Buscar otra vez' : 'Buscar parejas'}</button>
+        <span role="status" className="text-sm font-bold text-slate-700">
+          {status || (groups && (groups.length
+            ? `${count(groups.reduce((n, g) => n + g.pairs.length, 0), 'pareja', 'parejas')}. ${count(groups.filter((g) => g.pairs.length >= PAIRS).length, 'letra tiene', 'letras tienen')} ${PAIRS} o más.`
+            : 'No hay parejas nuevas en el banco.'))}
+        </span>
+      </div>
+      {groups && <div className="mt-3 space-y-2">{groups.map((g) => <LetterPairs key={`${g.letter}${g.pairs.length}`} {...g} onUse={onUse} />)}</div>}
+    </details>
+  );
+}
+
 function PairFields({ index, pair, letter, onChange }) {
   const error = letter ? pairError(pair, letter) : '';
   const written = pair.first.answer && pair.second.answer;
@@ -381,6 +479,11 @@ export default function ColadaManager() {
     setDraft(puzzle);
     editor.current?.scrollIntoView({ behavior: 'smooth' });
   };
+  const startFrom = (letter, pairs) => {
+    if (draft && !window.confirm('Tienes un puzzle abierto sin guardar. ¿Cambiarlo por este?')) return;
+    const blank = emptyPuzzle();
+    edit({ letter, pairs: blank.pairs.map((pair, i) => pairs[i] || pair) });
+  };
   const saveDraft = async (puzzle) => {
     if (puzzle.id && isOpen(puzzle, now) && !window.confirm('Este puzzle ya está abierto y puede haber estudiantes jugándolo. ¿Guardar los cambios?')) return;
     const id = puzzle.id || newId();
@@ -389,7 +492,7 @@ export default function ColadaManager() {
     setDraft(null);
     if (puzzle.id) return;
     setBankFor(id);
-    setStatus(`✅ +${puzzle.letter} guardado. Ahora elige qué pistas suyas van al banco.`);
+    setStatus(`✅ +${puzzle.letter} guardado. Abajo puedes elegir qué pistas suyas van al banco.`);
     queue.current?.scrollIntoView({ behavior: 'smooth' });
   };
   const remove = async (puzzle) => {
@@ -451,6 +554,7 @@ export default function ColadaManager() {
           )}
         </section>
 
+        <PairFinder puzzles={puzzles} onUse={startFrom} />
         <Importer puzzles={puzzles} onImport={add} saving={saving} />
         <Settings settings={settings} onSave={(newSettings) => save(puzzles, '✅ Ajustes guardados.', { newSettings })} saving={saving} />
       </div>
