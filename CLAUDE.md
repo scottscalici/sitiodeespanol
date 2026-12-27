@@ -249,7 +249,7 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   weekly puzzle, the same for Spanish 2 and 4, whose answers' first letters spell a word. Made at `/admin-misterio`; students solve it at
   `/juegos/misterio` (newest open one) or `/juegos/misterio/{date}`; `/juegos/misterio/archivo` lists every open one. The El Recreo tile
   shows the dates, and nothing has to be opened by hand: a puzzle opens by its date. Hidden until its switch is on (with the Pasapalabra
-  ones); **remind Scott to turn it on and publish `firestore.rules`** when he puts the site live. **Scoring is flat,
+  ones); **remind Scott to turn it on** when he puts the site live (its rules are published, Dec 27, 2026). **Scoring is flat,
   on purpose: 2 per clue, 10 for the word, unlimited tries for both, no bonus for being early** (it would make students pass the word
   around, and knowing it helps with clues that are hard for everybody). Rules are pure functions in `utils/misterio.js`, saving in
   `misterioData.js`. A puzzle is `misterio_puzzles/{date it opens}` with its own copy of the clues, so the bank can change freely. Dates are
@@ -262,8 +262,9 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   letter, accepted with or without the space, and nothing on the page hints that it is two words (his call). The Dec 30, 2026 puzzle is Scott's own: keep it; Jan 6, 2027 is the first on a school day.
 - **La Letra Colada** (working title "Lunes: La Letra Colada"; Scott's brief, Dec 27, 2026, five steps, stopping after each): a puzzle is
   one letter and five pairs where the second word is the first plus that letter (año / baño). Done: 1, `/admin-colada` (JSON import, pair
-  check, queue); 2, `/juegos/colada` (newest) and `/juegos/colada/{id}`; 3, points, tile and `/juegos/colada/archivo`. To do: 4, copy the clues to `pasapalabra_clues` as `empieza`, skipping
-  exact repeats; 5, pair finder. Rules in `utils/colada.js`, saving in `coladaData.js`; dates, opening and hiding work like the mystery
+  check, queue); 2, `/juegos/colada` (newest) and `/juegos/colada/{id}`; 3, points, tile and `/juegos/colada/archivo`. 4, its words also go to
+  `pasapalabra_clues` as `empieza` clues, chosen by the teacher (`checkBank`, on import or with "Al banco" on a saved puzzle), never the
+  same answer with the same clue twice. To do: 5, pair finder. Rules in `utils/colada.js`, saving in `coladaData.js`; dates, opening and hiding work like the mystery
   word's, and its code is reused. **The queue is just dates**: every save (`saveAll`) works them out again for the puzzles that haven't
   opened, from the list of opening days, so nothing has to run on the day. Open puzzles never move. `config/colada` is public: only ids
   and dates, never a letter. **Points (his numbers): 2 per word, a hint makes the next word of that pair pay 1, 10 for finishing even with

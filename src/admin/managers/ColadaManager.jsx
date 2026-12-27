@@ -4,7 +4,7 @@ import { BOX, FIELD, SMALL, WEEKDAYS } from '../shared/puzzleAdmin';
 import {
   PAIRS, addedAt, emptyPuzzle, isOpen, maxPoints, move, pairError, puzzleErrors, readJson, toPuzzle, weeksLeft, wordsOf,
 } from '../../utils/colada';
-import { fetchAllPuzzles, fetchSettings, newId, saveAll } from '../../utils/coladaData';
+import { checkBank, fetchAllPuzzles, fetchSettings, newId, saveAll } from '../../utils/coladaData';
 import { formatDate, plain, today } from '../../utils/misterio';
 
 const MAIN = 'bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-sm font-bold px-4 py-2.5 rounded-lg';
@@ -65,22 +65,81 @@ function Settings({ settings, onSave, saving }) {
   );
 }
 
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const cluesFor = (n) => count(n, 'pista', 'pistas');
+
+// The words that could go to El Rosco's clue bank. `skipped` holds the places of the ones
+// the teacher unticked.
+const chosenWords = (words, skipped) => words.filter((w, i) => !w.repeated && !skipped.includes(i));
+
+function BankWords({ words, skipped, onChange }) {
+  const repeated = words.filter((w) => w.repeated);
+  return (
+    <fieldset className="mt-3 border border-slate-200 rounded-xl p-3 sm:p-4">
+      <legend className="px-1 text-sm font-black text-slate-800">📚 Pistas para el banco de El Rosco</legend>
+      {repeated.length < words.length && <p className="m-0! text-xs text-slate-600">Quita las que no quieras. Cada una va con su propia primera letra.</p>}
+      <ul className="mt-2 list-none p-0 divide-y divide-slate-100">
+        {words.map((word, i) => !word.repeated && (
+          <li key={i}>
+            <label className="flex items-start gap-3 py-2 cursor-pointer text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={!skipped.includes(i)}
+                onChange={() => onChange(skipped.includes(i) ? skipped.filter((j) => j !== i) : [...skipped, i])}
+                className="mt-1 w-4 h-4 accent-indigo-600"
+              />
+              <span className="min-w-0">
+                <span className="font-black text-slate-900">{word.answer}</span> {word.clue}
+                {word.alternates.length > 0 && <span className="block text-xs text-slate-500">También vale: {word.alternates.join(', ')}</span>}
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      {repeated.length > 0 && <p className="mt-2! text-xs font-bold text-slate-600">Ya están en el banco: {repeated.map((w) => w.answer).join(', ')}.</p>}
+    </fieldset>
+  );
+}
+
 function Importer({ puzzles, onImport, saving }) {
   const [json, setJson] = useState('');
   const [errors, setErrors] = useState([]);
+  const [review, setReview] = useState(null); // { puzzles, repeated, words, skipped }
+  const [checking, setChecking] = useState(false);
   const [note, setNote] = useState('');
 
-  const load = async () => {
+  const type = (value) => {
+    setJson(value);
+    setReview(null);
+    setErrors([]);
+    setNote('');
+  };
+  // Nothing is saved yet: first the pairs, then which words the bank already has.
+  const check = async () => {
     const found = readJson(json, puzzles);
     setErrors(found.errors);
     setNote('');
     if (found.errors.length) return;
-    if (found.puzzles.length && !(await onImport(found.puzzles))) return;
-    setJson('');
-    setNote([
-      found.puzzles.length > 0 && `✅ ${found.puzzles.length === 1 ? 'Se añadió 1 puzzle' : `Se añadieron ${found.puzzles.length} puzzles`} al final de la cola.`,
-      found.repeated.length > 0 && `Ya ${found.repeated.length === 1 ? 'tenías este' : 'tenías estos'}: ${found.repeated.map((p) => `+${p.letter}`).join(', ')}.`,
-    ].filter(Boolean).join(' '));
+    setChecking(true);
+    try {
+      setReview({ ...found, words: await checkBank([...found.puzzles, ...found.repeated]), skipped: [] });
+    } catch (err) {
+      console.error('Error reading the clue bank:', err);
+      setNote('❌ No se pudo revisar el banco de pistas. Intenta de nuevo.');
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const chosen = review ? chosenWords(review.words, review.skipped) : [];
+  const parts = review && [review.puzzles.length > 0 && count(review.puzzles.length, 'puzzle', 'puzzles'), chosen.length > 0 && cluesFor(chosen.length)].filter(Boolean);
+  const load = async () => {
+    if (!(await onImport(review.puzzles, chosen))) {
+      setNote('❌ No se pudo guardar. Intenta de nuevo.');
+      return;
+    }
+    type('');
+    setNote(`✅ Importado: ${parts.join(' y ')}.${review.puzzles.length ? ' Los puzzles están al final de la cola.' : ''}`);
   };
 
   return (
@@ -88,7 +147,8 @@ function Importer({ puzzles, onImport, saving }) {
       <summary className="cursor-pointer text-lg font-black text-slate-800">📥 Importar puzzles (JSON)</summary>
       <textarea
         value={json}
-        onChange={(e) => setJson(e.target.value)}
+        onChange={(e) => type(e.target.value)}
+        disabled={checking || saving}
         rows="10"
         aria-label="JSON de los puzzles"
         placeholder={'[\n  { "letter": "B", "pairs": [\n    {"first": {"answer": "AÑO", "clue": "Tiene doce meses."},\n     "second": {"answer": "BAÑO", "clue": "El cuarto de la casa donde te duchas."}}\n  ]}\n]'}
@@ -100,11 +160,43 @@ function Importer({ puzzles, onImport, saving }) {
           <ul className="mt-1 list-disc pl-5">{errors.map((e, i) => <li key={i}>{e}</li>)}</ul>
         </div>
       )}
+      {review && (
+        <div className="mt-2">
+          {review.puzzles.length > 0 && <p className="m-0! text-sm font-bold text-slate-800">Para la cola: {review.puzzles.map((p) => `+${p.letter}`).join(', ')}.</p>}
+          {review.repeated.length > 0 && <p className="m-0! text-sm font-bold text-slate-800">Ya {review.repeated.length === 1 ? 'tenías este puzzle' : 'tenías estos puzzles'}: {review.repeated.map((p) => `+${p.letter}`).join(', ')}.</p>}
+          <BankWords words={review.words} skipped={review.skipped} onChange={(skipped) => setReview({ ...review, skipped })} />
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-3 mt-3">
-        <button onClick={load} disabled={!json.trim() || saving} className={MAIN}>Revisar e importar</button>
+        {review
+          ? <button onClick={load} disabled={!parts.length || saving} className={SAVE}>{parts.length ? `Importar ${parts.join(' y ')}` : 'No hay nada nuevo'}</button>
+          : <button onClick={check} disabled={!json.trim() || checking || saving} className={MAIN}>{checking ? 'Revisando...' : 'Revisar'}</button>}
         <span role="status" className="text-sm font-bold text-slate-700">{note}</span>
       </div>
     </details>
+  );
+}
+
+// The same choice for a puzzle that is already saved.
+function BankPanel({ puzzle, onAdd, saving }) {
+  const [words, setWords] = useState(null);
+  const [skipped, setSkipped] = useState([]);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    checkBank([puzzle]).then(setWords, (err) => {
+      console.error('Error reading the clue bank:', err);
+      setFailed(true);
+    });
+  }, [puzzle]);
+
+  if (!words) return <p className="mt-2! text-sm font-bold text-slate-600">{failed ? '❌ No se pudo revisar el banco de pistas. Ciérralo y vuelve a abrirlo.' : 'Revisando el banco...'}</p>;
+  const chosen = chosenWords(words, skipped);
+  return (
+    <>
+      <BankWords words={words} skipped={skipped} onChange={setSkipped} />
+      {chosen.length > 0 && <button onClick={() => onAdd(chosen)} disabled={saving} className={`${SAVE} mt-3`}>Añadir {cluesFor(chosen.length)} al banco</button>}
+    </>
   );
 }
 
@@ -173,7 +265,7 @@ function Editor({ draft, onChange, onSave, onClose, saving }) {
   );
 }
 
-function QueueRow({ puzzle, now, first, last, saving, onMove, onPin, onEdit, onRemove }) {
+function QueueRow({ puzzle, now, first, last, saving, bankOpen, onMove, onPin, onEdit, onRemove, onBank, onAddToBank }) {
   const [choosing, setChoosing] = useState(false);
   const open = isOpen(puzzle, now);
   return (
@@ -199,6 +291,7 @@ function QueueRow({ puzzle, now, first, last, saving, onMove, onPin, onEdit, onR
               : <button onClick={() => setChoosing((c) => !c)} aria-expanded={choosing} className={SMALL}>📌 Fijar fecha</button>)}
             <Link to={`/juegos/colada/${puzzle.id}`} className={`${SMALL} inline-flex items-center`}>👁️ Ver</Link>
             <button onClick={onEdit} className={SMALL}>✏️ Editar</button>
+            <button onClick={onBank} aria-expanded={bankOpen} className={SMALL}>📚 Al banco</button>
             <button onClick={onRemove} disabled={saving} className={`${SMALL} text-rose-700!`}>🗑️ Borrar</button>
           </div>
           {choosing && !puzzle.pinned && (
@@ -213,6 +306,7 @@ function QueueRow({ puzzle, now, first, last, saving, onMove, onPin, onEdit, onR
               <button type="submit" disabled={saving} className={SMALL}>Fijar</button>
             </form>
           )}
+          {bankOpen && <BankPanel puzzle={puzzle} onAdd={onAddToBank} saving={saving} />}
         </div>
       </div>
     </li>
@@ -223,9 +317,11 @@ export default function ColadaManager() {
   const [data, setData] = useState(null); // { puzzles, settings }
   const [failed, setFailed] = useState(false);
   const [draft, setDraft] = useState(null);
+  const [bankFor, setBankFor] = useState(null); // the puzzle whose words are being chosen
   const [status, setStatus] = useState('');
   const [saving, setSaving] = useState(false);
   const editor = useRef(null);
+  const queue = useRef(null);
 
   useEffect(() => {
     Promise.all([fetchAllPuzzles(), fetchSettings()])
@@ -265,7 +361,7 @@ export default function ColadaManager() {
     }
   };
 
-  const add = (found) => save([...puzzles, ...found.map((p, i) => ({ ...p, id: newId(), order: last + 1 + i }))], '');
+  const add = (found, bank) => save([...puzzles, ...found.map((p, i) => ({ ...p, id: newId(), order: last + 1 + i }))], '', { bank });
 
   const pin = (puzzle, date) => {
     if (date) {
@@ -287,8 +383,14 @@ export default function ColadaManager() {
   };
   const saveDraft = async (puzzle) => {
     if (puzzle.id && isOpen(puzzle, now) && !window.confirm('Este puzzle ya está abierto y puede haber estudiantes jugándolo. ¿Guardar los cambios?')) return;
-    const next = puzzle.id ? puzzles.map((p) => (p.id === puzzle.id ? puzzle : p)) : [...puzzles, { ...puzzle, id: newId(), order: last + 1 }];
-    if (await save(next, `✅ +${puzzle.letter} guardado.`, { changed: [puzzle.id] })) setDraft(null);
+    const id = puzzle.id || newId();
+    const next = puzzle.id ? puzzles.map((p) => (p.id === id ? puzzle : p)) : [...puzzles, { ...puzzle, id, order: last + 1 }];
+    if (!(await save(next, `✅ +${puzzle.letter} guardado.`, { changed: [id] }))) return;
+    setDraft(null);
+    if (puzzle.id) return;
+    setBankFor(id);
+    setStatus(`✅ +${puzzle.letter} guardado. Ahora elige qué pistas suyas van al banco.`);
+    queue.current?.scrollIntoView({ behavior: 'smooth' });
   };
   const remove = async (puzzle) => {
     if (!window.confirm(`¿Borrar +${puzzle.letter} (${wordsOf(puzzle).join(', ')})?`)) return;
@@ -307,6 +409,11 @@ export default function ColadaManager() {
       onPin={(date) => pin(puzzle, date)}
       onEdit={() => edit(puzzle)}
       onRemove={() => remove(puzzle)}
+      bankOpen={bankFor === puzzle.id}
+      onBank={() => setBankFor(bankFor === puzzle.id ? null : puzzle.id)}
+      onAddToBank={async (bank) => {
+        if (await save(puzzles, `✅ ${bank.length === 1 ? 'Se añadió 1 pista' : `Se añadieron ${bank.length} pistas`} de +${puzzle.letter} al banco.`, { bank })) setBankFor(null);
+      }}
     />
   );
 
@@ -315,7 +422,7 @@ export default function ColadaManager() {
       <div className="max-w-4xl mx-auto">
         <h1 className="text-3xl! font-black! text-slate-800 m-0! mb-6!">➕ {settings.name}</h1>
 
-        <section className={BOX}>
+        <section ref={queue} className={BOX}>
           <h2 className="text-lg! font-black! text-slate-800 m-0!">Cola de puzzles</h2>
           <p className={`mt-1! text-sm font-bold ${weeks < 2 ? 'text-amber-800' : 'text-slate-600'}`}>
             {weeks < 2 && '⚠️ '}

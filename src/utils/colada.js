@@ -102,6 +102,28 @@ export const readJson = (json, saved) => {
   return { puzzles: all.filter((p) => !repeated.includes(p)), repeated, errors };
 };
 
+// --- The clue bank -------------------------------------------------------------
+
+const clueKey = (w) => `${plain(w.answer)}|${plain(w.clue).replace(/[ .]+$/, '')}`;
+
+// Every word of these puzzles, for the clue bank. `repeated`: the bank, or a word before
+// it here, already has that answer with that same clue. The same answer with another
+// clue is welcome.
+export const wordsForBank = (puzzles, bank) => {
+  const words = puzzles.flatMap((p) => p.pairs.flatMap((pair) => [pair.first, pair.second]));
+  const seen = new Set(bank.map(clueKey));
+  return words.map((w) => {
+    const repeated = seen.has(clueKey(w));
+    seen.add(clueKey(w));
+    return { ...w, repeated };
+  });
+};
+
+// The bank's own shape, under the word's own first letter, not the week's.
+export const toBankClue = ({ answer, clue, alternates }) => ({
+  answer, clue, letter: plain(answer)[0], type: 'empieza', themes: [], split: null, alternates,
+});
+
 // --- What a student has done ---------------------------------------------------
 
 // progress.colada[id] = { palabras: { '0': true, ... }, ayudas: { '2': true } }: the words
