@@ -4,13 +4,34 @@ import { getArcadeTileImages, ARCADE_TILE_FALLBACK_IMAGES } from '../utils/arcad
 import { PASAPALABRA_GAMES, SWITCHED_GAMES, fetchVisibility } from '../utils/pasapalabraAccess';
 import BeisbolTile from '../components/arcade/BeisbolTile';
 import ComidaTile from '../components/arcade/ComidaTile';
+import MisterioTile from '../components/arcade/MisterioTile';
 import PenalesTile from '../components/arcade/PenalesTile';
 import { ChasquiTile, HotelTile, RuletaTile } from '../components/arcade/PracticeTiles';
 import { useActiveTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
+import { formatDate, splitDates } from '../utils/misterio';
+import { fetchSettings } from '../utils/misterioData';
 import { parseHeaderGradientStyle } from '../utils/parseHeaderGradient';
 
+// The weekly puzzle's tile says which one is open and when the next one arrives.
+const puzzleNews = (dates) => {
+  const { open, next } = splitDates(dates);
+  return [
+    open[0] && `Ya abierto: ${formatDate(open[0])}.`,
+    next && `${open[0] ? 'Próximo:' : 'El primero llega el'} ${formatDate(next)}.`,
+  ].filter(Boolean);
+};
+
 const SCENE_GAMES = [
+  {
+    game: 'misterio',
+    Art: MisterioTile,
+    blurb: 'Resuelve las pistas y descubre la palabra escondida en sus primeras letras.',
+    frame: 'hover:border-pink-500 hover:shadow-[0_0_30px_rgba(236,72,153,0.3)]',
+    ink: 'group-hover:text-pink-400',
+    badge: 'text-pink-400 border-pink-500/50',
+    label: 'Cada semana',
+  },
   {
     game: 'comida_cultura',
     Art: ComidaTile,
@@ -66,7 +87,10 @@ const RecreoHub = () => {
   // Hidden until this loads, so students never see a tile flash by. The games'
   // own pages check the same switches (see usePasapalabra.js).
   const [visibleGames, setVisibleGames] = useState({});
+  const [weekly, setWeekly] = useState(null); // the weekly puzzle's settings
   const { userData } = useAuth();
+  const isAdmin = userData?.role === 'admin';
+  const showsWeekly = visibleGames.misterio || isAdmin;
   const { theme } = useActiveTheme();
   const pageBgClass = theme?.styles?.pageBackground || 'bg-slate-900';
   const pageBgStyle = parseHeaderGradientStyle(pageBgClass);
@@ -80,6 +104,14 @@ const RecreoHub = () => {
       .catch((err) => console.error('Error loading Pasapalabra visibility flag:', err));
   }, []);
 
+  useEffect(() => {
+    if (!showsWeekly) return;
+    fetchSettings()
+      .then(setWeekly)
+      .catch((err) => console.error('Error loading the weekly puzzle dates:', err));
+  }, [showsWeekly]);
+
+  const nameOf = (game) => (game === 'misterio' && weekly?.name) || SWITCHED_GAMES[game].name;
   const imageFor = (tileId) => tileImages[tileId] || ARCADE_TILE_FALLBACK_IMAGES[tileId];
 
   // Opt-in per-theme tile treatments (set in FormTemas.jsx's "Tarjetas en
@@ -322,24 +354,29 @@ const RecreoHub = () => {
               switches are next to the Pasapalabra ones. */}
           {SCENE_GAMES
             .filter(({ game }) => visibleGames[game] || userData?.role === 'admin')
-            .map(({ game, Art, blurb, frame, ink, badge }) => (
+            .map(({ game, Art, blurb, frame, ink, badge, label = 'Nuevo' }) => (
               <Link key={game} to={SWITCHED_GAMES[game].path} className={`group relative bg-slate-800 border-2 border-slate-700 rounded-2xl p-6 transition-all duration-300 hover:-translate-y-2 overflow-hidden ${frame}`}>
                 <div className={`absolute top-4 right-4 z-20 bg-slate-900 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border ${badge}`} style={monoLabelStyle}>
-                  {visibleGames[game] ? 'Nuevo' : 'Solo admin'}
+                  {visibleGames[game] ? label : 'Solo admin'}
                 </div>
                 <div className="w-full h-48 mb-6 flex items-center justify-center overflow-hidden rounded-xl" style={archedTileStyle}>
                   {imageFor(game) ? (
                     <img
                       src={imageFor(game)}
-                      alt={SWITCHED_GAMES[game].name}
+                      alt={nameOf(game)}
                       className="w-full h-full object-contain group-hover:scale-110 transition-transform duration-500"
                     />
                   ) : (
                     <Art />
                   )}
                 </div>
-                <h2 className={`text-3xl text-white font-black uppercase tracking-tight mb-2 transition-colors ${ink}`}>{SWITCHED_GAMES[game].name}</h2>
-                <p className="text-slate-400 text-sm font-medium mb-8">{blurb}</p>
+                <h2 className={`${nameOf(game).split(' ').some((word) => word.length > 9) ? 'text-2xl!' : 'text-3xl'} text-white font-black uppercase tracking-tight mb-2 transition-colors ${ink}`}>{nameOf(game)}</h2>
+                <p className="text-slate-400 text-sm font-medium mb-8">
+                  {blurb}
+                  {game === 'misterio' && weekly && puzzleNews(weekly.dates).map((line) => (
+                    <span key={line} className="block mt-2 font-bold text-pink-300">{line}</span>
+                  ))}
+                </p>
                 <div className={`font-black uppercase text-xs tracking-widest flex items-center gap-2 ${badge}`} style={monoLabelStyle}>
                   JUGAR <span className="group-hover:translate-x-2 transition-transform">→</span>
                 </div>

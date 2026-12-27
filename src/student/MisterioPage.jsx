@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import PointsIndicator from '../components/PointsIndicator';
 import { Cap, Pane, SignStyles, Wall } from '../components/misterio/Sign';
-import { checkRow, checkWord, formatDate, plain, readProgress, today } from '../utils/misterio';
+import { checkRow, checkWord, formatDate, plain, readProgress, splitDates, today } from '../utils/misterio';
 import { fetchPuzzle, fetchSettings, saveSolved } from '../utils/misterioData';
 import { fetchVisibility } from '../utils/pasapalabraAccess';
 import { isAdminPreview } from '../utils/pointsHelper';
@@ -97,13 +97,14 @@ function WordBox({ word, solved, onRight }) {
   );
 }
 
-function Puzzle({ puzzle, settings, preview }) {
+function Puzzle({ puzzle, settings, next, preview }) {
   const { currentUser, userData, refreshUserData } = useAuth();
   const [mine, setMine] = useState({ rows: [], word: false }); // solved on this visit
   const [unsaved, setUnsaved] = useState(false);
   const [flash, setFlash] = useState(null);
   const lastSave = useRef(0);
   const list = useRef(null);
+  const total = puzzle.rows.length;
 
   const keeps = !preview && currentUser && !currentUser.isAnonymous && !isAdminPreview(userData);
   const saved = keeps ? readProgress(userData, puzzle.date) : { rows: [], word: false };
@@ -115,7 +116,7 @@ function Puzzle({ puzzle, settings, preview }) {
     if (!keeps) return;
     const turn = ++lastSave.current;
     try {
-      const points = await saveSolved(currentUser.uid, puzzle.date, progress, settings);
+      const points = await saveSolved(currentUser.uid, puzzle.date, { ...progress, total }, settings);
       if (points) setFlash({ amount: points });
       if (turn === lastSave.current) setUnsaved(false);
       refreshUserData();
@@ -139,7 +140,6 @@ function Puzzle({ puzzle, settings, preview }) {
   };
 
   const letters = [...puzzle.word].filter((c) => /[A-ZÑ]/.test(plain(c)));
-  const total = puzzle.rows.length;
   const count = puzzle.rows.filter((_, i) => done.rows.includes(i)).length;
   const complete = count === total && done.word;
 
@@ -184,6 +184,11 @@ function Puzzle({ puzzle, settings, preview }) {
             {done.word && !complete && '¡Esa es! Ahora sus letras te ayudan con las pistas que faltan.'}
           </p>
         </section>
+
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+          <p className="m-0! text-base font-bold">{next && `El próximo puzzle llega el ${formatDate(next)}.`}</p>
+          <Link to="/juegos/misterio/archivo" className="inline-flex items-center min-h-11 font-bold text-amber-200 hover:text-white">Todos los puzzles →</Link>
+        </div>
       </main>
 
       {unsaved && (
@@ -210,11 +215,11 @@ const load = async (fecha, isAdmin) => {
   const [settings, visible] = await Promise.all([fetchSettings(), isAdmin || fetchVisibility().then((games) => games.misterio)]);
   if (!visible) return { status: 'hidden' };
   const now = today();
-  const next = settings.dates.find((d) => d > now);
-  const date = fecha || settings.dates.findLast((d) => d <= now);
+  const { open, next } = splitDates(settings.dates, now);
+  const date = fecha || open[0];
   if (!date || (date > now && !isAdmin)) return { status: 'closed', next };
   const puzzle = await fetchPuzzle(date);
-  return puzzle ? { status: 'ready', puzzle, settings, preview: date > now } : { status: 'closed', next };
+  return puzzle ? { status: 'ready', puzzle, settings, next, preview: date > now } : { status: 'closed', next };
 };
 
 function Loader({ fecha, isAdmin }) {
@@ -227,7 +232,7 @@ function Loader({ fecha, isAdmin }) {
     });
   }, [fecha, isAdmin]);
 
-  if (state.status === 'ready') return <Puzzle puzzle={state.puzzle} settings={state.settings} preview={state.preview} />;
+  if (state.status === 'ready') return <Puzzle puzzle={state.puzzle} settings={state.settings} next={state.next} preview={state.preview} />;
   return (
     <Notice>
       {state.status === 'loading' && 'Cargando...'}

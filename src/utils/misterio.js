@@ -126,15 +126,16 @@ export const checkWord = (typed, word) => saysWord(typed, word);
 
 // --- What a student has done -------------------------------------------------
 
-// progress.misterio[date] = { filas: { '0': true, ... }, palabra: true }. Only which
-// ones, never what was typed: classmates can read each other's profiles.
+// progress.misterio[date] = { filas: { '0': true, ... }, palabra: true, de: 9 }. Only
+// which ones, never what was typed: classmates can read each other's profiles. `de` is
+// how many clues there are, so the archive doesn't have to read every puzzle.
 export const readProgress = (userData, date) => {
   const saved = userData?.progress?.misterio?.[date] || {};
-  return { rows: Object.keys(saved.filas || {}).map(Number), word: saved.palabra === true };
+  return { rows: Object.keys(saved.filas || {}).map(Number), word: saved.palabra === true, total: saved.de || 0 };
 };
 
-const progressFields = (date, { rows, word }) => {
-  const solved = {};
+const progressFields = (date, { rows, word, total }) => {
+  const solved = { de: total };
   // Left out when empty: Firestore would replace the saved clues with an empty list.
   if (rows.length) solved.filas = Object.fromEntries(rows.map((i) => [i, true]));
   if (word) solved.palabra = true;
@@ -148,7 +149,7 @@ export const newWork = (userData, date, done, { pointsPerClue, pointsWord }) => 
   const rows = done.rows.filter((i) => !saved.rows.includes(i));
   const word = done.word && !saved.word;
   if (!rows.length && !word) return null;
-  return { points: rows.length * pointsPerClue + (word ? pointsWord : 0), fields: progressFields(date, { rows, word }) };
+  return { points: rows.length * pointsPerClue + (word ? pointsWord : 0), fields: progressFields(date, { rows, word, total: done.total }) };
 };
 
 // --- Dates: always the calendar in Michigan, whatever the computer's clock says
@@ -168,6 +169,12 @@ export const mondayOf = (date) => addDays(date, -((weekdayOf(date) + 6) % 7));
 
 // This date if it already falls on that weekday, or the next one that does.
 export const nextWeekday = (date, weekday) => addDays(date, (weekday - weekdayOf(date) + 7) % 7);
+
+// The puzzles already open, newest first, and the date of the next one.
+export const splitDates = (dates, now = today()) => ({
+  open: dates.filter((d) => d <= now).sort().reverse(),
+  next: dates.filter((d) => d > now).sort()[0],
+});
 
 // The exact moment that day begins in Michigan (four or five hours behind).
 export const opensAt = (date) => [4, 5].map((h) => new Date(`${date}T0${h}:00:00Z`)).find((d) => today(d) === date);
