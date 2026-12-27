@@ -1742,8 +1742,9 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
 - **Curiosidades with several readings** (días 46, 52, 54; Dec 26, 2026): `readings: [{ id, title, img, text }]` on the
   curiosidad and `reading: '<id>'` on each question; the text shows beside its own questions instead of `student_note`.
   A reading can have `video` instead of a picture (Drive or YouTube; `CuriosidadReading.jsx`). Edited in the 🧩 questions window. **A `cur-NN` id is last year's number, not the día.** Scott's own Schoology versions
-  of 37, 41-44, 46-48 and 50-61 are in, and a few of his old
-  facts were reworded because they were wrong: don't put the old wording back.
+  of 37, 41-44, 46-48, 50-61, 65-71 and 74-80 are in, and a few of his old
+  facts were reworded because they were wrong: don't put the old wording back. Día 65 is two records, `cur-65` (Spanish 2)
+  and `cur-65-s4` (harder, Spanish 4); a null día on one course keeps it out of that course.
 - **Home page: a card only shows on a day that has one** (Scott, Dec 24, 2026). Evaluación,
   calentamiento, grammar and vocabulary always show, vocabulary right under grammar. The rest
   hide, and `OtrosDias.jsx` ("De otros días", folded, last on the main strip) links to what
