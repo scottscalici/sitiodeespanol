@@ -175,9 +175,10 @@ export const aheadOf = (session, { calendar, tareas, quizzes }) => {
   return { next: later[0], exam, homework: due && { date: due.fecha, titles: given.filter((x) => Number(x.day_due) === Number(due.dia)).map((x) => x.titulo.trim()) } };
 };
 
+// 24-hour time, on purpose: how the Spanish-speaking world writes it.
 export const clock = (t) => {
   const d = new Date(t);
-  return `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 export const countdown = (ms) => {
   const s = Math.ceil(Math.abs(ms) / 1000);
