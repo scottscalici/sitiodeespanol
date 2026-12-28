@@ -510,8 +510,8 @@ export default function CuriosidadQuizEngine() {
 
           {!showCategoryPicker && (
           <>
-          <p className={`text-sm text-slate-300 font-bold text-center ${isFreeToCheck(question) ? 'mb-2' : 'mb-6'}`}>{question.prompt}</p>
-          {isFreeToCheck(question) && <p className="mb-6 text-sm text-sky-200 text-center">Inténtalo las veces que quieras: no te quita puntos.</p>}
+          <p className={`text-sm text-slate-300 font-bold text-center ${isFreeToCheck(question) ? 'mb-2!' : 'mb-6!'}`}>{question.prompt}</p>
+          {isFreeToCheck(question) && <p className="mb-6! text-sm text-sky-200 text-center">Inténtalo las veces que quieras: no te quita puntos.</p>}
 
           {TypeRenderer && (
             <TypeRenderer
