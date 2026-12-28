@@ -1800,6 +1800,10 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   of 37, 41-44, 46-48, 50-61, 65-71 and 74-80 are in, and a few of his old
   facts were reworded because they were wrong: don't put the old wording back. Día 65 is two records, `cur-65` (Spanish 2)
   and `cur-65-s4` (harder, Spanish 4); a null día on one course keeps it out of that course.
+- **Checking is free in a curiosidad** (Scott, Dec 28, 2026): in ordering, matching, fill-in-the-blank and
+  pick-several-pictures questions, only the final answer counts. In multiple choice, true/false and one-click questions
+  the first answer does. The gradebook counts completion only, so this changes just the percent and the points
+  (`FREE_TO_CHECK` in `CuriosidadQuizEngine.jsx`).
 - **Home page: a card only shows on a day that has one** (Scott, Dec 24, 2026). Evaluación,
   calentamiento, grammar and vocabulary always show, vocabulary right under grammar. The rest
   hide, and `OtrosDias.jsx` ("De otros días", folded, last on the main strip) links to what

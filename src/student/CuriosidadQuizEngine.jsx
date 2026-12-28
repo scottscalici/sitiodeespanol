@@ -10,6 +10,13 @@ import { applyStreakFreeze } from '../utils/perkStreakFreeze';
 import { QUESTION_TYPES, getItemCount } from '../shared/questionTypes';
 import CuriosidadReading from '../components/CuriosidadReading';
 
+// Questions a student works out by checking and fixing. Checking is free: they only
+// move on once it's right, so it counts as right however many tries it took. In the
+// others (a multiple choice, a click on a picture) the first answer counts, because
+// trying every option isn't working it out.
+const FREE_TO_CHECK = ['ordering', 'matching', 'dropdown_cloze', 'word_bank_cloze', 'line_bank_cloze', 'text_cloze'];
+const isFreeToCheck = (q) => FREE_TO_CHECK.includes(q.type) || (q.type === 'image_select' && (q.correctIndices || []).length > 1);
+
 export default function CuriosidadQuizEngine() {
   const { curiosidadId } = useParams();
   const { userData } = useAuth();
@@ -33,11 +40,10 @@ export default function CuriosidadQuizEngine() {
   const [selectedCategory, setSelectedCategory] = useState(null); // null = show the picker
   const [completedCategories, setCompletedCategories] = useState([]); // session-only, not persisted
 
-  // First-attempt correctness per gradable item, keyed `${questionIdx}-${itemIdx}`
-  // (itemIdx is the pair index for matching, always 0 for single-unit types)
-  // — only ever set once per item, so a retry after a miss doesn't change
-  // the recorded grade (same "first attempt" principle as Calentamiento).
-  const firstAttemptRef = useRef({});
+  // Whether each gradable item is right, keyed `${questionIdx}-${itemIdx}` (itemIdx
+  // is the pair index for matching, always 0 for single-unit types). The first
+  // attempt decides, except in the questions that are free to check.
+  const resultsRef = useRef({});
 
   const [timerSeconds, setTimerSeconds] = useState(0);
   const [finished, setFinished] = useState(false);
@@ -132,12 +138,18 @@ export default function CuriosidadQuizEngine() {
   // "which question" it's part of.
   const handleItemFirstAttempt = (itemIdx, isCorrect) => {
     const key = `${currentQuestion}-${itemIdx}`;
-    if (!(key in firstAttemptRef.current)) {
-      firstAttemptRef.current[key] = isCorrect;
+    if (!(key in resultsRef.current)) {
+      resultsRef.current[key] = isCorrect;
     }
   };
 
-  const handleAllCorrect = () => setCurrentAllCorrect(true);
+  const handleAllCorrect = () => {
+    const q = curiosidad.questions[currentQuestion];
+    if (isFreeToCheck(q)) {
+      for (let i = 0; i < getItemCount(q); i++) resultsRef.current[`${currentQuestion}-${i}`] = true;
+    }
+    setCurrentAllCorrect(true);
+  };
 
   const goToPreviousQuestion = () => {
     if (hasCategories) {
@@ -148,7 +160,7 @@ export default function CuriosidadQuizEngine() {
   };
 
   const handleFinishQuiz = async () => {
-    const correctCount = Object.values(firstAttemptRef.current).filter(Boolean).length;
+    const correctCount = Object.values(resultsRef.current).filter(Boolean).length;
     const grade = totalItems > 0 ? Math.round((correctCount / totalItems) * 100) : 0;
     setFinalGrade(grade);
 
@@ -334,7 +346,7 @@ export default function CuriosidadQuizEngine() {
   }
 
   if (finished) {
-    const correctCount = Object.values(firstAttemptRef.current).filter(Boolean).length;
+    const correctCount = Object.values(resultsRef.current).filter(Boolean).length;
     return (
       <div className="min-h-screen bg-slate-900 text-white p-6 flex flex-col items-center justify-center gap-6 text-center">
         <h2 className="text-3xl font-black text-emerald-400 uppercase tracking-tighter">
@@ -342,7 +354,7 @@ export default function CuriosidadQuizEngine() {
         </h2>
         <p className="text-5xl font-black text-white">{finalGrade}%</p>
         <p className="text-xs font-bold text-slate-400">
-          {correctCount} de {totalItems} correctas{attemptNumber === 1 ? ' en el primer intento' : ''}
+          {correctCount} de {totalItems} correctas
         </p>
 
         {!isAdmin && (
@@ -498,7 +510,8 @@ export default function CuriosidadQuizEngine() {
 
           {!showCategoryPicker && (
           <>
-          <p className="text-sm text-slate-300 font-bold mb-6 text-center">{question.prompt}</p>
+          <p className={`text-sm text-slate-300 font-bold text-center ${isFreeToCheck(question) ? 'mb-2' : 'mb-6'}`}>{question.prompt}</p>
+          {isFreeToCheck(question) && <p className="mb-6 text-sm text-sky-200 text-center">Inténtalo las veces que quieras: no te quita puntos.</p>}
 
           {TypeRenderer && (
             <TypeRenderer
