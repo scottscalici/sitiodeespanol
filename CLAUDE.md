@@ -268,7 +268,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   word's, and its code is reused. **The queue is just dates**: every save (`saveAll`) works them out again for the puzzles that haven't
   opened, from the list of opening days, so nothing has to run on the day. Open puzzles never move. `config/colada` is public: only ids
   and dates, never a letter. **Points (his numbers): 2 per word, a hint makes the next word of that pair pay 1, 10 for finishing even with
-  hints. A total can never go down.** Answers are exact here, unlike the mystery word: ANO is not AÑO, and no typo is forgiven. Hidden until
+  hints. A total can never go down.** Answers are exact here, unlike the mystery word: ANO is not AÑO, and no typo is forgiven. **At most one pair per puzzle may start with the new letter**
+  (ala / pala): when most do, students stop reading the second clue (Scott, Dec 27, 2026). Hidden until
   its switch is on: **remind Scott to turn it on** when he puts the site live. Progress is `progress.colada[id]`: words solved and hints
   used, where a hint is `true` until a word has paid for it and then `false`. What both weekly games share on a student's page is in
   `components/semanal/`.
