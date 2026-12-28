@@ -8,7 +8,7 @@ import Plan from '../../components/tele/Plan';
 import useTele from '../../hooks/useTele';
 import { loadGoogleFont } from '../../utils/loadGoogleFont';
 import { COURSE_OF, REFRANES, clock, countdown, dateOf, dayName, isAside, meetingOf, phaseAt, pruebaAt, runAt } from '../../utils/tele';
-import { PLACES } from '../../utils/telePlaces';
+import { fetchPlaces, placeFor } from '../../utils/telePlaces';
 
 const MIN = 60 * 1000;
 const IDLE = 6000; // how long the teacher's bar stays after the mouse stops
@@ -226,6 +226,7 @@ export default function TelePage() {
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState(false);
+  const [places, setPlaces] = useState([]); // the photos there are
   const page = useRef(null);
 
   const t = now + shift;
@@ -257,6 +258,10 @@ export default function TelePage() {
       clearTimeout(timer);
       events.forEach((e) => window.removeEventListener(e, stir));
     };
+  }, []);
+
+  useEffect(() => {
+    fetchPlaces().then(setPlaces).catch((err) => console.error('Error loading the photos:', err));
   }, []);
 
   // The projector shouldn't go to sleep in the middle of class.
@@ -358,7 +363,8 @@ export default function TelePage() {
   const part = session ? Math.max(0, Math.min(1, (t - session.start) / (session.end - session.start))) : 0.5;
   const today = dateOf(t);
   const turn = (session?.dia || 0) + (phase === 'fin' ? shown?.length || 0 : phase === 'clase' && run ? run.index : 0);
-  const place = PLACES.find((p) => p.id === settings.place) || PLACES[turn % PLACES.length];
+  // Nothing until the day is known, or a photo of another country would show first.
+  const place = (items || failed || none) && placeFor(places, settings.place, items?.find(isAside)?.data.map((d) => d.location).join(' '), turn);
   const waiting = opensAt && t < opensAt && opensAt - t < 60 * MIN;
   const soon = session && session.start - t < 60 * MIN;
   const refran = REFRANES[(session?.dia || 0) % REFRANES.length];
@@ -402,7 +408,7 @@ export default function TelePage() {
       {!opened && (
         <div className="tl-right">
           {waiting && current.kind !== 'evaluacion' && <Timer left={opensAt - t} whole={Math.max(opensAt - session.start, 1)} />}
-          <p className="tl-place">{place.name}{place.by && <small>Foto: {place.by}</small>}</p>
+          {place && <p className="tl-place">{place.name}{place.by && <small>Foto: {place.by}</small>}</p>}
         </div>
       )}
 
@@ -482,6 +488,8 @@ export default function TelePage() {
 
       {open && items && (
         <Plan
+          places={places}
+          setPlaces={setPlaces}
           session={session} items={items} settings={settings} saving={saving} problem={problem}
           set={(change) => setSettings((old) => { const next = { ...old, ...change }; keep({ settings: next }); return next; })}
           onItems={(next) => { setItems(next); setDirty(true); }}

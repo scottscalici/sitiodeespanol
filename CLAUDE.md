@@ -324,16 +324,16 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   The day's activities are apps drawn like the home page's own cards (`tele/Arte.jsx`), the one in front pops out like on a Roku, and a
   tap opens it in a big window (`tele/Pantallas.jsx`; opening a later one moves the class on to it, one already done just opens). It finds the class, its day and its activities by
   itself, from the lesson plan's own data (`computeLessonPlanDay`) and `sectionQuizzes()`. **Only the start of class runs on a clock, on
-  purpose**: Prueba comes to the front at the section's `quizStartTime` and lasts its own `timeLimitSeconds`, then Calentamiento and
-  Curiosidad get 10 minutes each; the rest wait for him, because how long they take changes every day.
+  purpose**: Prueba comes to the front at the section's `quizStartTime` and lasts its own `timeLimitSeconds`, then Calentamiento, Repaso
+  and Curiosidad get 10 minutes each; the rest wait for him, because how long they take changes every day.
   That clock is never shown, except the countdown to the exam (his call). Logic is pure functions of a
   clock `t` in `utils/tele.js`, so looking at another class or day just moves that clock. His changes are saved per course and día in
   `lesson_plan_notes.tele`; what he did last (`laTele`) stays in that browser. **Repaso** (`utils/teleErrores.js`) adds up what that
-  section got wrong in the day's own work. It comes right after the calentamiento (his call) and has no minutes, so the curiosidad
-  waits for him; opened again later it also has the práctica's mistakes. Never a name, only mistakes two or more students made, and something typed only when three
+  section got wrong in the day's own work. It comes right after the calentamiento (his call); opened again later it also has the práctica's mistakes. Never a name, only mistakes two or more students made, and something typed only when three
   typed the same. Exam mistakes stay out, because the other section may not have taken it yet. The photos are
   Scott's own picks, some from photo agencies, so they are never put in the repo or in Storage: each is in
-  `lesson_plan_notes/tele_foto_<id>`, which only he can read (`utils/telePlaces.js`).
+  `lesson_plan_notes/tele_foto_<id>`, which only he can read, and `tele_fotos.list` has their names and countries (`utils/telePlaces.js`); he adds more in Plan.
+  The one on screen is of the destacado's country (its `location`), when there is one.
   The destacado isn't a task (his call): it's a postcard beside the row and never takes a turn (`isAside`).
 - **Quién necesita ayuda** (`/admin-ayuda`, logic in `classHelp.js`): last 30 days
   per section, counted on that section's own A/B class days. Words come from

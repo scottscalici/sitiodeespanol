@@ -6,6 +6,7 @@ import { photoOf } from '../../utils/telePlaces';
 export default function Fondo({ place }) {
   const [shown, setShown] = useState([]);
   useEffect(() => {
+    if (!place) return undefined;
     let live = true;
     photoOf(place.id)
       .then(async (src) => {

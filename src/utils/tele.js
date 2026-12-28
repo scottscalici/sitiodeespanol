@@ -50,9 +50,9 @@ export const LABELS = {
   practica: 'Práctica', oraciones: 'Pizarra', conversacion: 'Conversación', video: 'Video', musica: 'Música', lectura: 'Lectura',
   audio: 'Radio', cultura: 'Cultura', destacado: 'Destacado', errores: 'Repaso', cierre: 'Antes de salir',
 };
-// Only the start of class runs on a clock: the exam (its own start time and limit), then these two.
+// Only the start of class runs on a clock: the exam (its own start time and limit), then these.
 // How long anything else takes changes every day, so it stays in front until the teacher moves on.
-const MINUTES = { calentamiento: 10, curiosidad: 10 };
+const MINUTES = { calentamiento: 10, errores: 10, curiosidad: 10 };
 const LIMIT = 10; // a written exam without a time limit saved
 
 const titles = (list, field) => list.map((x) => x[field]).filter(Boolean).join(' · ');

@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { clock, dayName, isAside } from '../../utils/tele';
-import { PLACES } from '../../utils/telePlaces';
+import Fotos from './Fotos';
 
 const BUTTON = 'min-h-11 rounded-lg bg-white/10 px-4 font-bold hover:bg-white/20 disabled:opacity-35';
 const SMALL = 'size-11 shrink-0 rounded-lg bg-white/10 text-lg font-bold hover:bg-white/20 disabled:opacity-30';
 const FIELD = 'min-h-11 rounded-lg border-0 bg-white px-3 font-bold text-stone-900';
 
 // The teacher's side of the screen: the day's plan and how the screen behaves.
-export default function Plan({ session, items, settings, set, onItems, onClose, saving, problem }) {
+export default function Plan({ session, items, settings, set, onItems, onClose, saving, problem, places, setPlaces }) {
   const [name, setName] = useState('');
   const change = (key, more) => onItems(items.map((i) => (i.key === key ? { ...i, ...more } : i)));
   const list = items.filter((i) => !isAside(i));
@@ -71,13 +71,8 @@ export default function Plan({ session, items, settings, set, onItems, onClose, 
           <h3 className="m-0! mb-2! text-lg! font-extrabold! text-white!">La pantalla</h3>
           <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={settings.auto} onChange={(e) => set({ auto: e.target.checked })} className="size-5 accent-[#ffb238]" />Traer la prueba al frente a su hora y pasar sola a la siguiente cuando se acabe el tiempo</label>
           {postal && <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={!postal.hidden} onChange={(e) => change(postal.key, { hidden: !e.target.checked })} className="size-5 accent-[#ffb238]" />Mostrar el destacado del día</label>}
-          <label className="mt-2 flex flex-wrap items-center gap-3">Foto de fondo
-            <select value={settings.place} onChange={(e) => set({ place: e.target.value })} className={FIELD}>
-              <option value="">una distinta en cada actividad</option>
-              {PLACES.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
-          </label>
         </section>
+        <Fotos places={places} setPlaces={setPlaces} choice={settings.place} onChoice={(place) => set({ place })} />
 
         <section className="text-sm text-white/75">
           <p className="m-0!">En el teclado: → siguiente, ← anterior, Enter abre la actividad, Escape vuelve al inicio, + pone o añade cinco minutos, F pantalla completa, P este panel. Un control de presentaciones también sirve.</p>
