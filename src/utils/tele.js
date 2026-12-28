@@ -61,6 +61,10 @@ const plain = (text) => (text || '').replace(/\*\*|__|<[^>]+>/g, '').split('\n')
 // When today's written exam opens, a few minutes after the bell. An oral one has no set time.
 export const pruebaAt = (items, session) => (items?.some((i) => i.key === 'evaluacion' && !i.hidden && i.data.some((e) => !e.oral)) ? session.examAt : null);
 
+// The destacado isn't a task: it hangs beside the row of activities and never takes a turn. It is
+// always last in the list, after the goodbye.
+export const isAside = (i) => i.kind === 'destacado';
+
 // The day's activities, from the same data as the lesson plan and in its order. `data` is what
 // each one's own screen shows.
 export const agendaOf = (view, session, exams) => {
@@ -91,9 +95,9 @@ export const agendaOf = (view, session, exams) => {
       ...audio.map((a) => item('audio', a.title, { id: a.id, data: a, href: `/radio/${a.id}` })),
       ...cultura.map((c) => item('cultura', c.titulo, { id: c.id, data: c, href: `/actividad/cultura/${c.id}`, image: c.header?.image || c.imagen })),
     ],
-    destacado: [view.destacado.length > 0 && item('destacado', view.destacado.map((d) => d.titulo || d.header).join(' · '), { href: '/postales', image: view.destacado[0].image_url, data: view.destacado })],
   };
-  return [...SECTION_DEFS.flatMap((s) => groups[s.key] || []).filter(Boolean), item('errores', 'Los errores de hoy, corregidos', { data: view }), item('cierre', 'Tarea y despedida')];
+  return [...SECTION_DEFS.flatMap((s) => groups[s.key] || []).filter(Boolean), item('errores', 'Los errores de hoy, corregidos', { data: view }), item('cierre', 'Tarea y despedida'),
+    ...(view.destacado.length ? [item('destacado', view.destacado.map((d) => d.titulo || d.header).join(' · '), { href: '/postales', image: view.destacado[0].image_url, data: view.destacado })] : [])];
 };
 
 // Another class to look at: that section's next meeting, or `steps` meetings from `date`.
@@ -110,7 +114,7 @@ export const withPlan = (items, plan) => {
   const all = [...items, ...(plan.extra || []).map((x) => ({ kind: 'otro', title: '', ...x }))].map((i) => ({ ...i, minutes: plan.minutes?.[i.key] ?? i.minutes, hidden: plan.hidden?.includes(i.key) || false }));
   const place = new Map((plan.order || []).map((key, i) => [key, i]));
   const last = place.get('cierre') ?? 999;
-  const rank = (i) => place.get(i.key) ?? last - 0.5;
+  const rank = (i) => (isAside(i) ? 1000 : place.get(i.key) ?? last - 0.5);
   return all.map((i, n) => [i, n]).sort(([a, x], [b, y]) => rank(a) - rank(b) || x - y).map(([i]) => i);
 };
 export const planOf = (items) => ({

@@ -329,8 +329,10 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   clock `t` in `utils/tele.js`, so looking at another class or day just moves that clock. His changes are saved per course and día in
   `lesson_plan_notes.tele`; what he did last (`laTele`) stays in that browser. **Repaso** (`utils/teleErrores.js`) adds up what that
   section got wrong in the day's own work: never a name, only mistakes two or more students made, and something typed only when three
-  typed the same. Exam mistakes stay out, because the other section may not have taken it yet. Photos are in `public/tele`, with
-  their authors in `utils/telePlaces.js`: free licenses only, and the credit stays on screen.
+  typed the same. Exam mistakes stay out, because the other section may not have taken it yet. The photos are
+  Scott's own picks, some from photo agencies, so they are never put in the repo or in Storage: each is in
+  `lesson_plan_notes/tele_foto_<id>`, which only he can read (`utils/telePlaces.js`).
+  The destacado isn't a task (his call): it's a postcard beside the row and never takes a turn (`isAside`).
 - **Quién necesita ayuda** (`/admin-ayuda`, logic in `classHelp.js`): last 30 days
   per section, counted on that section's own A/B class days. Words come from
   `users.missedWords` (written by `WorkoutEngine` at the end of a workout, no part

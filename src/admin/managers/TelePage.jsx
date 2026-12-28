@@ -7,7 +7,7 @@ import Pantalla from '../../components/tele/Pantallas';
 import Plan from '../../components/tele/Plan';
 import useTele from '../../hooks/useTele';
 import { loadGoogleFont } from '../../utils/loadGoogleFont';
-import { COURSE_OF, REFRANES, clock, countdown, dateOf, dayName, meetingOf, phaseAt, pruebaAt, runAt } from '../../utils/tele';
+import { COURSE_OF, REFRANES, clock, countdown, dateOf, dayName, isAside, meetingOf, phaseAt, pruebaAt, runAt } from '../../utils/tele';
 import { PLACES } from '../../utils/telePlaces';
 
 const MIN = 60 * 1000;
@@ -86,9 +86,8 @@ const CSS = `
 .tl-ahora { flex: 0 0 calc(var(--u) * 96); max-width: none; margin: 0 calc(var(--u) * 3); }
 .tl-hecho { flex-grow: .5; max-width: calc(var(--u) * 26); }
 .tl-tile button { display: block; width: 100%; text-align: left; color: inherit; }
-.tl-art { position: relative; display: block; width: 100%; height: calc(var(--u) * 35); container-type: size; border-radius: calc(var(--u) * 5); overflow: hidden; transition: height .5s cubic-bezier(.2, .8, .2, 1), margin .5s cubic-bezier(.2, .8, .2, 1), filter .2s; margin-top: calc(var(--u) * 27); box-shadow: 0 calc(var(--u) * 2) calc(var(--u) * 7) rgba(0,0,0,.45); }
+.tl-art { position: relative; display: block; width: 100%; height: calc(var(--u) * 35); container-type: size; border-radius: calc(var(--u) * 5); overflow: hidden; transition: height .5s cubic-bezier(.2, .8, .2, 1), margin .5s cubic-bezier(.2, .8, .2, 1), transform .22s cubic-bezier(.2, .9, .3, 1.15), box-shadow .22s; transform-origin: 50% 100%; margin-top: calc(var(--u) * 27); box-shadow: 0 calc(var(--u) * 2) calc(var(--u) * 7) rgba(0,0,0,.45); }
 .tl-ahora .tl-art { height: calc(var(--u) * 62); margin-top: 0; border-radius: calc(var(--u) * 7); box-shadow: 0 calc(var(--u) * 5) calc(var(--u) * 18) rgba(0,0,0,.6); outline: calc(var(--u) * 1.5) solid #fff; outline-offset: calc(var(--u) * 1.5); }
-.tl-tile button:hover .tl-art { filter: brightness(1.12); }
 .tl-done { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(10,13,30,.66); color: #fff; }
 .tl-done svg { width: calc(var(--u) * 14); }
 .tl-name, .tl-time { position: relative; }
@@ -108,7 +107,11 @@ const CSS = `
 .tl-timer b { color: #ffc65c; font-weight: 800; }
 .tl [hidden] { display: none; }
 .tl-place { margin: 0; max-width: calc(var(--u) * 190); text-align: right; font-size: calc(var(--u) * 8.4); font-weight: 700; line-height: 1.2; text-shadow: 0 1px 6px rgba(0,0,0,.8); }
-.tl-place a { display: block; font-size: max(10px, calc(var(--u) * 4)); font-weight: 500; opacity: .85; }
+.tl-place small { display: block; font-size: max(10px, calc(var(--u) * 4)); font-weight: 500; opacity: .85; }
+.tl-postal { position: absolute; z-index: 1; right: calc(var(--u) * 16); top: calc(var(--u) * 63); width: calc(var(--u) * 92); padding: calc(var(--u) * 3); border-radius: calc(var(--u) * 2); background: #fffdf6; color: #1c1917; text-align: left; transform: rotate(2.5deg); box-shadow: 0 calc(var(--u) * 3) calc(var(--u) * 12) rgba(0,0,0,.5); transition: transform .22s cubic-bezier(.2, .9, .3, 1.15), box-shadow .22s; }
+.tl-postal img { display: block; width: 100%; height: calc(var(--u) * 52); object-fit: cover; border-radius: calc(var(--u) * 1); background: #0e7490; }
+.tl-postal span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: calc(var(--u) * 2.5) calc(var(--u) * 1) 0; font-size: calc(var(--u) * 8); line-height: 1.12; font-weight: 700; }
+.tl-postal small { display: block; font-size: calc(var(--u) * 6); font-weight: 600; color: #0e7490; }
 .tl-class { position: absolute; z-index: 4; left: 50%; top: calc(var(--u) * 5); transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 5px; border-radius: 99px; background: #fff; color: #10152b; font-size: 15px; font-weight: 700; white-space: nowrap; box-shadow: 0 4px 20px rgba(0,0,0,.35); transition: opacity .3s, visibility .3s; }
 .tl-class button { min-width: 40px; min-height: 40px; padding: 0 12px; border-radius: 99px; }
 .tl-class button:hover { background: #e2e6f2; }
@@ -166,6 +169,14 @@ const CSS = `
 .tl-video { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: calc(var(--u) * 9); }
 .tl-video > :first-child { width: min(100%, calc(var(--u) * 300)) !important; }
 .tl-boards { flex: 1; min-height: 0; overflow-y: auto; display: grid; gap: calc(var(--u) * 10); }
+@media (hover: hover) {
+  .tl-postal:hover { transform: scale(1.12); box-shadow: 0 calc(var(--u) * 5) calc(var(--u) * 20) rgba(0,0,0,.65); }
+  .tl-tile button:hover .tl-art { transform: scale(1.5); z-index: 5; box-shadow: 0 0 0 calc(var(--u) * 1) #fff, 0 calc(var(--u) * 4) calc(var(--u) * 14) rgba(0,0,0,.6); }
+  .tl-ahora button:hover .tl-art { transform: scale(1.06); box-shadow: 0 calc(var(--u) * 5) calc(var(--u) * 18) rgba(0,0,0,.6); }
+  .tl-hecho button:hover .tl-done { opacity: 0; }
+  .tl-row > :first-child .tl-art { transform-origin: 0 100%; } .tl-row > :last-child .tl-art { transform-origin: 100% 100%; }
+}
+.tl-tile button:focus-visible .tl-art { transform: scale(1.25); z-index: 5; }
 @media (prefers-reduced-motion: no-preference) {
   .tl-bg img + img, .tl-bg img:only-child { animation: tl-fade 1s ease-out; }
   .tl-in { animation: tl-in .5s cubic-bezier(.2, .8, .2, 1); }
@@ -180,6 +191,8 @@ const CSS = `
 .tl-tall .tl-say { position: relative; left: 0; top: 0; width: auto; height: auto; min-height: calc(var(--u) * 200); margin: calc(var(--u) * 40) calc(var(--u) * 14) 0; }
 .tl-tall .tl-row { position: relative; inset: auto; flex-wrap: wrap; margin: calc(var(--u) * 14) calc(var(--u) * 14) calc(var(--u) * 30); }
 .tl-tall .tl-tile { flex: 0 0 calc(var(--u) * 58); max-width: none; }
+.tl-tall .tl-postal { position: relative; inset: auto; display: block; margin: 0 auto calc(var(--u) * 20); width: calc(var(--u) * 190); }
+.tl-tall .tl-postal img { height: calc(var(--u) * 105); }
 .tl-tall .tl-foot { position: relative; inset: auto; margin: 0 calc(var(--u) * 14) calc(var(--u) * 14); flex-wrap: wrap; }
 .tl-tall .tl-place { display: none; }
 .tl-tall .tl-right { top: calc(var(--u) * 78); }
@@ -259,12 +272,13 @@ export default function TelePage() {
   }, []);
 
   const phase = session && phaseAt(t, session);
-  const shown = items?.filter((i) => !i.hidden);
+  const shown = items?.filter((i) => !i.hidden && !isAside(i));
+  const postal = items?.find((i) => !i.hidden && isAside(i));
   const opensAt = shown ? pruebaAt(shown, session) : null;
   const run = shown && runAt(Math.max(t, session.start), shown, session, anchor?.id === session.id ? anchor : null, settings.auto, opensAt);
   const current = run && run.rows[run.index];
   // When the exam opens, it takes the place of whatever was open.
-  const opened = run?.rows.find((x) => x.key === app?.key && !(settings.auto && opensAt && app.at < opensAt && t >= opensAt && x.kind !== 'evaluacion'));
+  const opened = run && [...run.rows, postal].find((x) => x && x.key === app?.key && !(settings.auto && opensAt && app.at < opensAt && t >= opensAt && x.kind !== 'evaluacion'));
 
   const put = (next) => {
     setAnchor(next);
@@ -278,7 +292,7 @@ export default function TelePage() {
     start(shown[i].key);
     if (opened) openApp(shown[i].key);
   };
-  const move = (by) => go((opened ? shown.indexOf(shown.find((x) => x.key === opened.key)) : run.index) + by);
+  const move = (by) => go((opened && !isAside(opened) ? shown.indexOf(shown.find((x) => x.key === opened.key)) : run.index) + by);
   const more = () => {
     if (!run || phase !== 'clase') return;
     const { key, since, extra, until } = run.current;
@@ -338,7 +352,7 @@ export default function TelePage() {
   const hour = new Date(t).getHours();
   const part = session ? Math.max(0, Math.min(1, (t - session.start) / (session.end - session.start))) : 0.5;
   const today = dateOf(t);
-  const turn = (session?.dia || 0) * 3 + (phase === 'fin' ? shown?.length || 0 : phase === 'clase' && run ? run.index : 0);
+  const turn = (session?.dia || 0) + (phase === 'fin' ? shown?.length || 0 : phase === 'clase' && run ? run.index : 0);
   const place = PLACES.find((p) => p.id === settings.place) || PLACES[turn % PLACES.length];
   const waiting = opensAt && t < opensAt && opensAt - t < 60 * MIN;
   const soon = session && session.start - t < 60 * MIN;
@@ -365,7 +379,7 @@ export default function TelePage() {
   return (
     <div ref={page} onClick={letGo} className={`tl fixed inset-0 z-20 ${size.tall ? 'tl-tall' : ''}`} style={{ '--u': `${size.u}px`, '--w': size.width }}>
       <style>{CSS}</style>
-      {place && <Fondo src={place.src} />}
+      <Fondo place={place} />
       <div className="tl-shade" aria-hidden="true" />
 
       {times && session && !opened && (
@@ -381,7 +395,7 @@ export default function TelePage() {
       {!opened && (
         <div className="tl-right">
           {waiting && current.kind !== 'evaluacion' && <Timer left={opensAt - t} whole={Math.max(opensAt - session.start, 1)} />}
-          {place && <p className="tl-place">{place.name}<a href={place.page} target="_blank" rel="noreferrer">Foto: {place.by}, {place.license}</a></p>}
+          <p className="tl-place">{place.name}{place.by && <small>Foto: {place.by}</small>}</p>
         </div>
       )}
 
@@ -423,6 +437,13 @@ export default function TelePage() {
 
       {run && <ul className="tl-row" lang="es" hidden={Boolean(opened)} style={{ '--name': nameSize }}>{run.rows.map((item) => <Tile key={`${item.key}${item.image || ''}`} item={phase === 'antes' ? { ...item, state: 'luego', from: item.from } : phase === 'fin' ? { ...item, state: 'hecho' } : item} onPick={() => openApp(item.key)} />)}</ul>}
 
+      {postal && !opened && (
+        <button type="button" onClick={() => openApp(postal.key)} className="tl-postal">
+          {postal.image && <img src={postal.image} alt="" />}
+          <span><small>Destacado del día</small>{postal.title}</span>
+        </button>
+      )}
+
       {opened && (
         <section className="tl-app" aria-label={opened.label}>
           <header className="tl-head">
@@ -430,7 +451,7 @@ export default function TelePage() {
             {opened.kind !== 'cierre' && <h2 className="m-0! text-inherit!">{opened.label}</h2>}
             {opened.href && <a href={opened.href} target="_blank" rel="noreferrer" className="tl-btn">Abrir en el sitio</a>}
             {waiting && opened.kind !== 'evaluacion' ? <Timer left={opensAt - t} whole={Math.max(opensAt - session.start, 1)} /> : <span />}
-            {phase === 'clase' && opened.key !== current.key ? <button type="button" onClick={() => start(opened.key)} className="tl-btn tl-main">Empezar ahora</button> : opened.kind === 'evaluacion' && phase === 'clase' ? <span>{clock(t)}</span> : cuenta || <span>{clock(t)}</span>}
+            {phase === 'clase' && opened.key !== current.key && !isAside(opened) ? <button type="button" onClick={() => start(opened.key)} className="tl-btn tl-main">Empezar ahora</button> : opened.kind === 'evaluacion' && phase === 'clase' ? <span>{clock(t)}</span> : cuenta || <span>{clock(t)}</span>}
           </header>
           <div className="tl-body"><Pantalla key={opened.key} item={opened} session={session} t={t} opensAt={opensAt} until={opened.to ?? session.end} homework={homework} /></div>
         </section>

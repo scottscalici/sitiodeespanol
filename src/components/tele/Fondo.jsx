@@ -1,14 +1,22 @@
 import { useEffect, useState } from 'react';
+import { photoOf } from '../../utils/telePlaces';
 
-// The photo behind everything. A new one fades in over the last once it has arrived.
-export default function Fondo({ src }) {
+// The photo behind everything. A new one fades in over the last once it has arrived;
+// until the first one does, or without a connection, the page's own evening sky shows.
+export default function Fondo({ place }) {
   const [shown, setShown] = useState([]);
   useEffect(() => {
     let live = true;
-    const img = new Image();
-    img.onload = () => live && setShown((old) => (old.at(-1) === src ? old : [...old.slice(-1), src]));
-    img.src = src;
+    photoOf(place.id)
+      .then(async (src) => {
+        if (!src) return;
+        const img = new Image();
+        img.src = src;
+        await img.decode();
+        if (live) setShown((old) => (old.at(-1)?.src === src ? old : [...old.slice(-1), { src, at: place.at }]));
+      })
+      .catch((err) => console.error('Error loading the photo:', err));
     return () => { live = false; };
-  }, [src]);
-  return <div aria-hidden="true" className="tl-bg">{shown.map((s) => <img key={s} src={s} alt="" />)}</div>;
+  }, [place]);
+  return <div aria-hidden="true" className="tl-bg">{shown.map(({ src, at }) => <img key={src} src={src} alt="" style={{ objectPosition: at }} />)}</div>;
 }

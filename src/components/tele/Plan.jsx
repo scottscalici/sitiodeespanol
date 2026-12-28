@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { clock, dayName } from '../../utils/tele';
+import { clock, dayName, isAside } from '../../utils/tele';
 import { PLACES } from '../../utils/telePlaces';
 
 const BUTTON = 'min-h-11 rounded-lg bg-white/10 px-4 font-bold hover:bg-white/20 disabled:opacity-35';
@@ -11,6 +11,8 @@ const FIELD = 'min-h-11 rounded-lg border-0 bg-white px-3 font-bold text-stone-9
 export default function Plan({ session, items, settings, set, onItems, onClose, saving, problem }) {
   const [name, setName] = useState('');
   const change = (key, more) => onItems(items.map((i) => (i.key === key ? { ...i, ...more } : i)));
+  const list = items.filter((i) => !isAside(i));
+  const postal = items.find(isAside);
   const move = (from, to) => {
     const next = [...items];
     next.splice(to, 0, ...next.splice(from, 1));
@@ -43,14 +45,14 @@ export default function Plan({ session, items, settings, set, onItems, onClose, 
             Lo que tiene minutos pasa solo a la siguiente. Lo demás se queda al frente hasta que lo cambies.
           </p>
           <ul className="m-0! flex list-none flex-col gap-2 p-0!">
-            {items.map((i, n) => (
+            {list.map((i, n) => (
               <li key={i.key} className={`flex flex-wrap items-center gap-2 rounded-xl bg-white/5 p-2 ${i.hidden ? 'opacity-50' : ''}`}>
                 <div className="min-w-0 flex-1 basis-40 px-1">
                   <p className="m-0! font-bold">{i.label}</p>
                   {i.title && <p className="m-0! truncate text-sm text-white/70">{i.title}</p>}
                 </div>
                 <button type="button" aria-label={`Subir ${i.label}`} disabled={!n} onClick={() => move(n, n - 1)} className={SMALL}>↑</button>
-                <button type="button" aria-label={`Bajar ${i.label}`} disabled={n === items.length - 1} onClick={() => move(n, n + 1)} className={SMALL}>↓</button>
+                <button type="button" aria-label={`Bajar ${i.label}`} disabled={n === list.length - 1} onClick={() => move(n, n + 1)} className={SMALL}>↓</button>
                 <label className="flex items-center gap-1"><input type="number" min="0" max="120" placeholder="–" aria-label={`Minutos de ${i.label}`} value={i.minutes || ''} disabled={i.key === 'cierre'} onChange={(e) => change(i.key, { minutes: Math.max(0, Math.min(120, Math.round(Number(e.target.value)) || 0)) })} className={`${FIELD} w-18 text-center`} /><span className="text-sm">min</span></label>
                 {i.kind === 'otro'
                   ? <button type="button" onClick={() => onItems(items.filter((x) => x.key !== i.key))} className={`${BUTTON} w-24 px-2!`}>Borrar</button>
@@ -68,12 +70,13 @@ export default function Plan({ session, items, settings, set, onItems, onClose, 
         <section>
           <h3 className="m-0! mb-2! text-lg! font-extrabold! text-white!">La pantalla</h3>
           <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={settings.auto} onChange={(e) => set({ auto: e.target.checked })} className="size-5 accent-[#ffb238]" />Traer la prueba al frente a su hora y pasar sola a la siguiente cuando se acabe el tiempo</label>
-          {PLACES.length > 0 && <label className="mt-2 flex flex-wrap items-center gap-3">Foto de fondo
+          {postal && <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={!postal.hidden} onChange={(e) => change(postal.key, { hidden: !e.target.checked })} className="size-5 accent-[#ffb238]" />Mostrar el destacado del día</label>}
+          <label className="mt-2 flex flex-wrap items-center gap-3">Foto de fondo
             <select value={settings.place} onChange={(e) => set({ place: e.target.value })} className={FIELD}>
               <option value="">una distinta en cada actividad</option>
               {PLACES.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
-          </label>}
+          </label>
         </section>
 
         <section className="text-sm text-white/75">
