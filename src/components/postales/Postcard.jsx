@@ -50,7 +50,7 @@ export default function Postcard({ item, fecha, read, onRead, accent, children }
       <div className="postcard-turn" data-back={back}>
         <div className={`${FACE} p-3 sm:p-4 flex flex-col`} inert={back}>
           <button type="button" onClick={turn} aria-label={`Voltear la postal: ${title}`} className="relative block w-full flex-1 min-h-56 sm:min-h-72 overflow-hidden rounded bg-stone-200 cursor-pointer">
-            {pictureOf(item) && <img src={pictureOf(item)} alt={title} className="absolute inset-0 w-full h-full object-cover" />}
+            {pictureOf(item) && <img src={pictureOf(item)} alt={title} className="absolute inset-0 w-full h-full object-cover object-[50%_15%]" />}
             {read && !(justRead && back) && <Postmark place={place} fecha={fecha} className="absolute right-2 top-2 w-32 rounded-full bg-white/75" />}
           </button>
           <div className="pt-3 flex items-end justify-between gap-4">
