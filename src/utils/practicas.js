@@ -6,7 +6,7 @@ export const practiceWeight = (card) => card.gradeWeight || 1;
 export const practiceHref = (card, assignmentId) => `/practica/tarjeta/${card}${assignmentId ? `?assignment=${assignmentId}` : ''}`;
 
 const BLANK = '{{blank}}';
-const sentencesOf = (text = '') => text.replace(/([^\d\s][.!?…]+["»)]*)\s+/g, '$1\n').split('\n');
+export const sentencesOf = (text = '') => text.replace(/([^\d\s][.!?…]+["»)]*)\s+/g, '$1\n').split('\n');
 
 // Sentences with the student's own answers in the blanks, only those with a mistake.
 const filledIn = (sentences, given, right) => {

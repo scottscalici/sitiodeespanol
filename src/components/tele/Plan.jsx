@@ -1,20 +1,15 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { classMeetings } from '../../utils/classQuizzes';
-import { COURSE_OF, clock, dayName, minutesOf } from '../../utils/tele';
-import { PLACES } from './paisajes';
+import { clock, dayName } from '../../utils/tele';
+import { PLACES } from '../../utils/telePlaces';
 
 const BUTTON = 'min-h-11 rounded-lg bg-white/10 px-4 font-bold hover:bg-white/20 disabled:opacity-35';
 const SMALL = 'size-11 shrink-0 rounded-lg bg-white/10 text-lg font-bold hover:bg-white/20 disabled:opacity-30';
 const FIELD = 'min-h-11 rounded-lg border-0 bg-white px-3 font-bold text-stone-900';
 
-// The teacher's side of the screen: the day's plan, a rehearsal of any class, and how the screen behaves.
-export default function Plan({ session, items, times, settings, set, onItems, onTry, trying, onClose, saving, problem }) {
+// The teacher's side of the screen: the day's plan and how the screen behaves.
+export default function Plan({ session, items, settings, set, onItems, onClose, saving, problem }) {
   const [name, setName] = useState('');
-  const [section, setSection] = useState(session.section);
-  const [dia, setDia] = useState(session.dia);
-  const room = Math.round((session.end - session.start) / 60000);
-  const total = minutesOf(items);
   const change = (key, more) => onItems(items.map((i) => (i.key === key ? { ...i, ...more } : i)));
   const move = (from, to) => {
     const next = [...items];
@@ -26,11 +21,10 @@ export default function Plan({ session, items, times, settings, set, onItems, on
     if (!name.trim()) return;
     const last = items.findIndex((i) => i.key === 'cierre');
     const next = [...items];
-    next.splice(last < 0 ? next.length : last, 0, { key: `otro:${Date.now()}`, kind: 'otro', label: name.trim(), title: '', minutes: 10 });
+    next.splice(last < 0 ? next.length : last, 0, { key: `otro:${Date.now()}`, kind: 'otro', label: name.trim(), title: '', minutes: 0 });
     onItems(next);
     setName('');
   };
-  const meeting = classMeetings(times.calendar, section).find((d) => Number(d.dia) === Number(dia));
 
   return (
     <div className="fixed inset-0 z-30 flex justify-end bg-black/50 text-left font-sans" onClick={(e) => e.target === e.currentTarget && onClose()}>
@@ -46,7 +40,7 @@ export default function Plan({ session, items, times, settings, set, onItems, on
 
         <section>
           <p className="m-0! mb-3! font-bold">
-            {total} de {room} minutos. {total > room ? `Sobran ${total - room}: algo no va a caber.` : total < room ? `Quedan ${room - total} libres al final.` : 'Justo a tiempo.'}
+            Lo que tiene minutos pasa solo a la siguiente. Lo demás se queda al frente hasta que lo cambies.
           </p>
           <ul className="m-0! flex list-none flex-col gap-2 p-0!">
             {items.map((i, n) => (
@@ -57,7 +51,7 @@ export default function Plan({ session, items, times, settings, set, onItems, on
                 </div>
                 <button type="button" aria-label={`Subir ${i.label}`} disabled={!n} onClick={() => move(n, n - 1)} className={SMALL}>↑</button>
                 <button type="button" aria-label={`Bajar ${i.label}`} disabled={n === items.length - 1} onClick={() => move(n, n + 1)} className={SMALL}>↓</button>
-                <label className="flex items-center gap-1"><input type="number" min="1" max="120" aria-label={`Minutos de ${i.label}`} value={i.minutes} onChange={(e) => change(i.key, { minutes: Math.max(1, Math.min(120, Number(e.target.value) || 1)) })} className={`${FIELD} w-18 text-center`} /><span className="text-sm">min</span></label>
+                <label className="flex items-center gap-1"><input type="number" min="0" max="120" placeholder="–" aria-label={`Minutos de ${i.label}`} value={i.minutes || ''} disabled={i.key === 'cierre'} onChange={(e) => change(i.key, { minutes: Math.max(0, Math.min(120, Math.round(Number(e.target.value)) || 0)) })} className={`${FIELD} w-18 text-center`} /><span className="text-sm">min</span></label>
                 {i.kind === 'otro'
                   ? <button type="button" onClick={() => onItems(items.filter((x) => x.key !== i.key))} className={`${BUTTON} w-24 px-2!`}>Borrar</button>
                   : <button type="button" onClick={() => change(i.key, { hidden: !i.hidden })} disabled={i.key === 'cierre'} className={`${BUTTON} w-24 px-2!`}>{i.hidden ? 'Mostrar' : 'Quitar'}</button>}
@@ -73,30 +67,18 @@ export default function Plan({ session, items, times, settings, set, onItems, on
 
         <section>
           <h3 className="m-0! mb-2! text-lg! font-extrabold! text-white!">La pantalla</h3>
-          <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={settings.auto} onChange={(e) => set({ auto: e.target.checked })} className="size-5 accent-[#ffb238]" />Pasar sola a la siguiente actividad cuando se acabe el tiempo</label>
-          <label className="mt-2 flex flex-wrap items-center gap-3">La ventana da a
+          <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={settings.auto} onChange={(e) => set({ auto: e.target.checked })} className="size-5 accent-[#ffb238]" />Traer la prueba al frente a su hora y pasar sola a la siguiente cuando se acabe el tiempo</label>
+          {PLACES.length > 0 && <label className="mt-2 flex flex-wrap items-center gap-3">Foto de fondo
             <select value={settings.place} onChange={(e) => set({ place: e.target.value })} className={FIELD}>
-              <option value="">un lugar distinto cada día</option>
-              {PLACES.map((p) => <option key={p.name}>{p.name}</option>)}
+              <option value="">una distinta en cada actividad</option>
+              {PLACES.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
-          </label>
-        </section>
-
-        <section>
-          <h3 className="m-0! mb-2! text-lg! font-extrabold! text-white!">Ensayar una clase</h3>
-          <p className="m-0! mb-3! text-white/75">La pantalla hace como si esa clase empezara ahora. No cambia nada para tus estudiantes.</p>
-          <div className="flex flex-wrap items-center gap-2">
-            <select aria-label="Clase" value={section} onChange={(e) => setSection(e.target.value)} className={FIELD}>{Object.keys(COURSE_OF).map((s) => <option key={s}>{s}</option>)}</select>
-            <label className="flex items-center gap-2">día <input type="number" min="1" max="90" value={dia} onChange={(e) => setDia(e.target.value)} className={`${FIELD} w-20 text-center`} /></label>
-            <button type="button" disabled={!meeting} onClick={() => onTry(section, meeting.fecha)} className={BUTTON}>Ensayar</button>
-            {trying && <button type="button" onClick={() => onTry(null)} className={BUTTON}>Volver a la hora real</button>}
-          </div>
-          {!meeting && <p className="m-0! mt-2! text-sm">La clase {section} no tiene un día {dia} en el calendario.</p>}
+          </label>}
         </section>
 
         <section className="text-sm text-white/75">
-          <p className="m-0!">En el teclado: → siguiente, ← anterior, Enter abre la actividad, + da cinco minutos más, F pantalla completa, P este panel. Un control de presentaciones también sirve.</p>
-          <p className="m-0! mt-2!">La clase es de {clock(session.start)} a {clock(session.end)}. Eso se cambia en <Link to="/admin-class-schedule" className="font-bold text-white underline">Horario de Clases</Link>.</p>
+          <p className="m-0!">En el teclado: → siguiente, ← anterior, Enter abre la actividad, Escape vuelve al inicio, + pone o añade cinco minutos, F pantalla completa, P este panel. Un control de presentaciones también sirve.</p>
+          <p className="m-0! mt-2!">La clase es de {clock(session.start)} a {clock(session.end)}. Eso y la hora de la prueba se cambian en <Link to="/admin-class-schedule" className="font-bold text-white underline">Horario de Clases</Link>.</p>
         </section>
         <Link to="/admin-daily-plan-hub" className="self-start font-bold text-white underline">Volver al panel del profesor</Link>
       </div>

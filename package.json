@@ -19,7 +19,6 @@
     "@dicebear/pixel-art": "^9.4.3",
     "@dicebear/styles": "^11.0.0",
     "@fontsource-variable/gabarito": "^6.0.0",
-    "@fontsource/jersey-10": "^6.0.0",
     "@google/generative-ai": "^0.21.0",
     "country-flag-emoji-polyfill": "^0.1.10",
     "dicebear-core-v11": "npm:@dicebear/core@^11.0.0",

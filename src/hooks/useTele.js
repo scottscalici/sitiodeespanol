@@ -8,6 +8,8 @@ import { getCachedCollection, getCachedDoc } from '../utils/firestoreCache';
 import { agendaOf, aheadOf, dateOf, planOf, sessionAt, withPlan } from '../utils/tele';
 
 const NO_QUIZZES = [];
+const byId = (docs) => Object.fromEntries(docs.map((d) => [d.id, d]));
+const withLimits = (quizzes, configs) => quizzes.map((q) => ({ ...q, minutes: (configs[q.circle.id]?.timeLimitSeconds || 0) / 60 }));
 const planRef = (session) => doc(db, 'lesson_plan_notes', `${session.course}_d${session.dia}`);
 
 // The class on screen and its plan. `t` is the screen's clock.
@@ -43,7 +45,7 @@ export default function useTele(t) {
   useEffect(() => {
     if (!session) return;
     Promise.all([fetchGateCircles(session.course), getCachedCollection('reassessment_configs'), fetchClassRecords(session.section)])
-      .then(([circles, configs, records]) => setExams((old) => ({ ...old, [session.id]: sectionQuizzes(session.section, { circles, configs: Object.fromEntries(configs.map((c) => [c.id, c])), records, calendar: times.calendar }) })))
+      .then(([circles, configs, records]) => setExams((old) => ({ ...old, [session.id]: withLimits(sectionQuizzes(session.section, { circles, configs: byId(configs), records, calendar: times.calendar }), byId(configs)) })))
       .catch((err) => {
         console.error('Error loading the quizzes:', err);
         setExams((old) => ({ ...old, [session.id]: NO_QUIZZES }));
@@ -58,7 +60,7 @@ export default function useTele(t) {
   const usual = useMemo(() => {
     if (!session || !raw || !quizzes) return null;
     const view = computeLessonPlanDay(raw, session.course, session.dia);
-    const onSite = quizzes.filter((q) => q.dates.includes(session.date)).map((q) => ({ label: q.circle.evalLabel, oral: q.oral }));
+    const onSite = quizzes.filter((q) => q.dates.includes(session.date)).map((q) => ({ label: q.circle.evalLabel, oral: q.oral, minutes: q.minutes }));
     const known = new Set(quizzes.map((q) => q.circle.evalLabel));
     return agendaOf(view, session, [...onSite, ...view.evaluacion.filter((e) => !known.has(e.label)).map((e) => ({ label: e.label, oral: false }))]);
   }, [session, raw, quizzes]);

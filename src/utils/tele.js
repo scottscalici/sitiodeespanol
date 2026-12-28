@@ -1,4 +1,3 @@
-import { DEFAULT_DURATIONS } from './lessonPlanConfig';
 import { SECTION_DEFS } from './lessonPlanSections';
 import { classMeetings, sectionKey } from './classQuizzes';
 import { mergeScheduleBlocks } from './classSchedule';
@@ -47,64 +46,64 @@ export const sessionAt = (t, { calendar, blocks, changed }) => {
 export const phaseAt = (t, session) => (t < session.start ? 'antes' : t < session.end ? 'clase' : 'fin');
 
 export const LABELS = {
-  evaluacion: 'Examen', repaso: 'Último repaso', calentamiento: 'Calentamiento', curiosidad: 'Curiosidad', gramatica: 'Gramática',
+  evaluacion: 'Prueba', calentamiento: 'Calentamiento', curiosidad: 'Curiosidad', gramatica: 'Gramática',
   practica: 'Práctica', oraciones: 'Pizarra', conversacion: 'Conversación', video: 'Video', musica: 'Música', lectura: 'Lectura',
-  audio: 'Radio', cultura: 'Cultura', destacado: 'Destacado', libre: 'A trabajar', cierre: 'Antes de salir',
+  audio: 'Radio', cultura: 'Cultura', destacado: 'Destacado', errores: 'Repaso', cierre: 'Antes de salir',
 };
-const MINUTES = { ...DEFAULT_DURATIONS, conversacion: 15, video: 8, musica: 5, lectura: 15, audio: 10, cultura: 10, cierre: 5 };
+// Only the start of class runs on a clock: the exam (its own start time and limit), then these two.
+// How long anything else takes changes every day, so it stays in front until the teacher moves on.
+const MINUTES = { calentamiento: 10, curiosidad: 10 };
+const LIMIT = 10; // a written exam without a time limit saved
 
 const titles = (list, field) => list.map((x) => x[field]).filter(Boolean).join(' · ');
 const plain = (text) => (text || '').replace(/\*\*|__|<[^>]+>/g, '').split('\n')[0].replace(/\s*\([^)]*\)\s*$/, '').trim();
 
-// Makes a day last as long as its class. A full one gives up a little of everything except the exam;
-// a light one gets time to work before the goodbye.
-const FIXED = ['repaso', 'evaluacion', 'cierre'];
-const fit = (items, room) => {
-  const sum = (list) => list.reduce((all, i) => all + i.minutes, 0);
-  const free = room - sum(items);
-  if (free >= 10) return [...items.slice(0, -1), { key: 'libre', kind: 'libre', label: LABELS.libre, title: 'Rutas, prácticas o tarea', minutes: free, href: '/rutas' }, ...items.slice(-1)];
-  if (free >= 0) return items;
-  const loose = items.filter((i) => !FIXED.includes(i.kind));
-  const share = (sum(loose) + free) / sum(loose);
-  const next = items.map((i) => (FIXED.includes(i.kind) ? i : { ...i, minutes: Math.max(3, Math.floor(i.minutes * share)) }));
-  const left = room - sum(next); // the minutes lost in rounding go to the first ones
-  return next.map((i) => (!FIXED.includes(i.kind) && loose.findIndex((x) => x.key === i.key) < left ? { ...i, minutes: i.minutes + 1 } : i));
-};
+// When today's written exam opens, a few minutes after the bell. An oral one has no set time.
+export const pruebaAt = (items, session) => (items?.some((i) => i.key === 'evaluacion' && !i.hidden && i.data.some((e) => !e.oral)) ? session.examAt : null);
 
-// The day's activities, from the same data as the lesson plan and in its order.
+// The day's activities, from the same data as the lesson plan and in its order. `data` is what
+// each one's own screen shows.
 export const agendaOf = (view, session, exams) => {
   const { course, dia } = session;
   const { videos, conversaciones, musica, cultura, lecturas, audio } = view.actividades;
-  const item = (kind, title, more = {}) => ({ key: more.id ? `${kind}:${more.id}` : kind, kind, label: LABELS[kind], title, minutes: MINUTES[kind], ...more });
+  const item = (kind, title, more = {}) => ({ key: more.id ? `${kind}:${more.id}` : kind, kind, label: LABELS[kind], title, minutes: MINUTES[kind] || 0, usual: more.minutes ?? (MINUTES[kind] || 0), ...more });
   const grammar = view.gramatica[0];
   const note = normalizeGrammarId((grammar?.enlaces || '').split(',')[0]);
   const groups = {
     evaluacion: exams.length
       ? [
-          // An exam opens a few minutes after the bell, so there is time for one last look.
-          session.examAt - session.start >= 2 * MIN && exams.some((e) => !e.oral) && item('repaso', exams[0].label, { minutes: Math.round((session.examAt - session.start) / MIN) }),
-          item('evaluacion', exams.map((e) => `${e.label}${e.oral ? ' (oral)' : ''}`).join(' · ')),
+          item('evaluacion', exams.map((e) => `${e.label}${e.oral ? ' (oral)' : ''}`).join(' · '), {
+            data: exams,
+            minutes: Math.round(exams.reduce((sum, e) => sum + (e.oral ? 0 : e.minutes || LIMIT), 0)),
+          }),
         ]
       : [],
-    calentamiento: [view.calentamiento.verbs.length + view.calentamiento.vocab.length > 0 && item('calentamiento', titles(view.calentamiento.verbs, 'title') || 'Vocabulario', { href: `/calentamiento/${course}/${dia}` })],
-    curiosidad: [view.curiosidad.length > 0 && item('curiosidad', titles(view.curiosidad, 'title'), { href: `/curiosidad-quiz/${view.curiosidad[0].id}`, image: view.curiosidad[0].img })],
-    gramatica: [(grammar?.introText || grammar?.repasoText) && item('gramatica', plain(grammar.introText || grammar.repasoText), { href: note ? `/gramatica/${note}` : '/gramatica/dias' })],
-    practica: [view.practica.length > 0 && item('practica', titles(view.practica, 'title'), { href: `/practica/tarjeta/${course}/${dia}` })],
-    oraciones: [view.oraciones.length > 0 && item('oraciones', titles(view.oraciones, 'title') || 'Oraciones', { href: `/practica/oraciones/${course}/${dia}` })],
+    calentamiento: [view.calentamiento.verbs.length + view.calentamiento.vocab.length > 0 && item('calentamiento', titles(view.calentamiento.verbs, 'title') || 'Vocabulario', { href: `/calentamiento/${course}/${dia}`, data: view.calentamiento })],
+    curiosidad: [view.curiosidad.length > 0 && item('curiosidad', titles(view.curiosidad, 'title'), { href: `/curiosidad-quiz/${view.curiosidad[0].id}`, image: view.curiosidad[0].img, data: view.curiosidad })],
+    gramatica: [(grammar?.introText || grammar?.repasoText) && item('gramatica', plain(grammar.introText || grammar.repasoText), { href: note ? `/gramatica/${note}` : '/gramatica/dias', data: grammar })],
+    practica: [view.practica.length > 0 && item('practica', titles(view.practica, 'title'), { href: `/practica/tarjeta/${course}/${dia}`, data: view.practica })],
+    oraciones: [view.oraciones.length > 0 && item('oraciones', titles(view.oraciones, 'title') || 'Oraciones', { href: `/practica/oraciones/${course}/${dia}`, data: view.oraciones })],
     actividades: [
-      ...videos.map((v) => item('video', v.title, { id: v.id, href: `/cine/${v.id}`, image: videoPictures(videoSource(v.video_url), v.thumbnail_url)?.[0] })),
-      ...conversaciones.map((c) => item('conversacion', c.titulo, { id: c.id, href: c.externalLink || `/actividad/conversacion/${c.id}`, image: c.imagen })),
-      ...musica.map((m) => item('musica', m.titulo, { id: m.id, href: `/musica/${m.id}`, image: m.imagen })),
-      ...lecturas.map((l) => item('lectura', l.subtitulo || 'Lectura', { id: l.id, href: `/lectura/${l.id}` })),
-      ...audio.map((a) => item('audio', a.title, { id: a.id, href: `/radio/${a.id}` })),
-      ...cultura.map((c) => item('cultura', c.titulo, { id: c.id, href: `/actividad/cultura/${c.id}`, image: c.header?.image || c.imagen })),
+      ...videos.map((v) => item('video', v.title, { id: v.id, data: v, href: `/cine/${v.id}`, image: videoPictures(videoSource(v.video_url), v.thumbnail_url)?.[0] })),
+      ...conversaciones.map((c) => item('conversacion', c.titulo, { id: c.id, data: c, href: c.externalLink || `/actividad/conversacion/${c.id}`, image: c.imagen })),
+      ...musica.map((m) => item('musica', m.titulo, { id: m.id, data: m, href: `/musica/${m.id}`, image: m.imagen })),
+      ...lecturas.map((l) => item('lectura', l.subtitulo || 'Lectura', { id: l.id, data: l, href: `/lectura/${l.id}` })),
+      ...audio.map((a) => item('audio', a.title, { id: a.id, data: a, href: `/radio/${a.id}` })),
+      ...cultura.map((c) => item('cultura', c.titulo, { id: c.id, data: c, href: `/actividad/cultura/${c.id}`, image: c.header?.image || c.imagen })),
     ],
-    destacado: [view.destacado.length > 0 && item('destacado', view.destacado.map((d) => d.titulo || d.header).join(' · '), { href: '/postales', image: view.destacado[0].image_url })],
+    destacado: [view.destacado.length > 0 && item('destacado', view.destacado.map((d) => d.titulo || d.header).join(' · '), { href: '/postales', image: view.destacado[0].image_url, data: view.destacado })],
   };
-  return fit([...SECTION_DEFS.flatMap((s) => groups[s.key] || []).filter(Boolean), item('cierre', 'Tarea y despedida')], Math.round((session.end - session.start) / MIN));
+  return [...SECTION_DEFS.flatMap((s) => groups[s.key] || []).filter(Boolean), item('errores', 'Los errores de hoy, corregidos', { data: view }), item('cierre', 'Tarea y despedida')];
 };
 
-// What the teacher changed for that day: { order: [key], minutes: { key: n }, hidden: [key], extra: [{ key, label, minutes }] }.
+// Another class to look at: that section's next meeting, or `steps` meetings from `date`.
+export const meetingOf = (calendar, section, date, steps = 0) => {
+  const days = classMeetings(calendar, section);
+  const from = days.findIndex((d) => d.fecha >= date);
+  return days[(from < 0 ? days.length - 1 : from) + steps];
+};
+
+// What the teacher changed for that day: { order: [key], minutes: { key: n, 0 for no clock }, hidden: [key], extra: [{ key, label, minutes }] }.
 // Anything new on the site since then goes just before the goodbye.
 export const withPlan = (items, plan) => {
   if (!plan) return items;
@@ -116,39 +115,48 @@ export const withPlan = (items, plan) => {
 };
 export const planOf = (items) => ({
   order: items.map((i) => i.key),
-  minutes: Object.fromEntries(items.map((i) => [i.key, i.minutes])),
+  minutes: Object.fromEntries(items.filter((i) => i.minutes !== i.usual).map((i) => [i.key, i.minutes])),
   hidden: items.filter((i) => i.hidden).map((i) => i.key),
   extra: items.filter((i) => i.kind === 'otro').map(({ key, label, minutes }) => ({ key, label, minutes })),
 });
 
-// Where class is. `anchor` is the last thing the teacher did ({ key, since, extra minutes }); without
-// one, the first activity starts at the bell. With `auto`, each activity gives way to the next when its
-// minutes run out; without it, the clock goes over. The last one always lasts until the bell.
-export const runAt = (t, items, session, anchor, auto) => {
+// Which app is in front. `anchor` is the last thing the teacher did ({ key, since, extra minutes });
+// without one, the first is in front from the bell. With `auto`, the exam comes to the front when it
+// opens (`opensAt`), and anything with minutes gives way to the next when they run out. The rest wait
+// for the teacher. The last one lasts until the bell.
+export const runAt = (t, items, session, anchor, auto, opensAt) => {
   const end = items.length - 1;
+  const exam = items.findIndex((x) => x.key === 'evaluacion');
   let i = Math.max(0, items.findIndex((x) => x.key === anchor?.key));
   const known = items[i]?.key === anchor?.key;
   let since = known ? anchor.since : session.start;
   let extra = (known && anchor.extra) || 0;
-  const until = () => (i === end ? Math.max(session.end, since + 1) : since + (items[i].minutes + extra) * MIN);
-  while (auto && i < end && t >= until()) {
+  if (auto && opensAt && t >= opensAt && since < opensAt) {
+    i = exam;
+    since = opensAt;
+    extra = 0;
+  }
+  const until = () => {
+    if (i === end) return Math.max(session.end, since + 1);
+    if (!items[i].minutes && !extra) return null;
+    return (i === exam && opensAt ? Math.max(since, opensAt) : since) + (items[i].minutes + extra) * MIN;
+  };
+  while (auto && i < end && items[i].minutes && t >= until()) {
     since = until();
     i += 1;
     extra = 0;
   }
   const current = { key: items[i].key, since, extra, until: until() };
-  let from = Math.max(current.until, Math.min(t, session.end));
+  let from = current.until && Math.max(current.until, Math.min(t, session.end));
   const rows = items.map((item, n) => {
     if (n < i) return { ...item, state: 'hecho' };
     if (n === i) return { ...item, state: 'ahora', from: since, to: current.until };
-    const row = { ...item, state: 'luego', from, to: from + item.minutes * MIN };
-    from = row.to;
+    const row = { ...item, state: 'luego', from };
+    from = from && item.minutes ? from + item.minutes * MIN : null;
     return row;
   });
   return { index: i, current, rows };
 };
-
-export const minutesOf = (items) => items.filter((i) => !i.hidden).reduce((sum, i) => sum + i.minutes, 0);
 
 // The class after this one, the next homework already given, and the next exam.
 export const aheadOf = (session, { calendar, tareas, quizzes }) => {
