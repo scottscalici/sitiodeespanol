@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import useClassDays from '../hooks/useClassDays';
+import { Link, useSearchParams } from 'react-router-dom';
 import useDone from '../hooks/useDone';
+import useReto from '../hooks/useReto';
 import { fetchBundle, pictureOf } from '../utils/bundles';
 import { shortDate } from '../utils/examFlights';
 import { mainCountry } from '../utils/countries';
@@ -12,6 +12,7 @@ import { Pigeonholes, PostOfficeWall } from '../components/scenes/PostOffice';
 import Mapa from '../components/postales/Mapa';
 import Postcard from '../components/postales/Postcard';
 import Postmark from '../components/postales/Postmark';
+import RetoBanner from '../components/postales/RetoBanner';
 
 const UNREAD_SHOWN = 6;
 const ALL_COUNTRIES = Object.keys(COUNTRIES).length - 1; // without "Varios países"
@@ -36,10 +37,12 @@ const SmallCard = ({ item, read, tilt = 0, onOpen }) => (
 // Every postcard the class has had. The ones a student has read are their
 // collection; the rest can still be read.
 export default function PostalesPage() {
-  const { course, days, today, ready } = useClassDays();
+  const reto = useReto();
+  const { course, days, today, ready } = reto;
+  const [params] = useSearchParams();
   const { done, mark } = useDone('postales');
   const [items, setItems] = useState(null);
-  const [openId, setOpenId] = useState(null);
+  const [openId, setOpenId] = useState(() => params.get('postal'));
   const [showAll, setShowAll] = useState(false);
   const [added, setAdded] = useState([]);
   const top = useRef(null);
@@ -94,6 +97,7 @@ export default function PostalesPage() {
       <Pigeonholes />
       <div className="relative z-10 mx-auto w-full max-w-4xl px-4 pt-5 pb-40 text-left space-y-10">
         <Link to="/" className="font-bold text-sky-100 hover:text-white">← Volver al Dashboard</Link>
+        <RetoBanner reto={reto} />
         <section ref={top} className="scroll-mt-4">
           <h1 className="text-3xl! sm:text-4xl! font-black! tracking-tight! text-white! leading-tight! m-0!">Mis postales</h1>
           <p className="mb-5! text-lg text-sky-100">

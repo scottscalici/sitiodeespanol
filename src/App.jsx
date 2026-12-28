@@ -30,6 +30,7 @@ const CalentamientosPage = React.lazy(() => import('./student/CalentamientosPage
 const RutasPage = React.lazy(() => import('./student/RutasPage'));
 const MisExamenesPage = React.lazy(() => import('./student/MisExamenesPage'));
 const PostalesPage = React.lazy(() => import('./student/PostalesPage'));
+const RetoCarteroPage = React.lazy(() => import('./student/RetoCarteroPage'));
 const RadioPage = React.lazy(() => import('./student/RadioPage'));
 const EscribirPage = React.lazy(() => import('./student/EscribirPage'));
 const EscritosManager = React.lazy(() => import('./admin/managers/EscritosManager'));
@@ -300,6 +301,7 @@ function AuthenticatedApp({ loading, user, role }) {
             <Route path="/rutas" element={<RutasPage />} />
             <Route path="/mis-examenes" element={<MisExamenesPage />} />
             <Route path="/postales" element={<PostalesPage />} />
+            <Route path="/postales/reto" element={<RetoCarteroPage />} />
             <Route path="/biblioteca" element={<BibliotecaPage />} />
             <Route path="/cine" element={<CinePage />} />
             <Route path="/cine/:id" element={<CinePage />} />

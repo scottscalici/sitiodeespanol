@@ -7,6 +7,27 @@ import ImageUploadField from '../shared/ImageUploadField';
 
 const BUNDLE_DOC_ID = '_bundle';
 
+// This postcard's question in El reto del cartero. Without one, the reto still asks its
+// country or its word of the day.
+const RETO_INPUT = 'mt-1 block w-full rounded-md bg-slate-100 p-1.5 text-xs text-slate-800 outline-none focus:ring-2 focus:ring-rose-500';
+const RetoFields = ({ reto = {}, onChange }) => {
+  const wrong = reto.no || ['', '', ''];
+  return (
+    <details className="px-2 text-xs text-slate-600">
+      <summary className="cursor-pointer py-1">{reto.q ? `Reto: ${reto.q}` : 'Reto: sin pregunta'}</summary>
+      <input aria-label="Pregunta" placeholder="Pregunta" value={reto.q || ''} onChange={(e) => onChange({ ...reto, no: wrong, q: e.target.value })} className={RETO_INPUT} />
+      <input aria-label="Respuesta correcta" placeholder="Respuesta correcta" value={reto.a || ''} onChange={(e) => onChange({ ...reto, no: wrong, a: e.target.value })} className={`${RETO_INPUT} bg-emerald-50`} />
+      {wrong.map((text, i) => (
+        <input key={i} aria-label={`Respuesta incorrecta ${i + 1}`} placeholder={`Respuesta incorrecta ${i + 1}`} value={text} onChange={(e) => onChange({ ...reto, no: wrong.with(i, e.target.value) })} className={RETO_INPUT} />
+      ))}
+      <label className="mt-1.5 flex items-center gap-2">
+        <input type="checkbox" checked={reto.pais !== false} onChange={(e) => onChange({ ...reto, pais: e.target.checked })} />
+        También puede preguntar el país
+      </label>
+    </details>
+  );
+};
+
 const DestacadoManager = () => {
   const [items, setItems] = useState([]);
   const [calendarMap, setCalendarMap] = useState({});
@@ -417,6 +438,7 @@ const DestacadoManager = () => {
                     onChange={(e) => handleInputChange(item.id, 'header', e.target.value)}
                     className="w-full bg-transparent border-none focus:ring-2 focus:ring-rose-500 rounded-md p-2 text-xs font-medium outline-none transition-all text-slate-800"
                   />
+                  <RetoFields reto={item.reto} onChange={(reto) => handleInputChange(item.id, 'reto', reto)} />
                 </div>
 
                 <div className="col-span-3 flex items-center gap-3">

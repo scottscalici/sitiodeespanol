@@ -1774,6 +1774,13 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   its postcards is read; its shapes are `data/mapaPostales.json` (Natural Earth, public domain). Marks like this one, which give no points
   or grade, go through `useDone(field)`: one small write, seen at once by every page.
   `fetchBundle()` (`src/utils/bundles.js`) reads the one-document collections.
+- **El reto del cartero** (`/postales/reto`, `utils/cartero.js`; Dec 28, 2026, his idea): ten questions a month about that
+  month's postcards. No grade and no points on purpose, only passes and time boosts (`PRIZES`), and only for the first try, saved with
+  its prize as `progress.cartero['YYYY-MM']`. Nothing to open by hand: it opens the month's last Saturday and closes on a Sunday, once
+  the section has had two classes; the first is January 2027, and the last one covers May and June. Right or wrong is shown only at the
+  end, because leaving halfway brings the same ten questions back. Each postcard's own question is `reto: { q, a, no: [3], pais? }` on
+  the item (edited in Destacado Manager; días 26–83 and the weekend ones have one); without it the game still asks its country or word.
+  `pais: false` = never ask the country (tamales, béisbol...). The teacher can try it any day. **Scott wants curiosidades in it later.**
 - **Curiosidades lotería** (`/curiosidades`, `loteria.js`): 16 curiosidades to a tabla, in
   class order, arranged differently (but always the same) for each student. A bean means
   done, never the score. The home card's ticket shows the student's real tabla (`useTablas`), in the card's color. One without questions gets its bean by hand, saved in
@@ -3830,6 +3837,7 @@ A lightweight "share a photo" card, distinct from Curiosidades (interactive ques
 **Optional fields:**
 - `header` (string, e.g. `"DESTINO DEL DÍA"`), `image_url` (string)
 - `image_credit` (string): photographer, license and source, shown small on the back of the postcard. The free photos for días 91–160 and 34 (Wikimedia Commons, in Storage `destacados/`) need it: most licenses require the name, so change it when changing the picture
+- `reto` (object): the postcard's question in El reto del cartero, `{ q, a, no: string[3], pais?: false }`
 - `dia` (number), `course` (string or string[] — filtered with `Array.isArray(d.course) ? d.course.includes(course) : d.course === course`)
 - `word_of_the_day` (object) — `{ word, translation, sample_sentence, sentence_translation }` (all strings)
 - `lastUpdated` (server timestamp)

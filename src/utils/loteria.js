@@ -16,7 +16,7 @@ const LINES = {
 // The full rows, columns and diagonals of a tabla, as { name: [cells] }.
 export const linesOf = (cells, hasBean) => Object.fromEntries(Object.entries(LINES).filter(([, line]) => line.every((i) => cells[i] && hasBean(cells[i].id))));
 
-const seedOf = (text) => [...text].reduce((hash, c) => (hash * 31 + c.charCodeAt(0)) >>> 0, 7);
+export const seedOf = (text) => [...text].reduce((hash, c) => (hash * 31 + c.charCodeAt(0)) >>> 0, 7);
 
 // Deals the course's curiosidades, in class order, into tablas of 16. Each
 // student gets their own arrangement, always the same one. A cell with no
