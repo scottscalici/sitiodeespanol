@@ -49,7 +49,7 @@ export const phaseAt = (t, session) => (t < session.start ? 'antes' : t < sessio
 export const LABELS = {
   evaluacion: 'Examen', repaso: 'Último repaso', calentamiento: 'Calentamiento', curiosidad: 'Curiosidad', gramatica: 'Gramática',
   practica: 'Práctica', oraciones: 'Pizarra', conversacion: 'Conversación', video: 'Video', musica: 'Música', lectura: 'Lectura',
-  audio: 'Radio', cultura: 'Cultura', destacado: 'Destacado', libre: 'Tiempo de trabajo', cierre: 'Antes de salir',
+  audio: 'Radio', cultura: 'Cultura', destacado: 'Destacado', libre: 'A trabajar', cierre: 'Antes de salir',
 };
 const MINUTES = { ...DEFAULT_DURATIONS, conversacion: 15, video: 8, musica: 5, lectura: 15, audio: 10, cultura: 10, cierre: 5 };
 

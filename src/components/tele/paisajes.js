@@ -489,7 +489,7 @@ const BUENOS_AIRES = {
       box(g, '#e8e0d0', 126 - half - 1 - far * 5, y, 1 + far * 5, 1);
       box(g, '#e8e0d0', 126 + half, y, 1 + far * 5, 1);
       box(g, '#6f9a52', 126 - half * 0.2, y, half * 0.4, 1);
-      if (Math.floor(Math.log(y - 57) * 9) % 2) [-0.75, -0.48, 0.48, 0.75].forEach((s) => box(g, '#cfcad6', 126 + s * half, y, Math.max(1, far * 2), 1));
+      if (Math.floor(Math.log(y - 57) * 9) % 2) [-0.82, -0.66, 0.66, 0.82].forEach((s) => box(g, '#cfcad6', 126 + s * half, y, Math.max(1, far * 2), 1));
     }
     // los edificios a los dos lados
     [[92, 32, 10], [77, 32, 15], [57, 26, 20], [30, 20, 27], [-10, 12, 40]].forEach(([x, top, w], i) => [x, VIEW.w - x - w].forEach((bx, n) => {
@@ -531,7 +531,7 @@ const BUENOS_AIRES = {
     const cars = Array.from({ length: 22 }, (_, i) => {
       const away = i % 2;
       const part = (t * (0.035 + (i % 3) * 0.006) + i * 0.137) % 1;
-      return { i, away, far: away ? 1 - part : part, side: (away ? 1 : -1) * (0.36 + (i % 3) * 0.25) };
+      return { i, away, far: away ? 1 - part : part, side: (away ? 1 : -1) * (0.58 + (i % 3) * 0.16) };
     }).sort((a, b) => a.far - b.far);
     cars.forEach(({ i, away, far, side }) => {
       if (far < 0.1) return;
