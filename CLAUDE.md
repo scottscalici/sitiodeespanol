@@ -3820,7 +3820,7 @@ A lightweight "share a photo" card, distinct from Curiosidades (interactive ques
 *Note: I could not confirm from code alone how/whether `culture` docs get a día/course assignment for scheduling — no dia/course field appears in its own editor form (`FormCultura.jsx`) or default object; flagged below.*
 
 ### `destacado_diario`
-**Keyed by:** single bundle doc, id `_bundle`, shaped `{ items: { [itemId]: {...} } }`. Item id scheme (from the uploader): `${type}_${cleanLocation}_${cleanTopic}` — stable even if `dia` changes later.
+**Keyed by:** single bundle doc, id `_bundle`, shaped `{ items: { [itemId]: {...} } }`. Item id scheme (from the uploader): `${type}_${cleanLocation}_${cleanTopic}` — stable even if `dia` changes later. The number in a `dia-NNN` id is **not** its día: on Dec 28, 2026 días 1–83 were matched to that day's curiosidad, vocabulary, song or date (Scott approved the list), and días 84–160 are the unused ones, in no order. Both courses share one per día, on purpose.
 **Required fields (per item):**
 - `type` (string, e.g. `"destino"`/`"persona"`), `location` (string)
 - `content` (object) — `{ spanish: string, english: string }` — **the real body-text field is `content.spanish`, read as `item.content?.spanish || item.body_es` (the `body_es` side is a legacy fallback for older docs; a bare `item.spanish` does not exist and silently renders nothing)**
