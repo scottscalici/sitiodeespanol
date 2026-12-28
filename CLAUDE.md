@@ -3826,6 +3826,7 @@ A lightweight "share a photo" card, distinct from Curiosidades (interactive ques
 - `content` (object) — `{ spanish: string, english: string }` — **the real body-text field is `content.spanish`, read as `item.content?.spanish || item.body_es` (the `body_es` side is a legacy fallback for older docs; a bare `item.spanish` does not exist and silently renders nothing)**
 **Optional fields:**
 - `header` (string, e.g. `"DESTINO DEL DÍA"`), `image_url` (string)
+- `image_credit` (string): photographer, license and source, shown small on the back of the postcard. The free photos for días 91–160 and 34 (Wikimedia Commons, in Storage `destacados/`) need it: most licenses require the name, so change it when changing the picture
 - `dia` (number), `course` (string or string[] — filtered with `Array.isArray(d.course) ? d.course.includes(course) : d.course === course`)
 - `word_of_the_day` (object) — `{ word, translation, sample_sentence, sentence_translation }` (all strings)
 - `lastUpdated` (server timestamp)

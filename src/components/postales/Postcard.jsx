@@ -87,6 +87,7 @@ export default function Postcard({ item, fecha, read, onRead, accent, children }
                 {sample && <p className="text-stone-600 leading-relaxed">{word.sentence_translation || item.example_en}</p>}
               </div>
             )}
+            {item.image_credit && <p className="mt-5! text-xs text-stone-500">Foto: {item.image_credit}</p>}
           </div>
         </div>
       </div>
