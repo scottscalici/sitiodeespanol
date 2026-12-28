@@ -73,6 +73,10 @@ export const agendaOf = (view, session, exams) => {
   const item = (kind, title, more = {}) => ({ key: more.id ? `${kind}:${more.id}` : kind, kind, label: LABELS[kind], title, minutes: MINUTES[kind] || 0, usual: more.minutes ?? (MINUTES[kind] || 0), ...more });
   const grammar = view.gramatica[0];
   const note = normalizeGrammarId((grammar?.enlaces || '').split(',')[0]);
+  // Its mistakes are saved while they work, so the Repaso comes right after the calentamiento. On a
+  // day without verbs there is nothing to go over yet, so it waits until the end.
+  const verbs = view.calentamiento.verbs.length > 0;
+  const repaso = item('errores', 'Los errores de hoy, corregidos', { data: view });
   const groups = {
     evaluacion: exams.length
       ? [
@@ -82,7 +86,7 @@ export const agendaOf = (view, session, exams) => {
           }),
         ]
       : [],
-    calentamiento: [view.calentamiento.verbs.length + view.calentamiento.vocab.length > 0 && item('calentamiento', titles(view.calentamiento.verbs, 'title') || 'Vocabulario', { href: `/calentamiento/${course}/${dia}`, data: view.calentamiento })],
+    calentamiento: [view.calentamiento.verbs.length + view.calentamiento.vocab.length > 0 && item('calentamiento', titles(view.calentamiento.verbs, 'title') || 'Vocabulario', { href: `/calentamiento/${course}/${dia}`, data: view.calentamiento }), verbs && repaso],
     curiosidad: [view.curiosidad.length > 0 && item('curiosidad', titles(view.curiosidad, 'title'), { href: `/curiosidad-quiz/${view.curiosidad[0].id}`, image: view.curiosidad[0].img, data: view.curiosidad })],
     gramatica: [(grammar?.introText || grammar?.repasoText) && item('gramatica', plain(grammar.introText || grammar.repasoText), { href: note ? `/gramatica/${note}` : '/gramatica/dias', data: grammar })],
     practica: [view.practica.length > 0 && item('practica', titles(view.practica, 'title'), { href: `/practica/tarjeta/${course}/${dia}`, data: view.practica })],
@@ -96,7 +100,7 @@ export const agendaOf = (view, session, exams) => {
       ...cultura.map((c) => item('cultura', c.titulo, { id: c.id, data: c, href: `/actividad/cultura/${c.id}`, image: c.header?.image || c.imagen })),
     ],
   };
-  return [...SECTION_DEFS.flatMap((s) => groups[s.key] || []).filter(Boolean), item('errores', 'Los errores de hoy, corregidos', { data: view }), item('cierre', 'Tarea y despedida'),
+  return [...SECTION_DEFS.flatMap((s) => groups[s.key] || []).filter(Boolean), ...(verbs ? [] : [repaso]), item('cierre', 'Tarea y despedida'),
     ...(view.destacado.length ? [item('destacado', view.destacado.map((d) => d.titulo || d.header).join(' · '), { href: '/postales', image: view.destacado[0].image_url, data: view.destacado })] : [])];
 };
 

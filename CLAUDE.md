@@ -329,7 +329,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   That clock is never shown, except the countdown to the exam (his call). Logic is pure functions of a
   clock `t` in `utils/tele.js`, so looking at another class or day just moves that clock. His changes are saved per course and día in
   `lesson_plan_notes.tele`; what he did last (`laTele`) stays in that browser. **Repaso** (`utils/teleErrores.js`) adds up what that
-  section got wrong in the day's own work: never a name, only mistakes two or more students made, and something typed only when three
+  section got wrong in the day's own work. It comes right after the calentamiento (his call) and has no minutes, so the curiosidad
+  waits for him; opened again later it also has the práctica's mistakes. Never a name, only mistakes two or more students made, and something typed only when three
   typed the same. Exam mistakes stay out, because the other section may not have taken it yet. The photos are
   Scott's own picks, some from photo agencies, so they are never put in the repo or in Storage: each is in
   `lesson_plan_notes/tele_foto_<id>`, which only he can read (`utils/telePlaces.js`).
