@@ -91,6 +91,7 @@ const RuletaPage = React.lazy(() => import('./student/RuletaPage'));
 const ChasquiPage = React.lazy(() => import('./student/ChasquiPage'));
 const HotelPage = React.lazy(() => import('./student/HotelPage'));
 const RuidoPage = React.lazy(() => import('./admin/managers/RuidoPage'));
+const TelePage = React.lazy(() => import('./admin/managers/TelePage'));
 const EstadioPage = React.lazy(() => import('./student/EstadioPage'));
 const AvatarBuilderPage = React.lazy(() => import('./student/AvatarBuilderPage'));
 const MisCofresPage = React.lazy(() => import('./student/MisCofresPage'));
@@ -314,6 +315,7 @@ function AuthenticatedApp({ loading, user, role }) {
             <Route path="/oral/:id" element={<OralPage />} />
             <Route path="/admin-oral" element={<AdminRoute user={user} role={role}><OralManager /></AdminRoute>} />
             <Route path="/admin-ruido" element={<AdminRoute user={user} role={role}><RuidoPage /></AdminRoute>} />
+            <Route path="/admin-tele" element={<AdminRoute user={user} role={role}><TelePage /></AdminRoute>} />
             <Route path="/tabu" element={<TabuPage />} />
             <Route path="/tabu/:setId/:section" element={<TabuPage />} />
             <Route path="/admin-tabu" element={<AdminRoute user={user} role={role}><TabuManager /></AdminRoute>} />

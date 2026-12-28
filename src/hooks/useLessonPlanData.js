@@ -19,7 +19,8 @@ import { fetchClips } from '../utils/clips';
 // own cache-invalidation call has cleared the stale entry. Existing callers
 // that never pass one are unaffected: `undefined` never changes, so the
 // effect still only runs once, exactly as before.
-export const useRawLessonPlanData = (refreshKey) => {
+// `games: false` skips the daily games, which only DailyControlPanel shows.
+export const useRawLessonPlanData = (refreshKey, { games = true } = {}) => {
   const [loading, setLoading] = useState(true);
   const [raw, setRaw] = useState(null);
 
@@ -72,9 +73,9 @@ export const useRawLessonPlanData = (refreshKey) => {
           // computeLessonPlanDay; a consumer that wants "what would a student
           // see today" looks these up itself via rawDatesMap's real date(s)
           // for the selected día. Only DailyControlPanel does this today.
-          getCachedBucketedCollection('juego_senordle'),
-          getCachedCollection('juego_atandocabos'),
-          getCachedCollection('juego_eslabones'),
+          games ? getCachedBucketedCollection('juego_senordle') : [],
+          games ? getCachedCollection('juego_atandocabos') : [],
+          games ? getCachedCollection('juego_eslabones') : [],
         ]);
 
         if (cancelled) return;
@@ -98,7 +99,7 @@ export const useRawLessonPlanData = (refreshKey) => {
     };
     fetchAll();
     return () => { cancelled = true; };
-  }, [refreshKey]);
+  }, [refreshKey, games]);
 
   return { loading: loading || !raw, raw };
 };

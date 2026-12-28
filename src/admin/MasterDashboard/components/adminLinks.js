@@ -31,6 +31,7 @@ export const ADMIN_SECTIONS = [
       { to: '/admin-escritos', label: 'Escribir: textos y tareas', emoji: '✍️' },
       { to: '/admin-oral', label: 'Oral: grabaciones y fotos', emoji: '🎙️' },
       { to: '/admin-ruido', label: 'La siesta del gato (medidor de ruido)', emoji: '😴' },
+      { to: '/admin-tele', label: 'La Tele (pantalla de la clase)', emoji: '📺' },
     ],
   },
   {

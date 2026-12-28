@@ -320,6 +320,14 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   after the browser took away what the computer plays (`echoCancellation`). Whether that works in his room is unknown: compare `clean`
   with `levels` before trusting it. With strikes on, the cat hears the music alone for five seconds and `limitWithMusic()` raises the limit. The strikes are behind "Usar el gato con strikes", per browser. The meter's
   clock is a worker, so it keeps up in a hidden tab, and it ignores sounds under 200 Hz: changing that makes older measurements useless.
+- **La Tele** (`/admin-tele`, teacher only, for the projector all class long; Dec 28, 2026, Scott's idea, like the TV
+  home screens people make): the clock, the activity and its countdown, and the day as apps on a TV. It finds the class, its day and
+  its activities by itself, from the lesson plan's own data (`computeLessonPlanDay`), and the quizzes through `sectionQuizzes()`. Logic is
+  pure functions of a clock `t` in `utils/tele.js`, so "Ensayar" is just that clock moved to another day. Minutes start from
+  `DEFAULT_DURATIONS` and are fitted to the class (`fit`); his changes are saved per course and día in `lesson_plan_notes.tele`. What he
+  did last (`laTele`) stays in that browser. The views (`components/tele/paisajes.js`) are pixel art drawn in code, 480x270: a new place is
+  one more object in `PLACES` with `land()` (still) and `live()` (moving). The light follows Michigan's real sunrise, and the sun
+  crosses the window as class goes by. Never a student's name or score on it.
 - **Quién necesita ayuda** (`/admin-ayuda`, logic in `classHelp.js`): last 30 days
   per section, counted on that section's own A/B class days. Words come from
   `users.missedWords` (written by `WorkoutEngine` at the end of a workout, no part
