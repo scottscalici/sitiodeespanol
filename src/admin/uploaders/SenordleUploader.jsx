@@ -144,6 +144,8 @@ const SenordleUploader = () => {
       const items = bundleData
         ? Object.entries(bundleData.items || {}).map(([id, data]) => ({ id, ...data }))
         : legacyItems;
+      // Some days were saved without `date`; the id (s2_2027-03-25) always has it.
+      items.forEach((item) => { item.date = item.date || item.id.split('_')[1]; });
       items.sort((a, b) => (a.id || '').localeCompare(b.id || ''));
 
       setIsBundled(!!bundleData);
@@ -409,4 +411,4 @@ const SenordleUploader = () => {
   );
 };
 
-export default SenordleUploader;
+export default SenordleUploader;
