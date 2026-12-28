@@ -286,6 +286,11 @@ export default function TelePage() {
   };
   const openApp = (key) => setApp({ key, at: t });
   const start = (key) => phase === 'clase' && put({ id: session.id, key, since: Math.max(t, session.start), extra: 0 });
+  // Opening a later activity moves the class on to it. One that's done just opens, to look back.
+  const pick = (key) => {
+    if (shown.findIndex((x) => x.key === key) > run.index) start(key);
+    openApp(key);
+  };
   // The arrows move the class along, and the app on screen with it.
   const go = (i) => {
     if (!shown?.[i]) return;
@@ -294,7 +299,7 @@ export default function TelePage() {
   };
   const move = (by) => go((opened && !isAside(opened) ? shown.indexOf(shown.find((x) => x.key === opened.key)) : run.index) + by);
   const more = () => {
-    if (!run || phase !== 'clase') return;
+    if (!run || phase !== 'clase' || run.index === run.rows.length - 1) return;
     const { key, since, extra, until } = run.current;
     if (until === null) put({ id: session.id, key, since: t, extra: 5 });
     else put({ id: session.id, key, since, extra: extra + 5 + (t > until ? Math.ceil((t - until) / MIN) : 0) });
@@ -371,7 +376,9 @@ export default function TelePage() {
     </ul>
   );
 
-  const cuenta = run?.current.until && phase === 'clase' && <span className="tl-count" role="timer" aria-label={`${late ? 'Pasados' : 'Quedan'} ${countdown(run.current.until - t)}`}>{late ? '+' : ''}{countdown(run.current.until - t)}</span>;
+  // The clock works unseen. Only the wait for the exam is counted down, and five minutes that the
+  // teacher put on an activity without a clock of its own.
+  const cuenta = run?.current.until && phase === 'clase' && !current.minutes && current.kind !== 'cierre' && <span className="tl-count" role="timer" aria-label={`${late ? 'Pasados' : 'Quedan'} ${countdown(run.current.until - t)}`}>{late ? '+' : ''}{countdown(run.current.until - t)}</span>;
 
   // After a click, Enter goes back to opening the activity instead of pressing that button again.
   const letGo = (e) => e.detail > 0 && !open && e.target.closest('button')?.blur();
@@ -416,7 +423,7 @@ export default function TelePage() {
         )}
         {items && phase === 'antes' && (
           <div className="tl-left">
-            {soon ? <><span className="tl-count" role="timer">{countdown(session.start - t)}</span><span className="tl-sub mt-0!">para empezar</span></> : <span className="tl-sub mt-0!">{dayName(session.date)}, a las {clock(session.start)}</span>}
+            <span className="tl-sub mt-0!">{soon ? 'Empezamos' : `${dayName(session.date)},`} a las {clock(session.start)}</span>
           </div>
         )}
 
@@ -435,7 +442,7 @@ export default function TelePage() {
         )}
       </main>
 
-      {run && <ul className="tl-row" lang="es" hidden={Boolean(opened)} style={{ '--name': nameSize }}>{run.rows.map((item) => <Tile key={`${item.key}${item.image || ''}`} item={phase === 'antes' ? { ...item, state: 'luego', from: item.from } : phase === 'fin' ? { ...item, state: 'hecho' } : item} onPick={() => openApp(item.key)} />)}</ul>}
+      {run && <ul className="tl-row" lang="es" hidden={Boolean(opened)} style={{ '--name': nameSize }}>{run.rows.map((item) => <Tile key={`${item.key}${item.image || ''}`} item={phase === 'antes' ? { ...item, state: 'luego', from: item.from } : phase === 'fin' ? { ...item, state: 'hecho' } : item} onPick={() => pick(item.key)} />)}</ul>}
 
       {postal && !opened && (
         <button type="button" onClick={() => openApp(postal.key)} className="tl-postal">
@@ -463,7 +470,7 @@ export default function TelePage() {
           {run && phase === 'clase' && (
             <>
               <button type="button" onClick={() => move(-1)} disabled={!run.index} aria-label="Actividad anterior">←</button>
-              <button type="button" onClick={more}>+5 min</button>
+              <button type="button" onClick={more} disabled={run.index === run.rows.length - 1}>+5 min</button>
               <button type="button" onClick={() => move(1)} disabled={run.index === run.rows.length - 1} aria-label="Siguiente actividad">→</button>
             </>
           )}

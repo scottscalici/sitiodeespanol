@@ -42,7 +42,7 @@ export default function Plan({ session, items, settings, set, onItems, onClose, 
 
         <section>
           <p className="m-0! mb-3! font-bold">
-            Lo que tiene minutos pasa solo a la siguiente. Lo demás se queda al frente hasta que lo cambies.
+            Lo que tiene minutos pasa solo a la siguiente. Lo demás se queda al frente hasta que abras otra actividad más adelante.
           </p>
           <ul className="m-0! flex list-none flex-col gap-2 p-0!">
             {list.map((i, n) => (

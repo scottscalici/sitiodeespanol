@@ -40,8 +40,8 @@ function Prueba({ item, t, opensAt, until }) {
   return (
     <div className="tl-title">
       <h1 className="m-0! text-inherit!">{item.data.map((e) => e.label).join(' · ')}</h1>
-      {waiting ? <p>La prueba empieza en</p> : <p>{item.data.every((e) => e.oral) ? 'Prueba oral' : t < until ? 'Quedan' : 'Se acabó el tiempo'}</p>}
-      {(waiting || (opensAt && t < until)) && <strong role="timer">{countdown((waiting ? opensAt : until) - t)}</strong>}
+      {waiting ? <p>La prueba empieza en</p> : <p>{item.data.every((e) => e.oral) ? 'Prueba oral' : t < until ? '¡Buena suerte!' : 'Se acabó el tiempo'}</p>}
+      {waiting && <strong role="timer">{countdown(opensAt - t)}</strong>}
       {waiting && <p>Un último repaso a tus notas.</p>}
     </div>
   );

@@ -322,10 +322,11 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   clock is a worker, so it keeps up in a hidden tab, and it ignores sounds under 200 Hz: changing that makes older measurements useless.
 - **La Tele** (`/admin-tele`, teacher only, for the projector all class long; Dec 28, 2026, Scott's design): a smart-TV home screen.
   The day's activities are apps drawn like the home page's own cards (`tele/Arte.jsx`), the one in front pops out like on a Roku, and a
-  tap opens it in a big window (`tele/Pantallas.jsx`; opening one doesn't start it). It finds the class, its day and its activities by
+  tap opens it in a big window (`tele/Pantallas.jsx`; opening a later one moves the class on to it, one already done just opens). It finds the class, its day and its activities by
   itself, from the lesson plan's own data (`computeLessonPlanDay`) and `sectionQuizzes()`. **Only the start of class runs on a clock, on
   purpose**: Prueba comes to the front at the section's `quizStartTime` and lasts its own `timeLimitSeconds`, then Calentamiento and
-  Curiosidad get 10 minutes each; the rest wait for him, because how long they take changes every day. Logic is pure functions of a
+  Curiosidad get 10 minutes each; the rest wait for him, because how long they take changes every day.
+  That clock is never shown, except the countdown to the exam (his call). Logic is pure functions of a
   clock `t` in `utils/tele.js`, so looking at another class or day just moves that clock. His changes are saved per course and día in
   `lesson_plan_notes.tele`; what he did last (`laTele`) stays in that browser. **Repaso** (`utils/teleErrores.js`) adds up what that
   section got wrong in the day's own work: never a name, only mistakes two or more students made, and something typed only when three
