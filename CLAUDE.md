@@ -1779,8 +1779,10 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   its prize as `progress.cartero['YYYY-MM']`. Nothing to open by hand: it opens the month's last Saturday and closes on a Sunday, once
   the section has had two classes; the first is January 2027, and the last one covers May and June. Right or wrong is shown only at the
   end, because leaving halfway brings the same ten questions back. Each postcard's own question is `reto: { q, a, no: [3], pais? }` on
-  the item (edited in Destacado Manager; días 26–83 and the weekend ones have one); without it the game still asks its country or word.
-  `pais: false` = never ask the country (tamales, béisbol...). The teacher can try it any day. **Scott wants curiosidades in it later.**
+  the item (edited in Destacado Manager; all 160 have one); without it the game still asks its country or word.
+  `pais: false` = never ask the country (tamales, béisbol...). The teacher can try it any day.
+  Months that are over, from the first day of school, stay under "Otros meses" for practice, never with a prize (`pastRetos`; a month with
+  fewer than ten postcards joins the next). Past weekends got postcards too (Sept 5 on), so every month has enough. **Scott wants curiosidades in it later.**
 - **Curiosidades lotería** (`/curiosidades`, `loteria.js`): 16 curiosidades to a tabla, in
   class order, arranged differently (but always the same) for each student. A bean means
   done, never the score. The home card's ticket shows the student's real tabla (`useTablas`), in the card's color. One without questions gets its bean by hand, saved in

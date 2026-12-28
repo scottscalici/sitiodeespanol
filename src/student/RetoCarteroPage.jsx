@@ -8,7 +8,7 @@ import { Pigeonholes, PostOfficeWall } from '../components/scenes/PostOffice';
 import Buzones, { AIRMAIL } from '../components/postales/Buzones';
 import Entrega from '../components/postales/Entrega';
 import { fetchBundle } from '../utils/bundles';
-import { LETTERS, PRIZES, SECONDS, makeLetters, newSeed, prizeFor, prizeText, saveReto } from '../utils/cartero';
+import { LETTERS, PRIZES, SECONDS, makeLetters, newSeed, pastRetos, prizeFor, prizeText, saveReto } from '../utils/cartero';
 import { longDate } from '../utils/examFlights';
 import { isAdminPreview } from '../utils/pointsHelper';
 import { arrivedOn } from '../utils/postales';
@@ -21,11 +21,11 @@ const OTHER = `${BUTTON} inline-flex items-center text-white ring-2 ring-white/6
 
 export default function RetoCarteroPage() {
   const { currentUser, userData, refreshUserData } = useAuth();
-  const { course, days, today, ready, open, next, saved } = useReto();
+  const { course, days, dates, today, ready, open, next, saved } = useReto();
   const { done } = useDone('postales');
   const [items, setItems] = useState(null);
   const [failed, setFailed] = useState(false);
-  const [game, setGame] = useState(null); // { letters, forPrize, month }
+  const [game, setGame] = useState(null); // { letters, from, forPrize, month }
   const [answers, setAnswers] = useState([]);
   const [sent, setSent] = useState(null); // the letter on its way: { option }, null without an answer
   const [result, setResult] = useState(null); // 'saving' | 'error' | what was saved
@@ -38,14 +38,18 @@ export default function RetoCarteroPage() {
   }, []);
 
   const isTeacher = userData?.role === 'admin';
-  const cards = useMemo(() => {
+  const { cards, past } = useMemo(() => {
     const had = (items || [])
       .filter((i) => !i.course || [i.course].flat().includes(course))
       .map((i) => ({ ...i, fecha: arrivedOn(i, days, today) }))
-      .filter((i) => i.fecha);
-    if (open) return had.filter((i) => i.fecha > open.after && i.fecha <= open.opens);
-    return isTeacher ? had.sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, TRIAL_CARDS) : [];
-  }, [items, course, days, today, open, isTeacher]);
+      .filter((i) => i.fecha)
+      .sort((a, b) => b.fecha.localeCompare(a.fecha));
+    const trial = isTeacher ? had.slice(0, TRIAL_CARDS) : [];
+    return {
+      cards: open ? had.filter((i) => i.fecha > open.after && i.fecha <= open.opens) : trial,
+      past: pastRetos(had, [...dates.values()].sort(), today, open),
+    };
+  }, [items, course, days, dates, today, open, isTeacher]);
   const unread = cards.filter((i) => !done[i.id]).length;
   const keeps = Boolean(open && !saved && currentUser && !currentUser.isAnonymous && !isAdminPreview(userData));
 
@@ -53,9 +57,9 @@ export default function RetoCarteroPage() {
   const letter = game?.letters[answers.length];
   const [left, setLeft] = useCountdown(Boolean(letter) && !sent, () => setSent({ option: null }));
 
-  const start = (forPrize) => {
-    const letters = makeLetters(cards, items, forPrize ? `${currentUser.uid}/${open.month}` : newSeed());
-    setGame({ letters, forPrize, month: open?.month });
+  const start = (from, forPrize = false) => {
+    const letters = makeLetters(from, items, forPrize ? `${currentUser.uid}/${open.month}` : newSeed());
+    setGame({ letters, from, forPrize, month: open?.month });
     setAnswers([]);
     setSent(null);
     setResult(null);
@@ -128,7 +132,7 @@ export default function RetoCarteroPage() {
           </div>
           <Entrega letters={game.letters} answers={answers} />
           <div className="flex flex-wrap gap-3">
-            {!['saving', 'error'].includes(result) && <button type="button" onClick={() => start(false)} className={MAIN}>Jugar otra vez, sin premio</button>}
+            {!['saving', 'error'].includes(result) && <button type="button" onClick={() => start(game.from)} className={MAIN}>Jugar otra vez, sin premio</button>}
             <Link to="/postales" className={OTHER}>Mis postales</Link>
           </div>
         </div>
@@ -175,7 +179,7 @@ export default function RetoCarteroPage() {
               )}
             </>
           )}
-          <button type="button" onClick={() => start(keeps)} className={`${BUTTON} bg-[#1e3a8a] text-white hover:bg-[#172c69]`}>{saved ? 'Jugar otra vez' : 'Empezar'}</button>
+          <button type="button" onClick={() => start(cards, keeps)} className={`${BUTTON} bg-[#1e3a8a] text-white hover:bg-[#172c69]`}>{saved ? 'Jugar otra vez' : 'Empezar'}</button>
         </div>
       </div>
     );
@@ -188,6 +192,22 @@ export default function RetoCarteroPage() {
       <div className="relative z-10 mx-auto w-full max-w-3xl space-y-5 px-4 pt-5 pb-40 text-left">
         {!letter && <Link to="/postales" className="inline-flex min-h-11 items-center font-bold text-sky-100 hover:text-white">← Mis postales</Link>}
         {body()}
+        {!game && past.length > 0 && (
+          <section className="pt-5">
+            <h2 className="m-0! text-2xl! font-black! text-white!">Otros meses</h2>
+            <p className="mb-4! text-sky-100">Para practicar, sin premio.</p>
+            <ul className="m-0 list-none space-y-3 p-0">
+              {past.map(({ name, cards: from }) => (
+                <li key={name}>
+                  <button type="button" onClick={() => start(from)} className="flex min-h-14 w-full items-center justify-between gap-4 rounded-lg bg-[#fdfbf5] px-5 py-3 text-left text-stone-900 shadow-lg hover:bg-white">
+                    <span className="text-lg font-black first-letter:uppercase">{name}</span>
+                    <span className="shrink-0 text-stone-600">{from.length} postales</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     </div>
   );

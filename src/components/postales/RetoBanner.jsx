@@ -18,11 +18,10 @@ export default function RetoBanner({ reto: { open, next, saved } }) {
         <Link to="/postales/reto" className={`${LINK} bg-[#1e3a8a] text-white hover:bg-[#172c69]`}>{saved ? 'Ver el reto' : 'Jugar'}</Link>
       </section>
     );
-  if (!next && !isTeacher) return null;
   return (
     <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sky-100">
       {next && <span>El próximo reto del cartero abre el {longDate(next.opens)}. ¡Lee tus postales!</span>}
-      {isTeacher && <Link to="/postales/reto" className="inline-flex min-h-11 items-center font-bold text-white underline underline-offset-4">Probarlo (solo tú)</Link>}
+      <Link to="/postales/reto" className="inline-flex min-h-11 items-center font-bold text-white underline underline-offset-4">{isTeacher ? 'Probarlo' : 'Practicar con otros meses'}</Link>
     </p>
   );
 }

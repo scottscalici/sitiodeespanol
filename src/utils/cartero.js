@@ -42,7 +42,8 @@ const openingDay = (month, lastClass) => {
   const end = [plusDays(`${monthAfter(month, 1)}-01`, -1), lastClass].sort()[0];
   return plusDays(end, -((at(end).getDay() - SATURDAY + 7) % 7));
 };
-const nameOf = (month) => at(`${month}-01`).toLocaleDateString('es', { month: 'long' });
+const listOf = new Intl.ListFormat('es', { type: 'conjunction' });
+const namesOf = (months) => listOf.format(months.map((month) => at(`${month}-01`).toLocaleDateString('es', { month: 'long' })));
 
 // { month, name, after, opens, closes }: its postcards are the ones that came after `after` and
 // up to `opens`; the last day to play is `closes`, a Sunday. Null when there's no class then.
@@ -56,7 +57,7 @@ export const retoOf = (month, classes) => {
   const months = month === classes.at(-1).slice(0, 7) ? 2 : 1;
   return {
     month,
-    name: Array.from({ length: months }, (_, i) => nameOf(monthAfter(month, i + 1 - months))).join(' y '),
+    name: namesOf(Array.from({ length: months }, (_, i) => monthAfter(month, i + 1 - months))),
     after: openingDay(monthAfter(month, -months), classes.at(-1)),
     opens,
     closes,
@@ -68,6 +69,27 @@ export const retosNow = (classes, today) => {
   const month = today.slice(0, 7);
   const near = [-1, 0, 1, 2].map((n) => retoOf(monthAfter(month, n), classes)).filter(Boolean);
   return { open: near.findLast((r) => r.opens <= today && today <= r.closes) || null, next: near.find((r) => r.opens > today) || null };
+};
+
+// The retos that are over, newest first, to play for practice: [{ name, cards }]. The months
+// before there was a game count too, and one with too few postcards joins the next. `had` is
+// every postcard the class has had, with its `fecha`.
+export const pastRetos = (had, classes, today, open) => {
+  const past = [];
+  if (!classes.length) return past;
+  let after = '';
+  let months = [];
+  for (let month = classes[0].slice(0, 7); month <= classes.at(-1).slice(0, 7); month = monthAfter(month, 1)) {
+    const opens = openingDay(month, classes.at(-1));
+    if (opens > today || month === open?.month) break;
+    months.push(month);
+    const cards = had.filter((i) => i.fecha > after && i.fecha <= opens);
+    if (cards.length < LETTERS) continue;
+    past.unshift({ name: namesOf(months), cards });
+    after = opens;
+    months = [];
+  }
+  return past;
 };
 
 const shuffled = (list, random) => {
