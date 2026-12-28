@@ -372,6 +372,15 @@ const DestacadoManager = () => {
                       </span>
                     )}
                   </div>
+                  <label className="mt-1.5 block text-xs text-slate-600">
+                    Fin de semana o vacaciones
+                    <input
+                      type="date"
+                      value={item.extra || ''}
+                      onChange={(e) => handleInputChange(item.id, 'extra', e.target.value)}
+                      className="mt-0.5 block w-full rounded-md bg-slate-100 p-1.5 text-xs text-slate-700 outline-none focus:ring-2 focus:ring-rose-500"
+                    />
+                  </label>
                 </div>
 
                 <div className="col-span-1">

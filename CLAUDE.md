@@ -1768,7 +1768,10 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
 - **Destacado del Día is a postcard** (`src/components/postales/`), and `/postales` is
   the student's stack. Turning one over the first time marks it read in
   `progress.postales[id]`. The front shows the item's `titulo` (all 160 have one; a new
-  item without it falls back to its country). Marks like this one, which give no points
+  item without it falls back to its country). A postcard with
+  `extra: 'YYYY-MM-DD'` is for a weekend or a day off: the same for every section, on the home page until the next class day
+  (`utils/postales.js`), and it never needs to be a class día. **Tu mapa** there (`Mapa.jsx`) paints a country once one of
+  its postcards is read; its shapes are `data/mapaPostales.json` (Natural Earth, public domain). Marks like this one, which give no points
   or grade, go through `useDone(field)`: one small write, seen at once by every page.
   `fetchBundle()` (`src/utils/bundles.js`) reads the one-document collections.
 - **Curiosidades lotería** (`/curiosidades`, `loteria.js`): 16 curiosidades to a tabla, in

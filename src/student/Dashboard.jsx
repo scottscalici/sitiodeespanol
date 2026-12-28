@@ -41,6 +41,7 @@ import MarketCard from '../components/mercado/MarketCard';
 import CafeCard from '../components/cafe/CafeCard';
 import RadioCard from '../components/radio/RadioCard';
 import OtrosDias from '../components/OtrosDias';
+import { extraToday } from '../utils/postales';
 import StadiumCard from '../components/estadio/StadiumCard';
 import PracticeCard from '../components/PracticeCard';
 import ReadingCard from '../components/ReadingCard';
@@ -512,7 +513,9 @@ const Dashboard = () => {
   });
 
   // --- UTILITY FILTERING ---
-  const activeDestacados = (data?.destacado || []).filter(d =>
+  // On a weekend or a vacation, that day's own postcard takes the place of the last class's.
+  const extraDestacado = liveDia === maxAllowedDay ? extraToday(data?.destacado, data?.cal, new Date().toLocaleDateString('en-CA')) : null;
+  const activeDestacados = extraDestacado ? [extraDestacado] : (data?.destacado || []).filter(d =>
     Number(d.dia) === liveDia && (!d.course || d.course === course || (Array.isArray(d.course) && d.course.includes(course)))
   );
 
@@ -1101,7 +1104,7 @@ const Dashboard = () => {
               })}
   
               {/* 🔥 DESTACADO */}
-              <Destacado destacado={activeDestacados} fecha={fechaByDia[liveDia]} />
+              <Destacado destacado={activeDestacados} fecha={extraDestacado?.extra || fechaByDia[liveDia]} />
 
               <OtrosDias
                 dia={liveDia}

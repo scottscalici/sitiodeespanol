@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { countryColors, mainCountry } from '../../utils/countries';
 import { pictureOf } from '../../utils/bundles';
+import { extraLabel } from '../../utils/postales';
 import Postmark from './Postmark';
 
 const STYLES = `
@@ -67,7 +68,7 @@ export default function Postcard({ item, fecha, read, onRead, accent, children }
           <div className="p-5 sm:p-7">
             <div className="flex items-start justify-between gap-3 mb-8 sm:mb-4">
               <div>
-                <p className="text-sm font-bold text-stone-500">{(item.header || 'Destacado del día').toLowerCase().replace(/^([¿¡]?)(\p{L})/u, (m, mark, letter) => mark + letter.toUpperCase())}</p>
+                <p className="text-sm font-bold text-stone-500">{(item.extra ? extraLabel(item.extra) : item.header || 'Destacado del día').toLowerCase().replace(/^([¿¡]?)(\p{L})/u, (m, mark, letter) => mark + letter.toUpperCase())}</p>
                 <h3 className="m-0 text-xl sm:text-2xl font-black leading-tight">{title}</h3>
               </div>
               <div className="relative">
