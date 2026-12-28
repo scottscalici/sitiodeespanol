@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { getCachedCollection } from '../utils/firestoreCache';
 import { renderFormattedText } from '../utils/formattedText';
 import { STATUS_COLOR } from '../components/evaluacion/boardStyles';
+import { LETTERS, PRIZES, SECONDS } from '../utils/cartero';
 
 // Grading breakdown data lives here as plain config, not hardcoded into the
 // JSX below — makes it obvious at a glance that the two courses' categories
@@ -214,6 +215,44 @@ const FaqPage = () => {
           <p><strong>If you were absent</strong>, a message appears when you're back on the site. Use it to let me know you're ready, and I'll open the quiz for you.</p>
         </div>
 
+        {/* POSTCARDS */}
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4 text-left text-slate-600 leading-relaxed">
+          <h2 className="text-2xl font-black text-slate-900">How do the postcards (postales) work?</h2>
+          <p>
+            Every class day brings a new postcard, the <strong>Destacado del Día</strong>. Weekends and vacations often bring an
+            extra one.
+          </p>
+          <ol className="m-0 list-decimal space-y-2 pl-6 marker:font-black marker:text-slate-900">
+            <li>Click <strong>Voltear la postal</strong> to turn it over and read the back, in Spanish and English. You'll also find a word of the day.</li>
+            <li>The first time you turn one over, it gets stamped and joins your collection.</li>
+            <li>Its country gets colored in on your map. Try to fill them all.</li>
+          </ol>
+          <p>
+            <strong>Missed one?</strong> They're all saved in{' '}
+            <Link to="/postales" className="font-bold text-indigo-600 underline hover:text-indigo-800">Mis postales</Link>, and you can read
+            them whenever you want. Postcards don't count for your grade.
+          </p>
+          <h3 className="text-lg font-black text-slate-800">What is El reto del cartero?</h3>
+          <p>
+            It's a game about the month's postcards, with {LETTERS} questions and {SECONDS.pais} to {SECONDS.dato} seconds for each one.{' '}
+            <strong>Every question comes straight from the postcards</strong>: what the text says, which country it's from, or what the
+            word of the day means. If you've read them, you're ready. The top of Mis postales tells you when the next one opens.
+          </p>
+          <p>You can win passes and time boosts to use in your Rutas and when you practice for a retake:</p>
+          <ul className="m-0 list-disc space-y-1 pl-6">
+            {[...PRIZES].reverse().map(({ from, passes, boosts }, i, all) => (
+              <li key={from}>
+                <strong>{from === LETTERS ? `All ${LETTERS} right` : `${from} or ${all[i + 1].from - 1} right`}:</strong>{' '}
+                {passes > 0 && `${passes} passes and `}{boosts} time boosts
+              </li>
+            ))}
+          </ul>
+          <p>
+            Only your first try can win a prize, so read your postcards first. After that, you can play again for practice, and play
+            earlier months too. It isn't part of your grade.
+          </p>
+        </div>
+
         {/* GRADING */}
         <div className="space-y-4">
           <div>
@@ -239,7 +278,7 @@ const FaqPage = () => {
             <p><strong>Gramática</strong> — what we're covering that day, split into new material and review, with links to the specific grammar notes plus broader topic pages if you want to look something up that isn't on today's agenda.</p>
             <p><strong>Vocabulario</strong> — the vocab set we're currently working with. The <strong>Índice</strong> button lets you browse other chapters, including past years' notes.</p>
             <p>Some days you'll also see other cards — música, reading, writing, listening, or a cultural activity — these aren't daily, but when they show up they're usually interactive.</p>
-            <p>At the very bottom of the main panel is the <strong>daily highlight</strong> — a person, place, or word of the day from Spanish-speaking cultures. It's just for fun; there's nothing to complete.</p>
+            <p>The <strong>Destacado del Día</strong> is a postcard about a person, place, or tradition from the Spanish-speaking world. It's just for fun and isn't part of your grade (see "How do the postcards work?" above).</p>
           </SiteSection>
 
           <SiteSection title="Side panel">
