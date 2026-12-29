@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import ImageUploadField from '../../admin/shared/ImageUploadField';
+import SecondTryNote from './SecondTryNote';
 
 // Click-the-spot-on-one-shared-image — e.g. a lotería board where the
 // student clicks the picture matching a given word. Deliberately one
@@ -88,7 +89,7 @@ export const Renderer = (props) => (props.mode === 'deferred' ? <DeferredRendere
 // One click = one attempt. A miss is marked wrong immediately and reveals
 // the correct spot on the board (matches write/listen's reveal-on-miss),
 // then locks — no retry, consistent with every other single-shot type here.
-const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, initialState, onStateChange, hidePrompt }) => {
+const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, onSecondTry, initialState, onStateChange, hidePrompt }) => {
   const [click, setClick] = useState(() => (initialState?.x != null ? { x: initialState.x, y: initialState.y } : null));
   const [done, setDone] = useState(() => initialState?.done || false);
   const attemptedRef = React.useRef(false);
@@ -109,12 +110,15 @@ const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, initialStat
     if (done) return;
     const pt = posFromEvent(e, e.currentTarget);
     setClick(pt);
-    setDone(true);
     const correct = withinTarget(pt.x, pt.y, question.target);
     if (!attemptedRef.current) {
       attemptedRef.current = true;
       onItemFirstAttempt(0, correct);
+      if (onSecondTry && !correct) return;
+    } else {
+      onSecondTry?.(0, correct);
     }
+    setDone(true);
     onAllCorrect();
   };
 
@@ -131,6 +135,7 @@ const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, initialStat
         {click && <ClickMarker x={click.x} y={click.y} color={isCorrect ? 'border-emerald-500 bg-emerald-400/40' : 'border-rose-500 bg-rose-400/40'} />}
         {done && !isCorrect && question.target && <TargetShape target={question.target} className="border-emerald-500" />}
       </div>
+      {click && !done && <SecondTryNote />}
       {!done && <p className="text-xs text-slate-400">Haz clic en la imagen.</p>}
     </div>
   );

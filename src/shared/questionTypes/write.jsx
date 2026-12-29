@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { checkAnswerLeniently } from '../../utils/checkAnswer';
 import ImageUploadField from '../../admin/shared/ImageUploadField';
 import { PromptImage } from './clozeShared';
+import SecondTryNote from './SecondTryNote';
 
 // One-shot free-text type ported from Practice Cards: unlike the
 // retry-until-correct types above, this grades a single attempt and then
@@ -24,11 +25,12 @@ export const gradeState = (question, state) => [checkAnswerLeniently(state?.valu
 // contract.
 export const Renderer = (props) => (props.mode === 'deferred' ? <DeferredRenderer {...props} /> : <RetryRenderer {...props} />);
 
-const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, initialState, onStateChange, hidePrompt, noAutoFocus }) => {
+const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, onSecondTry, initialState, onStateChange, hidePrompt, noAutoFocus }) => {
   const [value, setValue] = useState(() => initialState?.value || '');
   const [checked, setChecked] = useState(() => initialState?.checked || false);
   const [isCorrect, setIsCorrect] = useState(() => initialState?.isCorrect || false);
   const [missedAccent, setMissedAccent] = useState(() => initialState?.missedAccent || false);
+  const [missedValue, setMissedValue] = useState(null); // the first answer, when a second one is allowed
   const attemptedRef = React.useRef(false);
 
   // Resuming an already-checked question re-shows the advance control
@@ -44,15 +46,21 @@ const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, initialStat
   }, [value, checked, isCorrect, missedAccent]);
 
   const handleCheck = () => {
-    if (checked || !value.trim()) return;
+    if (checked || !value.trim() || value === missedValue) return;
     const result = checkAnswerLeniently(value, question.answer, !!question.requireAccents);
-    setIsCorrect(result.correct);
-    setMissedAccent(result.missedAccent);
-    setChecked(true);
     if (!attemptedRef.current) {
       attemptedRef.current = true;
       onItemFirstAttempt(0, result.correct);
+      if (onSecondTry && !result.correct) {
+        setMissedValue(value);
+        return;
+      }
+    } else {
+      onSecondTry?.(0, result.correct);
     }
+    setIsCorrect(result.correct);
+    setMissedAccent(result.missedAccent);
+    setChecked(true);
     onAllCorrect();
   };
 
@@ -72,6 +80,7 @@ const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, initialStat
           checked ? (isCorrect ? 'border-emerald-400 bg-emerald-50 text-emerald-800' : 'border-rose-400 bg-rose-50 text-rose-800') : 'border-slate-300 bg-white text-slate-900'
         }`}
       />
+      {missedValue !== null && !checked && <SecondTryNote />}
       {checked && !isCorrect && !missedAccent && (
         <p className="text-sm text-rose-600">
           Respuesta correcta: <span className="font-bold">{question.answer}</span>

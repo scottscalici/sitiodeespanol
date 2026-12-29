@@ -51,7 +51,7 @@ const Buttons = ({ selected, onPick, disabled, showCorrect, answer }) => (
   </div>
 );
 
-const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, initialState, onStateChange, hidePrompt }) => {
+const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, onSecondTry, initialState, onStateChange, hidePrompt }) => {
   const [selected, setSelected] = React.useState(initialState?.selected ?? null);
   const [done, setDone] = React.useState(initialState?.done || false);
   const attemptedRef = React.useRef(false);
@@ -67,11 +67,13 @@ const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, initialStat
   }, [selected, done]);
 
   const handlePick = (val) => {
-    if (done) return;
+    if (done || val === selected) return;
     const isCorrect = val === question.answer;
     if (!attemptedRef.current) {
       attemptedRef.current = true;
       onItemFirstAttempt(0, isCorrect);
+    } else {
+      onSecondTry?.(0, isCorrect);
     }
     setSelected(val);
     if (isCorrect) {

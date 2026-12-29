@@ -45,7 +45,7 @@ const formatClock = (secs) => {
   return `${m.toString().padStart(1, '0')}:${s.toString().padStart(2, '0')}`;
 };
 
-const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, initialState, onStateChange, hidePrompt }) => {
+const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, onSecondTry, initialState, onStateChange, hidePrompt }) => {
   const items = question.items || [];
   const timeLimit = question.timeLimit || 60;
 
@@ -53,6 +53,8 @@ const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, initialStat
   const [locked, setLocked] = useState(() => !!initialState?.locked);
   const [answers, setAnswers] = useState(() => initialState?.answers || Array(items.length).fill(''));
   const [timeLeft, setTimeLeft] = useState(() => (initialState?.timeLeft != null ? initialState.timeLeft : timeLimit));
+  // After the clock: which ones were right. Set only while the others can be fixed.
+  const [fixing, setFixing] = useState(null);
   const attemptedRef = useRef(false);
   const inputRefs = useRef([]);
 
@@ -74,7 +76,18 @@ const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, initialStat
       attemptedRef.current = true;
       const correctness = gradeState(question, { answers });
       correctness.forEach((isCorrect, i) => onItemFirstAttempt(i, isCorrect));
+      if (onSecondTry && !correctness.every(Boolean)) {
+        setFixing(correctness);
+        return;
+      }
     }
+    onAllCorrect();
+  };
+
+  const finishFixing = () => {
+    const now = gradeState(question, { answers });
+    fixing.forEach((wasRight, i) => { if (!wasRight) onSecondTry(i, now[i]); });
+    setFixing(null);
     onAllCorrect();
   };
 
@@ -91,11 +104,12 @@ const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, initialStat
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [started, locked, timeLeft]);
 
-  const correctness = locked ? gradeState(question, { answers }) : null;
+  const correctness = fixing || (locked ? gradeState(question, { answers }) : null);
+  const canType = (i) => !locked || (fixing && !fixing[i]);
   const correctCount = correctness ? correctness.filter(Boolean).length : 0;
 
   const handleChange = (i, value) => {
-    if (locked) return;
+    if (!canType(i)) return;
     setAnswers((prev) => prev.map((v, j) => (j === i ? value : v)));
   };
 
@@ -153,7 +167,7 @@ const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, initialStat
                 <input
                   type="text"
                   value={answers[i] || ''}
-                  disabled={locked}
+                  disabled={!canType(i)}
                   onChange={(e) => handleChange(i, e.target.value)}
                   onKeyDown={(e) => handleEnter(i, e)}
                   ref={(el) => (inputRefs.current[i] = el)}
@@ -166,7 +180,7 @@ const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, initialStat
                       : 'border-slate-300 bg-white text-slate-900'
                   }`}
                 />
-                {isCorrect === false && (
+                {isCorrect === false && !fixing && (
                   <p className="text-[11px] text-rose-600 mt-0.5">
                     Respuesta correcta: <span className="font-bold">{item.answer.split(/[;,]/)[0].trim()}</span>
                   </p>
@@ -188,7 +202,19 @@ const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, initialStat
         </div>
       )}
 
-      {locked && question.explanation && (
+      {fixing && (
+        <div className="text-center">
+          <p className="mb-3! text-sm font-bold text-amber-300">Ahora, sin reloj, arregla las rojas: cada una vale la mitad.</p>
+          <button
+            onClick={finishFixing}
+            className="min-h-11 px-6 py-2 bg-amber-300 hover:bg-amber-200 text-stone-950 font-black rounded-lg text-sm"
+          >
+            Comprobar
+          </button>
+        </div>
+      )}
+
+      {locked && !fixing && question.explanation && (
         <p className="text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-3 text-center">
           {question.explanation}
         </p>

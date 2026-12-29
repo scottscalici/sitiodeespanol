@@ -33,7 +33,7 @@ export const Renderer = (props) => (props.mode === 'deferred' ? <DeferredRendere
 // Single-correct-answer questions resolve the instant you click one option;
 // multi-correct ones let you toggle several, then confirm. Either way, one
 // gradable item (itemIdx 0), first-attempt-only, lock on correct.
-const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, initialState, onStateChange, hidePrompt }) => {
+const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, onSecondTry, initialState, onStateChange, hidePrompt }) => {
   const isMultiSelect = (question.correctIndices || []).length > 1;
   const [selectedIdx, setSelectedIdx] = useState(() => initialState?.selectedIdx || []);
   const [done, setDone] = useState(() => initialState?.done || false);
@@ -57,6 +57,8 @@ const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, initialStat
     if (!attemptedRef.current) {
       attemptedRef.current = true;
       onItemFirstAttempt(0, isCorrect);
+    } else {
+      onSecondTry?.(0, isCorrect);
     }
     if (isCorrect) {
       setDone(true);
@@ -68,7 +70,7 @@ const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, initialStat
   };
 
   const handleSelectSingle = (oIdx) => {
-    if (done) return;
+    if (done || selectedIdx[0] === oIdx) return;
     setSelectedIdx([oIdx]);
     recordAttempt([oIdx]);
   };

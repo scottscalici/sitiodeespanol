@@ -23,6 +23,11 @@
 //     for the caller to persist. A caller that doesn't care (Curiosidad)
 //     simply never passes them.
 //
+//     `onSecondTry(itemIdx, isCorrect)` is optional too (only Curiosidad passes
+//     it): it reports the try after a wrong first one. Passing it also gives
+//     that second try to the types that otherwise allow just one answer
+//     (write, listen, hotspot, speed_blanks).
+//
 //   mode: 'deferred' (Practice Cards, whole-card submit-at-the-end):
 //     <Renderer mode="deferred" question={q} submitted={bool} initialState={state?} onStateChange={(state) => void} />
 //     No grading feedback, no locking, while `submitted` is false — the

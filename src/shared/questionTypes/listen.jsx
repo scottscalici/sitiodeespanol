@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { checkAnswerLeniently } from '../../utils/checkAnswer';
 import { playAudio } from '../../utils/playAudio';
+import SecondTryNote from './SecondTryNote';
 
 // Same one-shot grading as `write`, but the prompt is spoken aloud (Spanish
 // text-to-speech) instead of shown — the student types what they hear.
@@ -20,11 +21,12 @@ export const gradeState = (question, state) => [checkAnswerLeniently(state?.valu
 // contract.
 export const Renderer = (props) => (props.mode === 'deferred' ? <DeferredRenderer {...props} /> : <RetryRenderer {...props} />);
 
-const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, initialState, onStateChange, noAutoFocus }) => {
+const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, onSecondTry, initialState, onStateChange, noAutoFocus }) => {
   const [value, setValue] = useState(() => initialState?.value || '');
   const [checked, setChecked] = useState(() => initialState?.checked || false);
   const [isCorrect, setIsCorrect] = useState(() => initialState?.isCorrect || false);
   const [missedAccent, setMissedAccent] = useState(() => initialState?.missedAccent || false);
+  const [missedValue, setMissedValue] = useState(null); // the first answer, when a second one is allowed
   const attemptedRef = React.useRef(false);
 
   useEffect(() => {
@@ -45,15 +47,21 @@ const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, initialStat
   }, [value, checked, isCorrect, missedAccent]);
 
   const handleCheck = () => {
-    if (checked || !value.trim()) return;
+    if (checked || !value.trim() || value === missedValue) return;
     const result = checkAnswerLeniently(value, question.answer, !!question.requireAccents);
-    setIsCorrect(result.correct);
-    setMissedAccent(result.missedAccent);
-    setChecked(true);
     if (!attemptedRef.current) {
       attemptedRef.current = true;
       onItemFirstAttempt(0, result.correct);
+      if (onSecondTry && !result.correct) {
+        setMissedValue(value);
+        return;
+      }
+    } else {
+      onSecondTry?.(0, result.correct);
     }
+    setIsCorrect(result.correct);
+    setMissedAccent(result.missedAccent);
+    setChecked(true);
     onAllCorrect();
   };
 
@@ -77,6 +85,7 @@ const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, initialStat
           checked ? (isCorrect ? 'border-emerald-400 bg-emerald-50 text-emerald-800' : 'border-rose-400 bg-rose-50 text-rose-800') : 'border-slate-300 bg-white text-slate-900'
         }`}
       />
+      {missedValue !== null && !checked && <SecondTryNote />}
       {checked && !isCorrect && !missedAccent && (
         <p className="text-sm text-rose-600">
           Respuesta correcta: <span className="font-bold">{question.answer}</span>

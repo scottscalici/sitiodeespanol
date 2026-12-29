@@ -54,7 +54,7 @@ export const Renderer = (props) => (props.mode === 'deferred' ? <DeferredRendere
 
 const STAGE_LABEL = ['Pista 1 de 3 (la más difícil)', 'Pista 2 de 3', 'Pista 3 de 3 (revelado completo)'];
 
-const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, initialState, onStateChange, hidePrompt }) => {
+const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, onSecondTry, initialState, onStateChange, hidePrompt }) => {
   const [stage, setStage] = useState(() => initialState?.stage || 0);
   const [value, setValue] = useState('');
   const [locked, setLocked] = useState(() => !!initialState?.locked);
@@ -84,6 +84,8 @@ const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, initialStat
 
     if (isCorrect) {
       for (let i = stage; i <= 2; i++) markItem(i, true);
+      // Got it in the end: the closer pictures it took give half back.
+      for (let i = 0; i < stage; i++) onSecondTry?.(i, true);
       setWon(true);
       setLocked(true);
       onAllCorrect();
@@ -95,6 +97,7 @@ const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, initialStat
     setTimeout(() => setLastWrong(false), 400);
 
     if (stage >= 2) {
+      for (let i = 0; i <= 2; i++) onSecondTry?.(i, false);
       setLocked(true);
       onAllCorrect();
     } else {

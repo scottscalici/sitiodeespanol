@@ -12,8 +12,8 @@ import CuriosidadReading from '../components/CuriosidadReading';
 
 // Questions a student works out by checking and fixing. Checking is free: they only
 // move on once it's right, so it counts as right however many tries it took. In the
-// others (a multiple choice, a click on a picture) the first answer counts, because
-// trying every option isn't working it out.
+// others (a multiple choice, a click on a picture) a right first answer counts in
+// full and a right second one half.
 const FREE_TO_CHECK = ['ordering', 'matching', 'dropdown_cloze', 'word_bank_cloze', 'line_bank_cloze', 'text_cloze'];
 const isFreeToCheck = (q) => FREE_TO_CHECK.includes(q.type) || (q.type === 'image_select' && (q.correctIndices || []).length > 1);
 
@@ -41,9 +41,10 @@ export default function CuriosidadQuizEngine() {
   const [completedCategories, setCompletedCategories] = useState([]); // session-only, not persisted
 
   // Whether each gradable item is right, keyed `${questionIdx}-${itemIdx}` (itemIdx
-  // is the pair index for matching, always 0 for single-unit types). The first
-  // attempt decides, except in the questions that are free to check.
+  // is the pair index for matching, always 0 for single-unit types): 1, 0.5 when
+  // it took a second try, or 0. The questions that are free to check get 1.
   const resultsRef = useRef({});
+  const triesRef = useRef({});
 
   const [timerSeconds, setTimerSeconds] = useState(0);
   const [finished, setFinished] = useState(false);
@@ -136,17 +137,20 @@ export default function CuriosidadQuizEngine() {
   // Passed down to the active type's Renderer — builds this engine's own
   // grading key from a bare item index, so no type needs to know about
   // "which question" it's part of.
-  const handleItemFirstAttempt = (itemIdx, isCorrect) => {
+  // The count of tries lives here, so leaving a question and coming back doesn't
+  // give new ones.
+  const recordTry = (itemIdx, isCorrect) => {
     const key = `${currentQuestion}-${itemIdx}`;
-    if (!(key in resultsRef.current)) {
-      resultsRef.current[key] = isCorrect;
-    }
+    const tries = (triesRef.current[key] || 0) + 1;
+    triesRef.current[key] = tries;
+    if (tries === 1) resultsRef.current[key] = isCorrect ? 1 : 0;
+    else if (tries === 2 && isCorrect && !resultsRef.current[key]) resultsRef.current[key] = 0.5;
   };
 
   const handleAllCorrect = () => {
     const q = curiosidad.questions[currentQuestion];
     if (isFreeToCheck(q)) {
-      for (let i = 0; i < getItemCount(q); i++) resultsRef.current[`${currentQuestion}-${i}`] = true;
+      for (let i = 0; i < getItemCount(q); i++) resultsRef.current[`${currentQuestion}-${i}`] = 1;
     }
     setCurrentAllCorrect(true);
   };
@@ -160,8 +164,8 @@ export default function CuriosidadQuizEngine() {
   };
 
   const handleFinishQuiz = async () => {
-    const correctCount = Object.values(resultsRef.current).filter(Boolean).length;
-    const grade = totalItems > 0 ? Math.round((correctCount / totalItems) * 100) : 0;
+    const credit = Object.values(resultsRef.current).reduce((sum, n) => sum + n, 0);
+    const grade = totalItems > 0 ? Math.round((credit / totalItems) * 100) : 0;
     setFinalGrade(grade);
 
     if (!userData || !userData.uid || isAdminPreview(userData)) {
@@ -346,15 +350,17 @@ export default function CuriosidadQuizEngine() {
   }
 
   if (finished) {
-    const correctCount = Object.values(resultsRef.current).filter(Boolean).length;
+    const results = Object.values(resultsRef.current);
+    const correctCount = results.filter((n) => n === 1).length;
+    const halfCount = results.filter((n) => n === 0.5).length;
     return (
       <div className="min-h-screen bg-slate-900 text-white p-6 flex flex-col items-center justify-center gap-6 text-center">
-        <h2 className="text-3xl font-black text-emerald-400 uppercase tracking-tighter">
+        <h2 className="text-3xl! font-black! text-emerald-400! uppercase tracking-tighter m-0!">
           ¡Curiosidad Completada!
         </h2>
         <p className="text-5xl font-black text-white">{finalGrade}%</p>
         <p className="text-xs font-bold text-slate-400">
-          {correctCount} de {totalItems} correctas
+          {correctCount} de {totalItems} correctas{halfCount > 0 && ` + ${halfCount} en el segundo intento (${halfCount === 1 ? 'vale' : 'valen'} la mitad)`}
         </p>
 
         {!isAdmin && (
@@ -405,6 +411,11 @@ export default function CuriosidadQuizEngine() {
   const isLastQuestion = currentQuestion === curiosidad.questions.length - 1;
   const isLastInCategory = hasCategories && posInCategory === currentCategoryIndices.length - 1;
   const isLastCategoryRemaining = hasCategories && completedCategories.length === categoryGroups.length - 1;
+  const triesNote = isFreeToCheck(question)
+    ? 'Inténtalo las veces que quieras: no te quita puntos.'
+    : ['open_ended', 'speed_blanks', 'progressive_reveal'].includes(question.type)
+    ? ''
+    : 'Si fallas, el segundo intento vale la mitad.';
   const isMultipleChoice = question.type === 'multiple_choice';
   const TypeRenderer = QUESTION_TYPES[question.type]?.Renderer;
   const readings = curiosidad.readings || [];
@@ -510,15 +521,16 @@ export default function CuriosidadQuizEngine() {
 
           {!showCategoryPicker && (
           <>
-          <p className={`text-sm text-slate-300 font-bold text-center ${isFreeToCheck(question) ? 'mb-2!' : 'mb-6!'}`}>{question.prompt}</p>
-          {isFreeToCheck(question) && <p className="mb-6! text-sm text-sky-200 text-center">Inténtalo las veces que quieras: no te quita puntos.</p>}
+          <p className={`text-sm text-slate-300 font-bold text-center ${triesNote ? 'mb-2!' : 'mb-6!'}`}>{question.prompt}</p>
+          {triesNote && <p className="mb-6! text-sm text-sky-200 text-center">{triesNote}</p>}
 
           {TypeRenderer && (
             <TypeRenderer
               key={currentQuestion}
               question={question}
               hidePrompt
-              onItemFirstAttempt={handleItemFirstAttempt}
+              onItemFirstAttempt={recordTry}
+              onSecondTry={recordTry}
               onAllCorrect={handleAllCorrect}
             />
           )}

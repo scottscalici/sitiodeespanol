@@ -68,7 +68,7 @@ const OptionContent = ({ text, image }) => (
 // Resolves the instant you click an option — one gradable item, first-
 // attempt-only, lock on correct. Options render as a responsive grid: 2 or 4
 // side-by-side pairs (4 wraps into a 2x2 block), 3 all in one row.
-const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, initialState, onStateChange, hidePrompt }) => {
+const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, onSecondTry, initialState, onStateChange, hidePrompt }) => {
   const [selectedIdx, setSelectedIdx] = useState(() => initialState?.selectedIdx ?? null);
   const [done, setDone] = useState(() => initialState?.done || false);
   const [wrongFlash, setWrongFlash] = useState(false);
@@ -87,12 +87,14 @@ const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, initialStat
   }, [selectedIdx, done]);
 
   const handleSelect = (oIdx) => {
-    if (done) return;
+    if (done || oIdx === selectedIdx) return;
     const isCorrect = question.options[oIdx] === question.answer;
 
     if (!attemptedRef.current) {
       attemptedRef.current = true;
       onItemFirstAttempt(0, isCorrect);
+    } else {
+      onSecondTry?.(0, isCorrect);
     }
 
     setSelectedIdx(oIdx);
