@@ -85,11 +85,12 @@ const whereToStart = (categories) => {
 };
 
 // The whole grade: what each category gives and takes away. The student's page and the
-// Gradebook show this same thing; only the student's has links.
+// Gradebook show this same thing; only the student's has links, because from the teacher's
+// account they would open the teacher's own work.
 export default function NotaDetalle({ grade, links = true }) {
   const { categories } = grade;
   const empty = categories.filter((c) => c.percent === null);
-  const start = links ? whereToStart(categories) : [];
+  const start = whereToStart(categories);
 
   if (grade.percent === null) return <p className="m-0! text-slate-700">Todavía no hay notas en este periodo.</p>;
   return (
@@ -107,10 +108,13 @@ export default function NotaDetalle({ grade, links = true }) {
                   <span className="block font-bold text-slate-900 break-words">{i.title}</span>
                   <span className="block text-sm text-slate-700">Aquí te faltan {one(i.loses)} puntos</span>
                 </span>
-                <Link to={i.href} className="shrink-0 rounded-lg bg-[#1f5a46] px-4 py-3 text-sm font-bold text-white hover:bg-[#174534]">{i.action}</Link>
+                {links
+                  ? <Link to={i.href} className="shrink-0 rounded-lg bg-[#1f5a46] px-4 py-3 text-sm font-bold text-white hover:bg-[#174534]">{i.action}</Link>
+                  : <span className="shrink-0 rounded-lg border-2 border-dashed border-[#1f5a46] px-4 py-2.5 text-sm font-bold text-[#1f5a46]">{i.action}</span>}
               </li>
             ))}
           </ul>
+          {!links && <p className="mb-0! mt-2! text-sm text-slate-700">Así lo ve el estudiante. Los botones solo funcionan en su página.</p>}
         </section>
       )}
 

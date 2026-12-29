@@ -1254,7 +1254,14 @@ const handleResetPassword = async () => {
                       <tr key={student.uid} className="hover:bg-slate-700/20 transition-colors">
                         <td className="p-4 pl-6 sticky left-0 bg-slate-800">
                           <p className="font-bold text-white flex items-center gap-2">
-                            {displayName}
+                            <button
+                              type="button"
+                              onClick={() => setNotaModal(student.id)}
+                              className="cursor-pointer text-left font-bold underline decoration-slate-500 underline-offset-4 hover:text-amber-300"
+                              title="Ver su nota y por dónde empezar"
+                            >
+                              {displayName}
+                            </button>
                             {student.streak_count > 0 && (
                               <span
                                 className="inline-flex items-center gap-0.5 text-[10px] font-black text-orange-400 shrink-0"

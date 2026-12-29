@@ -1932,7 +1932,7 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   mountain; its kind comes from `contentType`, the camp from the live percent.
 - **Mi nota** (`/mi-nota`, `utils/notas.js`, `notasData.js`, `components/notas/`; Scott, Dec 29, 2026): the class grade so far, with the
   points each category gives and is missing. Weights are in `data/gradeWeights.js`, shared with the FAQ. `gradeFor()` is the only place it
-  is worked out; the Gradebook's Nota column opens the same thing. Inside a category points are added up (quiz 100,
+  is worked out; in the Gradebook, a student's name or Nota opens the same thing, "Por dónde empezar" included. Inside a category points are added up (quiz 100,
   lesson exam 500), and an empty category's weight goes to the others. When a quiz was retaken, the higher score counts (his call). It counts the current
   quarter; with no dates typed for it, everything since the last one ended. **Imported grades** (Gradebook → Importar notas: VHL, KWL, or
   Schoology's own export for quizzes given there) are never saved in `users`, which classmates can read: the real one is
