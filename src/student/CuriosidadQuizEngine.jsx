@@ -350,18 +350,12 @@ export default function CuriosidadQuizEngine() {
   }
 
   if (finished) {
-    const results = Object.values(resultsRef.current);
-    const correctCount = results.filter((n) => n === 1).length;
-    const halfCount = results.filter((n) => n === 0.5).length;
     return (
       <div className="min-h-screen bg-slate-900 text-white p-6 flex flex-col items-center justify-center gap-6 text-center">
         <h2 className="text-3xl! font-black! text-emerald-400! uppercase tracking-tighter m-0!">
           ¡Curiosidad Completada!
         </h2>
         <p className="text-5xl font-black text-white">{finalGrade}%</p>
-        <p className="text-xs font-bold text-slate-400">
-          {correctCount} de {totalItems} correctas{halfCount > 0 && ` + ${halfCount} en el segundo intento (${halfCount === 1 ? 'vale' : 'valen'} la mitad)`}
-        </p>
 
         {!isAdmin && (
           <div className="p-4 bg-amber-950/30 rounded-2xl border border-amber-900/50 max-w-xs mx-auto">
@@ -411,11 +405,6 @@ export default function CuriosidadQuizEngine() {
   const isLastQuestion = currentQuestion === curiosidad.questions.length - 1;
   const isLastInCategory = hasCategories && posInCategory === currentCategoryIndices.length - 1;
   const isLastCategoryRemaining = hasCategories && completedCategories.length === categoryGroups.length - 1;
-  const triesNote = isFreeToCheck(question)
-    ? 'Inténtalo las veces que quieras: no te quita puntos.'
-    : ['open_ended', 'speed_blanks', 'progressive_reveal'].includes(question.type)
-    ? ''
-    : 'Si fallas, el segundo intento vale la mitad.';
   const isMultipleChoice = question.type === 'multiple_choice';
   const TypeRenderer = QUESTION_TYPES[question.type]?.Renderer;
   const readings = curiosidad.readings || [];
@@ -521,8 +510,7 @@ export default function CuriosidadQuizEngine() {
 
           {!showCategoryPicker && (
           <>
-          <p className={`text-sm text-slate-300 font-bold text-center ${triesNote ? 'mb-2!' : 'mb-6!'}`}>{question.prompt}</p>
-          {triesNote && <p className="mb-6! text-sm text-sky-200 text-center">{triesNote}</p>}
+          <p className="text-sm text-slate-300 font-bold mb-6! text-center">{question.prompt}</p>
 
           {TypeRenderer && (
             <TypeRenderer

@@ -204,7 +204,7 @@ const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, onSecondTry
 
       {fixing && (
         <div className="text-center">
-          <p className="mb-3! text-sm font-bold text-amber-300">Ahora, sin reloj, arregla las rojas: cada una vale la mitad.</p>
+          <p className="mb-3! text-sm font-bold text-amber-300">Ahora, sin reloj, arregla las rojas.</p>
           <button
             onClick={finishFixing}
             className="min-h-11 px-6 py-2 bg-amber-300 hover:bg-amber-200 text-stone-950 font-black rounded-lg text-sm"

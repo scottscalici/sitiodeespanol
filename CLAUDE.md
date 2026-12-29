@@ -1802,7 +1802,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   and `cur-65-s4` (harder, Spanish 4); a null día on one course keeps it out of that course.
 - **Checking is free in a curiosidad** (Scott, Dec 28, 2026): in ordering, matching, fill-in-the-blank and
   pick-several-pictures questions, only the final answer counts. In all the others a right second try is worth
-  half (his call too), and those that allowed one answer now allow two (`onSecondTry`). The gradebook counts completion only, so this changes just the percent and the points
+  half (his call too), and those that allowed one answer now allow two (`onSecondTry`). Students aren't told any of this
+  on the page (his call). The gradebook counts completion only, so this changes just the percent and the points
   (`FREE_TO_CHECK` in `CuriosidadQuizEngine.jsx`).
 - **Home page: a card only shows on a day that has one** (Scott, Dec 24, 2026). Evaluación,
   calentamiento, grammar and vocabulary always show, vocabulary right under grammar. The rest
