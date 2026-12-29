@@ -145,6 +145,9 @@ const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, onSecondTry
 // deferred renderer — no lock, colored live once `submitted` is true.
 const DeferredRenderer = ({ question, submitted, initialState, onStateChange, hidePrompt }) => {
   const [click, setClick] = useState(() => (initialState?.x != null ? { x: initialState.x, y: initialState.y } : null));
+  // The whole picture has to fit on a laptop screen between the prompt and the
+  // buttons, or students miss what is at the bottom of it.
+  const [ratio, setRatio] = useState(null);
 
   React.useEffect(() => {
     onStateChange?.({ x: click?.x, y: click?.y });
@@ -158,8 +161,8 @@ const DeferredRenderer = ({ question, submitted, initialState, onStateChange, hi
   return (
     <div className="space-y-3">
       {!hidePrompt && <h2 className="text-lg font-bold text-slate-800">{question.prompt}</h2>}
-      <div className="relative inline-block w-full">
-        <img src={question.image} alt="" onClick={handleClick} className="w-full rounded-lg border border-slate-200 cursor-crosshair" />
+      <div className="relative block w-full mx-auto" style={ratio ? { maxWidth: `max(520px, calc((100dvh - 17.5rem) * ${ratio}))` } : undefined}>
+        <img src={question.image} alt="" onClick={handleClick} onLoad={(e) => setRatio(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight)} className="w-full rounded-lg border border-slate-200 cursor-crosshair" />
         {click && (
           <ClickMarker
             x={click.x}

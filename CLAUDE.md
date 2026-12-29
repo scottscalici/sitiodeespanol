@@ -1952,6 +1952,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   activities (not of their questions), with the rutas' late rule: each activity saves `credit`, what its grade counts for, next to `grade`. If VHL has the same title, the
   higher one counts. Students do them at `/practicas?leccion=<tarea id>`; exceptions are `progress.practiceSets['<course>_<tarea id>'].teacherOverride`
   (the lesson's column in the Gradebook). Write new activities inspired by the types VHL and KWL have, never their exercises.
+  Descubre 2, lección 3 (`practica_s2_leccion3_1` and `_2`) is the model: pictures are our own drawings (SVG saved as WebP in Storage,
+  `practice_cards/leccion3/`), with one possible answer each, and tap areas about 40px or more on a phone.
 - **Mis exámenes** (`/mis-examenes`, `utils/myExams.js`): the student's own finished exams as
   boarding passes. An exam the teacher reopened shows its score but never its questions.
 - **Calentamiento forge** (`ForgeScene.jsx`, `forgeArt.jsx`,
