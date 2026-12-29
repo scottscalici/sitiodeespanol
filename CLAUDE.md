@@ -1956,7 +1956,7 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   up): part 1 recognizes the words, part 2 produces them, with the same pictures, and every word of the section is in one of them.
   **Review goes backwards only** (his rule): 3.1 has only 3.1 words, 3.2 is mostly 3.2 but brings back every 3.1 word, and so on; never a word
   from a later section, not even in an explanation. Best is one question that uses both lists ("Compras una mesita de noche. Toca el cuarto").
-  Descubre 2, lección 3 (`practica_s2_leccion3_1`, `_1b`, `_2`, `_2b`) is the model: pictures are our own drawings (SVG saved as WebP in Storage,
+  Descubre 2, lección 3 (`practica_s2_leccion3_1`, `_1b`, up to `_4b`) is the model: pictures are our own drawings (SVG saved as WebP in Storage,
   `practice_cards/leccion3/`), with one possible answer each, and tap areas about 40px or more on a phone.
 - **Mis exámenes** (`/mis-examenes`, `utils/myExams.js`): the student's own finished exams as
   boarding passes. An exam the teacher reopened shows its score but never its questions.
