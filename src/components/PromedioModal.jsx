@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
-import { practiceHref } from '../utils/practicas';
-import { weightedAverageFromBreakdown } from '../utils/warmupBreakdown';
+import MiNotaLink from './notas/MiNotaLink';
+import { practiceHref, weightedAverageFromBreakdown } from '../utils/warmupBreakdown';
 
 const KINDS = [
   { kind: 'calentamiento', emoji: '🔥', name: 'Calentamientos', to: '/calentamientos', link: 'Mis calentamientos' },
@@ -59,6 +59,9 @@ export default function PromedioModal({ average, breakdown, onClose }) {
         </div>
 
         <div className="p-5">
+          <MiNotaLink className="mb-4 block rounded-xl bg-white p-4 font-bold text-sky-800 underline underline-offset-4 ring-1 ring-slate-200 hover:bg-sky-50">
+            Este promedio es solo una parte. Ver toda mi nota
+          </MiNotaLink>
           <ul className="m-0! list-none! space-y-3 p-0!">
             {KINDS.map((k) => <Kind key={k.kind} {...k} items={breakdown.filter((b) => b.kind === k.kind)} />)}
           </ul>

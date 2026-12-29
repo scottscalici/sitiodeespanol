@@ -5,74 +5,7 @@ import { getCachedCollection } from '../utils/firestoreCache';
 import { renderFormattedText } from '../utils/formattedText';
 import { STATUS_COLOR } from '../components/evaluacion/boardStyles';
 import { LETTERS, PRIZES, SECONDS } from '../utils/cartero';
-
-// Grading breakdown data lives here as plain config, not hardcoded into the
-// JSX below — makes it obvious at a glance that the two courses' categories
-// are independent lists, and keeps the (not-quite-identical) S2/S4 wording
-// for "Trabajo de Clase" and "Dominio" from drifting apart by accident if
-// one gets edited later without the other.
-const GRADING = {
-  s2: {
-    label: 'Spanish 2 (S2)',
-    categories: [
-      {
-        name: 'Evaluaciones',
-        weight: 35,
-        desc: 'Quizzes and tests. Both are recorded in the gradebook the same way, but tests are weighted more heavily than quizzes.',
-      },
-      {
-        name: 'Dominio',
-        weight: 25,
-        desc: 'All of your assigned Learning Paths (Rutas de Aprendizaje). This grade is based only on completing the path — not on your score within each segment.',
-      },
-      {
-        name: 'Español Práctico',
-        weight: 20,
-        desc: 'Speaking, listening, reading, and writing activities.',
-      },
-      {
-        name: 'Trabajo de Clase',
-        weight: 10,
-        desc: 'Classwork — the warm-ups and other practice activities that show up on this website. Verb conjugations in the warm-up and práctica are graded on accuracy, but you can redo them as many times as you need — only your best score counts. Curiosidades are graded on completion only.',
-      },
-      {
-        name: 'Práctica',
-        weight: 10,
-        desc: 'Assignments from VHL.',
-      },
-    ],
-  },
-  s4: {
-    label: 'Spanish 4 / IB (S4)',
-    categories: [
-      {
-        name: 'Evaluaciones',
-        weight: 25,
-        desc: 'Quizzes and tests — for us, mostly quizzes.',
-      },
-      {
-        name: 'Dominio',
-        weight: 25,
-        desc: 'The completion percentage of your Learning Paths — this is the only thing that goes into this category.',
-      },
-      {
-        name: 'Práctica',
-        weight: 20,
-        desc: 'Assignments from Reporteros Cuatro, via the KWL hub.',
-      },
-      {
-        name: 'Español Práctico',
-        weight: 20,
-        desc: 'IB reading texts, and speaking practice like IA prep.',
-      },
-      {
-        name: 'Trabajo de Clase',
-        weight: 10,
-        desc: 'Classwork — the warm-ups (calentamientos) and other practice activities on this website, including Curiosidades.',
-      },
-    ],
-  },
-};
+import { GRADING } from '../data/gradeWeights';
 
 // What the Evaluaciones board can say. Keep the words and colors matching
 // pathStatus.js, examFlights.js and boardStyles.js.

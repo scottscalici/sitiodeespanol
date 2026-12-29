@@ -9,6 +9,7 @@ import FlightRow from './evaluacion/FlightRow';
 import BoardingPass from './evaluacion/BoardingPass';
 import ExamCalendar from './evaluacion/ExamCalendar';
 import OralResults from './evaluacion/OralResults';
+import MiNotaLink from './notas/MiNotaLink';
 import { BOARD_CSS } from './evaluacion/boardStyles';
 
 // Under this, the card offers Recuperación next to the score.
@@ -87,6 +88,7 @@ export default function Evaluacion({ evals = [], liveDia, course, cal = [], sect
           <Link to="/mis-examenes" className={headerButton} title="Los exámenes que ya hiciste en el sitio">
             Mis exámenes
           </Link>
+          <MiNotaLink className={headerButton} title="Tu nota de la clase hasta ahora" />
           <button type="button" onClick={() => setIsCalendarOpen(true)} className={headerButton} title="Todas las evaluaciones y tus notas">
             Calendario
           </button>

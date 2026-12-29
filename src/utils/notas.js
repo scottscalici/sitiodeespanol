@@ -1,0 +1,299 @@
+import { GRADING } from '../data/gradeWeights';
+import { computeGradedPercent, getUnitSummary, isPastEffectiveDueDate } from './learningPathProgress';
+import { buildWarmupBreakdown, getAssignedCuriosidades, getAssignedWarmups, practiceHref } from './warmupBreakdown';
+import { withExtensions } from './homeworkExtension';
+
+// The class grade, worked out from what the site knows plus the grades imported from VHL,
+// KWL and Schoology. Pure functions: "Mi nota" and the Gradebook both use gradeFor(), so a
+// student and the teacher always see the same number.
+//
+// Inside a category points are added up, exactly as Schoology does (checked against its own
+// category scores): a lesson exam is 500 points and a quiz 100. A category with nothing in
+// it yet is left out, and the others share its weight.
+
+export const QUIZ_POINTS = 100;
+export const EXAM_POINTS = 500;
+export const EXEMPT = 'exento';
+// Under this, a quiz offers Recuperación (same as the home card).
+const RETAKE_BELOW = 80;
+// The ones the site already works out by itself, so they are never imported.
+export const LIVE_CATEGORIES = ['dominio', 'clase'];
+
+const plain = (text) => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const SMALL_WORDS = new Set(['prueba', 'de', 'del', 'la', 'el', 'los', 'las']);
+
+// "Imperfecto o pretérito (prueba)" in Schoology is "Pretérito o imperfecto" here: the same
+// words in any order are the same grade.
+export const matchKey = (title) =>
+  plain(title).replace(/\[[^\]]*\]/g, ' ').replace(/[^a-z0-9.]+/g, ' ').split(' ').filter((w) => w && !SMALL_WORDS.has(w)).sort().join('_').replace(/\./g, '-');
+
+export const isExam = (label) => /^examen\b/.test(plain(label).trim());
+
+const quarterDone = (q, today) => q.startDate && q.endDate && q.endDate < today;
+const nextDay = (fecha) => {
+  const d = new Date(`${fecha}T12:00:00`);
+  d.setDate(d.getDate() + 1);
+  return d.toLocaleDateString('en-CA');
+};
+// The dates that count today: this quarter, or everything since the last one ended when
+// the next one's dates haven't been typed in yet. Null means the whole year.
+export const currentRange = (quarters, today) => {
+  const now = (quarters || []).find((q) => q.startDate && q.endDate && q.startDate <= today && today <= q.endDate);
+  if (now) return now;
+  const last = (quarters || []).filter((q) => quarterDone(q, today)).sort((a, b) => b.endDate.localeCompare(a.endDate))[0];
+  return last ? { startDate: nextDay(last.endDate), endDate: '9999-12-31' } : null;
+};
+// día -> date for one section: A and B meet on different dates.
+export const datesFor = (calendar, section) => {
+  const ciclo = String(section || '').trim().slice(-1).toUpperCase();
+  return Object.fromEntries((calendar || []).filter((c) => c.dia != null && c.fecha && (!c.ciclo || !ciclo || c.ciclo === ciclo)).map((c) => [Number(c.dia), c.fecha]));
+};
+const inRange = (fecha, range) => !range || Boolean(fecha && fecha >= range.startDate && fecha <= range.endDate);
+
+const item = (fields) => ({ earned: 0, max: 0, percent: null, counts: true, ...fields });
+const scored = (percent, max) => ({ percent, max, earned: (percent / 100) * max });
+
+const importedItems = (imported, key, range, today) =>
+  (imported || [])
+    .filter((n) => n.category === key && inRange(n.date, range) && n.date <= today)
+    .map((n) => item({
+      id: n.id,
+      title: n.title,
+      fecha: n.date,
+      match: matchKey(n.title),
+      ...(key === 'evaluaciones' && n.percent < RETAKE_BELOW && !isExam(n.title) ? { href: '/recuperacion', action: 'Recuperación' } : {}),
+      ...(n.percent === EXEMPT ? { counts: false, note: 'Exento' } : scored(n.percent, n.max)),
+    }));
+
+// A quiz can be in both places: taken again on the site and in the Schoology file. The
+// better one stays, whichever file is newer.
+const withoutTwins = (items) => {
+  const best = new Map();
+  items.forEach((i) => {
+    const other = best.get(i.match);
+    if (!other) return best.set(i.match, i);
+    const keep = (i.percent ?? -1) > (other.percent ?? -1) ? i : other;
+    return best.set(i.match, { ...keep, fecha: [other.fecha, i.fecha].filter(Boolean).sort()[0], href: i.href || other.href });
+  });
+  return [...best.values()];
+};
+
+const examItems = ({ attempts, evaluaciones, fechaByDia, range, today }) =>
+  (attempts || []).flatMap((a) => {
+    if (a.status !== 'finished' || typeof a.score !== 'number') return [];
+    const label = (a.evalLabel || 'Examen').trim();
+    const day = (evaluaciones || []).find((e) => e.label?.trim() === label);
+    const taken = a.finishedAt ? new Date(a.finishedAt).toLocaleDateString('en-CA') : null;
+    const fecha = (day && fechaByDia[Number(day.dia)]) || taken;
+    if (!inRange(fecha, range) || fecha > today) return [];
+    return [item({ id: a.circleId, title: label, fecha, match: matchKey(label), ...scored(a.score, isExam(label) ? EXAM_POINTS : QUIZ_POINTS), href: a.score < RETAKE_BELOW ? '/recuperacion' : '/mis-examenes', action: a.score < RETAKE_BELOW ? 'Recuperación' : 'Ver' })];
+  });
+
+const pathItems = ({ student, course, tasks, metas, fechaByDia, range, today }) =>
+  withExtensions(tasks, student.homeworkExtensions, course)
+    .filter((t) => t.tipo === 'Dominio' && t.path_id && metas[t.path_id]?.totalPods && fechaByDia[Number(t.day_assigned)] <= today)
+    .filter((t, i, all) => all.findIndex((o) => o.path_id === t.path_id) === i)
+    .flatMap((t) => {
+      const fecha = fechaByDia[Number(t.day_due)];
+      if (!inRange(fecha, range)) return [];
+      const node = student.progress?.[t.path_id];
+      const percent = Math.round(computeGradedPercent(node, getUnitSummary(student.progress, t.path_id, metas[t.path_id]).percent, t, fechaByDia));
+      // An extension the teacher gave counts too: it isn't late until that day has passed.
+      const due = fecha < today && (!t.enforceDueDate || isPastEffectiveDueDate(t, fechaByDia, node?.teacherOverride));
+      return [item({
+        id: t.path_id,
+        title: (t.titulo || 'Ruta').trim(),
+        fecha,
+        ...scored(percent, 100),
+        counts: due || percent >= 100,
+        note: due || percent >= 100 ? null : 'Todavía no cuenta',
+        href: `/student-learning-path/${t.day_assigned}?path=${encodeURIComponent(t.path_id)}`,
+        action: percent >= 100 ? 'Ver' : 'Seguir',
+      })];
+    });
+
+const speakingItems = ({ course, conversations, handedIn, fechaByDia, range, today }) =>
+  (conversations || []).filter((c) => [c.courses || []].flat().includes(course)).flatMap((c) => {
+    const fecha = [c.dias || []].flat().map((d) => fechaByDia[Number(d)]).filter(Boolean).sort()[0];
+    if (!inRange(fecha, range) || !(fecha <= today)) return [];
+    const done = handedIn.has(c.id);
+    return [item({ id: c.id, title: c.titulo, fecha, match: matchKey(c.titulo), ...(done ? scored(100, 100) : { counts: false, note: 'Sin entregar' }), href: `/actividad/conversacion/${c.id}`, action: done ? 'Ver' : 'Entregar' })];
+  });
+
+const KIND_LINK = {
+  calentamiento: (b) => `/calentamiento/${b.course}/${b.dia}`,
+  practica: (b) => practiceHref(b.cardId || b.id, b.assignmentId),
+  curiosidad: (b) => `/curiosidad-quiz/${b.id}`,
+};
+const KIND_FIELD = { calentamiento: 'warmups', practica: 'practiceCards', curiosidad: 'curiosidades' };
+const classworkItems = ({ student, course, calentamientos, practiceCards, curiosidades, fechaByDia, range, today }) => {
+  const weight = (c) => c.gradeWeight || 1;
+  const of = (kind, assigned, ...rest) =>
+    buildWarmupBreakdown(assigned, student.progress?.[KIND_FIELD[kind]] || {}, ...rest).map((b) => item({
+      id: `${kind}_${b.id}`,
+      kind,
+      title: b.title,
+      fecha: b.fecha,
+      percent: Math.round(b.grade),
+      earned: b.points,
+      max: b.possible,
+      counts: !b.excusedByTeacher,
+      note: b.excusedByTeacher ? 'Excusada' : b.completed ? null : 'Sin hacer',
+      href: b.excusedByTeacher ? null : KIND_LINK[kind](b),
+      action: b.completed ? 'Mejorar' : 'Hacer',
+    }));
+  return [
+    ...of('calentamiento', getAssignedWarmups(calentamientos, fechaByDia, course, today, range)),
+    ...of('practica', getAssignedWarmups(practiceCards, fechaByDia, course, today, range), weight),
+    ...of('curiosidad', getAssignedCuriosidades(curiosidades, fechaByDia, course, today, range), weight, (entry) => (entry?.completed ? 100 : 0)),
+  ];
+};
+
+// data = { student, course, today, range, fechaByDia, tasks, metas, attempts, evaluaciones,
+// conversations, handedIn (Set of ids), calentamientos, practiceCards, curiosidades, imported }
+// Returns { percent, categories: [{ key, name, weight, share, percent, earned, max, gives,
+// loses, items }] }. `share` is what the category is worth out of 100 today, `gives` and
+// `loses` how many of those points the student has and is missing.
+export const gradeFor = (data) => {
+  const { imported, range, today } = data;
+  const lists = {
+    evaluaciones: withoutTwins([...importedItems(imported, 'evaluaciones', range, today), ...examItems(data)]),
+    dominio: pathItems(data),
+    practico: withoutTwins([...importedItems(imported, 'practico', range, today), ...speakingItems(data)]),
+    practica: importedItems(imported, 'practica', range, today),
+    clase: classworkItems(data),
+  };
+  const categories = (GRADING[data.course]?.categories || []).map((c) => {
+    const items = lists[c.key];
+    const counting = items.filter((i) => i.counts);
+    const max = counting.reduce((n, i) => n + i.max, 0);
+    const earned = counting.reduce((n, i) => n + i.earned, 0);
+    return { key: c.key, name: c.name, weight: c.weight, items, max, earned, percent: max ? (earned / max) * 100 : null };
+  });
+  const total = categories.reduce((n, c) => n + (c.percent === null ? 0 : c.weight), 0);
+  const withShare = categories.map((c) => {
+    if (c.percent === null) return { ...c, share: 0, gives: 0, loses: 0 };
+    const share = (c.weight / total) * 100;
+    const items = c.items.map((i) => (i.counts && i.max ? { ...i, loses: Math.max(0, ((i.max - i.earned) / c.max) * share) } : i));
+    return { ...c, items, share, gives: (c.percent / 100) * share, loses: Math.max(0, (1 - c.percent / 100) * share) };
+  });
+  return { percent: total ? withShare.reduce((n, c) => n + c.gives, 0) : null, categories: withShare };
+};
+
+// --- Reading the files ---
+
+// VHL saves its files in an old Windows encoding, so "Práctica" breaks if read as UTF-8.
+export const decodeFile = (buffer) => {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(buffer).replace(/^\ufeff/, '');
+  } catch {
+    return new TextDecoder('windows-1252').decode(buffer);
+  }
+};
+
+export const parseCsv = (text) => {
+  const rows = [];
+  let row = [];
+  let cell = '';
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ',') { row.push(cell.trim()); cell = ''; }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell.trim());
+      rows.push(row);
+      row = [];
+      cell = '';
+    } else cell += ch;
+  }
+  if (cell || row.length) rows.push([...row, cell.trim()]);
+  return rows.filter((r) => r.some(Boolean));
+};
+
+// "91.67%" -> 91.67. "Not Attempted", "Pending", "-" and blanks have no grade, not a zero.
+const toNumber = (text) => {
+  const t = String(text ?? '').trim().replace(/%$/, '').trim();
+  return /^\d+(\.\d+)?$/.test(t) ? Number(t) : null;
+};
+
+const SCHOOLOGY_CATEGORY = { evaluacion: 'evaluaciones', evaluaciones: 'evaluaciones', dominio: 'dominio', 'espanol practico': 'practico', practica: 'practica', 'trabajo de clase': 'clase' };
+const SCHOOLOGY_COLUMN = /^(.*) \(Max Points: ([\d.]+)(?:, Due Date: (\d+)\/(\d+)\/(\d+)[^,]*)?, Grading Category: (.*)\)$/;
+const cleanTitle = (title) => title.replace(/\s*\(prueba\)\s*$/i, '').replace(/\s*-\s*$/, '').trim();
+
+// { source, rows: [{ first, last, schoologyId, cells }], columns: [{ index, header, ... }] }
+// or { error } with what to do about it.
+export const readGradeFile = (text) => {
+  const [header = [], ...body] = parseCsv(text);
+  const at = (name) => header.findIndex((h) => plain(h) === name);
+  const first = at('first name');
+  const last = at('last name');
+  if (first < 0 || last < 0) return { error: 'Este archivo no tiene una fila por estudiante. De KWL, descarga "Student Summary Report", no "Class Summary Report".' };
+  const id = at('unique user id');
+  const rows = body
+    .filter((r) => r[first] && r[last] && !/average/i.test(`${r[first]} ${r[last]}`))
+    .map((r) => ({ first: r[first], last: r[last], schoologyId: id < 0 ? '' : r[id] || '', cells: r }));
+  const hasGrades = (index) => rows.some((r) => toNumber(r.cells[index]) !== null);
+
+  if (id >= 0) {
+    const columns = header.flatMap((h, index) => {
+      const m = h.match(SCHOOLOGY_COLUMN);
+      const category = m && SCHOOLOGY_CATEGORY[plain(m[6])];
+      if (!category || !m[3]) return [];
+      const date = `20${m[5].slice(-2)}-${m[3].padStart(2, '0')}-${m[4].padStart(2, '0')}`;
+      return [{ index, header: m[1], title: cleanTitle(m[1]), category, max: Number(m[2]), date, empty: !hasGrades(index) }];
+    });
+    return { source: 'schoology', rows, columns };
+  }
+  const lessonGrade = at('lesson grade');
+  if (lessonGrade >= 0) {
+    return { source: 'vhl', rows, lessonGrade, columns: header.flatMap((h, index) => (index > lessonGrade ? [{ index, header: h, empty: !hasGrades(index) }] : [])) };
+  }
+  if (at('student average') >= 0) {
+    const skip = new Set([first, last, at('student average')]);
+    return { source: 'kwl', rows, columns: header.flatMap((h, index) => (h && !skip.has(index) ? [{ index, header: h, title: h, empty: !hasGrades(index) }] : [])) };
+  }
+  return { error: 'No reconozco este archivo. Tiene que ser de VHL ("Lesson Grade"), de KWL ("Student Average") o de Schoology ("Unique User ID").' };
+};
+
+// What one student has in one column, as a percent. Schoology's cells are points.
+export const cellPercent = (cell, { source, max = 100, boost = 0 }) => {
+  if (source === 'schoology' && plain(cell) === 'exempt') return EXEMPT;
+  const n = toNumber(cell);
+  if (n === null) return null;
+  const percent = source === 'schoology' ? (n / max) * 100 : n;
+  // The class-work curve only helps, and a zero stays a zero.
+  return Math.round((boost && percent > 0 ? Math.max(percent, Math.min(100, percent + boost)) : percent) * 100) / 100;
+};
+export const averagePercent = (cells, options) => {
+  const numbers = cells.map(toNumber).filter((n) => n !== null);
+  return numbers.length ? cellPercent(String(numbers.reduce((a, b) => a + b, 0) / numbers.length), options) : null;
+};
+
+// VHL's own Lesson Grade already leaves the exam out, so the exam is a grade of its own.
+export const looksLikeExam = (header) => /\bexamen\b|vocabulario y estructuras/.test(plain(header));
+
+// --- Finding each student ---
+
+export const nameKey = (first, last) => `${plain(first).replace(/[^a-z]+/g, ' ').trim()}|${plain(last).replace(/[^a-z]+/g, ' ').trim()}`;
+
+// Schoology's id first, then the exact name, then a name the teacher or an earlier Schoology
+// file already matched (`known`: nameKey -> uid). Never a guess: null when nobody fits.
+export const studentFinder = (students, known = {}) => {
+  const byId = new Map(students.filter((s) => s.schoologyId).map((s) => [s.schoologyId.trim(), s.id]));
+  const byName = new Map();
+  students.forEach((s) => {
+    const key = nameKey(s.firstName, s.lastName);
+    byName.set(key, byName.has(key) ? null : s.id);
+  });
+  const ids = new Set(students.map((s) => s.id));
+  return (row) => {
+    const key = nameKey(row.first, row.last);
+    return byId.get(row.schoologyId) || byName.get(key) || (ids.has(known[key]) ? known[key] : null) || null;
+  };
+};

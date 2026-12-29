@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { doc, getDoc, setDoc, arrayUnion, arrayRemove, deleteField } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { db, app } from '../../firebase'; // 👈 Make sure 'app' is imported here!
-import { getCachedCollection, invalidateCollectionCache } from '../../utils/firestoreCache';
+import { getCachedCollection, getCachedDoc, invalidateCollectionCache } from '../../utils/firestoreCache';
 import {
   fetchUnitProgressMeta,
   getAssignedDominioTasks,
@@ -12,6 +12,8 @@ import {
 } from '../../utils/learningPathProgress';
 import SelfEvaluationModal from './components/SelfEvaluationModal';
 import TeacherRecuperacionTab from './components/TeacherRecuperacionTab';
+import ImportarNotas from './components/ImportarNotas';
+import NotaDetalle from '../../components/notas/NotaDetalle';
 import BadgeIcon from '../../components/BadgeIcon';
 import { getAllEarnedBadges, BADGE_TIER_LABELS } from '../../utils/gamification';
 import {
@@ -21,6 +23,8 @@ import {
   weightedAverageFromBreakdown,
 } from '../../utils/warmupBreakdown';
 import { fetchGateCircles } from '../../utils/evaluaciones';
+import { EXEMPT, currentRange, datesFor, gradeFor } from '../../utils/notas';
+import { fetchKnownNames, fetchNotes, fetchPaths, notesFor } from '../../utils/notasData';
 import { SELF_EVALUATION_GRADE, fetchAllSelfEvaluations, hasSelfEvaluation } from '../../utils/selfEvaluation';
 
 // Below 50 = flag red, below 70 = flag yellow, otherwise no flag.
@@ -48,7 +52,7 @@ export default function TeacherGradebook() {
   // deep-link straight into a tab instead of always landing on 'gradebook'.
   const [activeTab, setActiveTab] = useState(() => {
     const tab = searchParams.get('tab');
-    return tab === 'recuperacion' || tab === 'diagnostics' ? tab : 'gradebook';
+    return ['recuperacion', 'diagnostics', 'importar'].includes(tab) ? tab : 'gradebook';
   });
   const [unitColumns, setUnitColumns] = useState([]); // [{ path_id, titulo, day_due, courses: Set }]
   const [unitMeta, setUnitMeta] = useState({}); // { [path_id]: { isFlat, pods, totalPods } }
@@ -69,6 +73,11 @@ export default function TeacherGradebook() {
   const [selfEvalConversations, setSelfEvalConversations] = useState([]);
   const [selfEvaluations, setSelfEvaluations] = useState({});
   const [selfEvalModal, setSelfEvalModal] = useState(null); // { name, title, record }
+  // Imported grades (VHL, KWL, Schoology), and what else the class grade is made of.
+  const [notes, setNotes] = useState([]);
+  const [knownNames, setKnownNames] = useState({});
+  const [gradeSources, setGradeSources] = useState(null); // { calendar, tareas, evaluaciones, metas }
+  const [notaModal, setNotaModal] = useState(null); // uid
   const [todaysWarmupByCourse, setTodaysWarmupByCourse] = useState({});
   // Every calentamiento doc (id, course, dia, title, excused), so we know
   // which warmups were actually assigned (and by when) for the
@@ -293,7 +302,29 @@ export default function TeacherGradebook() {
       }
     };
 
+    const fetchGradeSources = async () => {
+      try {
+        const [year, tareas, evaluaciones, imported, names] = await Promise.all([
+          getCachedDoc('config', 'academic_year_2026_2027', { force }),
+          getCachedDoc('curriculum_tracks', 'tareas_master', { force }),
+          getCachedDoc('curriculum_tracks', 'evaluaciones_master', { force }),
+          fetchNotes(),
+          fetchKnownNames(),
+        ]);
+        const calendar = year?.map || [];
+        const today = new Date().toLocaleDateString('en-CA');
+        const dates = datesFor(calendar);
+        const metas = await fetchPaths([...(tareas?.s2 || []), ...(tareas?.s4 || [])].filter((t) => dates[Number(t.day_assigned)] <= today));
+        setNotes(imported);
+        setKnownNames(names);
+        setGradeSources({ calendar, tareas, evaluaciones, metas });
+      } catch (error) {
+        console.error('Error fetching what the class grade is made of:', error);
+      }
+    };
+
     await Promise.all([
+      fetchGradeSources(),
       fetchStudents(),
       fetchQuarters(),
       fetchBadgeCatalog(),
@@ -575,6 +606,46 @@ export default function TeacherGradebook() {
       .sort((a, b) => Math.min(...a.dias, 999) - Math.min(...b.dias, 999));
   }, [selfEvalConversations, selfEvaluations, visibleStudents, calendarFechaByDia]);
 
+  // The whole class grade, exactly as the student sees it in "Mi nota", for the period
+  // chosen above (by itself, the one that counts today).
+  const gradeRange = useMemo(() => {
+    if (viewQuarterId === 'current') return currentRange(quarters, new Date().toLocaleDateString('en-CA'));
+    return quarters[Number(viewQuarterId)] || null; // 'all' is the whole year
+  }, [quarters, viewQuarterId]);
+  const gradesByUid = useMemo(() => {
+    if (!gradeSources) return new Map();
+    const { calendar, tareas, evaluaciones, metas } = gradeSources;
+    const attempts = Object.values(attemptsByKey);
+    return new Map(visibleStudents.map((student) => {
+      const { course, id } = student;
+      return [id, gradeFor({
+        student,
+        course,
+        today: new Date().toLocaleDateString('en-CA'),
+        range: gradeRange,
+        fechaByDia: datesFor(calendar, student.section),
+        tasks: tareas?.[course] || [],
+        metas,
+        attempts: attempts.filter((a) => a.uid === id),
+        evaluaciones: evaluaciones?.[course] || [],
+        conversations: selfEvalConversations,
+        handedIn: new Set(selfEvalConversations.filter((c) => selfEvaluations[`${id}__${c.id}`]).map((c) => c.id)),
+        calentamientos: allCalentamientos,
+        practiceCards: allPracticeCards,
+        curiosidades: allCuriosidades,
+        imported: notesFor(notes, id),
+      })];
+    }));
+  }, [gradeSources, gradeRange, visibleStudents, attemptsByKey, selfEvalConversations, selfEvaluations, allCalentamientos, allPracticeCards, allCuriosidades, notes]);
+
+  // Grades from a book's site have a column (and go in the CSV). The ones that came from
+  // Schoology don't: they are already there.
+  const visibleNotes = useMemo(() => (
+    notes
+      .filter((n) => n.source !== 'schoology' && visibleStudents.some((s) => n.scores?.[s.id] !== undefined))
+      .sort((a, b) => (a.date || '').localeCompare(b.date || ''))
+  ), [notes, visibleStudents]);
+
   const getStudentDisplayName = (student) => (
     student.firstName || student.lastName
       ? `${student.firstName || ''} ${student.lastName || ''}`.trim()
@@ -600,6 +671,7 @@ export default function TeacherGradebook() {
       ...visibleUnitColumns.map((col) => `[Dominio] ${col.titulo}`),
       ...visibleEvaluacionColumns.map((col) => `[Evaluación] ${col.evalLabel}`),
       ...visibleSelfEvalColumns.map((col) => `[Español Práctico] ${col.titulo}`),
+      ...visibleNotes.map((n) => `[${n.category === 'evaluaciones' ? 'Evaluación' : n.category === 'practico' ? 'Español Práctico' : 'Práctica'}] ${n.title}`),
       '[Práctica] Promedio Calentamientos y Práctica',
     ];
     const rows = [header];
@@ -626,6 +698,11 @@ export default function TeacherGradebook() {
         ...unitCells,
         ...evaluacionCells,
         ...visibleSelfEvalColumns.map((col) => (selfEvaluations[`${student.uid}__${col.id}`] ? SELF_EVALUATION_GRADE : '')),
+        // In points, because an exam's assignment in Schoology is worth 500, not 100.
+        ...visibleNotes.map((n) => {
+          const percent = n.scores?.[student.id];
+          return percent === undefined || percent === EXEMPT ? '' : Math.round(percent * n.max) / 100;
+        }),
         avgPercent == null ? '' : Math.round(avgPercent),
       ]);
     });
@@ -883,6 +960,16 @@ const handleResetPassword = async () => {
           >
             <span>📋</span> Recuperación
           </button>
+          <button
+            onClick={() => setActiveTab('importar')}
+            className={`px-4 py-2 rounded-md text-xs font-bold uppercase tracking-widest transition-all flex items-center gap-1 ${
+              activeTab === 'importar'
+                ? 'bg-sky-600 text-white shadow'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <span>📥</span> Importar notas
+          </button>
         </div>
 
         {(activeTab === 'gradebook' || activeTab === 'diagnostics') && (
@@ -1059,6 +1146,10 @@ const handleResetPassword = async () => {
       {/* --- RECUPERACIÓN TAB CONTENT --- */}
       {activeTab === 'recuperacion' && <TeacherRecuperacionTab />}
 
+      {activeTab === 'importar' && (
+        <ImportarNotas students={students} notes={notes} names={knownNames} onSaved={(next, names) => { setNotes(next); setKnownNames(names); }} />
+      )}
+
       {/* --- GRADEBOOK: NAME, SECTION, WARMUP AVERAGE, TODAY, LEARNING PATH --- */}
       {activeTab === 'gradebook' && (() => {
         return (
@@ -1068,6 +1159,12 @@ const handleResetPassword = async () => {
                 <tr className="bg-slate-950/50 border-b border-slate-700 text-xs font-black text-slate-400 uppercase tracking-widest">
                   <th className="p-4 pl-6 sticky left-0 bg-slate-950/50">Estudiante</th>
                   <th className="p-4">Sección</th>
+                  <th className="p-4">
+                    Nota
+                    <span className="block text-[9px] font-mono text-slate-500 normal-case">
+                      {gradeRange?.label || (viewQuarterId === 'current' ? 'Periodo actual' : 'Todo el año')}
+                    </span>
+                  </th>
                   <th className="p-4">ID Schoology</th>
                   <th className="p-4">Puntos</th>
                   <th className="p-4">
@@ -1093,13 +1190,19 @@ const handleResetPassword = async () => {
                       <span className="block text-[9px] font-mono text-slate-500 normal-case">Español Práctico</span>
                     </th>
                   ))}
+                  {visibleNotes.map((n) => (
+                    <th key={n.id} className="p-4">
+                      {n.title}
+                      <span className="block text-[9px] font-mono text-slate-500 normal-case">{n.source === 'vhl' ? 'VHL' : 'KWL'}</span>
+                    </th>
+                  ))}
                   <th className="p-4 text-center">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-700/50">
                 {visibleStudents.length === 0 ? (
                   <tr>
-                    <td colSpan={7 + visibleUnitColumns.length + visibleEvaluacionColumns.length + visibleSelfEvalColumns.length} className="p-8 text-center text-slate-500 font-bold">
+                    <td colSpan={8 + visibleUnitColumns.length + visibleEvaluacionColumns.length + visibleSelfEvalColumns.length + visibleNotes.length} className="p-8 text-center text-slate-500 font-bold">
                       No hay estudiantes en este filtro.
                     </td>
                   </tr>
@@ -1110,6 +1213,7 @@ const handleResetPassword = async () => {
                       : student.email;
                     const { percent: avgPercent } = getWarmupAverage(student);
                     const todays = getTodaysWarmupStatus(student);
+                    const nota = gradesByUid.get(student.id)?.percent ?? null;
 
                     return (
                       <tr key={student.uid} className="hover:bg-slate-700/20 transition-colors">
@@ -1132,6 +1236,21 @@ const handleResetPassword = async () => {
                           <span className="inline-block bg-slate-900 border border-slate-700 text-slate-300 font-bold px-2.5 py-1 rounded-lg text-xs">
                             {student.course?.toUpperCase() || '?'} {student.section || ''}
                           </span>
+                        </td>
+
+                        <td className="p-4">
+                          {nota === null ? (
+                            <span className="text-slate-600 font-bold">—</span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setNotaModal(student.id)}
+                              className={`inline-block border rounded-lg px-3 py-1.5 text-center min-w-[70px] font-black text-sm hover:brightness-125 cursor-pointer ${getFlagClasses(nota)}`}
+                              title="Ver de qué está hecha"
+                            >
+                              {nota.toFixed(1)}%
+                            </button>
+                          )}
                         </td>
 
                         <td className="p-4">
@@ -1285,6 +1404,21 @@ const handleResetPassword = async () => {
                                 >
                                   {SELF_EVALUATION_GRADE}%
                                 </button>
+                              )}
+                            </td>
+                          );
+                        })}
+
+                        {visibleNotes.map((n) => {
+                          const percent = n.scores?.[student.id];
+                          return (
+                            <td key={n.id} className="p-4">
+                              {percent === undefined || percent === EXEMPT ? (
+                                <span className="text-slate-500 font-bold">{percent === EXEMPT ? 'Exento' : '—'}</span>
+                              ) : (
+                                <span className={`inline-block border rounded-lg px-3 py-1.5 text-center min-w-[60px] font-black text-sm ${getFlagClasses(percent)}`}>
+                                  {Math.round(percent)}%
+                                </span>
                               )}
                             </td>
                           );
@@ -1586,6 +1720,21 @@ const handleResetPassword = async () => {
       )}
 
       {/* 📋 WARMUP BREAKDOWN MODAL — per-assignment scores behind a student's Promedio badge */}
+      {notaModal && gradesByUid.get(notaModal) && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 p-4 backdrop-blur-sm" onClick={() => setNotaModal(null)}>
+          <div role="dialog" aria-label="De qué está hecha la nota" onClick={(e) => e.stopPropagation()} className="max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-[#fdf9ee] p-6 text-left shadow-2xl">
+            <div className="mb-4 flex items-start justify-between gap-4">
+              <div>
+                <h3 className="m-0! text-xl! font-black! text-slate-900!">{getStudentDisplayName(students.find((s) => s.id === notaModal))}</h3>
+                <p className="m-0! text-slate-700">{gradesByUid.get(notaModal).percent?.toFixed(1) ?? '—'}% · {gradeRange?.label || (viewQuarterId === 'current' ? 'periodo actual' : 'todo el año')}</p>
+              </div>
+              <button type="button" onClick={() => setNotaModal(null)} aria-label="Cerrar" className="cursor-pointer p-2 text-3xl font-bold leading-none text-slate-600 hover:text-slate-900">×</button>
+            </div>
+            <NotaDetalle grade={gradesByUid.get(notaModal)} links={false} />
+          </div>
+        </div>
+      )}
+
       {selfEvalModal && <SelfEvaluationModal {...selfEvalModal} onClose={() => setSelfEvalModal(null)} />}
 
       {breakdownModal && (
@@ -1910,4 +2059,4 @@ const handleResetPassword = async () => {
       )}
     </div>
   );
-}
+}

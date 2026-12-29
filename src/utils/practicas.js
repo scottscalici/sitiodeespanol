@@ -1,9 +1,8 @@
 import { QUESTION_TYPES, getQuestionPreview } from '../shared/questionTypes';
 import { normalizeLegacyPracticeQuestion } from './legacyPracticeQuestion';
-import { buildWarmupBreakdown, expandCardOccurrences, weightedAverageFromBreakdown } from './warmupBreakdown';
+import { buildWarmupBreakdown, expandCardOccurrences, practiceHref, weightedAverageFromBreakdown } from './warmupBreakdown';
 
 export const practiceWeight = (card) => card.gradeWeight || 1;
-export const practiceHref = (card, assignmentId) => `/practica/tarjeta/${card}${assignmentId ? `?assignment=${assignmentId}` : ''}`;
 
 const BLANK = '{{blank}}';
 export const sentencesOf = (text = '') => text.replace(/([^\d\s][.!?…]+["»)]*)\s+/g, '$1\n').split('\n');
