@@ -4,15 +4,20 @@ import { shortDate } from '../../utils/examFlights';
 
 const one = (n) => (Math.round(n * 10) / 10).toString();
 const MISSING = { background: 'repeating-linear-gradient(135deg, #f3c9c4 0 5px, #fae5e2 5px 10px)' };
+// Each category keeps its color in the bar and in the list, whatever the course. Checked so
+// that neighbors also look different to color-blind eyes in both courses' order; no reds,
+// because the missing points are pink.
+const COLORS = { evaluaciones: '#257de0', dominio: '#0a8a3a', practico: '#6a4ce2', clase: '#c47f00', practica: '#0d97a8' };
 const LINK = 'inline-block py-2 text-sm font-bold text-sky-800 underline underline-offset-4';
 
 // One category as long as what it's worth, filled as far as the student got: the striped
-// ends are the points missing, so the biggest one is where to look first.
+// ends are the points missing, so the biggest one is where to look first. The colored edge
+// below says which category it is even at 0%.
 const Bar = ({ categories }) => (
   <div aria-hidden="true" className="flex h-9 gap-1">
     {categories.filter((c) => c.share > 0).map((c) => (
-      <div key={c.key} className="h-full overflow-hidden rounded-sm" style={{ width: `${c.share}%`, ...MISSING }}>
-        <div className="h-full bg-[#1f5a46]" style={{ width: `${Math.min(100, c.percent)}%` }} />
+      <div key={c.key} className="h-full overflow-hidden rounded-sm" style={{ width: `${c.share}%`, borderBottom: `6px solid ${COLORS[c.key]}`, ...MISSING }}>
+        <div className="h-full" style={{ background: COLORS[c.key], width: `${Math.min(100, c.percent)}%` }} />
       </div>
     ))}
   </div>
@@ -45,7 +50,10 @@ const Category = ({ c, links }) => {
     <li className="border-t-2 border-[#1f2937]/70 py-3">
       <button type="button" aria-expanded={open} aria-controls={panel} disabled={!items.length} onClick={() => setOpen(!open)} className="flex w-full items-center justify-between gap-3 py-1 text-left enabled:cursor-pointer">
         <span className="min-w-0">
-          <span className="block text-lg font-black leading-tight text-slate-900">{c.name}</span>
+          <span className="block text-lg font-black leading-tight text-slate-900">
+            <span aria-hidden="true" className="mr-2 inline-block h-3.5 w-3.5 rounded-sm align-baseline" style={{ background: COLORS[c.key] }} />
+            {c.name}
+          </span>
           <span className="block text-sm text-slate-600">
             {c.percent === null ? (items.length ? 'Todavía no cuenta nada' : 'Todavía no hay notas') : `${one(c.percent)}%`} · {c.weight}% de la nota
           </span>
@@ -96,7 +104,7 @@ export default function NotaDetalle({ grade, links = true }) {
   return (
     <div className="text-left">
       <Bar categories={categories} />
-      <p className="mt-2! mb-0! text-sm text-slate-700">Cada bloque es una categoría. La parte rayada son los puntos que faltan.</p>
+      <p className="mt-2! mb-0! text-sm text-slate-700">Cada color es una categoría. La parte rayada son los puntos que faltan.</p>
 
       {start.length > 0 && (
         <section className="mt-6 rounded-lg bg-[#fff8e1] p-4 ring-1 ring-[#e3cf94]">
