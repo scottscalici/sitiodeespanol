@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import useClassDays from '../hooks/useClassDays';
-import { getCachedQuery } from '../utils/firestoreCache';
+import { getCachedDoc, getCachedQuery } from '../utils/firestoreCache';
+import { withExtensions } from '../utils/homeworkExtension';
+import { lessonGrade, lessonTasks } from '../utils/practicaSets';
 import { longDate, shortDate } from '../utils/examFlights';
 import { lastSeen, saveSeen } from '../utils/lastSeen';
 import { cutsFor, practiceAverage, practicesSoFar, worthFixing } from '../utils/practicas';
 import PapelPicado from '../components/practicas/PapelPicado';
+import LessonPractice from '../components/practicas/LessonPractice';
 
 const BUTTON = 'inline-block rounded-lg px-5 py-3 font-bold';
 const FROM = { from: '/practicas' };
@@ -93,20 +96,29 @@ const Details = ({ practice: p, n, onClose }) => {
   );
 };
 
-// Every práctica the class has had, hung up as papel picado, with what pulls the average
-// down and the exact answers to fix.
+// The lessons' homework first (the Práctica grade), then every práctica the class has had
+// (classwork), hung up as papel picado, with what pulls the average down and the exact
+// answers to fix.
 export default function PracticasPage() {
   const { userData } = useAuth();
-  const { course, days, today, ready } = useClassDays();
+  const { course, days, dates, today, ready } = useClassDays();
+  const asked = useSearchParams()[0].get('leccion');
   const [cards, setCards] = useState(null);
+  const [tasks, setTasks] = useState([]);
   const [openId, setOpenId] = useState(null);
   const seenKey = `practicas:${userData?.uid}`;
   const [seen] = useState(() => lastSeen(seenKey) || {});
 
   useEffect(() => {
-    // The Dashboard's own query, so coming from there reads nothing new.
-    getCachedQuery(`practice_cards:course:${course}`, () => getDocs(query(collection(db, 'practice_cards'), where('course', '==', course))))
-      .then(setCards)
+    // The Dashboard's own reads, so coming from there costs nothing new.
+    Promise.all([
+      getCachedQuery(`practice_cards:course:${course}`, () => getDocs(query(collection(db, 'practice_cards'), where('course', '==', course)))),
+      getCachedDoc('curriculum_tracks', 'tareas_master'),
+    ])
+      .then(([found, tareas]) => {
+        setTasks(tareas?.[course] || []);
+        setCards(found);
+      })
       .catch((err) => {
         console.error('Error loading the prácticas:', err);
         setCards([]);
@@ -114,6 +126,17 @@ export default function PracticasPage() {
   }, [course]);
 
   const list = useMemo(() => practicesSoFar(cards || [], course, days, userData?.progress), [cards, course, days, userData?.progress]);
+  // Assigned so far, the one due last on top.
+  const lessons = useMemo(() => {
+    const fechaByDia = Object.fromEntries(dates);
+    return withExtensions(lessonTasks(tasks), userData?.homeworkExtensions, course)
+      .filter((t) => days.has(Number(t.day_assigned)))
+      .flatMap((task) => {
+        const grade = lessonGrade({ progress: userData?.progress, course, task, cards, fechaByDia, today });
+        return grade ? [{ task, grade }] : [];
+      })
+      .sort((a, b) => Number(b.task.day_due) - Number(a.task.day_due));
+  }, [tasks, cards, course, days, dates, today, userData?.homeworkExtensions, userData?.progress]);
   const loading = !ready || cards === null;
   useEffect(() => {
     if (!loading) saveSeen(seenKey, Object.fromEntries(list.map((p) => [p.id, cutsOf(p) ?? 0])));
@@ -131,13 +154,25 @@ export default function PracticasPage() {
       <div className="relative z-10 mx-auto w-full max-w-4xl px-4 pt-5 pb-20 text-left">
         <Link to="/" className="inline-block py-2 font-bold text-[#8f1748] hover:text-[#2b2118]">← Volver al Dashboard</Link>
         <h1 className="text-3xl! sm:text-4xl! font-black! tracking-tight! leading-tight! text-[#2b2118]! m-0!">Mis prácticas</h1>
+        {!loading && lessons.length > 0 && (
+          <section className="mt-5 mb-10">
+            <h2 className="m-0! text-2xl! font-black! text-[#2b2118]!">Práctica de cada lección</h2>
+            <p className="mb-0! mt-1! text-[#5f5040]">Tu tarea. Cuenta en Práctica.</p>
+            <div className="mt-4 space-y-4">
+              {lessons.map(({ task, grade }, i) => (
+                <LessonPractice key={task.id} task={task} grade={grade} open={asked ? task.id === asked : i === 0} scrollTo={task.id === asked} />
+              ))}
+            </div>
+          </section>
+        )}
+        {!loading && lessons.length > 0 && <h2 className="m-0! text-2xl! font-black! text-[#2b2118]!">Prácticas de clase</h2>}
         <p className="mb-0! mt-1! text-lg text-[#5f5040]">
           {loading ? 'Colgando el papel picado…' : !list.length ? 'Todavía no hay ninguna.' : `Hiciste ${done} de ${counted.length}. Cada respuesta correcta corta un poco más del papel.`}
         </p>
 
         {!loading && average !== null && (
           <section className="mt-5 rounded-2xl bg-white p-5 shadow-md ring-1 ring-[#e2d3bd]">
-            <p className="m-0! text-xl font-black">Tu promedio de práctica: {average}%</p>
+            <p className="m-0! text-xl font-black">Tu promedio de las prácticas de clase: {average}%</p>
             {fix.length > 0 ? (
               <>
                 <p className="m-0! mt-1! text-[#5f5040]">Esto es lo que más lo baja. Todavía puedes mejorarlo.</p>

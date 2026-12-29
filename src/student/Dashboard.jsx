@@ -9,6 +9,7 @@ import { useActiveTheme, ThemeContext, ThemeStyleSync } from '../context/ThemeCo
 import { parseHeaderGradientStyle } from '../utils/parseHeaderGradient';
 import { resolveCardTheme } from '../utils/resolveCardTheme';
 import PromedioModal from '../components/PromedioModal';
+import { lessonGrade, lessonHref } from '../utils/practicaSets';
 import { getAssignedWarmups, getAssignedCuriosidades, buildWarmupBreakdown, weightedAverageFromBreakdown, vocabOnlyWarmupId } from '../utils/warmupBreakdown';
 import { getAssignedDominioTasks, isArchivedAndVisible, fetchUnitProgressMeta, getUnitSummary } from '../utils/learningPathProgress';
 import { isImageUrl } from '../utils/isImageUrl';
@@ -415,7 +416,7 @@ const Dashboard = () => {
   // Per-Dominio-tarea progress, to decide which lines on the sticky note get
   // crossed out — same per-path fetch LearningPathTile.jsx already does for
   // its own "Ruta de Aprendizaje" tile, just scoped to today's active tareas.
-  // Non-Dominio tareas (VHL, KWL, Leer, Práctica, ...) have no completion
+  // Other tareas (VHL, KWL, Leer, a Práctica without activities here...) have no completion
   // signal at all — they're never included here, and the note never crosses
   // them out regardless of this state.
   const [tareaProgressMeta, setTareaProgressMeta] = useState({});
@@ -483,12 +484,17 @@ const Dashboard = () => {
       const meta = tareaProgressMeta[t.path_id] || { isFlat: true, pods: [], totalPods: 0 };
       completed = getUnitSummary(userData?.progress, t.path_id, meta).percent === 100;
     }
-    const href = isDominio
+    // Its activities on the site, when it has them (utils/practicaSets.js).
+    const lesson = t.tipo === 'Práctica' && t.lesson
+      ? lessonGrade({ progress: userData?.progress, course, task: t, cards: practiceCards, fechaByDia, today: '' })
+      : null;
+    if (lesson) completed = lesson.finished;
+    const href = lesson ? lessonHref(t) : isDominio
       ? `/student-learning-path/${liveDia}?${course ? `course=${course}&` : ''}path=${t.path_id}`
       : t.url || null;
     const diasRestantes = Number(t.day_due) - Number(liveDia);
     const inkColor = diasRestantes <= 0 ? '#dc2626' : diasRestantes === 1 ? '#b45309' : '#1d4ed8';
-    return { ...t, isDominio, completed, href, isExternal: !isDominio && !!t.url, inkColor };
+    return { ...t, isDominio, completed, href, isExternal: !isDominio && !lesson && !!t.url, inkColor };
   });
 
   // --- CONVERSACIÓN FILTERING ---

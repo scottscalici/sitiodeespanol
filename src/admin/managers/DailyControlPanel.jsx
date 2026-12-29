@@ -7,6 +7,7 @@ import { parseHeaderGradientStyle } from '../../utils/parseHeaderGradient';
 import { useRawLessonPlanData, computeLessonPlanDay, resolveTodayDia } from '../../hooks/useLessonPlanData';
 import { reconstructQuestion } from '../../shared/questionTypes';
 import { decodeWord } from '../../utils/wordCipher';
+import { isHomework } from '../../utils/warmupBreakdown';
 import PracticeCardPreviewModal from './PracticeCardPreviewModal';
 import {
   parseIds, joinIds, tareasActiveOnDay,
@@ -117,7 +118,7 @@ const makeFlexibleTypes = (raw) => [
   {
     key: 'practica', label: 'Práctica', toolPath: '/admin-practice-cards-sequencer',
     getAssigned: (pd) => pd.practica,
-    listAll: (course) => raw.practiceCards.filter((p) => p.course === course || (p.assignments || []).some((a) => a.course === course)),
+    listAll: (course) => raw.practiceCards.filter((p) => !isHomework(p) && (p.course === course || (p.assignments || []).some((a) => a.course === course))),
     titleOf: (p) => p.title || 'Sin título',
     assign: (id, course, dia) => addPracticeCardAssignment(id, { course, dia }),
     unassign: (id, _course, dia, item) => {

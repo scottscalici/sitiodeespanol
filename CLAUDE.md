@@ -1946,6 +1946,12 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   quarters. **Every song on the calendar is a grade** (Español Práctico; his rule, Dec 29, 2026): a 100 for the whole class once its day has
   come (`songGrade()`), worked out and never saved. Only the exceptions are: tapping the song's column in the Gradebook saves them as a note
   with `songId`, and the site's own grade wins over the same song in a Schoology file.
+- **Práctica de cada lección** (`utils/practicaSets.js`; Scott, Dec 29, 2026): his own homework in place of VHL/KWL. A practice card with
+  `countsAs: 'practica'` and `lesson: 'Práctica de lección 3'` is one of its activities; any other card is Trabajo de Clase, always. The dates come from
+  a tarea of type Práctica with that same `lesson`, so these cards never have a día. The whole lesson is ONE grade of 100, the average of its
+  activities (not of their questions), with the rutas' late rule: each activity saves `credit`, what its grade counts for, next to `grade`. If VHL has the same title, the
+  higher one counts. Students do them at `/practicas?leccion=<tarea id>`; exceptions are `progress.practiceSets['<course>_<tarea id>'].teacherOverride`
+  (the lesson's column in the Gradebook). Write new activities inspired by the types VHL and KWL have, never their exercises.
 - **Mis exámenes** (`/mis-examenes`, `utils/myExams.js`): the student's own finished exams as
   boarding passes. An exam the teacher reopened shows its score but never its questions.
 - **Calentamiento forge** (`ForgeScene.jsx`, `forgeArt.jsx`,

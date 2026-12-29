@@ -2,6 +2,7 @@ import { GRADING } from '../data/gradeWeights';
 import { computeGradedPercent, getUnitSummary, isPastEffectiveDueDate, workWorthToday } from './learningPathProgress';
 import { buildWarmupBreakdown, getAssignedCuriosidades, getAssignedWarmups, practiceHref } from './warmupBreakdown';
 import { withExtensions } from './homeworkExtension';
+import { lessonGrade, lessonHref, lessonTasks } from './practicaSets';
 import { gradedDias } from './selfEvaluation';
 import { toArray } from './songs';
 
@@ -66,14 +67,15 @@ const importedItems = (imported, key, range, today) =>
       ...(n.percent === EXEMPT ? { counts: false, note: 'Exento' } : scored(n.percent, n.max)),
     }));
 
-// A quiz can be in both places: taken again on the site and in the Schoology file. The
-// better one stays, whichever file is newer.
+// A grade can be in both places: a quiz taken again on the site and in the Schoology file, or
+// a lesson's práctica done here and on VHL. The better one that counts stays.
 const withoutTwins = (items) => {
   const best = new Map();
+  const value = (i) => (i.counts ? i.percent : -1);
   items.forEach((i) => {
     const other = best.get(i.match);
     if (!other) return best.set(i.match, i);
-    const keep = (i.percent ?? -1) > (other.percent ?? -1) ? i : other;
+    const keep = value(i) > value(other) ? i : other;
     return best.set(i.match, { ...keep, fecha: [other.fecha, i.fecha].filter(Boolean).sort()[0], href: i.href || other.href });
   });
   return [...best.values()];
@@ -116,6 +118,29 @@ const pathItems = ({ student, course, tasks, metas, fechaByDia, range, today }) 
         worth,
         canWin,
         action: percent >= 100 || !canWin ? 'Ver' : 'Seguir',
+      })];
+    });
+
+const lessonItems = ({ student, course, tasks, practiceCards, fechaByDia, range, today }) =>
+  withExtensions(lessonTasks(tasks), student.homeworkExtensions, course)
+    .filter((t) => fechaByDia[Number(t.day_assigned)] <= today)
+    .flatMap((t) => {
+      const g = lessonGrade({ progress: student.progress, course, task: t, cards: practiceCards, fechaByDia, today });
+      if (!g || !inRange(g.fecha, range)) return [];
+      const title = (t.titulo || t.lesson).trim();
+      const counts = !g.excused && (g.due || g.percent >= 100);
+      return [item({
+        id: t.id,
+        title,
+        fecha: g.fecha,
+        match: matchKey(title),
+        ...scored(g.percent, 100),
+        counts,
+        note: g.excused ? 'Exento' : counts ? null : 'Todavía no cuenta',
+        href: lessonHref(t),
+        worth: g.worth,
+        canWin: g.canWin,
+        action: g.percent >= 100 || !g.canWin ? 'Ver' : g.finished ? 'Mejorar' : 'Seguir',
       })];
     });
 
@@ -193,7 +218,7 @@ export const gradeFor = (data) => {
     evaluaciones: withoutTwins([...importedItems(imported, 'evaluaciones', range, today), ...examItems(data)]),
     dominio: pathItems(data),
     practico: practicalItems(data),
-    practica: importedItems(imported, 'practica', range, today),
+    practica: withoutTwins([...importedItems(imported, 'practica', range, today), ...lessonItems(data)]),
     clase: classworkItems(data),
   };
   const categories = (GRADING[data.course]?.categories || []).map((c) => {

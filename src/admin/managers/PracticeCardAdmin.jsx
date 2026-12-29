@@ -5,6 +5,7 @@ import { db } from '../../firebase';
 import { getCachedCollection, invalidateCollectionCache } from '../../utils/firestoreCache';
 import { QUESTION_TYPES, TYPE_LABELS, finalizeQuestion, reconstructQuestion, parseBulkRowPlain, parseBulkSections } from '../../shared/questionTypes';
 import { normalizeLegacyPracticeQuestion } from '../../utils/legacyPracticeQuestion';
+import { isHomework } from '../../utils/warmupBreakdown';
 import PracticeCardPreviewModal from './PracticeCardPreviewModal';
 
 const DEFAULT_TYPE = 'multiple_choice';
@@ -20,6 +21,9 @@ export default function PracticeCardAdmin() {
   const [course, setCourse] = useState('s2');
   const [gradeWeight, setGradeWeight] = useState(5);
   const [excused, setExcused] = useState(false);
+  // Classwork on a día, or one activity of a lesson's homework (utils/practicaSets.js).
+  const [homework, setHomework] = useState(false);
+  const [lesson, setLesson] = useState('');
   const [topic, setTopic] = useState('');
   const [questions, setQuestions] = useState([emptyQuestion()]);
   // Extra scheduled occurrences beyond the card's own Curso/Día above —
@@ -60,6 +64,8 @@ export default function PracticeCardAdmin() {
       setCourse(c.course || 's2');
       setGradeWeight(c.gradeWeight || 1);
       setExcused(c.excused || false);
+      setHomework(isHomework(c));
+      setLesson(c.lesson || '');
       setTopic(c.topic || '');
       setAssignments(c.assignments || []);
       setQuestions(c.questions?.length ? reconstructEditableFields(c.questions) : [emptyQuestion()]);
@@ -196,11 +202,17 @@ export default function PracticeCardAdmin() {
         setSaving(false);
         return;
       }
+      if (homework && !lesson.trim()) {
+        alert('Escribe de qué lección es (ej. "Práctica de lección 3").');
+        setSaving(false);
+        return;
+      }
       const cleanQuestions = questions.map(finalizeQuestion);
       // Blank/cleared "Día" saves as a 📦 Banco item (dia: null) — invisible
       // to students (every query/filter compares dia by number) until it's
       // given a real día, same bank pattern Calentamientos already has.
-      const diaValue = dia === '' || dia === null || dia === undefined ? null : Number(dia);
+      // A lesson's homework never has one: its dates are the tarea's.
+      const diaValue = homework || dia === '' || dia === null || dia === undefined ? null : Number(dia);
 
       await setDoc(
         doc(db, 'practice_cards', cardId),
@@ -212,14 +224,16 @@ export default function PracticeCardAdmin() {
           gradeWeight: Number(gradeWeight) || 1,
           excused,
           topic: topic.trim(),
-          assignments,
+          assignments: homework ? [] : assignments,
+          countsAs: homework ? 'practica' : 'clase',
+          lesson: homework ? lesson.trim() : '',
           questions: cleanQuestions,
           createdAt: new Date().toISOString(),
         },
         { merge: true }
       );
       invalidateCollectionCache('practice_cards');
-      alert('¡Tarjeta de práctica guardada!');
+      alert(homework ? '¡Guardada! Para darle fecha, pon su lección en una tarea de tipo "Práctica" en Tareas.' : '¡Tarjeta de práctica guardada!');
     } catch (error) {
       console.error('Error saving practice card:', error);
       alert(`Error: ${error.message}`);
@@ -232,6 +246,7 @@ export default function PracticeCardAdmin() {
     return <div className="p-10 text-center font-bold text-slate-400">Cargando tarjetas de práctica...</div>;
   }
 
+  const lessons = [...new Set(savedCards.filter((c) => isHomework(c) && c.course === course).map((c) => c.lesson))].sort();
   const hasAnySection = questions.some((q) => (q.section || '').trim());
 
   return (
@@ -242,12 +257,17 @@ export default function PracticeCardAdmin() {
           <select onChange={(e) => loadCard(e.target.value)} className="flex-1 min-w-0 p-2 rounded-xl bg-slate-800 text-sky-400 font-bold border border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500">
             <option value="">-- Seleccionar Tarjeta Anterior --</option>
             <optgroup label="📦 Banco (sin día asignado)">
-              {savedCards.filter((c) => c.dia == null).map((c) => (
+              {savedCards.filter((c) => c.dia == null && !isHomework(c)).map((c) => (
                 <option key={c.id} value={c.id}>{c.course?.toUpperCase()}: {c.title}</option>
               ))}
             </optgroup>
+            <optgroup label="📚 Práctica de cada lección (tarea)">
+              {savedCards.filter(isHomework).sort((a, b) => a.id.localeCompare(b.id, 'es', { numeric: true })).map((c) => (
+                <option key={c.id} value={c.id}>{c.course?.toUpperCase()}: {c.lesson}: {c.title}</option>
+              ))}
+            </optgroup>
             <optgroup label="Asignadas">
-              {savedCards.filter((c) => c.dia != null).map((c) => (
+              {savedCards.filter((c) => c.dia != null && !isHomework(c)).map((c) => (
                 <option key={c.id} value={c.id}>{c.course?.toUpperCase()} Día {c.dia}: {c.title}</option>
               ))}
             </optgroup>
@@ -298,13 +318,13 @@ export default function PracticeCardAdmin() {
           </div>
           <div>
             <label className="block text-xs font-black text-slate-500 uppercase mb-1">Curso / Día</label>
-            <p className="text-[10px] text-slate-400 mb-1">Deja "Día" en blanco para guardarla en el 📦 Banco (sin asignar).</p>
+            <p className="text-[10px] text-slate-400 mb-1">{homework ? 'Sin día: la fecha se pone en Tareas.' : 'Deja "Día" en blanco para guardarla en el 📦 Banco (sin asignar).'}</p>
             <div className="flex gap-2">
               <select value={course} onChange={(e) => setCourse(e.target.value)} className="w-1/2 p-2.5 border rounded-xl font-bold uppercase bg-slate-50">
                 <option value="s2">S2</option>
                 <option value="s4">S4</option>
               </select>
-              <input type="number" value={dia} onChange={(e) => setDia(e.target.value)} className="w-1/2 p-2.5 border rounded-xl font-bold text-center" />
+              <input type="number" aria-label="Día" disabled={homework} value={homework ? '' : dia} onChange={(e) => setDia(e.target.value)} className="w-1/2 disabled:bg-slate-200 p-2.5 border rounded-xl font-bold text-center" />
             </div>
           </div>
           <div className="md:col-span-4">
@@ -319,11 +339,34 @@ export default function PracticeCardAdmin() {
           </div>
         </div>
 
+        <fieldset className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+          <legend className="sr-only">Cuenta como</legend>
+          <h4 className="text-sm font-black text-slate-700">Cuenta como</h4>
+          <div className="mt-2 grid gap-3 sm:grid-cols-2">
+            {[
+              [false, 'Trabajo de Clase', 'La rutina de la clase, en su día.'],
+              [true, 'Práctica', 'Tarea de una lección, en lugar de VHL o KWL. Todas las de la lección hacen una sola nota de 100.'],
+            ].map(([value, name, help]) => (
+              <label key={name} className={`flex cursor-pointer gap-3 text-left rounded-xl border-2 p-3 ${homework === value ? 'border-sky-600 bg-sky-50' : 'border-slate-200'}`}>
+                <input type="radio" name="countsAs" checked={homework === value} onChange={() => setHomework(value)} className="mt-1" />
+                <span><span className="block font-bold text-slate-800">{name}</span><span className="block text-sm text-slate-600">{help}</span></span>
+              </label>
+            ))}
+          </div>
+          {homework && (
+            <label className="mt-3 block">
+              <span className="block text-sm font-bold text-slate-700 mb-1">¿De qué lección? Escribe el mismo nombre en todas las de esa lección.</span>
+              <input type="text" list="lecciones" value={lesson} onChange={(e) => setLesson(e.target.value)} placeholder="Práctica de lección 3" className="w-full p-2.5 border rounded-xl font-bold placeholder:font-normal" />
+              <datalist id="lecciones">{lessons.map((l) => <option key={l} value={l} />)}</datalist>
+            </label>
+          )}
+        </fieldset>
+
         <div className="bg-sky-50 border border-sky-200 rounded-2xl p-4 text-xs text-sky-800 font-bold">
           🏆 Puntos de clasificación (XP) = 1 punto por cada pregunta que el estudiante responda correctamente en su primer intento. Se otorgan una sola vez, al completar la tarjeta por primera vez.
         </div>
 
-        <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between gap-4">
+        {!homework && <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between gap-4">
           <div>
             <h4 className="text-xs font-black text-slate-700 uppercase">Peso en el Promedio de Clase</h4>
             <p className="text-[11px] text-slate-400">
@@ -331,7 +374,7 @@ export default function PracticeCardAdmin() {
             </p>
           </div>
           <input type="number" min="0.5" step="0.5" value={gradeWeight} onChange={(e) => setGradeWeight(e.target.value)} className="w-24 p-2.5 border rounded-xl font-bold text-center bg-slate-50 shrink-0" />
-        </div>
+        </div>}
 
         <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
           <div>
@@ -344,7 +387,7 @@ export default function PracticeCardAdmin() {
           </label>
         </div>
 
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+        <div hidden={homework} className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-3">
           <div className="flex justify-between items-center flex-wrap gap-2">
             <div>
               <h2 className="text-lg font-black text-slate-800 uppercase">Asignaciones Adicionales</h2>

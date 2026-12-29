@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { getCachedCollection } from '../../../utils/firestoreCache';
 import { db } from '../../../firebase';
+import { isHomework } from '../../../utils/warmupBreakdown';
 
 const TASK_TYPES = [
   "Dominio",
@@ -27,6 +28,8 @@ const TareasSequencer = () => {
   const [calendarMap, setCalendarMap] = useState({});
   const [debugStatus, setDebugStatus] = useState("Cargando calendario...");
   const [learningUnits, setLearningUnits] = useState([]);
+  // { s2: { 'Práctica de lección 3': 6 }, s4: {} }: the lessons with activities on the site.
+  const [lessons, setLessons] = useState({});
 
   const MAX_DAYS = 80;
 
@@ -47,6 +50,11 @@ const TareasSequencer = () => {
         // Shared cache — FormLearningPath also reads learning_paths in full.
         const units = await getCachedCollection('learning_paths');
         setLearningUnits(units);
+        const found = {};
+        (await getCachedCollection('practice_cards')).filter((c) => isHomework(c) && !c.excused).forEach((c) => {
+          found[c.course] = { ...found[c.course], [c.lesson]: (found[c.course]?.[c.lesson] || 0) + 1 };
+        });
+        setLessons(found);
 
         // 3. Fetch 2026-2027 Academic Calendar from config collection
         const configRef = doc(db, 'config', 'academic_year_2026_2027');
@@ -394,7 +402,30 @@ const TareasSequencer = () => {
                               </div>
                             )}
 
-                            {task.tipo === 'Dominio' && (
+                            {task.tipo === 'Práctica' && (
+                              <label className="md:col-span-12 block">
+                                <span className="text-xs font-bold text-amber-300 mb-1 block">Actividades del sitio (cuentan en Práctica, una sola nota de 100)</span>
+                                <select
+                                  value={task.lesson || ''}
+                                  onChange={(e) => {
+                                    if (e.target.value && (!task.titulo || task.titulo === 'Nueva tarea')) handleTaskChange(globalIndex, 'titulo', e.target.value);
+                                    handleTaskChange(globalIndex, 'lesson', e.target.value);
+                                    // The same late rule as the rutas, unless it was turned off here before.
+                                    if (task.enforceDueDate === undefined) {
+                                      handleTaskChange(globalIndex, 'enforceDueDate', true);
+                                      handleTaskChange(globalIndex, 'latePenaltyPerDay', 10);
+                                    }
+                                  }}
+                                  className="w-full bg-neutral-900 border border-amber-900/50 focus:border-amber-400 text-amber-300 rounded-lg p-2 text-xs font-bold outline-none"
+                                >
+                                  <option value="">-- Ninguna --</option>
+                                  {task.lesson && !lessons[activeCourse]?.[task.lesson] && <option value={task.lesson}>{task.lesson} (sin actividades todavía)</option>}
+                                  {Object.entries(lessons[activeCourse] || {}).sort().map(([name, n]) => <option key={name} value={name}>{name} ({n} {n === 1 ? 'actividad' : 'actividades'})</option>)}
+                                </select>
+                              </label>
+                            )}
+
+                            {(task.tipo === 'Dominio' || (task.tipo === 'Práctica' && task.lesson)) && (
                               <div className="md:col-span-12 flex flex-wrap items-center gap-3 bg-neutral-900/50 border border-neutral-800 rounded-lg p-2">
                                 <button
                                   type="button"
@@ -404,7 +435,7 @@ const TareasSequencer = () => {
                                       ? 'bg-rose-500 text-white'
                                       : 'bg-neutral-900 text-neutral-400 border border-neutral-800'
                                   }`}
-                                  title="Mueve la ruta a Archivadas y bloquea/penaliza la calificación tras la fecha de vencimiento"
+                                  title={task.tipo === 'Dominio' ? 'Mueve la ruta a Archivadas y bloquea/penaliza la calificación tras la fecha de vencimiento' : 'Lo que se haga tarde vale menos cada día, nunca menos de 50%'}
                                 >
                                   {task.enforceDueDate ? '✅ Vencimiento con Penalización' : '⬜ Vencimiento con Penalización'}
                                 </button>

@@ -1,6 +1,6 @@
 import { QUESTION_TYPES, getQuestionPreview } from '../shared/questionTypes';
 import { normalizeLegacyPracticeQuestion } from './legacyPracticeQuestion';
-import { buildWarmupBreakdown, expandCardOccurrences, practiceHref, weightedAverageFromBreakdown } from './warmupBreakdown';
+import { buildWarmupBreakdown, expandCardOccurrences, isHomework, practiceHref, weightedAverageFromBreakdown } from './warmupBreakdown';
 
 export const practiceWeight = (card) => card.gradeWeight || 1;
 
@@ -58,7 +58,7 @@ export const mistakesIn = (questions, states = {}) =>
 export const practicesSoFar = (cards, course, days, progress = {}) => {
   const list = cards
     .flatMap(expandCardOccurrences)
-    .filter((c) => c.course === course && c.dia != null && days.has(Number(c.dia)) && (c.questions || []).some((q) => getQuestionPreview(q)))
+    .filter((c) => c.course === course && !isHomework(c) && c.dia != null && days.has(Number(c.dia)) && (c.questions || []).some((q) => getQuestionPreview(q)))
     .map((c) => ({ ...c, dia: Number(c.dia), fecha: days.get(Number(c.dia)) }));
   return buildWarmupBreakdown(list, progress.practiceCards, practiceWeight)
     .map((r, i) => {

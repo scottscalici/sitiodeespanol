@@ -5,6 +5,10 @@ export const vocabOnlyWarmupId = (course, dia) => `${course}_dia${Number(dia)}_v
 
 export const practiceHref = (card, assignmentId) => `/practica/tarjeta/${card}${assignmentId ? `?assignment=${assignmentId}` : ''}`;
 
+// A practice card that is a lesson's homework (utils/practicaSets.js) counts in Práctica,
+// never here: everything in this file is classwork.
+export const isHomework = (card) => card.countsAs === 'practica';
+
 // Shared "which calentamientos were assigned, and how did this student do
 // on each one" logic — used by both the teacher gradebook's per-student
 // breakdown popup and the student dashboard's own "Promedio" popup, so the
@@ -37,7 +41,7 @@ export const expandCardOccurrences = (item) => {
 export const getAssignedWarmups = (calentamientos, fechaByDia, course, todayStr, dateRange) => {
   return calentamientos
     .flatMap(expandCardOccurrences)
-    .filter((c) => c.course === course && !c.excused)
+    .filter((c) => c.course === course && !c.excused && !isHomework(c))
     .map((c) => ({ ...c, fecha: c.dia != null ? fechaByDia[Number(c.dia)] : null }))
     .filter((c) => {
       if (!c.fecha || c.fecha > todayStr) return false;

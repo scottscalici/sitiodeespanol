@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { doc, getDocs, collection, updateDoc } from 'firebase/firestore';
 import { db } from '../../../firebase';
 import { invalidateCollectionCache } from '../../../utils/firestoreCache';
+import { isHomework } from '../../../utils/warmupBreakdown';
 
 // Day-first companion to PracticeCardAdmin's own "Asignaciones Adicionales"
 // panel (card-first: open a card, add occurrences to it). Here it's the
@@ -42,7 +43,7 @@ export default function PracticeCardsSequencer() {
     const fetchCards = async () => {
       try {
         const snap = await getDocs(collection(db, 'practice_cards'));
-        setCards(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+        setCards(snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((c) => !isHomework(c)));
       } catch (err) {
         console.error('Error loading practice cards:', err);
       } finally {

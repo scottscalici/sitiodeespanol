@@ -77,7 +77,7 @@ const Category = ({ c, links }) => {
 // the most points missing.
 const CLASSWORK = {
   calentamiento: { title: 'Calentamientos', href: '/calentamientos' },
-  practica: { title: 'Práctica', href: '/practicas' },
+  practica: { title: 'Prácticas de clase', href: '/practicas' },
   curiosidad: { title: 'Curiosidades', href: '/curiosidades' },
 };
 // What could still go up, the most points first. Something from a book's own site has no link.

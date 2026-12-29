@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { doc, getDoc, setDoc, arrayUnion, arrayRemove, deleteField } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, arrayUnion, arrayRemove, deleteField, FieldPath } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { db, app } from '../../firebase'; // 👈 Make sure 'app' is imported here!
 import { getCachedCollection, getCachedDoc, invalidateCollectionCache } from '../../utils/firestoreCache';
@@ -10,6 +10,7 @@ import {
   getUnitSummary,
   computeGradedPercent,
 } from '../../utils/learningPathProgress';
+import LessonExceptionModal from './components/LessonExceptionModal';
 import SelfEvaluationModal from './components/SelfEvaluationModal';
 import NotasDeCancion from './components/NotasDeCancion';
 import TeacherRecuperacionTab from './components/TeacherRecuperacionTab';
@@ -26,6 +27,8 @@ import {
 import { fetchGateCircles } from '../../utils/evaluaciones';
 import { EXEMPT, currentRange, datesFor, gradeFor, songGrade, songTitle } from '../../utils/notas';
 import { fetchKnownNames, fetchNotes, fetchPaths, notesFor, songNoteId } from '../../utils/notasData';
+import { withExtensions } from '../../utils/homeworkExtension';
+import { lessonGrade, lessonKey, lessonTasks } from '../../utils/practicaSets';
 import { SELF_EVALUATION_GRADE, fetchAllSelfEvaluations, gradedDias, hasSelfEvaluation } from '../../utils/selfEvaluation';
 
 // Below 50 = flag red, below 70 = flag yellow, otherwise no flag.
@@ -79,6 +82,7 @@ export default function TeacherGradebook() {
   const [knownNames, setKnownNames] = useState({});
   const [gradeSources, setGradeSources] = useState(null); // { calendar, tareas, evaluaciones, metas, songs }
   const [notaModal, setNotaModal] = useState(null); // uid
+  const [lessonModal, setLessonModal] = useState(null); // { student, col, override }
   const [songModal, setSongModal] = useState(null); // song id
   const [todaysWarmupByCourse, setTodaysWarmupByCourse] = useState({});
   // Every calentamiento doc (id, course, dia, title, excused), so we know
@@ -423,11 +427,8 @@ export default function TeacherGradebook() {
   const PROGRESS_FIELD_BY_KIND = { practica: 'practiceCards', curiosidad: 'curiosidades' };
   const applyTeacherOverride = async (uid, kind, itemId, overridePatch) => {
     const progressField = PROGRESS_FIELD_BY_KIND[kind] || 'warmups';
-    await setDoc(
-      doc(db, 'users', uid),
-      { progress: { [progressField]: { [itemId]: { teacherOverride: overridePatch === null ? deleteField() : overridePatch } } } },
-      { merge: true }
-    );
+    // updateDoc, because a merge would keep what the last exception had and this one doesn't.
+    await updateDoc(doc(db, 'users', uid), new FieldPath('progress', progressField, itemId, 'teacherOverride'), overridePatch ?? deleteField());
 
     // Computed from the current `students` state up front (rather than as a
     // side effect inside the setStudents updater) so it's available
@@ -494,11 +495,7 @@ export default function TeacherGradebook() {
   // progress[pathId].teacherOverride directly rather than one of the
   // warmup/practica/curiosidad progress maps.
   const applyPathOverride = async (uid, pathId, overridePatch) => {
-    await setDoc(
-      doc(db, 'users', uid),
-      { progress: { [pathId]: { teacherOverride: overridePatch === null ? deleteField() : overridePatch } } },
-      { merge: true }
-    );
+    await updateDoc(doc(db, 'users', uid), new FieldPath('progress', pathId, 'teacherOverride'), overridePatch ?? deleteField());
 
     const currentStudent = students.find((s) => s.uid === uid);
     if (!currentStudent) return;
@@ -668,6 +665,36 @@ export default function TeacherGradebook() {
       return grades.size ? [{ id: song.id, title: songTitle(song), fecha, grades }] : [];
     }).sort((a, b) => a.fecha.localeCompare(b.fecha));
   }, [gradeSources, visibleStudents, notes]);
+  // One column per lesson's homework done on the site, for the period chosen above:
+  // { key, title, fecha, grades: Map(uid -> lessonGrade) }.
+  const visibleLessons = useMemo(() => {
+    if (!gradeSources) return [];
+    const today = new Date().toLocaleDateString('en-CA');
+    const dates = Object.fromEntries(visibleStudents.map((s) => [s.section, datesFor(gradeSources.calendar, s.section)]));
+    return ['s2', 's4'].flatMap((course) => lessonTasks(gradeSources.tareas?.[course]).flatMap((task) => {
+      const grades = new Map();
+      let fecha = null;
+      visibleStudents.filter((s) => s.course === course).forEach((s) => {
+        const fechaByDia = dates[s.section];
+        if (!(fechaByDia[Number(task.day_assigned)] <= today)) return;
+        const [extended] = withExtensions([task], s.homeworkExtensions, course);
+        const grade = lessonGrade({ progress: s.progress, course, task: extended, cards: allPracticeCards, fechaByDia, today });
+        if (!grade || (gradeRange && !(grade.fecha >= gradeRange.startDate && grade.fecha <= gradeRange.endDate))) return;
+        grades.set(s.id, grade);
+        if (!fecha || grade.fecha < fecha) fecha = grade.fecha;
+      });
+      return grades.size ? [{ key: lessonKey(course, task), title: task.titulo || task.lesson, fecha, grades }] : [];
+    })).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  }, [gradeSources, visibleStudents, allPracticeCards, gradeRange]);
+  const saveLessonException = async (student, key, patch) => {
+    // updateDoc puts the whole exception in place of the last one.
+    await updateDoc(doc(db, 'users', student.id), new FieldPath('progress', 'practiceSets', key, 'teacherOverride'), patch ?? deleteField());
+    setStudents((prev) => prev.map((s) => (
+      s.id === student.id
+        ? { ...s, progress: { ...s.progress, practiceSets: { ...s.progress?.practiceSets, [key]: patch ? { teacherOverride: patch } : {} } } }
+        : s
+    )));
+  };
   const openSong = visibleSongs.find((s) => s.id === songModal);
 
   const getStudentDisplayName = (student) => (
@@ -697,7 +724,8 @@ export default function TeacherGradebook() {
       ...visibleSelfEvalColumns.map((col) => `[Español Práctico] ${col.titulo}`),
       ...visibleSongs.map((s) => `[Español Práctico] ${s.title}`),
       ...visibleNotes.map((n) => `[${n.category === 'evaluaciones' ? 'Evaluación' : n.category === 'practico' ? 'Español Práctico' : 'Práctica'}] ${n.title}`),
-      '[Práctica] Promedio Calentamientos y Práctica',
+      ...visibleLessons.map((l) => `[Práctica] ${l.title}`),
+      '[Trabajo de Clase] Promedio Calentamientos y Práctica',
     ];
     const rows = [header];
     const missingIds = [];
@@ -731,6 +759,11 @@ export default function TeacherGradebook() {
         ...visibleNotes.map((n) => {
           const percent = n.scores?.[student.id];
           return percent === undefined || percent === EXEMPT ? '' : Math.round(percent * n.max) / 100;
+        }),
+        // Blank until it counts, so nobody gets an early zero.
+        ...visibleLessons.map((l) => {
+          const g = l.grades.get(student.id);
+          return g && !g.excused && (g.due || g.percent >= 100) ? g.percent : '';
         }),
         avgPercent == null ? '' : Math.round(avgPercent),
       ]);
@@ -1079,8 +1112,9 @@ const handleResetPassword = async () => {
           <p className="text-[11px] text-slate-500 mt-2 max-w-3xl">
             Para Schoology: crea primero las tareas <span className="text-slate-300 font-bold">[Dominio]</span>,{' '}
             <span className="text-slate-300 font-bold">[Evaluación]</span>,{' '}
-            <span className="text-slate-300 font-bold">[Español Práctico]</span> y{' '}
-            <span className="text-slate-300 font-bold">[Práctica]</span> con esos mismos nombres (Puntos Máximos = 100) bajo
+            <span className="text-slate-300 font-bold">[Español Práctico]</span>,{' '}
+            <span className="text-slate-300 font-bold">[Práctica]</span> y{' '}
+            <span className="text-slate-300 font-bold">[Trabajo de Clase]</span> con esos mismos nombres (Puntos Máximos = 100) bajo
             esas categorías, luego en Gradebook → ⋮ → Import sube este archivo sin abrirlo/guardarlo antes en Excel
             (puede borrar ceros a la izquierda del ID) y empareja cada columna en la vista previa.
           </p>
@@ -1231,13 +1265,19 @@ const handleResetPassword = async () => {
                       <span className="block text-[9px] font-mono text-slate-500 normal-case">{n.source === 'vhl' ? 'VHL' : 'KWL'}</span>
                     </th>
                   ))}
+                  {visibleLessons.map((l) => (
+                    <th key={l.key} className="p-4">
+                      {l.title}
+                      <span className="block text-[9px] font-mono text-slate-500 normal-case">Práctica</span>
+                    </th>
+                  ))}
                   <th className="p-4 text-center">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-700/50">
                 {visibleStudents.length === 0 ? (
                   <tr>
-                    <td colSpan={8 + visibleUnitColumns.length + visibleEvaluacionColumns.length + visibleSelfEvalColumns.length + visibleSongs.length + visibleNotes.length} className="p-8 text-center text-slate-500 font-bold">
+                    <td colSpan={8 + visibleUnitColumns.length + visibleEvaluacionColumns.length + visibleSelfEvalColumns.length + visibleSongs.length + visibleNotes.length + visibleLessons.length} className="p-8 text-center text-slate-500 font-bold">
                       No hay estudiantes en este filtro.
                     </td>
                   </tr>
@@ -1474,6 +1514,21 @@ const handleResetPassword = async () => {
                                 <span className={`inline-block border rounded-lg px-3 py-1.5 text-center min-w-[60px] font-black text-sm ${getFlagClasses(percent)}`}>
                                   {Math.round(percent)}%
                                 </span>
+                              )}
+                            </td>
+                          );
+                        })}
+
+                        {visibleLessons.map((l) => {
+                          const g = l.grades.get(student.id);
+                          const counts = g && !g.excused && (g.due || g.percent >= 100);
+                          return (
+                            <td key={l.key} className="p-4">
+                              {!g ? <span className="text-slate-500 font-bold">—</span> : (
+                                <button type="button" onClick={() => setLessonModal({ student, name: displayName, col: l, override: g.override })} title="Cambiar esta nota o dar más tiempo" className={`inline-block cursor-pointer rounded-lg border px-3 py-1.5 text-center min-w-[60px] font-black text-sm hover:brightness-125 ${counts ? getFlagClasses(g.percent) : 'border-slate-600 text-slate-300'}`}>
+                                  {g.excused ? 'Exento' : `${g.percent}%`}{g.override && !g.excused && ' ✎'}
+                                  {!counts && !g.excused && <span className="block text-xs font-normal">todavía no cuenta</span>}
+                                </button>
                               )}
                             </td>
                           );
@@ -1797,6 +1852,16 @@ const handleResetPassword = async () => {
           notes={notes}
           onSaved={(next) => { setNotes(next); setSongModal(null); }}
           onClose={() => setSongModal(null)}
+        />
+      )}
+
+      {lessonModal && (
+        <LessonExceptionModal
+          name={lessonModal.name}
+          title={lessonModal.col.title}
+          override={lessonModal.override}
+          onSave={(patch) => saveLessonException(lessonModal.student, lessonModal.col.key, patch)}
+          onClose={() => setLessonModal(null)}
         />
       )}
 

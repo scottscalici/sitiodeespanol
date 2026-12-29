@@ -4,6 +4,12 @@ import { collection, query, where, getDocs, getDoc, doc, setDoc } from 'firebase
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { awardPoints, isAdminPreview } from '../utils/pointsHelper';
+import { getCachedDoc } from '../utils/firestoreCache';
+import { withExtensions } from '../utils/homeworkExtension';
+import { workWorthToday } from '../utils/learningPathProgress';
+import { datesFor } from '../utils/notas';
+import { creditAfter, lessonOverride, lessonTasks } from '../utils/practicaSets';
+import { isHomework } from '../utils/warmupBreakdown';
 import { QUESTION_TYPES, getItemCount, getQuestionPreview } from '../shared/questionTypes';
 import { normalizeLegacyPracticeQuestion } from '../utils/legacyPracticeQuestion';
 
@@ -66,6 +72,10 @@ export default function PracticeCardEngine({ onClose }) {
   const [saveState, setSaveState] = useState('idle'); // 'idle' | 'saving' | 'saved' | 'error'
   const [pointsAwarded, setPointsAwarded] = useState(0);
   const [grade, setGrade] = useState(0);
+  // What it counts for, when it's a lesson's homework sent in late.
+  const [credit, setCredit] = useState(null);
+  // { tasks, calendar }, only for a lesson's homework: its due date is the tarea's.
+  const [homework, setHomework] = useState(null);
   const [correctCount, setCorrectCount] = useState(0);
   // One entry per question (not per gradable item) from the last Enviar —
   // true only if every item in that question was correct — so the results
@@ -110,6 +120,10 @@ export default function PracticeCardEngine({ onClose }) {
         }
 
         if (data) {
+          if (isHomework(data)) {
+            const [tareas, year] = await Promise.all([getCachedDoc('curriculum_tracks', 'tareas_master'), getCachedDoc('config', 'academic_year_2026_2027')]);
+            setHomework({ tasks: tareas?.[data.course] || [], calendar: year?.map || [] });
+          }
           const loadedQuestions = (data.questions || []).map(normalizeLegacyPracticeQuestion);
           setCardData({ id: resolvedId, ...data, questions: loadedQuestions });
 
@@ -212,6 +226,13 @@ export default function PracticeCardEngine({ onClose }) {
     scheduleSave(nextIndex, submitted);
   };
 
+  // What each point is worth today: less than 1 only in a lesson's homework, past its date.
+  const worthToday = () => {
+    const { course } = cardData;
+    const task = homework && withExtensions(lessonTasks(homework.tasks), userData?.homeworkExtensions, course).find((t) => t.lesson === cardData.lesson);
+    return task ? workWorthToday(task, datesFor(homework.calendar, userData?.section), lessonOverride(userData?.progress, course, task)) : 1;
+  };
+
   // Grades every question from its latest known state (this session's
   // onStateChange reports, or a restored one), via that type's own
   // gradeState — the single source of truth also driving each deferred
@@ -246,6 +267,8 @@ export default function PracticeCardEngine({ onClose }) {
       const alreadyCompleted = !!userData?.progress?.practiceCards?.[progressKey]?.completed;
       const existingGrade = userData?.progress?.practiceCards?.[progressKey]?.grade ?? -1;
       const isNewHighScore = newGrade > existingGrade;
+      const newCredit = homework ? creditAfter(userData?.progress?.practiceCards?.[progressKey], newGrade, worthToday()) : null;
+      setCredit(newCredit);
 
       if (userData?.uid && !isAdminPreview(userData)) {
         if (isNewHighScore) {
@@ -254,7 +277,7 @@ export default function PracticeCardEngine({ onClose }) {
             {
               progress: {
                 practiceCards: {
-                  [progressKey]: { completed: true, grade: newGrade, rawScore: `${newCorrectCount}/${totalItems}`, timestamp: new Date().toISOString() },
+                  [progressKey]: { completed: true, grade: newGrade, rawScore: `${newCorrectCount}/${totalItems}`, timestamp: new Date().toISOString(), ...(newCredit !== null && { credit: newCredit }) },
                 },
               },
             },
@@ -307,6 +330,9 @@ export default function PracticeCardEngine({ onClose }) {
           <h1 className="text-2xl font-black text-slate-800 mt-2">{cardData.title}</h1>
           <p className="text-4xl font-black text-emerald-600">{grade}%</p>
           <p className="text-slate-500 font-bold">{correctCount}/{totalItems} correctas</p>
+          {credit !== null && Math.round(credit) < grade && (
+            <p className="text-slate-600 font-bold">Cuenta como {Math.round(credit)}% porque ya pasó la fecha.</p>
+          )}
           {pointsAwarded > 0 && (
             <p className="text-amber-600 font-black uppercase tracking-widest text-sm">+{pointsAwarded} puntos</p>
           )}
@@ -344,7 +370,7 @@ export default function PracticeCardEngine({ onClose }) {
             ✏️ Revisar y Mejorar
           </button>
           <button onClick={handleClose} className="px-8 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-2xl shadow-lg uppercase tracking-widest text-xs">
-            {backTo === '/practicas' ? 'Volver a mis prácticas' : '🚀 Volver al Panel'}
+            {backTo.startsWith('/practicas') ? 'Volver a mis prácticas' : '🚀 Volver al Panel'}
           </button>
         </div>
       </div>

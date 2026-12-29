@@ -167,6 +167,9 @@ const validateCard = (item, idx) => {
   if (item.dia !== null && item.dia !== undefined && typeof item.dia !== 'number') {
     errors.push(`${label}: "dia" debe ser un número, o null/omitido para guardarla en el 📦 Banco sin asignar.`);
   }
+  if (item.countsAs === 'practica' && (!isNonEmptyString(item.lesson) || item.dia != null)) {
+    errors.push(`${label}: una actividad que cuenta como "practica" necesita "lesson" (ej. "Práctica de lección 3") y no lleva "dia": la fecha se pone en Tareas.`);
+  }
   let needsCoordinates = false;
   if (!Array.isArray(item.questions) || item.questions.length === 0) {
     errors.push(`${label}: "questions" debe ser un arreglo no vacío.`);
@@ -274,6 +277,7 @@ const PracticeCardsUploader = () => {
           gradeWeight: Number(item.gradeWeight) || 5,
           excused: !!item.excused,
           topic: (item.topic || '').trim(),
+          ...(item.countsAs === 'practica' && { countsAs: 'practica', lesson: item.lesson.trim() }),
           // Same transform the single-card editor runs at save time — lets a
           // question be authored in its more natural raw shape (e.g.
           // word_bank_cloze's {{answer}}-tagged rawText) instead of the
