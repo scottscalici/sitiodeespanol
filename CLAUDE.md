@@ -1936,7 +1936,9 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   rewritten in the same save. Same title = same grade, so importing again updates it. VHL's Lesson Grade already leaves the exam out, and
   its blanks are "no grade", not zeros. Names learned from a Schoology file are in `lesson_plan_notes/notas_nombres`. Hidden from students
   until his switch is on (`config/notas.visible`). His Schoology gradebook (Dec 29, 2026) averages the
-  percent of every grade equally: no category weights, and a lesson exam counts like one quiz, so its numbers won't match these.
+  percent of every grade equally: no category weights, and a lesson exam counts like one quiz, so its numbers won't match these. **PowerSchool, the official
+  grade, works exactly like `gradeFor()`** (same weights, points added up, no score = not counted): checked against every 4A grade of both
+  quarters. It also has grades the site doesn't, like Música (Español Práctico).
 - **Mis exámenes** (`/mis-examenes`, `utils/myExams.js`): the student's own finished exams as
   boarding passes. An exam the teacher reopened shows its score but never its questions.
 - **Calentamiento forge** (`ForgeScene.jsx`, `forgeArt.jsx`,
