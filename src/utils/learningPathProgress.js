@@ -217,11 +217,14 @@ export const buildGradedProgressNode = ({
   const teacherOverride = existingProgressNode?.teacherOverride;
   const dueDateTime = getDueDateTime(task.day_due, fechaByDia);
   const effectiveDueDateTime = getEffectiveDueDateTime(dueDateTime, teacherOverride);
-  if (!effectiveDueDateTime || Date.now() <= effectiveDueDateTime.getTime()) return base;
+  const existingSnapshot = existingProgressNode?.onTimeSnapshot;
+  // Someone who already worked late, before the due date was moved to a later day, is graded
+  // from that snapshot: work on time still has to be added to it (at its full value, below).
+  const onTime = !effectiveDueDateTime || Date.now() <= effectiveDueDateTime.getTime();
+  if (onTime && !existingSnapshot) return base;
 
   // Past the deadline — lazily freeze the on-time baseline the first time
   // this fires, then add this write's own increment at its own frozen rate.
-  const existingSnapshot = existingProgressNode?.onTimeSnapshot;
   const priorLivePercent = getUnitSummary(
     { _: { podIndex: existingProgressNode?.podIndex || 0, segmentIndex: existingProgressNode?.segmentIndex || 0 } },
     '_',
@@ -242,7 +245,7 @@ export const buildGradedProgressNode = ({
   const baseline = Math.max(priorLivePercent, onTimeSnapshot.percent);
   const increment = Math.max(0, newLivePercent - baseline);
 
-  const daysLate = daysLateFor(effectiveDueDateTime);
+  const daysLate = onTime ? 0 : daysLateFor(effectiveDueDateTime);
   const multiplier = dayLateMultiplier(daysLate, task.latePenaltyPerDay, teacherOverride?.waivePenalty);
   const lateCreditPercent = (existingProgressNode?.lateCreditPercent || 0) + increment * multiplier;
 
