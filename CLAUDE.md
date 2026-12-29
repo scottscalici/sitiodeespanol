@@ -1928,14 +1928,15 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   mountain; its kind comes from `contentType`, the camp from the live percent.
 - **Mi nota** (`/mi-nota`, `utils/notas.js`, `notasData.js`, `components/notas/`; Scott, Dec 29, 2026): the class grade so far, with the
   points each category gives and is missing. Weights are in `data/gradeWeights.js`, shared with the FAQ. `gradeFor()` is the only place it
-  is worked out; the Gradebook's Nota column opens the same thing. Inside a category points are added up like Schoology does (quiz 100,
-  lesson exam 500; checked against its own category scores), and an empty category's weight goes to the others. It counts the current
+  is worked out; the Gradebook's Nota column opens the same thing. Inside a category points are added up (quiz 100,
+  lesson exam 500), and an empty category's weight goes to the others. When a quiz was retaken, the higher score counts (his call). It counts the current
   quarter; with no dates typed for it, everything since the last one ended. **Imported grades** (Gradebook → Importar notas: VHL, KWL, or
   Schoology's own export for quizzes given there) are never saved in `users`, which classmates can read: the real one is
   `lesson_plan_notes/nota_<course>_<category>_<title>` (teacher only), and each student's copy is `studentData/<uid>/notas/importadas`,
   rewritten in the same save. Same title = same grade, so importing again updates it. VHL's Lesson Grade already leaves the exam out, and
   its blanks are "no grade", not zeros. Names learned from a Schoology file are in `lesson_plan_notes/notas_nombres`. Hidden from students
-  until his switch is on (`config/notas.visible`). On Dec 20, 2026 his Schoology gradebook was adding up all points without the category weights.
+  until his switch is on (`config/notas.visible`). His Schoology gradebook (Dec 29, 2026) averages the
+  percent of every grade equally: no category weights, and a lesson exam counts like one quiz, so its numbers won't match these.
 - **Mis exámenes** (`/mis-examenes`, `utils/myExams.js`): the student's own finished exams as
   boarding passes. An exam the teacher reopened shows its score but never its questions.
 - **Calentamiento forge** (`ForgeScene.jsx`, `forgeArt.jsx`,

@@ -7,9 +7,8 @@ import { withExtensions } from './homeworkExtension';
 // KWL and Schoology. Pure functions: "Mi nota" and the Gradebook both use gradeFor(), so a
 // student and the teacher always see the same number.
 //
-// Inside a category points are added up, exactly as Schoology does (checked against its own
-// category scores): a lesson exam is 500 points and a quiz 100. A category with nothing in
-// it yet is left out, and the others share its weight.
+// Inside a category points are added up, so a lesson exam (500) counts as five quizzes (100).
+// A category with nothing in it yet is left out, and the others share its weight.
 
 export const QUIZ_POINTS = 100;
 export const EXAM_POINTS = 500;
