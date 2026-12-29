@@ -1883,8 +1883,9 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   `fetchTabuIndex` leaves out the "referencias" sections (Scott's call: set phrases don't work); their cards stay saved.
   The older Tabú inside the vocabulary page (read clues, say the word) stays.
 - **Self-evaluation after a conversation** (`utils/selfEvaluation.js`, `cafe/SelfEvaluation.jsx`):
-  `rubrica: true` on a conversation (the "Con rúbrica" box in Conversación Manager) puts Scott's
-  speaking rubric at the end of its page. Handing it in is a 100 whatever the answers (his rule:
+  Scott's speaking rubric at the end of a conversation's page. **Every conversation from día 36 (January 2027) on has it by
+  itself, both courses** (his rule, Dec 29, 2026: it's how a conversation becomes an Español Práctico grade); `rubrica` true or false
+  (the "Con rúbrica" box in Conversación Manager) wins. Next school year, change `EVERY_ONE_FROM_DIA` to 1. Not handed in = no grade, never a zero. Handing it in is a 100 whatever the answers (his rule:
   be honest, speak without fear), so never score the letters or rank one level over another.
   Saved in `conversacion_notes` as `{uid}_{id}__rubrica` with `kind: 'rubrica'`, private to the
   student and the teacher, and apart from the notes, which overwrite their own record. The

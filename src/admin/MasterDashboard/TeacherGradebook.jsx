@@ -26,7 +26,7 @@ import {
 import { fetchGateCircles } from '../../utils/evaluaciones';
 import { EXEMPT, currentRange, datesFor, gradeFor, songGrade, songTitle } from '../../utils/notas';
 import { fetchKnownNames, fetchNotes, fetchPaths, notesFor, songNoteId } from '../../utils/notasData';
-import { SELF_EVALUATION_GRADE, fetchAllSelfEvaluations, hasSelfEvaluation } from '../../utils/selfEvaluation';
+import { SELF_EVALUATION_GRADE, fetchAllSelfEvaluations, gradedDias, hasSelfEvaluation } from '../../utils/selfEvaluation';
 
 // Below 50 = flag red, below 70 = flag yellow, otherwise no flag.
 const getFlagClasses = (percent) => {
@@ -601,7 +601,7 @@ export default function TeacherGradebook() {
   const visibleSelfEvalColumns = useMemo(() => {
     const today = new Date().toLocaleDateString('en-CA');
     return selfEvalConversations
-      .map((c) => ({ id: c.id, titulo: c.titulo, courses: [c.courses || []].flat(), dias: [c.dias || []].flat().map(Number) }))
+      .map((c) => ({ id: c.id, titulo: c.titulo, courses: [c.courses || []].flat(), dias: gradedDias(c) }))
       .filter((col) => (
         visibleStudents.some((s) => col.courses.includes(s.course)) &&
         (col.dias.some((d) => calendarFechaByDia[d] && calendarFechaByDia[d] <= today) || visibleStudents.some((s) => selfEvaluations[`${s.uid}__${col.id}`]))

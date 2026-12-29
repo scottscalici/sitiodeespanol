@@ -2,8 +2,7 @@ import { collection, doc, getDoc, getDocs, query, setDoc, where } from 'firebase
 import { db } from '../firebase';
 import { getCachedQuery, invalidateCollectionCache } from './firestoreCache';
 
-// The speaking rubric a student fills in about themselves after a conversation
-// (conversaciones.rubrica: true). Any answer is a 100: the point is honesty, so
+// The speaking rubric a student fills in about themselves after a conversation. Any answer is a 100: the point is honesty, so
 // nothing here may ever turn the letters into a score. Answers are private to the
 // student and the teacher, saved in conversacion_notes apart from the notes.
 export const LEVELS = [
@@ -56,8 +55,15 @@ export const CRITERIA = [
 ];
 export const SELF_EVALUATION_GRADE = 100;
 
+// Every conversation from this día on (January 2027) has the rubric by itself, in both
+// classes. The box in Conversación Manager saves `rubrica` true or false and always wins.
+const EVERY_ONE_FROM_DIA = 36;
+const diasOf = (conversation) => [conversation?.dias ?? []].flat().map(Number);
+const newDias = (conversation) => diasOf(conversation).filter((d) => d >= EVERY_ONE_FROM_DIA);
 // A conversation that opens somewhere else on the site has no page to put it on.
-export const hasSelfEvaluation = (conversation) => Boolean(conversation?.rubrica && !conversation.externalLink);
+export const hasSelfEvaluation = (conversation) => Boolean(!conversation?.externalLink && (conversation?.rubrica ?? newDias(conversation).length > 0));
+// The días its grade belongs to: an older conversation used again counts on its new day.
+export const gradedDias = (conversation) => (newDias(conversation).length ? newDias(conversation) : diasOf(conversation));
 export const isComplete = (answers) => CRITERIA.every((c) => answers?.[c.id]);
 
 const KIND = 'rubrica';

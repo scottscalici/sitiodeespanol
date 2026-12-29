@@ -4,6 +4,7 @@ import { collection, getDocs, doc, getDoc, setDoc, writeBatch } from 'firebase/f
 import { db } from '../../firebase';
 import ImageUploadField from '../shared/ImageUploadField';
 import ConversacionContentModal from './ConversacionContentModal';
+import { hasSelfEvaluation } from '../../utils/selfEvaluation';
 
 const MAX_DAYS = 80;
 
@@ -85,7 +86,8 @@ const CourseCheckboxes = ({ courses, onToggle }) => (
   </div>
 );
 
-// Turns on the speaking rubric students fill in about themselves (see selfEvaluation.js).
+// The speaking rubric students fill in about themselves. It's on by itself from día 36
+// (see selfEvaluation.js); this box is for the exceptions.
 const RubricCheckbox = ({ item, onChange }) => (
   <label
     className={`flex items-center gap-1.5 ${item.externalLink ? 'opacity-40' : 'cursor-pointer'}`}
@@ -93,7 +95,7 @@ const RubricCheckbox = ({ item, onChange }) => (
   >
     <input
       type="checkbox"
-      checked={Boolean(item.rubrica) && !item.externalLink}
+      checked={hasSelfEvaluation(item)}
       disabled={Boolean(item.externalLink)}
       onChange={(e) => onChange(item.id, 'rubrica', e.target.checked)}
       className="accent-teal-600 w-4 h-4"

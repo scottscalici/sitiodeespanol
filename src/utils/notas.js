@@ -2,6 +2,7 @@ import { GRADING } from '../data/gradeWeights';
 import { computeGradedPercent, getUnitSummary, isPastEffectiveDueDate } from './learningPathProgress';
 import { buildWarmupBreakdown, getAssignedCuriosidades, getAssignedWarmups, practiceHref } from './warmupBreakdown';
 import { withExtensions } from './homeworkExtension';
+import { gradedDias } from './selfEvaluation';
 import { toArray } from './songs';
 
 // The class grade, worked out from what the site knows plus the grades imported from VHL,
@@ -114,7 +115,7 @@ const pathItems = ({ student, course, tasks, metas, fechaByDia, range, today }) 
 
 const speakingItems = ({ course, conversations, handedIn, fechaByDia, range, today }) =>
   (conversations || []).filter((c) => [c.courses || []].flat().includes(course)).flatMap((c) => {
-    const fecha = [c.dias || []].flat().map((d) => fechaByDia[Number(d)]).filter(Boolean).sort()[0];
+    const fecha = gradedDias(c).map((d) => fechaByDia[d]).filter(Boolean).sort()[0];
     if (!inRange(fecha, range) || !(fecha <= today)) return [];
     const done = handedIn.has(c.id);
     return [item({ id: c.id, title: c.titulo, fecha, match: matchKey(c.titulo), ...(done ? scored(100, 100) : { counts: false, note: 'Sin entregar' }), href: `/actividad/conversacion/${c.id}`, action: done ? 'Ver' : 'Entregar' })];
