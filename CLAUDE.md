@@ -1938,7 +1938,9 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   until his switch is on (`config/notas.visible`). His Schoology gradebook (Dec 29, 2026) averages the
   percent of every grade equally: no category weights, and a lesson exam counts like one quiz, so its numbers won't match these. **PowerSchool, the official
   grade, works exactly like `gradeFor()`** (same weights, points added up, no score = not counted): checked against every 4A grade of both
-  quarters. It also has grades the site doesn't, like Música (Español Práctico).
+  quarters. **Every song on the calendar is a grade** (Español Práctico; his rule, Dec 29, 2026): a 100 for the whole class once its day has
+  come (`songGrade()`), worked out and never saved. Only the exceptions are: tapping the song's column in the Gradebook saves them as a note
+  with `songId`, and the site's own grade wins over the same song in a Schoology file.
 - **Mis exámenes** (`/mis-examenes`, `utils/myExams.js`): the student's own finished exams as
   boarding passes. An exam the teacher reopened shows its score but never its questions.
 - **Calentamiento forge** (`ForgeScene.jsx`, `forgeArt.jsx`,

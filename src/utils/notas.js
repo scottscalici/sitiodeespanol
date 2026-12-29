@@ -2,6 +2,7 @@ import { GRADING } from '../data/gradeWeights';
 import { computeGradedPercent, getUnitSummary, isPastEffectiveDueDate } from './learningPathProgress';
 import { buildWarmupBreakdown, getAssignedCuriosidades, getAssignedWarmups, practiceHref } from './warmupBreakdown';
 import { withExtensions } from './homeworkExtension';
+import { toArray } from './songs';
 
 // The class grade, worked out from what the site knows plus the grades imported from VHL,
 // KWL and Schoology. Pure functions: "Mi nota" and the Gradebook both use gradeFor(), so a
@@ -54,7 +55,7 @@ const scored = (percent, max) => ({ percent, max, earned: (percent / 100) * max 
 
 const importedItems = (imported, key, range, today) =>
   (imported || [])
-    .filter((n) => n.category === key && inRange(n.date, range) && n.date <= today)
+    .filter((n) => n.category === key && !n.songId && inRange(n.date, range) && n.date <= today)
     .map((n) => item({
       id: n.id,
       title: n.title,
@@ -119,6 +120,31 @@ const speakingItems = ({ course, conversations, handedIn, fechaByDia, range, tod
     return [item({ id: c.id, title: c.titulo, fecha, match: matchKey(c.titulo), ...(done ? scored(100, 100) : { counts: false, note: 'Sin entregar' }), href: `/actividad/conversacion/${c.id}`, action: done ? 'Ver' : 'Entregar' })];
   });
 
+// Every song on the calendar is a listening grade: a 100 for the whole class once its day
+// has come, unless the teacher changed somebody's (saved as a note with the song's id).
+export const songTitle = (song) => `Música: ${(song.titulo || 'canción').trim()}`;
+// { fecha, percent } or null when that class hasn't had it. Percent can be EXEMPT.
+export const songGrade = (song, { course, fechaByDia, today, changed }) => {
+  if (!toArray(song.course).includes(course)) return null;
+  const fecha = toArray(song.dias).map((d) => fechaByDia[Number(d)]).filter(Boolean).sort()[0];
+  return fecha && fecha <= today ? { fecha, percent: changed ?? 100 } : null;
+};
+const songItems = ({ course, songs, imported, fechaByDia, range, today }) =>
+  (songs || []).flatMap((song) => {
+    const changed = (imported || []).find((n) => n.songId === song.id)?.percent;
+    const grade = songGrade(song, { course, fechaByDia, today, changed });
+    if (!grade || !inRange(grade.fecha, range)) return [];
+    const title = songTitle(song);
+    return [item({ id: song.id, title, fecha: grade.fecha, match: matchKey(title), ...(grade.percent === EXEMPT ? { counts: false, note: 'Exento' } : scored(grade.percent, 100)) })];
+  });
+// The site decides a song's grade, so its copy in the Schoology file is left out.
+const practicalItems = (data) => {
+  const songs = songItems(data);
+  const known = new Set(songs.map((s) => s.match));
+  const others = withoutTwins([...importedItems(data.imported, 'practico', data.range, data.today), ...speakingItems(data)]);
+  return [...others.filter((i) => !known.has(i.match)), ...songs];
+};
+
 const KIND_LINK = {
   calentamiento: (b) => `/calentamiento/${b.course}/${b.dia}`,
   practica: (b) => practiceHref(b.cardId || b.id, b.assignmentId),
@@ -149,7 +175,7 @@ const classworkItems = ({ student, course, calentamientos, practiceCards, curios
 };
 
 // data = { student, course, today, range, fechaByDia, tasks, metas, attempts, evaluaciones,
-// conversations, handedIn (Set of ids), calentamientos, practiceCards, curiosidades, imported }
+// conversations, handedIn (Set of ids), songs, calentamientos, practiceCards, curiosidades, imported }
 // Returns { percent, categories: [{ key, name, weight, share, percent, earned, max, gives,
 // loses, items }] }. `share` is what the category is worth out of 100 today, `gives` and
 // `loses` how many of those points the student has and is missing.
@@ -158,7 +184,7 @@ export const gradeFor = (data) => {
   const lists = {
     evaluaciones: withoutTwins([...importedItems(imported, 'evaluaciones', range, today), ...examItems(data)]),
     dominio: pathItems(data),
-    practico: withoutTwins([...importedItems(imported, 'practico', range, today), ...speakingItems(data)]),
+    practico: practicalItems(data),
     practica: importedItems(imported, 'practica', range, today),
     clase: classworkItems(data),
   };

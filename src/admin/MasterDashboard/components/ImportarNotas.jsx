@@ -82,6 +82,8 @@ const GradeRow = ({ grade, file, onChange }) => {
 
 // Bring in the grades that aren't on the site: VHL, KWL, and what's already in Schoology.
 export default function ImportarNotas({ students, notes, names, onSaved }) {
+  // A song's note is changed from its own column, not here.
+  const imported = notes.filter((n) => !n.songId);
   const today = new Date().toLocaleDateString('en-CA');
   const [visible, setVisible] = useState(null);
   const [file, setFile] = useState(null);
@@ -271,9 +273,9 @@ export default function ImportarNotas({ students, notes, names, onSaved }) {
 
       <section className="rounded-2xl border border-slate-700 bg-slate-800 p-6">
         <h2 className="m-0! text-lg! font-black! text-white!">Notas importadas</h2>
-        {!notes.length && <p className="mb-0! mt-2! text-sm">Todavía no hay ninguna.</p>}
+        {!imported.length && <p className="mb-0! mt-2! text-sm">Todavía no hay ninguna.</p>}
         <ul className="m-0! mt-2! list-none! p-0!">
-          {[...notes].sort((a, b) => (a.course || '').localeCompare(b.course || '') || (b.date || '').localeCompare(a.date || '')).map((n) => (
+          {[...imported].sort((a, b) => (a.course || '').localeCompare(b.course || '') || (b.date || '').localeCompare(a.date || '')).map((n) => (
             <li key={n.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-700 py-2">
               <div>
                 <p className="m-0! font-bold text-white">{n.title}</p>

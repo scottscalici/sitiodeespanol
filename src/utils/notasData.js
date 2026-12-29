@@ -21,6 +21,8 @@ const settingsRef = () => doc(db, 'config', 'notas');
 // The same title in the same class is the same grade: importing a newer file, or the other
 // section's, adds to it instead of making a second one.
 export const noteId = (course, category, title) => `${KIND}_${course}_${category}_${matchKey(title)}`;
+// A song's note only holds the grades the teacher changed (utils/notas.js, songGrade).
+export const songNoteId = (course, songId) => `${KIND}_${course}_musica_${songId}`;
 
 export const fetchNotes = async () => (await getDocs(query(collection(db, TEACHER), where('kind', '==', KIND)))).docs.map((d) => ({ ...d.data(), id: d.id }));
 export const fetchKnownNames = async () => (await getDoc(namesRef())).data()?.names || {};
@@ -28,14 +30,14 @@ export const fetchKnownNames = async () => (await getDoc(namesRef())).data()?.na
 export const notesFor = (notes, uid) =>
   notes
     .filter((n) => n.scores?.[uid] !== undefined)
-    .map(({ id, title, category, max, date, source, scores }) => ({ id, title, category, max, date, source, percent: scores[uid] }));
+    .map(({ id, title, category, max, date, source, songId, scores }) => ({ id, title, category, max, date, source, ...(songId && { songId }), percent: scores[uid] }));
 
 const updateCopies = (batch, notes, uids) => {
   const updatedAt = new Date().toISOString();
   uids.forEach((uid) => batch.set(copyRef(uid), { items: notesFor(notes, uid), updatedAt }));
 };
 
-// incoming: [{ course, category, title, max, date, source, scores: { uid: percent } }].
+// incoming: [{ course, category, title, max, date, source, songId?, scores: { uid: percent } }].
 // All or nothing: the grades, the students' copies and the names learned go in one save.
 export const saveNotes = async (notes, incoming, names) => {
   const updatedAt = new Date().toISOString();
@@ -43,7 +45,7 @@ export const saveNotes = async (notes, incoming, names) => {
   const batch = writeBatch(db);
   const touched = new Set();
   incoming.forEach((n) => {
-    const id = noteId(n.course, n.category, n.title);
+    const id = n.songId ? songNoteId(n.course, n.songId) : noteId(n.course, n.category, n.title);
     const merged = { ...n, kind: KIND, updatedAt, scores: { ...byId.get(id)?.scores, ...n.scores } };
     byId.set(id, { ...merged, id });
     batch.set(noteRef(id), merged);
@@ -83,7 +85,7 @@ export const fetchMyGradeData = async (uid, student) => {
   const { course, section } = student;
   const today = new Date().toLocaleDateString('en-CA');
   const ofCourse = (name) => getCachedQuery(`${name}:course:${course}`, () => getDocs(query(collection(db, name), where('course', '==', course))));
-  const [year, quarters, tareas, evals, copy, attempts, conversations, handedIn, calentamientos, practiceCards, curiosidades] = await Promise.all([
+  const [year, quarters, tareas, evals, copy, attempts, conversations, handedIn, songs, calentamientos, practiceCards, curiosidades] = await Promise.all([
     getCachedDoc('config', 'academic_year_2026_2027'),
     getCachedDoc('config', 'academic_quarters'),
     getCachedDoc('curriculum_tracks', 'tareas_master'),
@@ -93,6 +95,7 @@ export const fetchMyGradeData = async (uid, student) => {
     getCachedQuery(`exam_attempts_${uid}`, () => getDocs(query(collection(db, 'reassessment_attempts'), where('uid', '==', uid))), { force: true }),
     getCachedCollection('conversaciones'),
     fetchMySelfEvaluations(uid),
+    getCachedCollection('musica'),
     ofCourse('calentamientos'),
     ofCourse('practice_cards'),
     fetchBundle('curiosidades'),
@@ -110,6 +113,7 @@ export const fetchMyGradeData = async (uid, student) => {
     evaluaciones: evals?.[course] || [],
     conversations: conversations.filter(hasSelfEvaluation),
     handedIn,
+    songs,
     calentamientos,
     practiceCards,
     curiosidades,

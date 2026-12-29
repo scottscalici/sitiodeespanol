@@ -11,6 +11,7 @@ import {
   computeGradedPercent,
 } from '../../utils/learningPathProgress';
 import SelfEvaluationModal from './components/SelfEvaluationModal';
+import NotasDeCancion from './components/NotasDeCancion';
 import TeacherRecuperacionTab from './components/TeacherRecuperacionTab';
 import ImportarNotas from './components/ImportarNotas';
 import NotaDetalle from '../../components/notas/NotaDetalle';
@@ -23,8 +24,8 @@ import {
   weightedAverageFromBreakdown,
 } from '../../utils/warmupBreakdown';
 import { fetchGateCircles } from '../../utils/evaluaciones';
-import { EXEMPT, currentRange, datesFor, gradeFor } from '../../utils/notas';
-import { fetchKnownNames, fetchNotes, fetchPaths, notesFor } from '../../utils/notasData';
+import { EXEMPT, currentRange, datesFor, gradeFor, songGrade, songTitle } from '../../utils/notas';
+import { fetchKnownNames, fetchNotes, fetchPaths, notesFor, songNoteId } from '../../utils/notasData';
 import { SELF_EVALUATION_GRADE, fetchAllSelfEvaluations, hasSelfEvaluation } from '../../utils/selfEvaluation';
 
 // Below 50 = flag red, below 70 = flag yellow, otherwise no flag.
@@ -76,8 +77,9 @@ export default function TeacherGradebook() {
   // Imported grades (VHL, KWL, Schoology), and what else the class grade is made of.
   const [notes, setNotes] = useState([]);
   const [knownNames, setKnownNames] = useState({});
-  const [gradeSources, setGradeSources] = useState(null); // { calendar, tareas, evaluaciones, metas }
+  const [gradeSources, setGradeSources] = useState(null); // { calendar, tareas, evaluaciones, metas, songs }
   const [notaModal, setNotaModal] = useState(null); // uid
+  const [songModal, setSongModal] = useState(null); // song id
   const [todaysWarmupByCourse, setTodaysWarmupByCourse] = useState({});
   // Every calentamiento doc (id, course, dia, title, excused), so we know
   // which warmups were actually assigned (and by when) for the
@@ -304,10 +306,11 @@ export default function TeacherGradebook() {
 
     const fetchGradeSources = async () => {
       try {
-        const [year, tareas, evaluaciones, imported, names] = await Promise.all([
+        const [year, tareas, evaluaciones, songs, imported, names] = await Promise.all([
           getCachedDoc('config', 'academic_year_2026_2027', { force }),
           getCachedDoc('curriculum_tracks', 'tareas_master', { force }),
           getCachedDoc('curriculum_tracks', 'evaluaciones_master', { force }),
+          getCachedCollection('musica', { force }),
           fetchNotes(),
           fetchKnownNames(),
         ]);
@@ -317,7 +320,7 @@ export default function TeacherGradebook() {
         const metas = await fetchPaths([...(tareas?.s2 || []), ...(tareas?.s4 || [])].filter((t) => dates[Number(t.day_assigned)] <= today));
         setNotes(imported);
         setKnownNames(names);
-        setGradeSources({ calendar, tareas, evaluaciones, metas });
+        setGradeSources({ calendar, tareas, evaluaciones, metas, songs });
       } catch (error) {
         console.error('Error fetching what the class grade is made of:', error);
       }
@@ -614,7 +617,7 @@ export default function TeacherGradebook() {
   }, [quarters, viewQuarterId]);
   const gradesByUid = useMemo(() => {
     if (!gradeSources) return new Map();
-    const { calendar, tareas, evaluaciones, metas } = gradeSources;
+    const { calendar, tareas, evaluaciones, metas, songs } = gradeSources;
     const attempts = Object.values(attemptsByKey);
     return new Map(visibleStudents.map((student) => {
       const { course, id } = student;
@@ -630,6 +633,7 @@ export default function TeacherGradebook() {
         evaluaciones: evaluaciones?.[course] || [],
         conversations: selfEvalConversations,
         handedIn: new Set(selfEvalConversations.filter((c) => selfEvaluations[`${id}__${c.id}`]).map((c) => c.id)),
+        songs,
         calentamientos: allCalentamientos,
         practiceCards: allPracticeCards,
         curiosidades: allCuriosidades,
@@ -642,9 +646,29 @@ export default function TeacherGradebook() {
   // Schoology don't: they are already there.
   const visibleNotes = useMemo(() => (
     notes
-      .filter((n) => n.source !== 'schoology' && visibleStudents.some((s) => n.scores?.[s.id] !== undefined))
+      .filter((n) => n.source !== 'schoology' && !n.songId && visibleStudents.some((s) => n.scores?.[s.id] !== undefined))
       .sort((a, b) => (a.date || '').localeCompare(b.date || ''))
   ), [notes, visibleStudents]);
+
+  // One column per song the class has had: { id, title, fecha, grades: Map(uid -> percent) }.
+  const visibleSongs = useMemo(() => {
+    if (!gradeSources) return [];
+    const today = new Date().toLocaleDateString('en-CA');
+    const dates = Object.fromEntries(visibleStudents.map((s) => [s.section, datesFor(gradeSources.calendar, s.section)]));
+    return gradeSources.songs.flatMap((song) => {
+      const grades = new Map();
+      let fecha = null;
+      visibleStudents.forEach((s) => {
+        const changed = notes.find((n) => n.id === songNoteId(s.course, song.id))?.scores?.[s.id];
+        const grade = songGrade(song, { course: s.course, fechaByDia: dates[s.section], today, changed });
+        if (!grade) return;
+        grades.set(s.id, grade.percent);
+        if (!fecha || grade.fecha < fecha) fecha = grade.fecha;
+      });
+      return grades.size ? [{ id: song.id, title: songTitle(song), fecha, grades }] : [];
+    }).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  }, [gradeSources, visibleStudents, notes]);
+  const openSong = visibleSongs.find((s) => s.id === songModal);
 
   const getStudentDisplayName = (student) => (
     student.firstName || student.lastName
@@ -671,6 +695,7 @@ export default function TeacherGradebook() {
       ...visibleUnitColumns.map((col) => `[Dominio] ${col.titulo}`),
       ...visibleEvaluacionColumns.map((col) => `[Evaluación] ${col.evalLabel}`),
       ...visibleSelfEvalColumns.map((col) => `[Español Práctico] ${col.titulo}`),
+      ...visibleSongs.map((s) => `[Español Práctico] ${s.title}`),
       ...visibleNotes.map((n) => `[${n.category === 'evaluaciones' ? 'Evaluación' : n.category === 'practico' ? 'Español Práctico' : 'Práctica'}] ${n.title}`),
       '[Práctica] Promedio Calentamientos y Práctica',
     ];
@@ -698,6 +723,10 @@ export default function TeacherGradebook() {
         ...unitCells,
         ...evaluacionCells,
         ...visibleSelfEvalColumns.map((col) => (selfEvaluations[`${student.uid}__${col.id}`] ? SELF_EVALUATION_GRADE : '')),
+        ...visibleSongs.map((s) => {
+          const percent = s.grades.get(student.id);
+          return percent === undefined || percent === EXEMPT ? '' : percent;
+        }),
         // In points, because an exam's assignment in Schoology is worth 500, not 100.
         ...visibleNotes.map((n) => {
           const percent = n.scores?.[student.id];
@@ -1190,6 +1219,12 @@ const handleResetPassword = async () => {
                       <span className="block text-[9px] font-mono text-slate-500 normal-case">Español Práctico</span>
                     </th>
                   ))}
+                  {visibleSongs.map((s) => (
+                    <th key={s.id} className="p-4">
+                      <button type="button" onClick={() => setSongModal(s.id)} title="Cambiar las notas de esta canción" className="cursor-pointer text-left font-bold uppercase underline decoration-dotted underline-offset-4 hover:text-white">{s.title}</button>
+                      <span className="block text-[9px] font-mono text-slate-500 normal-case">Español Práctico</span>
+                    </th>
+                  ))}
                   {visibleNotes.map((n) => (
                     <th key={n.id} className="p-4">
                       {n.title}
@@ -1202,7 +1237,7 @@ const handleResetPassword = async () => {
               <tbody className="divide-y divide-slate-700/50">
                 {visibleStudents.length === 0 ? (
                   <tr>
-                    <td colSpan={8 + visibleUnitColumns.length + visibleEvaluacionColumns.length + visibleSelfEvalColumns.length + visibleNotes.length} className="p-8 text-center text-slate-500 font-bold">
+                    <td colSpan={8 + visibleUnitColumns.length + visibleEvaluacionColumns.length + visibleSelfEvalColumns.length + visibleSongs.length + visibleNotes.length} className="p-8 text-center text-slate-500 font-bold">
                       No hay estudiantes en este filtro.
                     </td>
                   </tr>
@@ -1403,6 +1438,19 @@ const handleResetPassword = async () => {
                                   title="Ver su autoevaluación"
                                 >
                                   {SELF_EVALUATION_GRADE}%
+                                </button>
+                              )}
+                            </td>
+                          );
+                        })}
+
+                        {visibleSongs.map((s) => {
+                          const percent = s.grades.get(student.id);
+                          return (
+                            <td key={s.id} className="p-4">
+                              {percent === undefined ? <span className="text-slate-500 font-bold">—</span> : (
+                                <button type="button" onClick={() => setSongModal(s.id)} title="Cambiar las notas de esta canción" className={`inline-block cursor-pointer rounded-lg border px-3 py-1.5 text-center min-w-[60px] font-black text-sm hover:brightness-125 ${percent === EXEMPT ? 'border-slate-600 text-slate-300' : getFlagClasses(percent)}`}>
+                                  {percent === EXEMPT ? 'Exento' : `${Math.round(percent)}%`}
                                 </button>
                               )}
                             </td>
@@ -1733,6 +1781,16 @@ const handleResetPassword = async () => {
             <NotaDetalle grade={gradesByUid.get(notaModal)} links={false} />
           </div>
         </div>
+      )}
+
+      {openSong && (
+        <NotasDeCancion
+          song={openSong}
+          students={visibleStudents.filter((s) => openSong.grades.has(s.id)).map((s) => ({ id: s.id, course: s.course, name: getStudentDisplayName(s) }))}
+          notes={notes}
+          onSaved={(next) => { setNotes(next); setSongModal(null); }}
+          onClose={() => setSongModal(null)}
+        />
       )}
 
       {selfEvalModal && <SelfEvaluationModal {...selfEvalModal} onClose={() => setSelfEvalModal(null)} />}
