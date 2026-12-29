@@ -1,5 +1,5 @@
 import { GRADING } from '../data/gradeWeights';
-import { computeGradedPercent, getUnitSummary, isPastEffectiveDueDate } from './learningPathProgress';
+import { computeGradedPercent, getUnitSummary, isPastEffectiveDueDate, workWorthToday } from './learningPathProgress';
 import { buildWarmupBreakdown, getAssignedCuriosidades, getAssignedWarmups, practiceHref } from './warmupBreakdown';
 import { withExtensions } from './homeworkExtension';
 import { gradedDias } from './selfEvaluation';
@@ -98,7 +98,11 @@ const pathItems = ({ student, course, tasks, metas, fechaByDia, range, today }) 
       const fecha = fechaByDia[Number(t.day_due)];
       if (!inRange(fecha, range)) return [];
       const node = student.progress?.[t.path_id];
-      const percent = Math.round(computeGradedPercent(node, getUnitSummary(student.progress, t.path_id, metas[t.path_id]).percent, t, fechaByDia));
+      const done = getUnitSummary(student.progress, t.path_id, metas[t.path_id]).percent;
+      const percent = Math.round(computeGradedPercent(node, done, t, fechaByDia));
+      // Late work earns part of its points, and a grade the teacher typed can't go up.
+      const worth = workWorthToday(t, fechaByDia, node?.teacherOverride);
+      const canWin = node?.teacherOverride?.forceCreditPercent != null ? 0 : (100 - done) * worth;
       // An extension the teacher gave counts too: it isn't late until that day has passed.
       const due = fecha < today && (!t.enforceDueDate || isPastEffectiveDueDate(t, fechaByDia, node?.teacherOverride));
       return [item({
@@ -109,7 +113,9 @@ const pathItems = ({ student, course, tasks, metas, fechaByDia, range, today }) 
         counts: due || percent >= 100,
         note: due || percent >= 100 ? null : 'Todavía no cuenta',
         href: `/student-learning-path/${t.day_assigned}?path=${encodeURIComponent(t.path_id)}`,
-        action: percent >= 100 ? 'Ver' : 'Seguir',
+        worth,
+        canWin,
+        action: percent >= 100 || !canWin ? 'Ver' : 'Seguir',
       })];
     });
 
@@ -179,7 +185,8 @@ const classworkItems = ({ student, course, calentamientos, practiceCards, curios
 // conversations, handedIn (Set of ids), songs, calentamientos, practiceCards, curiosidades, imported }
 // Returns { percent, categories: [{ key, name, weight, share, percent, earned, max, gives,
 // loses, items }] }. `share` is what the category is worth out of 100 today, `gives` and
-// `loses` how many of those points the student has and is missing.
+// `loses` how many of those points the student has and is missing. An item's `wins` is how
+// many it can still give back: less than it `loses` when late work is only worth part.
 export const gradeFor = (data) => {
   const { imported, range, today } = data;
   const lists = {
@@ -200,7 +207,12 @@ export const gradeFor = (data) => {
   const withShare = categories.map((c) => {
     if (c.percent === null) return { ...c, share: 0, gives: 0, loses: 0 };
     const share = (c.weight / total) * 100;
-    const items = c.items.map((i) => (i.counts && i.max ? { ...i, loses: Math.max(0, ((i.max - i.earned) / c.max) * share) } : i));
+    const points = (n) => Math.max(0, (n / c.max) * share);
+    const items = c.items.map((i) => {
+      if (!i.counts || !i.max) return i;
+      const missing = i.max - i.earned;
+      return { ...i, loses: points(missing), wins: points(Math.min(missing, i.canWin ?? missing)) };
+    });
     return { ...c, items, share, gives: (c.percent / 100) * share, loses: Math.max(0, (1 - c.percent / 100) * share) };
   });
   return { percent: total ? withShare.reduce((n, c) => n + c.gives, 0) : null, categories: withShare };

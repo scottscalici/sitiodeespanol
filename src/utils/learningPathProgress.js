@@ -179,6 +179,13 @@ export const getDaysPastDue = (task, fechaByDia, teacherOverride) => {
   return daysLateFor(effective);
 };
 
+// What each point of work done right now is worth: 1 on time, less every day after the due
+// date, never under 0.5. Work never done is still a 0.
+export const workWorthToday = (task, fechaByDia, teacherOverride) => {
+  const daysLate = getDaysPastDue(task, fechaByDia, teacherOverride);
+  return daysLate == null ? 1 : dayLateMultiplier(daysLate, task.latePenaltyPerDay, teacherOverride?.waivePenalty);
+};
+
 // How long a past-due task keeps showing in a dashboard's "Rutas
 // Archivadas" list before it's just dropped entirely — it stays graded and
 // reachable by its direct link either way, this only caps the clutter.

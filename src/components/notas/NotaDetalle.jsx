@@ -72,16 +72,16 @@ const CLASSWORK = {
   practica: { title: 'Práctica', href: '/practicas' },
   curiosidad: { title: 'Curiosidades', href: '/curiosidades' },
 };
-// What could still go up, worst first. Something from a book's own site has no link.
+// What could still go up, the most points first. Something from a book's own site has no link.
 const whereToStart = (categories) => {
-  const items = categories.flatMap((c) => c.items).filter((i) => i.counts && i.href && i.loses > 0);
+  const items = categories.flatMap((c) => c.items).filter((i) => i.counts && i.href && i.wins > 0);
   const classwork = Object.entries(CLASSWORK).map(([kind, place]) => ({
     id: kind,
     ...place,
     action: 'Ver cuáles',
-    loses: items.filter((i) => i.kind === kind).reduce((n, i) => n + i.loses, 0),
+    wins: items.filter((i) => i.kind === kind).reduce((n, i) => n + i.wins, 0),
   }));
-  return [...items.filter((i) => !i.kind), ...classwork].filter((i) => i.loses >= 0.1).sort((a, b) => b.loses - a.loses).slice(0, 3);
+  return [...items.filter((i) => !i.kind), ...classwork].filter((i) => i.wins >= 0.1).sort((a, b) => b.wins - a.wins).slice(0, 3);
 };
 
 // The whole grade: what each category gives and takes away. The student's page and the
@@ -106,7 +106,8 @@ export default function NotaDetalle({ grade, links = true }) {
               <li key={i.id} className="flex items-center justify-between gap-3 py-1.5">
                 <span className="min-w-0">
                   <span className="block font-bold text-slate-900 break-words">{i.title}</span>
-                  <span className="block text-sm text-slate-700">Aquí te faltan {one(i.loses)} puntos</span>
+                  <span className="block text-sm text-slate-700">Aquí puedes ganar {one(i.wins)} puntos</span>
+                  {i.worth < 1 && <span className="block text-sm text-slate-700">Ya pasó la fecha: lo que hagas hoy vale el {Math.round(i.worth * 100)}%</span>}
                 </span>
                 {links
                   ? <Link to={i.href} className="shrink-0 rounded-lg bg-[#1f5a46] px-4 py-3 text-sm font-bold text-white hover:bg-[#174534]">{i.action}</Link>
