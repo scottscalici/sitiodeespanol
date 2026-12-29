@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import SelfEvaluation from '../components/cafe/SelfEvaluation';
 import ContactSheet from '../components/oral/ContactSheet';
 import Studio from '../components/oral/Studio';
 import { useAuth } from '../context/AuthContext';
-import { TEMA_IDS, examPair, fetchMyRecordings, fetchOral } from '../utils/oral';
+import useClassDays from '../hooks/useClassDays';
+import { getCachedCollection } from '../utils/firestoreCache';
+import { TEMA_IDS, examPair, fetchMyRecordings, fetchOral, oralAssignmentId } from '../utils/oral';
+import { hasSelfEvaluation } from '../utils/selfEvaluation';
 
 const BACK = 'mb-6 inline-block rounded-lg bg-white px-4 py-2 font-bold text-stone-900 ring-1 ring-stone-300 hover:underline';
 const H1 = 'text-3xl! sm:text-4xl! font-black! tracking-tight! text-stone-900! m-0!';
@@ -32,10 +36,13 @@ const Exam = ({ temas, fotos, mine, onSaved }) => {
 export default function OralPage() {
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
-  const { currentUser } = useAuth();
+  const { currentUser, userData } = useAuth();
+  const { course, days } = useClassDays();
+  const isAdmin = userData?.role === 'admin';
   const uid = currentUser && !currentUser.isAnonymous ? currentUser.uid : null;
   const [data, setData] = useState(null);
   const [mine, setMine] = useState(null); // foto id -> recording
+  const [assigned, setAssigned] = useState([]);
 
   useEffect(() => {
     fetchOral()
@@ -44,6 +51,11 @@ export default function OralPage() {
         console.error('Error loading the photos:', err);
         setData({ temas: {}, fotos: [] });
       });
+  }, []);
+  useEffect(() => {
+    getCachedCollection('conversaciones')
+      .then((list) => setAssigned(list.filter((c) => c.oral && hasSelfEvaluation(c))))
+      .catch((err) => console.error('Error loading the conversations:', err));
   }, []);
   useEffect(() => {
     if (!uid) return;
@@ -57,6 +69,8 @@ export default function OralPage() {
   const foto = fotos.find((f) => f.id === id);
   const tema = TEMA_IDS.includes(params.get('tema')) ? params.get('tema') : TEMA_IDS[0];
   const shown = useMemo(() => fotos.filter((f) => f.tema === (foto?.tema || tema)), [fotos, foto, tema]);
+  // The rubric comes with a theme from the day it's assigned, like in Tabú.
+  const today = assigned.find((c) => c.id === oralAssignmentId(foto?.tema || tema) && (isAdmin || ([c.courses || []].flat().includes(course) && [c.dias || []].flat().some((d) => days.has(Number(d))))));
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [id]);
@@ -97,6 +111,7 @@ export default function OralPage() {
       <main className={`relative z-10 mx-auto px-4 pt-8 ${id && id !== 'examen' ? 'max-w-3xl' : id ? 'max-w-4xl' : 'max-w-5xl'}`}>
         <Link to={id ? `/oral${foto ? `?tema=${foto.tema}` : ''}` : '/conversaciones'} className={BACK}>← {id ? 'Volver a las fotos' : 'Volver a Conversaciones'}</Link>
         {page}
+        {today && fotos.length > 0 && id !== 'examen' && <div className="mt-10"><SelfEvaluation key={today.id} activityId={today.id} ib /></div>}
       </main>
     </div>
   );

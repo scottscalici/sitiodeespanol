@@ -1,0 +1,197 @@
+// Scott's speaking rubrics, word for word. `general` is Spanish 2's (and Tabú's); `sl` and
+// `hl` are Spanish 4's, for the IB oral, whose levels only have letters.
+export const LEVELS = ['A', 'B', 'C', 'D'];
+export const PARTS = { presentacion: 'Mi presentación', conversacion: 'Mi conversación' };
+
+const PRONUNCIACION = {
+  id: 'pronunciacion',
+  part: 'presentacion',
+  name: 'Pronunciación',
+  A: 'Pronunciation and intonation are influenced by other language(s). Mispronunciations are recurrent and interfere with communication.',
+  B: 'Pronunciation and intonation are influenced by other language(s), but mispronunciations do not often interfere with communication.',
+  C: 'Pronunciation and intonation are easy to understand.',
+  D: 'Pronunciation and intonation are easy to understand and help to convey meaning.',
+};
+const CULTURA = {
+  id: 'cultura',
+  part: 'presentacion',
+  name: 'Cultura',
+  A: 'The presentation is not clearly linked to the target culture(s).',
+  B: 'The presentation is mostly linked to the target culture(s) through basic or surface-level details.',
+  C: 'The presentation makes clear links to the target culture(s), connecting elements of the stimulus to cultural practices, products, or perspectives.',
+  D: 'The presentation makes deep, insightful links to the target culture(s), seamlessly connecting the stimulus to authentic cultural values, traditions, or social contexts.',
+};
+const COMPRENSION = {
+  id: 'comprension',
+  part: 'conversacion',
+  name: 'Comprensión',
+  A: 'Comprehension is limited. Questions often need to be repeated or rephrased.',
+  B: 'Most questions are understood, but some need to be repeated or rephrased.',
+  C: 'Questions are consistently understood, with little need for repetition.',
+  D: 'Questions are consistently understood, including complex ones, and responses are immediate.',
+};
+// Three levels, like the original.
+const INTERACCION = {
+  id: 'interaccion',
+  part: 'conversacion',
+  name: 'Interacción',
+  A: 'Participation depends mostly on prompting, and the conversation often breaks down.',
+  B: 'The conversation is mostly sustained, with some independent contributions.',
+  C: 'The conversation is sustained, with frequent independent contributions.',
+};
+
+export const RUBRICS = {
+  general: {
+    names: { A: 'Beginning', B: 'Developing', C: 'Meeting Expectations', D: 'Exceeding Expectations' },
+    criteria: [
+      {
+        id: 'confianza',
+        name: 'Confianza',
+        A: 'I feel nervous and hesitate a lot when speaking Spanish.',
+        B: 'I sometimes feel nervous, but I try to speak more often.',
+        C: 'I feel more comfortable speaking and can express myself without much hesitation.',
+        D: 'I speak Spanish confidently and enjoy expressing myself.',
+      },
+      {
+        id: 'vocabulario',
+        name: 'Vocabulario',
+        A: 'I mostly use the same words and find it hard to try new or previously studied ones.',
+        B: 'I sometimes use new and previously studied words, but I still rely on familiar ones.',
+        C: 'I often try to use both new and previously studied words to expand my vocabulary.',
+        D: 'I regularly use a variety of new and previously studied words and enjoy learning them.',
+      },
+      {
+        id: 'fluidez',
+        name: 'Fluidez',
+        A: 'I often pause and struggle to find words when speaking.',
+        B: "I sometimes pause, but I'm starting to speak more smoothly with simple sentences.",
+        C: 'I speak more smoothly with simple sentences and can keep a basic conversation going.',
+        D: 'I speak smoothly with simple and some complex sentences, and can keep up with basic conversations confidently.',
+      },
+      {
+        id: 'comprension',
+        name: 'Comprensión',
+        A: 'I often need help understanding and responding to questions.',
+        B: 'I sometimes understand questions and try to respond, even if I need help.',
+        C: 'I usually understand questions and can respond with some help.',
+        D: 'I understand most questions and can respond confidently, even if I make mistakes.',
+      },
+      {
+        id: 'pronunciacion',
+        name: 'Pronunciación',
+        A: 'I often mispronounce words and English interference makes it hard to be understood.',
+        B: "I sometimes mispronounce words, and English interference is noticeable, but I'm improving and can be understood with some effort.",
+        C: 'I usually pronounce words clearly, with minimal English interference, and can be understood by others.',
+        D: 'I pronounce words clearly and confidently, with little to no English interference, making it easy for others to understand me.',
+      },
+    ],
+  },
+  sl: {
+    name: 'SL (Nivel Medio)',
+    criteria: [
+      {
+        id: 'vocabulario',
+        part: 'presentacion',
+        name: 'Vocabulario',
+        A: 'Vocabulary is sometimes appropriate to the task.',
+        B: 'Vocabulary is appropriate to the task.',
+        C: 'Vocabulary is appropriate to the task, and varied.',
+        D: 'Vocabulary is appropriate to the task, and varied, including the use of idiomatic expressions.',
+      },
+      {
+        id: 'variedad',
+        part: 'presentacion',
+        name: 'Gramática (variedad)',
+        A: 'Basic grammatical structures are used.',
+        B: 'Some basic grammatical structures are used, with some attempts to use more complex structures.',
+        C: 'A variety of basic and more complex grammatical structures is used.',
+        D: 'A variety of basic and more complex grammatical structures is used effectively.',
+      },
+      {
+        id: 'exactitud',
+        part: 'presentacion',
+        name: 'Gramática (exactitud)',
+        A: 'Language contains errors in basic structures. Errors interfere with communication.',
+        B: 'Language is mostly accurate in basic structures, but errors occur in more complex structures. Errors at times interfere with communication.',
+        C: 'Language is mostly accurate. Occasional errors in basic and in complex grammatical structures do not interfere with communication.',
+        D: 'Language is mostly accurate. Minor errors in more complex grammatical structures do not interfere with communication.',
+      },
+      PRONUNCIACION,
+      {
+        id: 'estimulo',
+        part: 'presentacion',
+        name: 'Estímulo',
+        A: 'The presentation is limited to descriptions of the stimulus, or part of it. These descriptions may be incomplete.',
+        B: 'Ideas are mostly relevant to the stimulus, focusing mainly on explicit details and basic descriptions.',
+        C: 'Ideas are consistently relevant to the stimulus, drawing on both explicit details and personal interpretations.',
+        D: 'Ideas are consistently relevant and insightful, skillfully drawing on both explicit and implicit details to offer deep personal interpretations of the stimulus.',
+      },
+      CULTURA,
+      COMPRENSION,
+      INTERACCION,
+      {
+        id: 'respuestas',
+        part: 'conversacion',
+        name: 'Respuestas',
+        A: 'Responses are very brief or sometimes not relevant to the questions.',
+        B: 'Responses are mostly relevant but basic, with little development.',
+        C: 'Responses are relevant and developed with explanations or examples.',
+        D: 'Responses are consistently appropriate and developed. Responses are broad in scope and depth, including personal interpretations and/or attempts to engage the interlocutor.',
+      },
+    ],
+  },
+  hl: {
+    name: 'HL (Nivel Superior)',
+    criteria: [
+      {
+        id: 'vocabulario',
+        part: 'presentacion',
+        name: 'Vocabulario',
+        A: 'Vocabulary sometimes fits the task, but it’s limited and repetitive.',
+        B: 'Vocabulary fits the task and is sometimes varied.',
+        C: 'Vocabulary fits the task and is varied, with some idiomatic expressions.',
+        D: 'Vocabulary is varied and precise, choosing words that strengthen the message, with idiomatic expressions used on purpose.',
+      },
+      {
+        id: 'variedad',
+        part: 'presentacion',
+        name: 'Gramática (variedad)',
+        A: 'Only a small range of basic structures is used, often not very effectively.',
+        B: 'A variety of basic structures and some complex ones is used, with some success.',
+        C: 'A variety of basic and complex structures is used effectively.',
+        D: 'Basic and complex structures are chosen on purpose, picking the right structure to make the message stronger.',
+      },
+      {
+        id: 'exactitud',
+        part: 'presentacion',
+        name: 'Gramática (exactitud)',
+        A: 'Frequent errors make the message hard to understand.',
+        B: 'Language is generally accurate. Errors occur, but they usually don’t get in the way of the message.',
+        C: 'Language is mostly accurate. Occasional errors don’t get in the way of the message.',
+        D: 'Language is mostly accurate. Only minor errors appear, mainly in complex structures, and they don’t get in the way of the message.',
+      },
+      PRONUNCIACION,
+      {
+        id: 'estimulo',
+        part: 'presentacion',
+        name: 'Estímulo',
+        A: 'The presentation is mostly off-topic or stays on the surface of the stimulus. Opinions are general, simple and mostly unsupported.',
+        B: 'The presentation is mostly relevant to the stimulus. Some observations and opinions are developed and supported with details from it.',
+        C: 'The presentation is consistently relevant and makes effective use of the stimulus. Observations and opinions are developed and supported with specific details from it.',
+        D: 'The presentation is consistently relevant and convincing. Observations and opinions are well developed, supported with specific details, and go beyond the obvious to offer a personal interpretation.',
+      },
+      CULTURA,
+      COMPRENSION,
+      INTERACCION,
+      {
+        id: 'respuestas',
+        part: 'conversacion',
+        name: 'Respuestas',
+        A: 'Responses are very brief or sometimes not relevant to the questions.',
+        B: 'Responses are mostly relevant but basic, with little development. There is little evidence of personal interpretation or attempt to engage the interlocutor.',
+        C: 'Responses are mostly appropriate and developed, with some breadth and depth. There is some evidence of personal interpretations and/or attempts to engage the interlocutor.',
+        D: 'Responses are consistently appropriate and developed, broad in scope and depth. Responses include personal interpretations and/or attempts to engage the interlocutor.',
+      },
+    ],
+  },
+};

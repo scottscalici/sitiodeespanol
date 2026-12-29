@@ -39,8 +39,8 @@ const Assign = ({ tema, nombre, dia }) => {
 };
 
 // The IB rubric. Tapping a level writes its comment; the text can be changed before saving.
-const Rubric = ({ record, onSaved }) => {
-  const [nivel, setNivel] = useState(record.revision?.nivel || 'nm');
+const Rubric = ({ record, ibLevel, onSaved }) => {
+  const [nivel, setNivel] = useState(record.revision?.nivel || (ibLevel === 'hl' ? 'ns' : 'nm'));
   const [niveles, setNiveles] = useState(record.revision?.niveles || {});
   const [comentario, setComentario] = useState(record.revision?.comentario || '');
   const [status, setStatus] = useState('');
@@ -108,7 +108,7 @@ const Rubric = ({ record, onSaved }) => {
   );
 };
 
-const Recording = ({ record, foto, tema, onChange, onRemove }) => {
+const Recording = ({ record, ibLevel, foto, tema, onChange, onRemove }) => {
   const [open, setOpen] = useState(false);
   const remove = async () => {
     if (!window.confirm(`¿Borrar la grabación de ${record.nombre}? No se puede recuperar.`)) return;
@@ -140,7 +140,7 @@ const Recording = ({ record, foto, tema, onChange, onRemove }) => {
           <button type="button" onClick={remove} className={PLAIN}>Borrar</button>
         </div>
       </div>
-      {open && <Rubric record={record} onSaved={(revision) => onChange({ ...record, revision })} />}
+      {open && <Rubric record={record} ibLevel={ibLevel} onSaved={(revision) => onChange({ ...record, revision })} />}
     </li>
   );
 };
@@ -151,8 +151,8 @@ export default function OralManager() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => {
-    Promise.all([fetchOral(), fetchAllRecordings(), getCachedCollection('conversaciones', { force: true })])
-      .then(([oral, records, conversations]) => setData({ ...oral, records: records.sort((a, b) => isReviewed(a) - isReviewed(b)), dias: Object.fromEntries(conversations.filter((c) => c.oral).map((c) => [c.id, [c.dias || []].flat()[0]])) }))
+    Promise.all([fetchOral(), fetchAllRecordings(), getCachedCollection('conversaciones', { force: true }), getCachedCollection('users')])
+      .then(([oral, records, conversations, users]) => setData({ ...oral, levels: new Map(users.map((u) => [u.id, u.ibLevel])), records: records.sort((a, b) => isReviewed(a) - isReviewed(b)), dias: Object.fromEntries(conversations.filter((c) => c.oral).map((c) => [c.id, [c.dias || []].flat()[0]])) }))
       .catch((err) => {
         console.error('Error loading the recordings:', err);
         setError('No se pudo cargar. Actualiza la página.');
@@ -177,7 +177,7 @@ export default function OralManager() {
                 const foto = fotos.get(r.foto);
                 const key = `${r.uid}_${r.foto}`;
                 const change = (next) => setData((d) => ({ ...d, records: d.records.flatMap((x) => (`${x.uid}_${x.foto}` === key ? next : [x])) }));
-                return <Recording key={key} record={r} foto={foto} tema={data.temas[foto?.tema]} onChange={(n) => change([n])} onRemove={() => change([])} />;
+                return <Recording key={key} record={r} ibLevel={data.levels.get(r.uid)} foto={foto} tema={data.temas[foto?.tema]} onChange={(n) => change([n])} onRemove={() => change([])} />;
               })}
             </ul>
           </section>

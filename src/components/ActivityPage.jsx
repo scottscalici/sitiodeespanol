@@ -6,7 +6,7 @@ import { useGymData } from '../hooks/useGymData';
 import { useAuth } from '../context/AuthContext';
 import useCoffee from '../hooks/useCoffee';
 import { topicsOf } from '../utils/cafe';
-import { hasSelfEvaluation } from '../utils/selfEvaluation';
+import { hasSelfEvaluation, usesIbRubric } from '../utils/selfEvaluation';
 import CoffeeTable from './cafe/CoffeeTable';
 import Cup from './cafe/Cup';
 import SelfEvaluation from './cafe/SelfEvaluation';
@@ -935,7 +935,7 @@ const ConversacionLayout = ({ activity }) => {
         </div>
 
         {/* order-last: after the questions and the notes, wherever this layout puts them */}
-        {hasSelfEvaluation(raw) && <div className="order-last"><SelfEvaluation key={activity.id} activityId={activity.id} /></div>}
+        {hasSelfEvaluation(raw) && <div className="order-last"><SelfEvaluation key={activity.id} activityId={activity.id} ib={usesIbRubric(raw, isAdmin ? [raw.courses || []].flat()[0] : userData?.course)} /></div>}
 
         {/* Question zone — the simple style lists every question plainly
             (OneNote-style: read straight down, nothing to click), while the

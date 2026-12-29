@@ -1887,6 +1887,9 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   itself, both courses** (his rule, Dec 29, 2026: it's how a conversation becomes an Español Práctico grade); `rubrica` true or false
   (the "Con rúbrica" box in Conversación Manager) wins. Next school year, change `EVERY_ONE_FROM_DIA` to 1. Not handed in = no grade, never a zero. Handing it in is a 100 whatever the answers (his rule:
   be honest, speak without fear), so never score the letters or rank one level over another.
+  **Spanish 4 gets his IB rubrics** (`data/speakingRubrics.js`, word for word, Dec 29, 2026), one for HL and one for SL, by
+  `users.ibLevel` (`'hl'`|`'sl'`, the buttons in Roster); a senior without it says which. Tabú keeps the general one. An IB photo
+  theme with a día has the rubric too, on `/oral` itself (`canHaveRubric`), so handing it in is that day's grade.
   Saved in `conversacion_notes` as `{uid}_{id}__rubrica` with `kind: 'rubrica'`, private to the
   student and the teacher, and apart from the notes, which overwrite their own record. The
   Gradebook and its CSV get an `[Español Práctico] <título>` column once the day has come.

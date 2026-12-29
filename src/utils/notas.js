@@ -118,7 +118,7 @@ const speakingItems = ({ course, conversations, handedIn, fechaByDia, range, tod
     const fecha = gradedDias(c).map((d) => fechaByDia[d]).filter(Boolean).sort()[0];
     if (!inRange(fecha, range) || !(fecha <= today)) return [];
     const done = handedIn.has(c.id);
-    return [item({ id: c.id, title: c.titulo, fecha, match: matchKey(c.titulo), ...(done ? scored(100, 100) : { counts: false, note: 'Sin entregar' }), href: `/actividad/conversacion/${c.id}`, action: done ? 'Ver' : 'Entregar' })];
+    return [item({ id: c.id, title: c.titulo, fecha, match: matchKey(c.titulo), ...(done ? scored(100, 100) : { counts: false, note: 'Sin entregar' }), href: c.externalLink || `/actividad/conversacion/${c.id}`, action: done ? 'Ver' : 'Entregar' })];
   });
 
 // Every song on the calendar is a listening grade: a 100 for the whole class once its day

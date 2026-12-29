@@ -4,7 +4,7 @@ import { collection, getDocs, doc, getDoc, setDoc, writeBatch } from 'firebase/f
 import { db } from '../../firebase';
 import ImageUploadField from '../shared/ImageUploadField';
 import ConversacionContentModal from './ConversacionContentModal';
-import { hasSelfEvaluation } from '../../utils/selfEvaluation';
+import { canHaveRubric, hasSelfEvaluation } from '../../utils/selfEvaluation';
 
 const MAX_DAYS = 80;
 
@@ -90,13 +90,13 @@ const CourseCheckboxes = ({ courses, onToggle }) => (
 // (see selfEvaluation.js); this box is for the exceptions.
 const RubricCheckbox = ({ item, onChange }) => (
   <label
-    className={`flex items-center gap-1.5 ${item.externalLink ? 'opacity-40' : 'cursor-pointer'}`}
-    title={item.externalLink ? 'Esta conversación se abre en otra página, así que no puede llevarla.' : 'Al final, cada estudiante dice qué nivel lo describe mejor. Cualquier respuesta vale 100% en Español Práctico.'}
+    className={`flex items-center gap-1.5 ${!canHaveRubric(item) ? 'opacity-40' : 'cursor-pointer'}`}
+    title={!canHaveRubric(item) ? 'Esta conversación se abre en otra página, así que no puede llevarla.' : 'Al final, cada estudiante dice qué nivel lo describe mejor. Cualquier respuesta vale 100% en Español Práctico.'}
   >
     <input
       type="checkbox"
       checked={hasSelfEvaluation(item)}
-      disabled={Boolean(item.externalLink)}
+      disabled={!canHaveRubric(item)}
       onChange={(e) => onChange(item.id, 'rubrica', e.target.checked)}
       className="accent-teal-600 w-4 h-4"
     />

@@ -135,6 +135,23 @@ export default function RosterManager() {
                 ))}
               </select>
 
+              {/* Which IB rubric they get after speaking (see selfEvaluation.js). */}
+              {s.course === 's4' && (
+                <div role="group" aria-label={`Nivel del IB de ${getDisplayName(s)}`} className="flex overflow-hidden rounded-md border border-slate-700">
+                  {['hl', 'sl'].map((level) => (
+                    <button
+                      key={level}
+                      type="button"
+                      aria-pressed={s.ibLevel === level}
+                      onClick={() => updateField(s.id, 'ibLevel', s.ibLevel === level ? null : level)}
+                      className={`min-h-9 px-3 text-xs font-bold ${s.ibLevel === level ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}
+                    >
+                      {level.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+              )}
+
               <label className="flex items-center gap-1.5 text-[10px] font-bold text-slate-300 uppercase tracking-widest">
                 <input
                   type="checkbox"
