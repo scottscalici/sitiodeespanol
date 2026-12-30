@@ -1214,15 +1214,11 @@ const Dashboard = () => {
                               {...tagProps}
                               className={`block ${t.href ? 'hover:opacity-80 transition-opacity' : ''}`}
                             >
-                              <span className="relative inline-block w-full">
-                                <span className="block text-[1.15rem] font-bold leading-snug text-slate-800">{t.titulo}</span>
-                                {t.completed && (
-                                  <span
-                                    aria-hidden="true"
-                                    className="absolute left-0 top-1/2 w-full h-[3px] bg-red-600"
-                                    style={{ transform: 'translateY(-50%) rotate(-2deg)' }}
-                                  />
-                                )}
+                              <span
+                                className="block text-[1.15rem] font-bold leading-snug text-slate-800"
+                                style={t.completed ? { textDecoration: 'line-through 3px #dc2626' } : undefined}
+                              >
+                                {t.titulo}
                               </span>
                               <span className="flex items-baseline gap-2 flex-wrap mt-0.5">
                                 {t.tipo && (
