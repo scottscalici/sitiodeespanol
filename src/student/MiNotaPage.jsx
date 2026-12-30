@@ -61,7 +61,7 @@ export default function MiNotaPage() {
           <>
             {grade.percent !== null && <p className="m-0! mt-3! text-6xl font-black leading-none tracking-tight text-[#1f5a46]">{(Math.round(grade.percent * 10) / 10).toFixed(1)}%</p>}
             <p className="mb-5! mt-2! text-slate-700">
-              {data.range ? `Desde el ${longDate(data.range.startDate)}.` : 'Todo el año.'} Es un cálculo del sitio y solo lo ves tú. Tu nota oficial está en Schoology.
+              {data.range ? `Desde el ${longDate(data.range.startDate)}.` : 'Todo el año.'} Es un cálculo del sitio y solo lo ves tú. Tu nota oficial está en PowerSchool.
             </p>
             <NotaDetalle grade={grade} />
           </>
