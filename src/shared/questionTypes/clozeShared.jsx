@@ -76,8 +76,9 @@ export const renderClozeText = (text, selections, correctArr, wrongIndicator, on
               : 'border-slate-500 text-sky-300'
           }`}
         >
-          <option value="" disabled>
-            ?
+          {/* Taking a word back out, so two crossed ones can be fixed: a used word isn't in the other lists. */}
+          <option value="" disabled={lockOnCorrect || !selections[i]}>
+            {lockOnCorrect || !selections[i] ? '?' : 'Quitar'}
           </option>
           {optionsForBlank(i).map((opt, oIdx) => (
             <option key={oIdx} value={opt}>

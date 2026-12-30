@@ -201,11 +201,11 @@ const RetryRenderer = ({ question, onItemFirstAttempt, onAllCorrect, initialStat
 // Deferred mode trades instant-match-on-click for a reassignable "slot"
 // per left item: click a left item, then an answer tile to assign it —
 // freely changeable (picking a new answer for an already-assigned item
-// just overwrites it, freeing its old answer back into the pool) and never
-// locked, since the student may fix a wrong pairing and resubmit. An
-// answer already assigned to a DIFFERENT pair is left out of the grid —
-// same "spend once, free the moment you reassign" mechanic the word-bank
-// cloze types use — rather than instant-correct/wrong feedback per click.
+// just overwrites it), since the student may fix a wrong pairing and
+// resubmit. Every answer stays in the grid, dashed once it's used: picking
+// one that another item has swaps the two. (Used ones used to be hidden, so
+// with everything paired up there was nothing left to pick and no way to
+// fix a mistake.) After Enviar, a right pair is settled and stays put.
 const DeferredRenderer = ({ question, submitted, initialState, onStateChange }) => {
   const pairs = question.pairs.map(normalizePair);
   const pairCount = pairs.length;
@@ -223,7 +223,9 @@ const DeferredRenderer = ({ question, submitted, initialState, onStateChange }) 
 
   const handleAssign = (entry) => {
     if (selectedLeftIdx === null) return;
-    setAssignments((prev) => prev.map((v, i) => (i === selectedLeftIdx ? entry.key : v)));
+    setAssignments((prev) =>
+      prev.map((v, i) => (i === selectedLeftIdx ? entry.key : v === entry.key ? prev[selectedLeftIdx] ?? null : v))
+    );
     setSelectedLeftIdx(null);
   };
 
@@ -236,6 +238,11 @@ const DeferredRenderer = ({ question, submitted, initialState, onStateChange }) 
           {completedCount} de {pairCount} {submitted ? 'correctos' : 'emparejados'}
         </p>
       )}
+      {submitted && completedCount < pairCount && (
+        <p className="text-sm font-bold text-slate-700 text-center mb-4!">
+          {selectedLeftIdx === null ? 'Toca una roja para cambiar su respuesta.' : 'Ahora toca la respuesta correcta.'}
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-6">
         <div className="space-y-2">
           {pairs.map((pair, pIdx) => {
@@ -245,11 +252,12 @@ const DeferredRenderer = ({ question, submitted, initialState, onStateChange }) 
               <button
                 key={pIdx}
                 onClick={() => setSelectedLeftIdx(pIdx)}
+                disabled={isCorrect === true}
                 className={`w-full p-2 border rounded-xl text-left transition-all ${
                   isCorrect === true
                     ? 'border-emerald-500 bg-emerald-950'
                     : isCorrect === false
-                    ? 'border-rose-500 bg-rose-950'
+                    ? `border-rose-500 bg-rose-950 ${selectedLeftIdx === pIdx ? 'ring-4 ring-sky-400' : ''}`
                     : selectedLeftIdx === pIdx
                     ? 'border-sky-400 bg-sky-950'
                     : 'bg-slate-900 border-slate-700 hover:border-slate-500'
@@ -276,17 +284,19 @@ const DeferredRenderer = ({ question, submitted, initialState, onStateChange }) 
 
         <div className="space-y-2">
           {answerBank.map((entry, aIdx) => {
-            const usedElsewhere = assignments.some((a, i) => i !== selectedLeftIdx && a === entry.key);
-            if (usedElsewhere) return null;
+            const owner = assignments.indexOf(entry.key);
+            const settled = owner >= 0 && correct[owner] === true;
             const isSelectedPairsAnswer = selectedLeftIdx !== null && assignments[selectedLeftIdx] === entry.key;
             return (
               <button
                 key={aIdx}
                 onClick={() => handleAssign(entry)}
-                disabled={selectedLeftIdx === null}
+                disabled={selectedLeftIdx === null || settled}
                 className={`w-full p-3 border rounded-xl text-xs font-bold text-left transition-all disabled:opacity-40 ${
                   isSelectedPairsAnswer
                     ? 'border-sky-400 bg-sky-950 text-slate-100'
+                    : owner >= 0
+                    ? 'bg-slate-700 border-dashed border-slate-400 hover:border-amber-400'
                     : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-amber-400'
                 }`}
               >

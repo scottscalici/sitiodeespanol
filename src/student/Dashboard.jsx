@@ -9,7 +9,7 @@ import { useActiveTheme, ThemeContext, ThemeStyleSync } from '../context/ThemeCo
 import { parseHeaderGradientStyle } from '../utils/parseHeaderGradient';
 import { resolveCardTheme } from '../utils/resolveCardTheme';
 import PromedioModal from '../components/PromedioModal';
-import { lessonHref, overdue, segmentsFor } from '../utils/practicaSets';
+import { overdue, segmentsFor } from '../utils/practicaSets';
 import { fetchLateRules } from '../utils/notasData';
 import { getAssignedWarmups, getAssignedCuriosidades, buildWarmupBreakdown, weightedAverageFromBreakdown, vocabOnlyWarmupId, practiceHref } from '../utils/warmupBreakdown';
 import { getAssignedDominioTasks, isArchivedAndVisible, fetchUnitProgressMeta, getUnitSummary } from '../utils/learningPathProgress';
@@ -497,15 +497,14 @@ const Dashboard = () => {
       return card ? [{ id, lesson: card.lesson, done, status: done ? 'listo' : 'hacer' }] : [];
     });
     if (mine.length) completed = mine.every((s) => s.done);
-    // Straight to the first part that's still to do; with several and none left, the lesson's list.
-    const next = mine.find((s) => s.status === 'hacer') || (mine.length === 1 ? mine[0] : null);
-    const part = mine.length > 1 && next ? `parte ${mine.indexOf(next) + 1} de ${mine.length}` : null;
-    const href = mine.length ? (next ? practiceHref(next.id) : lessonHref(mine[0].lesson)) : isDominio
+    // With several parts, each one is its own link under the title.
+    const parts = mine.length > 1 ? mine.map((s) => ({ id: s.id, done: s.done, href: practiceHref(s.id) })) : null;
+    const href = parts ? null : mine.length ? practiceHref(mine[0].id) : isDominio
       ? `/student-learning-path/${liveDia}?${course ? `course=${course}&` : ''}path=${t.path_id}`
       : t.url || null;
     const diasRestantes = Number(t.day_due) - Number(liveDia);
     const inkColor = diasRestantes <= 0 ? '#dc2626' : diasRestantes === 1 ? '#b45309' : '#1d4ed8';
-    return { ...t, completed, href, part, isExternal: !isDominio && !mine.length && !!t.url, inkColor };
+    return { ...t, completed, href, parts, isExternal: !isDominio && !mine.length && !!t.url, inkColor };
   });
 
   // --- CONVERSACIÓN FILTERING ---
@@ -1220,6 +1219,16 @@ const Dashboard = () => {
                               >
                                 {t.titulo}
                               </span>
+                              {t.parts?.map((part, i) => (
+                                <a
+                                  key={part.id}
+                                  href={part.href}
+                                  className="flex min-h-11 w-fit items-center pl-4 pr-6 text-[1.15rem] font-bold text-slate-800 underline underline-offset-4 hover:opacity-80"
+                                  style={part.done ? { textDecoration: 'line-through 3px #dc2626' } : undefined}
+                                >
+                                  Parte {i + 1}
+                                </a>
+                              ))}
                               <span className="flex items-baseline gap-2 flex-wrap mt-0.5">
                                 {t.tipo && (
                                   <span
@@ -1235,7 +1244,6 @@ const Dashboard = () => {
                                 >
                                   vence {formatDueDateForDia(t.day_due)}
                                   {t.extended && ' · +1 clase'}
-                                  {t.part && ` · ${t.part}`}
                                 </span>
                               </span>
                             </Tag>

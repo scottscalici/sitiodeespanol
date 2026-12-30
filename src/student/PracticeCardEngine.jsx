@@ -436,7 +436,7 @@ export default function PracticeCardEngine({ onClose }) {
           <button
             onClick={() => goTo(currentIndex - 1)}
             disabled={currentIndex === 0}
-            className="px-6 py-3 rounded-2xl font-black uppercase tracking-widest text-xs bg-slate-200 text-slate-600 hover:bg-slate-300 disabled:opacity-0 disabled:pointer-events-none transition-all"
+            className="px-4 sm:px-6 py-3 rounded-2xl font-black uppercase tracking-widest text-xs bg-slate-200 text-slate-600 hover:bg-slate-300 disabled:opacity-0 disabled:pointer-events-none transition-all"
           >
             ⬅ Anterior
           </button>
@@ -445,7 +445,7 @@ export default function PracticeCardEngine({ onClose }) {
             {submitted && (
               <button
                 onClick={handleSubmit}
-                className="px-6 py-3 rounded-2xl font-black uppercase tracking-widest text-xs shadow-lg bg-sky-600 hover:bg-sky-700 text-white transition-all"
+                className="px-4 sm:px-6 py-3 rounded-2xl font-black uppercase tracking-widest text-xs shadow-lg bg-sky-600 hover:bg-sky-700 text-white transition-all"
               >
                 Enviar
               </button>
@@ -453,7 +453,7 @@ export default function PracticeCardEngine({ onClose }) {
             {!isLast && (
               <button
                 onClick={() => goTo(currentIndex + 1)}
-                className="px-8 py-3 rounded-2xl font-black uppercase tracking-widest text-xs shadow-lg bg-emerald-600 hover:bg-emerald-700 text-white transition-all"
+                className="px-4 sm:px-8 py-3 rounded-2xl font-black uppercase tracking-widest text-xs shadow-lg bg-emerald-600 hover:bg-emerald-700 text-white transition-all"
               >
                 Siguiente
               </button>
@@ -461,7 +461,7 @@ export default function PracticeCardEngine({ onClose }) {
             {isLast && !submitted && (
               <button
                 onClick={handleSubmit}
-                className="px-8 py-3 rounded-2xl font-black uppercase tracking-widest text-xs shadow-lg bg-sky-600 hover:bg-sky-700 text-white transition-all animate-pulse"
+                className="px-4 sm:px-8 py-3 rounded-2xl font-black uppercase tracking-widest text-xs shadow-lg bg-sky-600 hover:bg-sky-700 text-white transition-all animate-pulse"
               >
                 Enviar
               </button>
