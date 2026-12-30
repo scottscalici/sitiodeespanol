@@ -491,12 +491,15 @@ const Dashboard = () => {
     }
     const mine = segments.filter((s) => s.task.id === t.id);
     if (mine.length) completed = mine.every((s) => s.done);
-    const href = mine.length ? (mine.length === 1 ? practiceHref(mine[0].id) : lessonHref(mine[0].lesson)) : isDominio
+    // Straight to the first part that's still to do; with several and none left, the lesson's list.
+    const next = mine.find((s) => s.status === 'hacer') || (mine.length === 1 ? mine[0] : null);
+    const part = mine.length > 1 && next ? `parte ${mine.indexOf(next) + 1} de ${mine.length}` : null;
+    const href = mine.length ? (next ? practiceHref(next.id) : lessonHref(mine[0].lesson)) : isDominio
       ? `/student-learning-path/${liveDia}?${course ? `course=${course}&` : ''}path=${t.path_id}`
       : t.url || null;
     const diasRestantes = Number(t.day_due) - Number(liveDia);
     const inkColor = diasRestantes <= 0 ? '#dc2626' : diasRestantes === 1 ? '#b45309' : '#1d4ed8';
-    return { ...t, isDominio, completed, href, isExternal: !isDominio && !mine.length && !!t.url, inkColor };
+    return { ...t, completed, href, part, isExternal: !isDominio && !mine.length && !!t.url, inkColor };
   });
 
   // --- CONVERSACIÓN FILTERING ---
@@ -1216,12 +1219,12 @@ const Dashboard = () => {
                                 )}
                               </span>
                               <span className="flex items-baseline gap-2 flex-wrap mt-0.5">
-                                {!t.isDominio && (
+                                {t.tipo && (
                                   <span
-                                    className="font-sans text-[10px] font-black uppercase tracking-wide text-red-800 border border-red-800 rounded px-1.5 py-0.5 inline-block"
+                                    className={`font-sans text-[10px] font-black uppercase tracking-wide border rounded px-1.5 py-0.5 inline-block ${t.tipo === 'Dominio' ? 'text-green-800 border-green-800' : 'text-red-800 border-red-800'}`}
                                     style={{ transform: `rotate(${idx % 2 === 0 ? -6 : 4}deg)` }}
                                   >
-                                    {t.tipo}
+                                    {t.tipo === 'Dominio' ? 'Ruta' : t.tipo}
                                   </span>
                                 )}
                                 <span
@@ -1230,6 +1233,7 @@ const Dashboard = () => {
                                 >
                                   vence {formatDueDateForDia(t.day_due)}
                                   {t.extended && ' · +1 clase'}
+                                  {t.part && ` · ${t.part}`}
                                 </span>
                               </span>
                             </Tag>
