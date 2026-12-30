@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import SelfEvaluation from '../components/cafe/SelfEvaluation';
 import ContactSheet from '../components/oral/ContactSheet';
+import Foto from '../components/oral/Foto';
 import Studio from '../components/oral/Studio';
 import { useAuth } from '../context/AuthContext';
 import useClassDays from '../hooks/useClassDays';
@@ -23,7 +24,7 @@ const Exam = ({ temas, fotos, mine, onSaved }) => {
       <div className="mt-6 grid gap-6 sm:grid-cols-2">
         {pair.map((f) => (
           <button key={f.id} type="button" onClick={() => setFoto(f)} className="group cursor-pointer rounded-2xl bg-[#14110f] p-2 text-left focus-visible:outline-4 focus-visible:outline-[#b42318]">
-            <img src={f.imagen} alt={f.descripcion} className="aspect-3/2 w-full rounded-md object-cover group-hover:brightness-110" />
+            <Foto foto={f} className="aspect-3/2 w-full rounded-md object-cover group-hover:brightness-110" />
             <span className="block px-1 pt-2 pb-1 text-lg font-bold text-white">{temas[f.tema]?.nombre}: <span className="underline underline-offset-4">elegir esta</span></span>
           </button>
         ))}

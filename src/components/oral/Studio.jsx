@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { PREPARACION, TRAMOS, clock, loadSound, maxSeconds, questionsFor, saveRecording } from '../../utils/oral';
+import Foto from './Foto';
 import Recorder from './Recorder';
 import Review from './Review';
 import { SavedSound } from './Sound';
@@ -119,7 +120,7 @@ export default function Studio({ foto, tema, number, exam, saved, onSaved }) {
   return (
     <div className="flex flex-col gap-6">
       <figure className="m-0 overflow-hidden rounded-2xl bg-[#14110f] p-2 sm:p-3">
-        <img src={foto.imagen} alt={foto.descripcion} width={foto.w} height={foto.h} className="mx-auto h-auto max-h-[70vh] w-auto max-w-full rounded-md" />
+        <Foto foto={foto} className="mx-auto h-auto max-h-[70vh] w-auto max-w-full rounded-md" />
         <figcaption className="flex flex-wrap items-baseline justify-between gap-x-4 px-1 pt-2 font-bold text-[#f0a63c]">
           <span>{tema?.nombre}{number ? `, foto ${number}` : ''}</span>
           {!exam && (

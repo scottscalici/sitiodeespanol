@@ -1,12 +1,14 @@
 import { Bytes, collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, where } from 'firebase/firestore';
 import { db } from '../firebase';
-import { getCachedDoc, invalidateCollectionCache } from './firestoreCache';
 import { shuffled } from './tabu';
 
-// The IB oral with photos.
-//   oral_fotos/_bundle: { temas: { [id]: { nombre, preguntas: [{ p, f }] } },
-//     fotos: { [id]: { tema, n, descripcion, imagen, w, h, preguntas: [{ p, f }] } } }
+// The IB oral with photos. These are the photos of the real exam, so students must not see
+// them, or their questions, ahead of time: everything is in records only the teacher can read,
+// never in Storage (public) or in a collection students can open.
+//   lesson_plan_notes/oral_fotos: { temas: { [id]: { nombre, preguntas: [{ p, f }] } },
+//     fotos: { [id]: { tema, n, descripcion, w, h, preguntas: [{ p, f }] } } }
 //     (p = the question, f = an easier one about the same thing)
+//   lesson_plan_notes/oral_foto_{id}: { type, bytes }
 // Recordings are in conversacion_notes, which only the student and the teacher can read
 // (files in Storage are public). A document holds under 1 MB, so the sound is apart, in
 // pieces, and nothing that lists recordings downloads it:
@@ -22,9 +24,22 @@ export const maxSeconds = (tramo) => TRAMOS.find((t) => t.id === tramo).max;
 export const PREPARACION = 15 * 60;
 
 export const fetchOral = async () => {
-  const data = await getCachedDoc('oral_fotos', '_bundle');
+  const data = (await getDoc(doc(db, 'lesson_plan_notes', 'oral_fotos'))).data();
   const fotos = Object.entries(data?.fotos || {}).map(([id, f]) => ({ id, ...f })).sort((a, b) => a.n - b.n);
   return { temas: data?.temas || {}, fotos };
+};
+const loaded = new Map();
+// Each photo is read once, the first time it's needed.
+export const fotoUrl = (id) => {
+  if (!loaded.has(id)) {
+    const photo = getDoc(doc(db, 'lesson_plan_notes', `oral_foto_${id}`)).then((snap) => {
+      const { type, bytes } = snap.data() || {};
+      return bytes ? URL.createObjectURL(new Blob([bytes.toUint8Array()], { type })) : null;
+    });
+    photo.catch(() => loaded.delete(id));
+    loaded.set(id, photo);
+  }
+  return loaded.get(id);
 };
 export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -85,23 +100,6 @@ export const deleteRecording = async ({ uid, foto, tramos }) => {
 export const isReviewed = (r) => Boolean(r.revision && r.revision.fecha >= r.submittedAt);
 
 export const oralAssignmentId = (tema) => `oral_${tema}_s4`;
-export const assignOral = async (tema, nombre, dia) => {
-  await setDoc(
-    doc(db, 'conversaciones', oralAssignmentId(tema)),
-    {
-      titulo: `Habla de una foto: ${nombre}`,
-      subtitulo: 'Elige una foto, grábate y entrega tu grabación',
-      tag: 'Oral',
-      courses: ['s4'],
-      dias: dia == null ? [] : [dia],
-      externalLink: `/oral?tema=${tema}`,
-      oral: { tema },
-    },
-    { merge: true }
-  );
-  invalidateCollectionCache('conversaciones');
-};
-
 // The IB's 30 points, the way the old grader added them: each criterion is the average of
 // its parts (1 to 6), and Lengua counts double.
 export const CRITERIOS = [
