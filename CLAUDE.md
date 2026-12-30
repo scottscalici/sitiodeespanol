@@ -1972,6 +1972,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   count in lección 4. Check every form against `verbs` before saving.
   Descubre 2, lección 3 (`practica_s2_leccion3_1`, `_1b`, up to `_4b`) is the model: pictures are our own drawings (SVG saved as WebP in Storage,
   `practice_cards/leccion3/`), with one possible answer each, and tap areas about 40px or more on a phone.
+  Spanish 4 has the same for Unit 3 (`practica_s4_unidad3_4` to `_6b`, plus `_g1` to `_g3` on adverbial clauses; lesson `Práctica de Unidad 3`),
+  pictures in `practice_cards/unidad3/`. A card only reaches students once a Práctica tarea has it.
 - **Midterms are día 39** (2026–27; Scott, Dec 30, 2026, the numbering his whole building uses): 1B Jan 12, 4B Jan 14, 4A Jan 15, nobody on the 13th. Nothing is
   planned that day except "Examen del semestre" in Evaluaciones, which also hides the calentamiento card. Día 38 is Jan 11 for A and **Jan 19 for B, after día 39**:
   días aren't always in date order, so compare dates, not numbers (`isOpenOn()`). A calendar day may have `sections: ['1B']`, for one class only: read it through
