@@ -1968,6 +1968,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   **Part 1 opens with four very easy questions about one picture**, two choices each, no new words needed (his style, Dec 30, 2026).
   **Grammar follows his calendar (`gramatica_master`), not the book** (Dec 30, 2026): lección 3 only conjugates the present subjunctive (días 39–48);
   its uses start on día 49, with lección 4's vocabulary. So a lección 3 activity never asks a student to choose between subjunctive and indicative.
+  Grammar activities are short (10–11 questions, 5 points): `practica_s2_leccion3_g1` to `_g5`, with words from sections already assigned by then. Stem changes (días 45–47)
+  count in lección 4. Check every form against `verbs` before saving.
   Descubre 2, lección 3 (`practica_s2_leccion3_1`, `_1b`, up to `_4b`) is the model: pictures are our own drawings (SVG saved as WebP in Storage,
   `practice_cards/leccion3/`), with one possible answer each, and tap areas about 40px or more on a phone.
 - **Asistencia** (`/admin-asistencia`, `utils/asistencia.js`; Scott, Dec 30, 2026): the seating chart, tap whoever is absent. Its only use is the extra
