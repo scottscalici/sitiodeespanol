@@ -27,6 +27,7 @@ import {
 } from '../../utils/warmupBreakdown';
 import { fetchGateCircles } from '../../utils/evaluaciones';
 import { EXEMPT, MISSING, classDatesFor, currentRange, datesFor, gradeFor, songGrade, songTitle } from '../../utils/notas';
+import { fetchAbsences } from '../../utils/asistencia';
 import { classStartOf, fetchKnownNames, fetchNotes, fetchPaths, notesFor, songNoteId } from '../../utils/notasData';
 import { lessonGroups, lessonKey, segmentsFor } from '../../utils/practicaSets';
 import { SELF_EVALUATION_GRADE, fetchAllSelfEvaluations, gradedDias, hasSelfEvaluation } from '../../utils/selfEvaluation';
@@ -311,7 +312,7 @@ export default function TeacherGradebook() {
 
     const fetchGradeSources = async () => {
       try {
-        const [year, tareas, evaluaciones, songs, imported, names, schedule] = await Promise.all([
+        const [year, tareas, evaluaciones, songs, imported, names, schedule, absences] = await Promise.all([
           getCachedDoc('config', 'academic_year_2026_2027', { force }),
           getCachedDoc('curriculum_tracks', 'tareas_master', { force }),
           getCachedDoc('curriculum_tracks', 'evaluaciones_master', { force }),
@@ -319,6 +320,7 @@ export default function TeacherGradebook() {
           fetchNotes(),
           fetchKnownNames(),
           getCachedDoc('config', 'class_schedule', { force }),
+          fetchAbsences(),
         ]);
         const calendar = year?.map || [];
         const today = new Date().toLocaleDateString('en-CA');
@@ -326,7 +328,7 @@ export default function TeacherGradebook() {
         const metas = await fetchPaths([...(tareas?.s2 || []), ...(tareas?.s4 || [])].filter((t) => dates[Number(t.day_assigned)] <= today));
         setNotes(imported);
         setKnownNames(names);
-        setGradeSources({ calendar, tareas, evaluaciones, metas, songs, blocks: schedule?.blocks || [] });
+        setGradeSources({ calendar, tareas, evaluaciones, metas, songs, blocks: schedule?.blocks || [], absences });
       } catch (error) {
         console.error('Error fetching what the class grade is made of:', error);
       }
@@ -616,7 +618,7 @@ export default function TeacherGradebook() {
   }, [quarters, viewQuarterId]);
   const gradesByUid = useMemo(() => {
     if (!gradeSources) return new Map();
-    const { calendar, tareas, evaluaciones, metas, songs, blocks } = gradeSources;
+    const { calendar, tareas, evaluaciones, metas, songs, blocks, absences } = gradeSources;
     const attempts = Object.values(attemptsByKey);
     return new Map(visibleStudents.map((student) => {
       const { course, id } = student;
@@ -639,6 +641,7 @@ export default function TeacherGradebook() {
         quarters,
         classStart: classStartOf(blocks, student.section),
         classDates: classDatesFor(calendar, student.section),
+        absences: absences[id],
         imported: notesFor(notes, id),
       })];
     }));
@@ -674,11 +677,11 @@ export default function TeacherGradebook() {
   // { key, title, fecha, max, grades: Map(uid -> lessonGroups()[n]) }.
   const visibleLessons = useMemo(() => {
     if (!gradeSources) return [];
-    const { calendar, tareas, blocks } = gradeSources;
+    const { calendar, tareas, blocks, absences } = gradeSources;
     const dates = Object.fromEntries(visibleStudents.map((s) => [s.section, datesFor(calendar, s.section)]));
     const columns = new Map();
     visibleStudents.forEach((s) => {
-      const segments = segmentsFor({ progress: s.progress, extensions: s.homeworkExtensions, course: s.course, tasks: tareas?.[s.course], cards: allPracticeCards, fechaByDia: dates[s.section], quarters, classStart: classStartOf(blocks, s.section), classDates: classDatesFor(calendar, s.section) });
+      const segments = segmentsFor({ progress: s.progress, extensions: s.homeworkExtensions, course: s.course, tasks: tareas?.[s.course], cards: allPracticeCards, fechaByDia: dates[s.section], quarters, classStart: classStartOf(blocks, s.section), classDates: classDatesFor(calendar, s.section), absences: absences[s.id] });
       lessonGroups(segments.filter((x) => !gradeRange || (x.fecha >= gradeRange.startDate && x.fecha <= gradeRange.endDate))).forEach((g) => {
         const col = columns.get(g.key) || { key: g.key, title: g.title, fecha: g.fecha, max: 0, grades: new Map() };
         col.max = Math.max(col.max, g.max);

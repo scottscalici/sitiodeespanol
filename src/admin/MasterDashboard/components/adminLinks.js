@@ -123,6 +123,7 @@ export const ADMIN_SECTIONS = [
       { to: '/admin-monthly-leaders', label: 'Líderes por Clase', emoji: '📈' },
       { to: '/admin-reassessment-config', label: 'Exámenes y Reevaluaciones', emoji: '📝' },
       { to: '/admin-class-schedule', label: 'Horario de Clases', emoji: '🕐' },
+      { to: '/admin-asistencia', label: 'Asistencia', emoji: '✋' },
       { to: '/admin-secret-portal-seating-chart', label: 'Asientos', emoji: '🪑' },
       { to: '/admin-secret-portal-roster', label: 'Roster', emoji: '🗂️' },
     ],

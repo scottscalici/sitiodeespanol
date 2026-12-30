@@ -138,6 +138,7 @@ const ChestRewardsManager = React.lazy(() => import('./admin/managers/ChestRewar
 const AvatarSlotPositionManager = React.lazy(() => import('./admin/managers/AvatarSlotPositionManager'));
 const PathManager = React.lazy(() => import('./admin/managers/PathManager'));
 const SeatingChartManager = React.lazy(() => import('./admin/managers/SeatingChartManager'));
+const AsistenciaPage = React.lazy(() => import('./admin/managers/AsistenciaPage'));
 const RosterManager = React.lazy(() => import('./admin/managers/RosterManager'));
 const PrintSeatingChart = React.lazy(() => import('./admin/managers/PrintSeatingChart'));
 const GamificationManager = React.lazy(() => import('./admin/managers/GamificationManager'));
@@ -609,6 +610,14 @@ function AuthenticatedApp({ loading, user, role }) {
               element={
                 <AdminRoute user={user} role={role}>
                   <SeatingChartManager />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/admin-asistencia"
+              element={
+                <AdminRoute user={user} role={role}>
+                  <AsistenciaPage />
                 </AdminRoute>
               }
             />

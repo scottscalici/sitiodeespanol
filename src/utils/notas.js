@@ -127,9 +127,9 @@ const pathItems = ({ student, course, tasks, metas, fechaByDia, range, today }) 
       })];
     });
 
-const lessonItems = ({ student, course, tasks, practiceCards, fechaByDia, quarters, classStart, classDates, now, range }) =>
+const lessonItems = ({ student, course, tasks, practiceCards, fechaByDia, quarters, classStart, classDates, absences, now, range }) =>
   lessonGroups(
-    segmentsFor({ progress: student.progress, extensions: student.homeworkExtensions, course, tasks, cards: practiceCards, fechaByDia, quarters, classStart, classDates, now })
+    segmentsFor({ progress: student.progress, extensions: student.homeworkExtensions, course, tasks, cards: practiceCards, fechaByDia, quarters, classStart, classDates, absences, now })
       .filter((s) => inRange(s.fecha, range))
   ).map((g) => item({
     id: g.key,

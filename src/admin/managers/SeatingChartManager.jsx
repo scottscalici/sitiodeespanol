@@ -405,6 +405,15 @@ export default function SeatingChartManager() {
             </Link>
           )}
 
+          {selectedPair && (
+            <Link
+              to={`/admin-asistencia?clase=${selectedPair.section}`}
+              className="bg-slate-700 hover:bg-slate-600 text-white font-black uppercase tracking-widest text-xs px-4 py-2.5 rounded-xl"
+            >
+              ✋ Asistencia
+            </Link>
+          )}
+
           {status && <p className="text-xs font-bold text-amber-300">{status}</p>}
         </div>
 

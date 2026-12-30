@@ -1,5 +1,6 @@
 import { collection, doc, getDoc, getDocs, query, setDoc, where, writeBatch } from 'firebase/firestore';
 import { db } from '../firebase';
+import { fetchMyAbsences } from './asistencia';
 import { getCachedCollection, getCachedDoc, getCachedQuery, invalidateDocCache } from './firestoreCache';
 import { fetchUnitProgressMeta } from './learningPathProgress';
 import { fetchBundle } from './bundles';
@@ -80,9 +81,9 @@ export const setNotaVisible = async (visible) => {
 // What the late rule of the lessons' homework needs (utils/practicaSets.js).
 export const classStartOf = (blocks, section) =>
   (blocks || []).find((b) => (b.section || '').trim().toUpperCase() === (section || '').trim().toUpperCase())?.start;
-export const fetchLateRules = async (section) => {
-  const [quarters, schedule, year] = await Promise.all([getCachedDoc('config', 'academic_quarters'), getCachedDoc('config', 'class_schedule'), getCachedDoc('config', 'academic_year_2026_2027')]);
-  return { quarters: quarters?.quarters || [], classStart: classStartOf(schedule?.blocks, section), classDates: classDatesFor(year?.map, section) };
+export const fetchLateRules = async (section, uid) => {
+  const [quarters, schedule, year, absences] = await Promise.all([getCachedDoc('config', 'academic_quarters'), getCachedDoc('config', 'class_schedule'), getCachedDoc('config', 'academic_year_2026_2027'), fetchMyAbsences(uid)]);
+  return { quarters: quarters?.quarters || [], classStart: classStartOf(schedule?.blocks, section), classDates: classDatesFor(year?.map, section), absences };
 };
 
 // Everything gradeFor() needs that is the same for a whole class.
@@ -96,9 +97,9 @@ export const fetchMyGradeData = async (uid, student) => {
   const { course, section } = student;
   const today = new Date().toLocaleDateString('en-CA');
   const ofCourse = (name) => getCachedQuery(`${name}:course:${course}`, () => getDocs(query(collection(db, name), where('course', '==', course))));
-  const [year, { quarters, classStart, classDates }, tareas, evals, copy, attempts, conversations, handedIn, songs, calentamientos, practiceCards, curiosidades] = await Promise.all([
+  const [year, { quarters, classStart, classDates, absences }, tareas, evals, copy, attempts, conversations, handedIn, songs, calentamientos, practiceCards, curiosidades] = await Promise.all([
     getCachedDoc('config', 'academic_year_2026_2027'),
-    fetchLateRules(section),
+    fetchLateRules(section, uid),
     getCachedDoc('curriculum_tracks', 'tareas_master'),
     getCachedDoc('curriculum_tracks', 'evaluaciones_master'),
     getDoc(copyRef(uid)),
@@ -120,6 +121,7 @@ export const fetchMyGradeData = async (uid, student) => {
     quarters,
     classStart,
     classDates,
+    absences,
     fechaByDia,
     tasks,
     metas: await fetchPaths(tasks.filter((t) => fechaByDia[Number(t.day_assigned)] <= today)),

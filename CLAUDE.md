@@ -1953,8 +1953,9 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   in Tareas) and gives them their dates; several tareas on one day are fine, and a segment belongs to only one. **A lesson is ONE grade: points
   earned out of the points possible so far** (10 a big segment, 5 a short one, or the card's own `points`), counted in the quarter each segment
   is due, so a lesson can be "(Q2)" and "(Q3)". **His late rule: full value until the class after the due date starts, then 10% less with each class (not
-  each day, as the rutas do), never under 50%, closed on the quarter's last day, never done = 0. One extra class per absence**, given by hand
-  (`extendDays` counts classes here). Each segment saves `credit`, what its grade counts for, next to `grade`.
+  each day, as the rutas do), never under 50%, closed on the quarter's last day, never done = 0. One extra class per absence**, by itself, from
+  attendance (`extendDays` adds more by hand, in classes). Each segment saves `credit`, what its grade counts for, next to `grade`,
+  and `steps`, when each point was earned: credit is worked out again from them, so an absence written down later gives points back.
   Pages read all this through `segmentsFor()` and `lessonGroups()`, with `fetchLateRules(section)` for the class's dates. Students see
   Sin hacer / Para mejorar / Listo (`practicas/Segments.jsx`) in `/practicas?leccion=` and Mi nota, and "Te faltan N prácticas" on the
   Tareas note. In the Gradebook, the lesson's column title says who is missing what, and a student's cell gives an exception for one tarea
@@ -1966,6 +1967,9 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   from a later section, not even in an explanation. Best is one question that uses both lists ("Compras una mesita de noche. Toca el cuarto").
   Descubre 2, lección 3 (`practica_s2_leccion3_1`, `_1b`, up to `_4b`) is the model: pictures are our own drawings (SVG saved as WebP in Storage,
   `practice_cards/leccion3/`), with one possible answer each, and tap areas about 40px or more on a phone.
+- **Asistencia** (`/admin-asistencia`, `utils/asistencia.js`; Scott, Dec 30, 2026): the seating chart, tap whoever is absent. Its only use is the extra
+  class on lesson prácticas, never on rutas (his call). Kept in `lesson_plan_notes/asistencia_<SECTION>` and each student's `studentData/<uid>/notas/faltas`,
+  never in `users`, which classmates can read. Any page using `segmentsFor()` for one student must pass the `absences`.
 - **Mis exámenes** (`/mis-examenes`, `utils/myExams.js`): the student's own finished exams as
   boarding passes. An exam the teacher reopened shows its score but never its questions.
 - **Calentamiento forge** (`ForgeScene.jsx`, `forgeArt.jsx`,

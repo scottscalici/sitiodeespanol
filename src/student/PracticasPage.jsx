@@ -115,7 +115,7 @@ export default function PracticasPage() {
     Promise.all([
       getCachedQuery(`practice_cards:course:${course}`, () => getDocs(query(collection(db, 'practice_cards'), where('course', '==', course)))),
       getCachedDoc('curriculum_tracks', 'tareas_master'),
-      fetchLateRules(userData?.section),
+      fetchLateRules(userData?.section, userData?.uid),
     ])
       .then(([found, tareas, late]) => {
         setRules(late);
@@ -126,7 +126,7 @@ export default function PracticasPage() {
         console.error('Error loading the prácticas:', err);
         setCards([]);
       });
-  }, [course, userData?.section]);
+  }, [course, userData?.section, userData?.uid]);
 
   const list = useMemo(() => practicesSoFar(cards || [], course, days, userData?.progress), [cards, course, days, userData?.progress]);
   // Assigned so far, the one due last on top.

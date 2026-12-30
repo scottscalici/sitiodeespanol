@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { awardPoints, isAdminPreview } from '../utils/pointsHelper';
 import { getCachedDoc } from '../utils/firestoreCache';
 import { datesFor } from '../utils/notas';
-import { creditAfter, segmentsFor } from '../utils/practicaSets';
+import { addStep, creditOf, segmentsFor } from '../utils/practicaSets';
 import { fetchLateRules } from '../utils/notasData';
 import { isHomework } from '../utils/warmupBreakdown';
 import { QUESTION_TYPES, getItemCount, getQuestionPreview } from '../shared/questionTypes';
@@ -120,7 +120,7 @@ export default function PracticeCardEngine({ onClose }) {
 
         if (data) {
           if (isHomework(data)) {
-            const [tareas, year, rules] = await Promise.all([getCachedDoc('curriculum_tracks', 'tareas_master'), getCachedDoc('config', 'academic_year_2026_2027'), fetchLateRules(userData?.section)]);
+            const [tareas, year, rules] = await Promise.all([getCachedDoc('curriculum_tracks', 'tareas_master'), getCachedDoc('config', 'academic_year_2026_2027'), fetchLateRules(userData?.section, userData?.uid)]);
             setHomework({ tasks: tareas?.[data.course] || [], calendar: year?.map || [], ...rules });
           }
           const loadedQuestions = (data.questions || []).map(normalizeLegacyPracticeQuestion);
@@ -225,9 +225,9 @@ export default function PracticeCardEngine({ onClose }) {
     scheduleSave(nextIndex, submitted);
   };
 
-  // What each point is worth today: less than 1 only in a lesson's homework, past its date.
-  const worthToday = () => {
-    const { tasks, calendar, quarters, classStart, classDates } = homework;
+  // What each point is worth on a date: less than 1 only in a lesson's homework, past its own.
+  const worthRule = () => {
+    const { tasks, calendar, ...rules } = homework;
     const [segment] = segmentsFor({
       progress: userData?.progress,
       extensions: userData?.homeworkExtensions,
@@ -235,11 +235,9 @@ export default function PracticeCardEngine({ onClose }) {
       tasks,
       cards: [cardData],
       fechaByDia: datesFor(calendar, userData?.section),
-      quarters,
-      classStart,
-      classDates,
+      ...rules,
     });
-    return segment ? segment.worth : 1;
+    return segment ? segment.worthAt : () => 1;
   };
 
   // Grades every question from its latest known state (this session's
@@ -276,7 +274,9 @@ export default function PracticeCardEngine({ onClose }) {
       const alreadyCompleted = !!userData?.progress?.practiceCards?.[progressKey]?.completed;
       const existingGrade = userData?.progress?.practiceCards?.[progressKey]?.grade ?? -1;
       const isNewHighScore = newGrade > existingGrade;
-      const newCredit = homework ? creditAfter(userData?.progress?.practiceCards?.[progressKey], newGrade, worthToday()) : null;
+      const worthAt = homework && worthRule();
+      const steps = homework && addStep(userData?.progress?.practiceCards?.[progressKey], newGrade, worthAt(new Date()));
+      const newCredit = homework ? creditOf(steps, worthAt) : null;
       setCredit(newCredit);
 
       if (userData?.uid && !isAdminPreview(userData)) {
@@ -286,7 +286,7 @@ export default function PracticeCardEngine({ onClose }) {
             {
               progress: {
                 practiceCards: {
-                  [progressKey]: { completed: true, grade: newGrade, rawScore: `${newCorrectCount}/${totalItems}`, timestamp: new Date().toISOString(), ...(newCredit !== null && { credit: newCredit }) },
+                  [progressKey]: { completed: true, grade: newGrade, rawScore: `${newCorrectCount}/${totalItems}`, timestamp: new Date().toISOString(), ...(homework && { credit: newCredit, steps }) },
                 },
               },
             },

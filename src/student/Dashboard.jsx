@@ -244,7 +244,7 @@ const Dashboard = () => {
           scopedQuery('practice_cards'),
           scopedQuery('reading_cards'),
           getCachedDoc('config', 'platform_logos'),
-          fetchLateRules(previewSection ? previewSection.id : userData?.section),
+          fetchLateRules(previewSection ? previewSection.id : userData?.section, userData?.uid),
         ]);
         setLateRules(rules);
         setPracticeCards(allPracticeCards);
@@ -282,7 +282,7 @@ const Dashboard = () => {
       }
     };
     computeWarmupBreakdown();
-  }, [course, data?.cal, fechaByDia, previewSection, userData?.section, userData?.progress?.warmups, userData?.progress?.practiceCards, userData?.progress?.curiosidades]);
+  }, [course, data?.cal, fechaByDia, previewSection, userData?.section, userData?.uid, userData?.progress?.warmups, userData?.progress?.practiceCards, userData?.progress?.curiosidades]);
 
   // Fetch Music
   useEffect(() => {

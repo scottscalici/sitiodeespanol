@@ -3,13 +3,14 @@ import { shortDate } from '../../utils/examFlights';
 import { pointsText, worthText } from '../../utils/practicaSets';
 import { practiceHref } from '../../utils/warmupBreakdown';
 
+const extra = (s) => (s.absent ? ` Incluye ${s.absent} ${s.absent === 1 ? 'clase extra' : 'clases extra'} por ausencia.` : '');
 const detail = (s) => {
   if (s.excused) return 'Exenta. No cuenta para la nota.';
   if (s.status === 'cerrada') return 'El cuarto ya terminó.';
   if (s.status === 'listo') return s.done ? null : 'Nota puesta por tu profe.';
-  if (s.status === 'mejorar') return worthText(s, 'Todavía puedes ganar');
-  if (s.late) return `Era para el ${shortDate(s.fecha)}. ${worthText(s)}`;
-  return `Para el ${shortDate(s.fecha)}. Vale ${pointsText(s.points)} hasta ${s.until.untilClass ? 'la clase del' : 'el'} ${shortDate(s.until.fecha)}.`;
+  if (s.status === 'mejorar') return worthText(s, 'Todavía puedes ganar') + extra(s);
+  if (s.late) return `Era para el ${shortDate(s.fecha)}. ${worthText(s)}${extra(s)}`;
+  return `Para el ${shortDate(s.fecha)}. Vale ${pointsText(s.points)} hasta ${s.until.untilClass ? 'la clase del' : 'el'} ${shortDate(s.until.fecha)}.${extra(s)}`;
 };
 const action = (s) => (s.status === 'hacer' ? (s.started ? 'Terminar' : 'Hacer') : s.status === 'mejorar' ? 'Mejorar' : 'Abrir');
 

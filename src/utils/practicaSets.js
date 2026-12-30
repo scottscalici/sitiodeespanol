@@ -20,12 +20,17 @@ export const homeworkCards = (cards, course) =>
 // { extendDays, waivePenalty, forceCreditPercent, excused }.
 export const lessonKey = (course, task) => `${course}_${task.id}`;
 
-// What a segment counts for after a better try. Same rule as the rutas: what was already
-// earned stays, and only the improvement is worth less when it's late. `credit` is saved
-// with the grade, so changing the tarea later never changes work already done.
-export const creditAfter = (entry, newGrade, worth) => {
-  const best = entry?.grade ?? 0;
-  const credit = (entry?.credit ?? best) + Math.max(0, newGrade - best) * worth;
+// What a segment counts for. Every better try is saved in `steps`: how many points of the
+// grade it added, when, and what each was worth that day. Same rule as the rutas: what was
+// already earned stays, and only the improvement is worth less when it's late. A step is
+// worth what was saved or what the dates say now, whichever is more, so changing a tarea
+// never takes points away, and an absence written down days later gives them back.
+export const addStep = (entry, newGrade, worth, at = new Date().toISOString()) => [
+  ...(entry?.steps || (entry?.grade ? [{ at: entry.timestamp || at, gain: entry.grade, worth: (entry.credit ?? entry.grade) / entry.grade }] : [])),
+  { at, gain: Math.max(0, newGrade - (entry?.grade ?? 0)), worth },
+];
+export const creditOf = (steps, worthAt) => {
+  const credit = steps.reduce((n, s) => n + s.gain * Math.max(s.worth, worthAt(new Date(s.at))), 0);
   return Math.round(Math.min(100, credit) * 10) / 10;
 };
 
@@ -33,29 +38,34 @@ const iso = (date) => date.toLocaleDateString('en-CA');
 
 // Full value until the class after the due date starts. That class and each one after it take
 // 10% off (the tarea's own rate), never under half, and the quarter's last day closes it.
-// An extra class moves all of that one class later: the teacher gives one per absence.
-const deadlines = ({ task, fecha, override, classDates, quarter, classStart }) => {
-  const starts = [...new Set(classDates.map((c) => c.fecha).filter((f) => f > fecha))].sort().map((f) => new Date(`${f}T${classStart || '07:30'}:00`));
-  const extra = Number(override?.extendDays) || 0;
-  // With no classes left there is no next one to wait for: the due date itself is the limit.
-  const free = starts[extra] || new Date(`${fecha}T23:59:59`);
+// Each absence since the day it was assigned moves all of that one class later, and so does
+// each extra class the teacher gives by hand (`extendDays`).
+const deadlines = ({ task, assigned, fecha, override, classDates, absences, quarter, classStart }) => {
+  const missed = new Set(absences);
+  const all = [...new Set(classDates.map((c) => c.fecha))].sort();
+  const starts = all.filter((f) => f > fecha && !missed.has(f)).map((f) => new Date(`${f}T${classStart || '07:30'}:00`));
+  const before = all.filter((f) => f >= assigned && f <= fecha && missed.has(f)).length;
+  // With not enough classes left, the last one is the limit.
+  const free = starts[before + (Number(override?.extendDays) || 0)] || starts.at(-1) || new Date(`${fecha}T23:59:59`);
+  const absent = before + all.filter((f) => f > fecha && f <= iso(free) && missed.has(f)).length;
+  const extra = absent + (Number(override?.extendDays) || 0);
   const lastDay = quarter && new Date(`${quarter.endDate}T23:59:59`);
   // Extra classes can go past the end of the quarter.
   const closes = lastDay && extra && free > lastDay ? free : lastDay;
   const worthAt = (when) => {
     if (closes && when >= closes) return 0;
     if (!task.enforceDueDate || when < free) return 1;
-    return dayLateMultiplier(Math.max(1, starts.slice(extra).filter((s) => s <= when).length), task.latePenaltyPerDay, override?.waivePenalty);
+    return dayLateMultiplier(Math.max(1, starts.filter((s) => s >= free && s <= when).length), task.latePenaltyPerDay, override?.waivePenalty);
   };
   // The quarter can close before that class: then its last day is the limit.
   const limit = (when) => (closes && (!when || closes < when) ? { fecha: iso(closes) } : when && { fecha: iso(when), untilClass: true });
-  return { free, worthAt, limit, nextStart: (now) => starts.find((s) => s > now) };
+  return { free, absent, worthAt, limit, nextStart: (now) => starts.find((s) => s > now) };
 };
 
 // Every segment one student has been given so far, in the order they are due.
-// `quarters`, `classStart` ("08:05") and `classDates` are that section's (fetchLateRules). A
-// día can have two dates: it's given on the first one and due on the last (fechaByDia).
-export const segmentsFor = ({ progress, extensions, course, tasks, cards, fechaByDia, quarters, classStart, classDates = [], now = new Date() }) => {
+// `quarters`, `classStart` ("08:05"), `classDates` and the student's own `absences` (dates)
+// come from fetchLateRules. A día can have two dates: it's given on the first and due on the last.
+export const segmentsFor = ({ progress, extensions, course, tasks, cards, fechaByDia, quarters, classStart, classDates = [], absences = [], now = new Date() }) => {
   const byId = new Map(homeworkCards(cards, course).map((c) => [c.id, c]));
   const used = new Set(); // a segment counts once, in the first tarea that has it
   const given = withExtensions(lessonTasks(tasks), extensions, course)
@@ -72,12 +82,13 @@ export const segmentsFor = ({ progress, extensions, course, tasks, cards, fechaB
     .filter(({ task }) => classDates.some((c) => c.dia === Number(task.day_assigned) && c.fecha <= iso(now)))
     .map(({ task, fecha, q, card }) => {
       const override = progress?.practiceSets?.[lessonKey(course, task)]?.teacherOverride;
-      const { free, worthAt, limit, nextStart } = deadlines({ task, fecha, override, classDates, quarter: quarters?.[q], classStart });
+      const assigned = classDates.filter((c) => c.dia === Number(task.day_assigned)).map((c) => c.fecha).sort()[0];
+      const { free, absent, worthAt, limit, nextStart } = deadlines({ task, assigned, fecha, override, classDates, absences, quarter: quarters?.[q], classStart });
       const entry = progress?.practiceCards?.[card.id];
       const forced = override?.forceCreditPercent != null;
       const points = pointsOf(card);
       const grade = entry?.grade ?? 0;
-      const credit = forced ? Math.max(0, Math.min(100, Number(override.forceCreditPercent) || 0)) : entry?.credit ?? grade;
+      const credit = forced ? Math.max(0, Math.min(100, Number(override.forceCreditPercent) || 0)) : entry?.steps ? creditOf(entry.steps, worthAt) : entry?.credit ?? grade;
       const worth = worthAt(now);
       const next = nextStart(now);
       const late = now >= free || !worth;
@@ -97,8 +108,10 @@ export const segmentsFor = ({ progress, extensions, course, tasks, cards, fechaB
         late,
         override,
         excused,
+        absent, // extra classes from absences
         points,
         worth,
+        worthAt,
         done,
         started: !!entry?.inProgress,
         grade,
