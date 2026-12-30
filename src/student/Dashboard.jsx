@@ -489,7 +489,13 @@ const Dashboard = () => {
       const meta = tareaProgressMeta[t.path_id] || { isFlat: true, pods: [], totalPods: 0 };
       completed = getUnitSummary(userData?.progress, t.path_id, meta).percent === 100;
     }
-    const mine = segments.filter((s) => s.task.id === t.id);
+    const given = segments.filter((s) => s.task.id === t.id);
+    // The teacher looking at a day that hasn't come yet: nothing is given out, but it still opens.
+    const mine = given.length || t.tipo !== 'Práctica' ? given : (t.segments || []).flatMap((id) => {
+      const card = practiceCards.find((c) => c.id === id);
+      const done = !!userData?.progress?.practiceCards?.[id]?.completed;
+      return card ? [{ id, lesson: card.lesson, done, status: done ? 'listo' : 'hacer' }] : [];
+    });
     if (mine.length) completed = mine.every((s) => s.done);
     // Straight to the first part that's still to do; with several and none left, the lesson's list.
     const next = mine.find((s) => s.status === 'hacer') || (mine.length === 1 ? mine[0] : null);
