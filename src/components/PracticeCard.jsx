@@ -49,14 +49,14 @@ export default function PracticeCard({ card }) {
 
         <div className="min-w-0 flex-1">
           <span className="block text-xs font-black uppercase tracking-widest text-violet-100 mb-1">Práctica · Día {card.dia}</span>
-          <h3 className="text-2xl font-black text-white uppercase tracking-tighter truncate" style={{ color: cardTheme.headingColor }}>{card.title}</h3>
+          <h3 className="text-xl sm:text-2xl leading-tight font-black text-white uppercase tracking-tighter break-words" style={{ color: cardTheme.headingColor }}>{card.title}</h3>
           <p className="text-violet-50/80 text-sm font-medium mt-1 line-clamp-2" style={{ color: cardTheme.textColor }}>{questionCount} preguntas rápidas.</p>
         </div>
       </div>
 
       {/* The whole card opens the práctica; the other link sits above that layer. */}
       <div className="mt-5 flex flex-col-reverse items-end justify-end gap-3 sm:flex-row sm:items-center">
-        <Link to="/practicas" className="relative z-10 rounded-lg px-4 py-2.5 text-sm font-bold text-white underline underline-offset-4 hover:bg-white/15">
+        <Link to="/practicas" className="relative z-10 rounded-lg border-2 border-white/70 px-5 py-2 text-sm font-black uppercase tracking-wider text-white transition-colors hover:bg-white hover:text-violet-700">
           Mis prácticas
         </Link>
         <Link to={href} className="bg-white/15 group-hover:bg-white text-white group-hover:text-violet-700 font-black text-sm px-6 py-2.5 rounded-lg text-center uppercase tracking-wider transition-colors shadow-sm inline-flex items-center gap-2 after:absolute after:inset-0">
