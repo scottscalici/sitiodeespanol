@@ -89,9 +89,9 @@ const CLASSWORK = {
 // A lesson's homework goes segment by segment, so each line opens the one to do.
 const pieces = (i) =>
   i.segments
-    ? i.segments.map((s) => ({ ...s, href: practiceHref(s.id), action: s.status === 'mejorar' ? 'Mejorar' : 'Hacer', drops: s.toWinTomorrow < s.toWin, text: s.late && worthText(s) }))
+    ? i.segments.map((s) => ({ ...s, href: practiceHref(s.id), action: s.status === 'mejorar' ? 'Mejorar' : 'Hacer', drops: s.toWinNext < s.toWin, text: s.late && worthText(s) }))
     : [i];
-// What could still go up: first two things that will be worth less tomorrow, then the most
+// What could still go up: first two things that will be worth less from the next class, then the most
 // points. Something from a book's own site has no link.
 const whereToStart = (categories) => {
   const items = categories.flatMap((c) => c.items).flatMap(pieces).filter((i) => i.counts && i.href && i.wins > 0);

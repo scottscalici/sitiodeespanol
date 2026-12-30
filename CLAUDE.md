@@ -1952,8 +1952,9 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   (never a día); any other card is Trabajo de Clase, always. A tarea of type Práctica picks one or more of them (`segments`, the checkboxes
   in Tareas) and gives them their dates; several tareas on one day are fine, and a segment belongs to only one. **A lesson is ONE grade: points
   earned out of the points possible so far** (10 a big segment, 5 a short one, or the card's own `points`), counted in the quarter each segment
-  is due, so a lesson can be "(Q2)" and "(Q3)". **His late rule: full value until the class after the due date starts, then 10% less per day, never
-  under 50%, closed on the quarter's last day, never done = 0.** Each segment saves `credit`, what its grade counts for, next to `grade`.
+  is due, so a lesson can be "(Q2)" and "(Q3)". **His late rule: full value until the class after the due date starts, then 10% less with each class (not
+  each day, as the rutas do), never under 50%, closed on the quarter's last day, never done = 0. One extra class per absence**, given by hand
+  (`extendDays` counts classes here). Each segment saves `credit`, what its grade counts for, next to `grade`.
   Pages read all this through `segmentsFor()` and `lessonGroups()`, with `fetchLateRules(section)` for the class's dates. Students see
   Sin hacer / Para mejorar / Listo (`practicas/Segments.jsx`) in `/practicas?leccion=` and Mi nota, and "Te faltan N prácticas" on the
   Tareas note. In the Gradebook, the lesson's column title says who is missing what, and a student's cell gives an exception for one tarea

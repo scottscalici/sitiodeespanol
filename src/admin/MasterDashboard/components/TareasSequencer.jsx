@@ -416,13 +416,13 @@ const TareasSequencer = () => {
                                       ? 'bg-rose-500 text-white'
                                       : 'bg-neutral-900 text-neutral-400 border border-neutral-800'
                                   }`}
-                                  title={task.tipo === 'Dominio' ? 'Mueve la ruta a Archivadas y bloquea/penaliza la calificación tras la fecha de vencimiento' : 'Vale completo hasta que empiece la clase siguiente a la fecha. Después vale menos cada día, nunca menos de 50%, y cierra con el cuarto'}
+                                  title={task.tipo === 'Dominio' ? 'Mueve la ruta a Archivadas y bloquea/penaliza la calificación tras la fecha de vencimiento' : 'Vale completo hasta que empiece la clase siguiente a la fecha. Después vale menos con cada clase, nunca menos de 50%, y cierra con el cuarto'}
                                 >
                                   {task.enforceDueDate ? '✅ Vencimiento con Penalización' : '⬜ Vencimiento con Penalización'}
                                 </button>
                                 {task.enforceDueDate && (
                                   <label className="flex items-center gap-2 text-[10px] font-black uppercase tracking-wider text-neutral-400">
-                                    Penalización diaria:
+                                    {task.tipo === 'Dominio' ? 'Penalización diaria:' : 'Penalización por clase:'}
                                     <input
                                       type="number"
                                       min="0"
@@ -431,7 +431,7 @@ const TareasSequencer = () => {
                                       onChange={(e) => handleTaskChange(globalIndex, 'latePenaltyPerDay', e.target.value)}
                                       className="w-14 bg-black border border-neutral-700 text-rose-400 text-center font-black rounded-md p-1 text-xs outline-none"
                                     />
-                                    %/día
+                                    {task.tipo === 'Dominio' ? '%/día' : '%/clase'}
                                   </label>
                                 )}
                               </div>

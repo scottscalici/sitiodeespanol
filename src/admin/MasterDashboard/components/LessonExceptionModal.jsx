@@ -66,7 +66,7 @@ function ExceptionForm({ override, onSave, onClose }) {
   return (
       <form onSubmit={submit} className="mt-3 space-y-4">
         <label className="block"><span className={LABEL}>Nota a mano (%). Vacío = la que gane en el sitio.</span><input type="number" min="0" max="100" value={percent} onChange={(e) => setPercent(e.target.value)} className={FIELD} /></label>
-        <label className="block"><span className={LABEL}>Días extra antes de que valga menos</span><input type="number" min="0" value={days} onChange={(e) => setDays(e.target.value)} className={FIELD} /></label>
+        <label className="block"><span className={LABEL}>Clases extra antes de que valga menos (1 por cada falta)</span><input type="number" min="0" value={days} onChange={(e) => setDays(e.target.value)} className={FIELD} /></label>
         <label className="flex items-center gap-2 font-bold text-slate-200"><input type="checkbox" checked={waive} onChange={(e) => setWaive(e.target.checked)} className="h-5 w-5" />Lo que haga tarde vale completo</label>
         <label className="flex items-center gap-2 font-bold text-slate-200"><input type="checkbox" checked={excused} onChange={(e) => setExcused(e.target.checked)} className="h-5 w-5" />Exento: no cuenta para la nota</label>
         <p aria-live="polite" className="m-0! font-bold text-amber-300 empty:hidden">{state}</p>
