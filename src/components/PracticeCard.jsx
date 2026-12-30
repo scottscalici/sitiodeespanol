@@ -53,8 +53,8 @@ const Mine = () => (
 
 // A small graded practice (Gustar, prepositional pronouns, etc.) — distinct
 // from the ungated, always-visible Practice Hub tile: this one is assigned
-// to a specific day/course, graded, and folds into the same running
-// "Promedio Calentamientos" average as warm-ups (see warmupBreakdown.js).
+// to a specific day/course, graded, and counts in Práctica
+// (see warmupBreakdown.js).
 // `entry` is what the student has saved for it.
 export default function PracticeCard({ card, entry }) {
   if (!card) return null;

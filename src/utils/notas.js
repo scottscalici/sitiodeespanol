@@ -1,8 +1,8 @@
 import { GRADING } from '../data/gradeWeights';
 import { computeGradedPercent, getUnitSummary, isPastEffectiveDueDate, workWorthToday } from './learningPathProgress';
-import { buildWarmupBreakdown, getAssignedCuriosidades, getAssignedWarmups, practiceHref } from './warmupBreakdown';
+import { buildWarmupBreakdown, getAssignedCuriosidades, getAssignedWarmups, getClassworkCards, getPracticaCards, practiceHref } from './warmupBreakdown';
 import { withExtensions } from './homeworkExtension';
-import { lessonGroups, lessonHref, segmentsFor } from './practicaSets';
+import { homeworkCards, lessonGroups, lessonHref, lessonTasks, pointsOf, segmentsFor } from './practicaSets';
 import { meetsOn } from './classQuizzes';
 import { gradedDias } from './selfEvaluation';
 import { toArray } from './songs';
@@ -69,6 +69,7 @@ const importedItems = (imported, key, range, today) =>
       title: n.title,
       fecha: n.date,
       match: matchKey(n.title),
+      inSchoology: n.source === 'schoology',
       ...(key === 'evaluaciones' && n.percent < RETAKE_BELOW && !isExam(n.title) ? { href: '/recuperacion', action: 'Recuperación' } : {}),
       ...(n.percent === EXEMPT ? { counts: false, note: 'Exento' } : n.percent === MISSING ? { counts: false, note: 'Falta', missing: true } : scored(n.percent, n.max)),
     }));
@@ -82,7 +83,7 @@ const withoutTwins = (items) => {
     const other = best.get(i.match);
     if (!other) return best.set(i.match, i);
     const keep = value(i) > value(other) ? i : other;
-    return best.set(i.match, { ...keep, fecha: [other.fecha, i.fecha].filter(Boolean).sort()[0], href: i.href || other.href });
+    return best.set(i.match, { ...keep, fecha: [other.fecha, i.fecha].filter(Boolean).sort()[0], href: i.href || other.href, inSchoology: !!(other.inSchoology && i.inSchoology) });
   });
   return [...best.values()];
 };
@@ -187,27 +188,33 @@ const KIND_LINK = {
   curiosidad: (b) => `/curiosidad-quiz/${b.id}`,
 };
 const KIND_FIELD = { calentamiento: 'warmups', practica: 'practiceCards', curiosidad: 'curiosidades' };
-const classworkItems = ({ student, course, calentamientos, practiceCards, curiosidades, fechaByDia, range, today }) => {
-  const weight = (c) => c.gradeWeight || 1;
-  const of = (kind, assigned, ...rest) =>
-    buildWarmupBreakdown(assigned, student.progress?.[KIND_FIELD[kind]] || {}, ...rest).map((b) => item({
-      id: `${kind}_${b.id}`,
-      kind,
-      title: b.title,
-      fecha: b.fecha,
-      percent: Math.round(b.grade),
-      earned: b.points,
-      max: b.possible,
-      counts: !b.excusedByTeacher,
-      note: b.excusedByTeacher ? 'Excusada' : b.completed ? null : 'Sin hacer',
-      href: b.excusedByTeacher ? null : KIND_LINK[kind](b),
-      action: b.completed ? 'Mejorar' : 'Hacer',
-    }));
-  return [
-    ...of('calentamiento', getAssignedWarmups(calentamientos, fechaByDia, course, today, range)),
-    ...of('practica', getAssignedWarmups(practiceCards, fechaByDia, course, today, range), weight),
-    ...of('curiosidad', getAssignedCuriosidades(curiosidades, fechaByDia, course, today, range), weight, (entry) => (entry?.completed ? 100 : 0)),
-  ];
+const weight = (c) => c.gradeWeight || 1;
+const dailyItems = (kind, student, assigned, ...rest) =>
+  buildWarmupBreakdown(assigned, student.progress?.[KIND_FIELD[kind]] || {}, ...rest).map((b) => item({
+    id: `${kind}_${b.id}`,
+    kind,
+    title: b.title,
+    fecha: b.fecha,
+    percent: Math.round(b.grade),
+    earned: b.points,
+    max: b.possible,
+    counts: !b.excusedByTeacher,
+    note: b.excusedByTeacher ? 'Excusada' : b.completed ? null : 'Sin hacer',
+    href: b.excusedByTeacher ? null : KIND_LINK[kind](b),
+    action: b.completed ? 'Mejorar' : 'Hacer',
+  }));
+const classworkItems = ({ student, course, calentamientos, practiceCards, curiosidades, fechaByDia, range, today }) => [
+  ...dailyItems('calentamiento', student, getAssignedWarmups(calentamientos, fechaByDia, course, today, range)),
+  ...dailyItems('practica', student, getClassworkCards(practiceCards, fechaByDia, course, today, range), weight),
+  ...dailyItems('curiosidad', student, getAssignedCuriosidades(curiosidades, fechaByDia, course, today, range), weight, (entry) => (entry?.completed ? 100 : 0)),
+];
+const classPracticeItems = ({ student, course, practiceCards, fechaByDia, range, today }) =>
+  dailyItems('practica', student, getPracticaCards(practiceCards, fechaByDia, course, today, range), weight);
+// How many points of Práctica the site gives a class in the period, counting what hasn't come yet.
+export const practicaTotal = ({ course, tasks, practiceCards, fechaByDia, range }) => {
+  const given = new Set(lessonTasks(tasks).filter((t) => fechaByDia[Number(t.day_due)] && inRange(fechaByDia[Number(t.day_due)], range)).flatMap((t) => t.segments));
+  const lessons = homeworkCards(practiceCards, course).filter((c) => given.has(c.id)).reduce((n, c) => n + pointsOf(c), 0);
+  return lessons + getPracticaCards(practiceCards, fechaByDia, course, '9999-12-31', range).reduce((n, c) => n + weight(c), 0);
 };
 
 // data = { student, course, today, range, fechaByDia, tasks, metas, attempts, evaluaciones,
@@ -224,7 +231,7 @@ export const gradeFor = (data) => {
     evaluaciones: withoutTwins([...importedItems(imported, 'evaluaciones', range, today), ...examItems(data)]),
     dominio: pathItems(data),
     practico: practicalItems(data),
-    practica: withoutTwins([...importedItems(imported, 'practica', range, today), ...lessonItems(data)]),
+    practica: [...withoutTwins([...importedItems(imported, 'practica', range, today), ...lessonItems(data)]), ...classPracticeItems(data)],
     clase: classworkItems(data),
   };
   const categories = (GRADING[data.course]?.categories || []).map((c) => {

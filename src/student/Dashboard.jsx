@@ -11,7 +11,7 @@ import { resolveCardTheme } from '../utils/resolveCardTheme';
 import PromedioModal from '../components/PromedioModal';
 import { overdue, segmentsFor } from '../utils/practicaSets';
 import { fetchLateRules } from '../utils/notasData';
-import { getAssignedWarmups, getAssignedCuriosidades, buildWarmupBreakdown, weightedAverageFromBreakdown, vocabOnlyWarmupId, practiceHref } from '../utils/warmupBreakdown';
+import { getAssignedWarmups, getAssignedCuriosidades, getClassworkCards, buildWarmupBreakdown, weightedAverageFromBreakdown, vocabOnlyWarmupId, practiceHref } from '../utils/warmupBreakdown';
 import { getAssignedDominioTasks, isArchivedAndVisible, fetchUnitProgressMeta, getUnitSummary } from '../utils/learningPathProgress';
 import { isImageUrl } from '../utils/isImageUrl';
 import { formatDueDate, isOpenOn } from '../utils/formatDueDate';
@@ -262,7 +262,7 @@ const Dashboard = () => {
         const allCuriosidades = data.curios || [];
 
         const assigned = getAssignedWarmups(calentamientos, fechaByDia, course, todayStr, null);
-        const assignedPractice = getAssignedWarmups(allPracticeCards, fechaByDia, course, todayStr, null);
+        const assignedPractice = getClassworkCards(allPracticeCards, fechaByDia, course, todayStr, null);
         const assignedCuriosidades = getAssignedCuriosidades(allCuriosidades, fechaByDia, course, todayStr, null);
         const practicePossible = (c) => c.gradeWeight || 1;
         const curiosidadPossible = (c) => c.gradeWeight || 1;

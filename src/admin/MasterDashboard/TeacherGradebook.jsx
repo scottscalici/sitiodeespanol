@@ -16,17 +16,20 @@ import SelfEvaluationModal from './components/SelfEvaluationModal';
 import NotasDeCancion from './components/NotasDeCancion';
 import TeacherRecuperacionTab from './components/TeacherRecuperacionTab';
 import ImportarNotas from './components/ImportarNotas';
+import ExportarNotas from './components/ExportarNotas';
 import NotaDetalle from '../../components/notas/NotaDetalle';
 import BadgeIcon from '../../components/BadgeIcon';
 import { getAllEarnedBadges, BADGE_TIER_LABELS } from '../../utils/gamification';
 import {
   getAssignedWarmups,
+  getClassworkCards,
+  getPracticaCards,
   getAssignedCuriosidades,
   buildWarmupBreakdown,
   weightedAverageFromBreakdown,
 } from '../../utils/warmupBreakdown';
 import { fetchGateCircles } from '../../utils/evaluaciones';
-import { EXEMPT, MISSING, classDatesFor, currentRange, datesFor, gradeFor, songGrade, songTitle } from '../../utils/notas';
+import { EXEMPT, MISSING, classDatesFor, currentRange, datesFor, gradeFor, practicaTotal, songGrade, songTitle } from '../../utils/notas';
 import { fetchAbsences } from '../../utils/asistencia';
 import { classStartOf, fetchKnownNames, fetchNotes, fetchPaths, notesFor, songNoteId } from '../../utils/notasData';
 import { lessonGroups, lessonKey, segmentsFor } from '../../utils/practicaSets';
@@ -116,6 +119,7 @@ export default function TeacherGradebook() {
   // { student, breakdown, quarterLabel } — the per-assignment popup opened
   // by clicking a student's Promedio Calentamientos badge.
   const [breakdownModal, setBreakdownModal] = useState(null);
+  const [exportOpen, setExportOpen] = useState(false);
   // { student, item, gradeInput, status } — opened by clicking one item's
   // score/"Sin Hacer" pill inside the breakdown popup above, to excuse that
   // one assignment for this student only or override its grade.
@@ -382,21 +386,21 @@ export default function TeacherGradebook() {
   // A calentamiento counts as "assigned" once its day's date has arrived;
   // if the student never completed it, it counts as a 0 in the average
   // instead of being skipped (which used to quietly inflate the average).
-  // Practice cards (small graded activities like Gustar) are assigned/graded
-  // the exact same way and fold into this SAME breakdown/average, tagged
-  // with `kind` so the popup can tell the two apart. ---
-  const getCombinedBreakdown = (student, quarter, todayStr) => {
-    const assigned = getAssignedWarmups(allCalentamientos, calendarFechaByDia, student.course, todayStr, quarter);
-    const assignedPractice = getAssignedWarmups(allPracticeCards, calendarFechaByDia, student.course, todayStr, quarter);
-    const assignedCuriosidades = getAssignedCuriosidades(allCuriosidades, calendarFechaByDia, student.course, todayStr, quarter);
+  // The class prácticas are in a list of their own ('practica'), because they
+  // count in Práctica; only the old ones are still in this average. ---
+  const getCombinedBreakdown = (student, quarter, todayStr, list) => {
     const practicePossible = (c) => c.gradeWeight || 1;
+    const practicas = (cards) => buildWarmupBreakdown(cards, student.progress?.practiceCards || {}, practicePossible).map((b) => ({ ...b, kind: 'practica' }));
+    if (list === 'practica') return practicas(getPracticaCards(allPracticeCards, calendarFechaByDia, student.course, todayStr, quarter));
+    const assigned = getAssignedWarmups(allCalentamientos, calendarFechaByDia, student.course, todayStr, quarter);
+    const assignedCuriosidades = getAssignedCuriosidades(allCuriosidades, calendarFechaByDia, student.course, todayStr, quarter);
     const curiosidadPossible = (c) => c.gradeWeight || 1;
     // Flat completion credit — the accuracy percentage stored alongside
     // `completed` drives ranking points elsewhere, never the class grade.
     const curiosidadGrade = (entry) => (entry?.completed ? 100 : 0);
     return [
       ...buildWarmupBreakdown(assigned, student.progress?.warmups || {}).map((b) => ({ ...b, kind: 'calentamiento' })),
-      ...buildWarmupBreakdown(assignedPractice, student.progress?.practiceCards || {}, practicePossible).map((b) => ({ ...b, kind: 'practica' })),
+      ...practicas(getClassworkCards(allPracticeCards, calendarFechaByDia, student.course, todayStr, quarter)),
       ...buildWarmupBreakdown(assignedCuriosidades, student.progress?.curiosidades || {}, curiosidadPossible, curiosidadGrade).map((b) => ({
         ...b,
         kind: 'curiosidad',
@@ -404,19 +408,19 @@ export default function TeacherGradebook() {
     ];
   };
 
-  const getWarmupAverage = (student) => {
+  const getWarmupAverage = (student, list) => {
     const quarter = getSelectedQuarter();
     const todayStr = new Date().toLocaleDateString('en-CA');
-    const breakdown = getCombinedBreakdown(student, quarter, todayStr);
+    const breakdown = getCombinedBreakdown(student, quarter, todayStr, list);
     return { percent: weightedAverageFromBreakdown(breakdown), quarterLabel: quarter?.label || null };
   };
 
   // Full per-assignment breakdown for the popup — same assigned set and
   // quarter as getWarmupAverage above, just not collapsed to one number.
-  const getWarmupBreakdownForStudent = (student) => {
+  const getWarmupBreakdownForStudent = (student, list) => {
     const quarter = getSelectedQuarter();
     const todayStr = new Date().toLocaleDateString('en-CA');
-    return { breakdown: getCombinedBreakdown(student, quarter, todayStr), quarterLabel: quarter?.label || null };
+    return { list, breakdown: getCombinedBreakdown(student, quarter, todayStr, list), quarterLabel: quarter?.label || null };
   };
 
   // Writes (or clears, when overridePatch is null) a per-student override on
@@ -456,7 +460,7 @@ export default function TeacherGradebook() {
     // in place so the pill's new state (or reverted state) shows immediately.
     setBreakdownModal((prev) =>
       prev && prev.student.uid === uid
-        ? { ...prev, student: updatedStudent, ...getWarmupBreakdownForStudent(updatedStudent) }
+        ? { ...prev, student: updatedStudent, ...getWarmupBreakdownForStudent(updatedStudent, prev.list) }
         : prev
     );
   };
@@ -647,8 +651,15 @@ export default function TeacherGradebook() {
     }));
   }, [gradeSources, gradeRange, visibleStudents, attemptsByKey, selfEvalConversations, selfEvaluations, allCalentamientos, allPracticeCards, allCuriosidades, notes, quarters]);
 
-  // Grades from a book's site have a column (and go in the CSV). The ones that came from
-  // Schoology don't: they are already there.
+  const classes = useMemo(() => [...new Set(students.filter((s) => s.course && s.section).map((s) => `${s.course}|${s.section}`))].sort(), [students]);
+  const classPracticaTotal = useMemo(() => {
+    if (!gradeSources || rosterFilter === 'all') return 0;
+    const [course, section] = rosterFilter.split('|');
+    return practicaTotal({ course, tasks: gradeSources.tareas?.[course], practiceCards: allPracticeCards, fechaByDia: datesFor(gradeSources.calendar, section), range: gradeRange });
+  }, [gradeSources, rosterFilter, allPracticeCards, gradeRange]);
+
+  // Grades from a book's site have a column. The ones that came from Schoology don't:
+  // they are already there.
   const visibleNotes = useMemo(() => (
     notes
       .filter((n) => n.source !== 'schoology' && !n.songId && visibleStudents.some((s) => n.scores?.[s.id] !== undefined))
@@ -707,89 +718,6 @@ export default function TeacherGradebook() {
       ? `${student.firstName || ''} ${student.lastName || ''}`.trim()
       : student.email
   );
-
-  const csvEscape = (val) => {
-    const s = String(val ?? '');
-    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-
-  // Schoology's grade CSV import matches students by "Unique User ID" (the
-  // SIS/PowerSchool ID Schoology already has synced in) and updates scores
-  // on assignments that must already exist in that course's gradebook —
-  // there's no "category" field in the import itself, since a category is a
-  // property of the assignment, set when the teacher creates it in
-  // Schoology. So each column here is prefixed with the category it should
-  // be created under, to make that one-time Schoology-side setup
-  // unambiguous and keep it consistent every time this is re-exported.
-  const handleExportCsv = () => {
-    const header = [
-      'ID de Schoology', 'Nombre', 'Email', 'Curso', 'Sección',
-      ...visibleUnitColumns.map((col) => `[Dominio] ${col.titulo}`),
-      ...visibleEvaluacionColumns.map((col) => `[Evaluación] ${col.evalLabel}`),
-      ...visibleSelfEvalColumns.map((col) => `[Español Práctico] ${col.titulo}`),
-      ...visibleSongs.map((s) => `[Español Práctico] ${s.title}`),
-      ...visibleNotes.map((n) => `[${n.category === 'evaluaciones' ? 'Evaluación' : n.category === 'practico' ? 'Español Práctico' : 'Práctica'}] ${n.title}`),
-      ...visibleLessons.map((l) => `[Práctica] ${l.title}`),
-      '[Trabajo de Clase] Promedio Calentamientos y Práctica',
-    ];
-    const rows = [header];
-    const missingIds = [];
-
-    visibleStudents.forEach((student) => {
-      const displayName = getStudentDisplayName(student);
-      if (!student.schoologyId) missingIds.push(displayName);
-      const { percent: avgPercent } = getWarmupAverage(student);
-      const unitCells = visibleUnitColumns.map((col) => {
-        const p = getUnitPercentForStudent(student, col);
-        return p == null ? '' : Math.round(p);
-      });
-      const evaluacionCells = visibleEvaluacionColumns.map((col) => {
-        const score = getEvaluacionScoreForStudent(student, col);
-        return score == null ? '' : Math.round(score);
-      });
-      rows.push([
-        student.schoologyId || '',
-        displayName,
-        student.email || '',
-        student.course?.toUpperCase() || '',
-        student.section || '',
-        ...unitCells,
-        ...evaluacionCells,
-        ...visibleSelfEvalColumns.map((col) => (selfEvaluations[`${student.uid}__${col.id}`] ? SELF_EVALUATION_GRADE : '')),
-        ...visibleSongs.map((s) => {
-          const percent = s.grades.get(student.id);
-          return percent === undefined || percent === EXEMPT ? '' : percent;
-        }),
-        // In points, because an exam's assignment in Schoology is worth 500, not 100.
-        ...visibleNotes.map((n) => {
-          const percent = n.scores?.[student.id];
-          return typeof percent === 'number' ? Math.round(percent * n.max) / 100 : '';
-        }),
-        // Blank until it counts, so nobody gets an early zero.
-        ...visibleLessons.map((l) => {
-          const g = l.grades.get(student.id);
-          return g?.max ? Math.round(g.percent * 10) / 10 : '';
-        }),
-        avgPercent == null ? '' : Math.round(avgPercent),
-      ]);
-    });
-
-    if (missingIds.length > 0) {
-      alert(`⚠️ ${missingIds.length} estudiante(s) no tienen ID de Schoology (se exportan con esa celda en blanco, Schoology no podrá emparejarlos):\n\n${missingIds.join(', ')}`);
-    }
-
-    const csvContent = rows.map((r) => r.map(csvEscape).join(',')).join('\r\n');
-    // Leading BOM keeps accented characters (á, ñ...) intact when the file
-    // is opened in Excel instead of showing up as mojibake.
-    const blob = new Blob(['﻿' + csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    const scope = rosterFilter === 'all' ? 'todos' : rosterFilter.replace('|', '_');
-    link.download = `notas_${scope}_${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
-  };
 
   const handleSchoologyIdChange = (uid, value) => {
     setStudents((prev) => prev.map((s) => (s.uid === uid ? { ...s, schoologyId: value } : s)));
@@ -1048,15 +976,7 @@ const handleResetPassword = async () => {
               title="Filtra por bloque/sección — también se usa en Diagnósticos"
             >
               <option value="all">Todos los estudiantes</option>
-              {Array.from(
-                new Set(
-                  students
-                    .filter((s) => s.course && s.section)
-                    .map((s) => `${s.course}|${s.section}`)
-                )
-              )
-                .sort()
-                .map((key) => {
+              {classes.map((key) => {
                   const [course, section] = key.split('|');
                   return (
                     <option key={key} value={key}>
@@ -1072,13 +992,13 @@ const handleResetPassword = async () => {
                   value={viewQuarterId}
                   onChange={(e) => setViewQuarterId(e.target.value)}
                   className="bg-slate-800 border border-slate-700 text-white rounded-lg p-2.5 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-sky-500"
-                  title="Qué periodo muestra el Promedio Calentamientos"
+                  title="Qué periodo muestran las notas"
                 >
-                  <option value="current">Promedio: Trimestre Actual</option>
+                  <option value="current">Trimestre actual</option>
                   {quarters.map((q, idx) => (
-                    <option key={idx} value={idx}>Promedio: {q.label || `Trimestre ${idx + 1}`}</option>
+                    <option key={idx} value={idx}>{q.label || `Trimestre ${idx + 1}`}</option>
                   ))}
-                  <option value="all">Promedio: Todo el Año</option>
+                  <option value="all">Todo el año</option>
                 </select>
 
                 <button
@@ -1102,27 +1022,15 @@ const handleResetPassword = async () => {
                 </button>
 
                 <button
-                  onClick={handleExportCsv}
+                  onClick={() => setExportOpen(true)}
                   className="bg-emerald-900/40 hover:bg-emerald-900/80 text-emerald-300 border border-emerald-700/50 px-3 py-2.5 rounded-lg text-xs font-black uppercase tracking-widest transition-colors"
-                  title="Descargar CSV para importar en Schoology"
+                  title="Un archivo con las notas de una clase para importar en Schoology"
                 >
-                  📤 Exportar CSV
+                  📤 Exportar a Schoology
                 </button>
               </>
             )}
           </div>
-        )}
-
-        {activeTab === 'gradebook' && (
-          <p className="text-[11px] text-slate-500 mt-2 max-w-3xl">
-            Para Schoology: crea primero las tareas <span className="text-slate-300 font-bold">[Dominio]</span>,{' '}
-            <span className="text-slate-300 font-bold">[Evaluación]</span>,{' '}
-            <span className="text-slate-300 font-bold">[Español Práctico]</span>,{' '}
-            <span className="text-slate-300 font-bold">[Práctica]</span> y{' '}
-            <span className="text-slate-300 font-bold">[Trabajo de Clase]</span> con esos mismos nombres (Puntos Máximos = 100) bajo
-            esas categorías, luego en Gradebook → ⋮ → Import sube este archivo sin abrirlo/guardarlo antes en Excel
-            (puede borrar ceros a la izquierda del ID) y empareja cada columna en la vista previa.
-          </p>
         )}
       </header>
 
@@ -1236,10 +1144,14 @@ const handleResetPassword = async () => {
                   <th className="p-4">ID Schoology</th>
                   <th className="p-4">Puntos</th>
                   <th className="p-4">
-                    Promedio Calentamientos
+                    Trabajo de Clase
                     <span className="block text-[9px] font-mono text-slate-500 normal-case">
                       {getSelectedQuarter()?.label || 'Todo el año'}
                     </span>
+                  </th>
+                  <th className="p-4">
+                    Prácticas de clase
+                    <span className="block text-[9px] font-mono text-slate-500 normal-case">Práctica</span>
                   </th>
                   <th className="p-4">Calentamiento de Hoy</th>
                   {visibleUnitColumns.map((col) => (
@@ -1282,7 +1194,7 @@ const handleResetPassword = async () => {
               <tbody className="divide-y divide-slate-700/50">
                 {visibleStudents.length === 0 ? (
                   <tr>
-                    <td colSpan={8 + visibleUnitColumns.length + visibleEvaluacionColumns.length + visibleSelfEvalColumns.length + visibleSongs.length + visibleNotes.length + visibleLessons.length} className="p-8 text-center text-slate-500 font-bold">
+                    <td colSpan={9 + visibleUnitColumns.length + visibleEvaluacionColumns.length + visibleSelfEvalColumns.length + visibleSongs.length + visibleNotes.length + visibleLessons.length} className="p-8 text-center text-slate-500 font-bold">
                       No hay estudiantes en este filtro.
                     </td>
                   </tr>
@@ -1291,7 +1203,6 @@ const handleResetPassword = async () => {
                     const displayName = student.firstName || student.lastName
                       ? `${student.firstName || ''} ${student.lastName || ''}`.trim()
                       : student.email;
-                    const { percent: avgPercent } = getWarmupAverage(student);
                     const todays = getTodaysWarmupStatus(student);
                     const nota = gradesByUid.get(student.id)?.percent ?? null;
 
@@ -1358,23 +1269,25 @@ const handleResetPassword = async () => {
                           </span>
                         </td>
 
-                        <td className="p-4">
-                          {avgPercent == null ? (
-                            <span className="text-slate-600 font-bold">—</span>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const { breakdown, quarterLabel } = getWarmupBreakdownForStudent(student);
-                                setBreakdownModal({ student, displayName, breakdown, quarterLabel });
-                              }}
-                              className={`inline-block border rounded-lg px-3 py-1.5 text-center min-w-[70px] font-black text-sm hover:brightness-125 transition-all cursor-pointer ${getFlagClasses(avgPercent)}`}
-                              title="Ver desglose por calentamiento"
-                            >
-                              {avgPercent}%
-                            </button>
-                          )}
-                        </td>
+                        {[undefined, 'practica'].map((list) => {
+                          const { percent } = getWarmupAverage(student, list);
+                          return (
+                            <td key={list || 'clase'} className="p-4">
+                              {percent == null ? (
+                                <span className="text-slate-600 font-bold">—</span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setBreakdownModal({ student, displayName, ...getWarmupBreakdownForStudent(student, list) })}
+                                  className={`inline-block border rounded-lg px-3 py-1.5 text-center min-w-[70px] font-black text-sm hover:brightness-125 transition-all cursor-pointer ${getFlagClasses(percent)}`}
+                                  title="Ver actividad por actividad"
+                                >
+                                  {percent}%
+                                </button>
+                              )}
+                            </td>
+                          );
+                        })}
 
                         <td className="p-4">
                           {todays.status === 'none' && <span className="text-slate-600 font-bold">—</span>}
@@ -1832,6 +1745,23 @@ const handleResetPassword = async () => {
         </div>
       )}
 
+      {exportOpen && (
+        <ExportarNotas
+          classes={classes}
+          classKey={rosterFilter === 'all' ? '' : rosterFilter}
+          onClass={setRosterFilter}
+          quarters={quarters}
+          quarterIndex={quarters.indexOf(gradeRange)}
+          onQuarter={setViewQuarterId}
+          ready={!loading && Boolean(gradeSources)}
+          students={visibleStudents}
+          grades={gradesByUid}
+          practicaPoints={classPracticaTotal}
+          nameOf={getStudentDisplayName}
+          onClose={() => setExportOpen(false)}
+        />
+      )}
+
       {/* 📋 WARMUP BREAKDOWN MODAL — per-assignment scores behind a student's Promedio badge */}
       {notaModal && gradesByUid.get(notaModal) && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 p-4 backdrop-blur-sm" onClick={() => setNotaModal(null)}>
@@ -1881,7 +1811,7 @@ const handleResetPassword = async () => {
           <div className="bg-slate-800 border border-slate-700 rounded-2xl p-6 w-full max-w-2xl max-h-[85vh] overflow-y-auto shadow-2xl">
             <div className="flex justify-between items-start mb-1">
               <h3 className="text-lg font-black text-white uppercase tracking-wider flex items-center gap-2">
-                <span>🔥</span> Desglose de Calentamientos
+                {breakdownModal.list ? '✏️ Prácticas de clase' : '🔥 Trabajo de Clase'}
               </h3>
               <button
                 onClick={() => setBreakdownModal(null)}
@@ -1896,7 +1826,7 @@ const handleResetPassword = async () => {
 
             {breakdownModal.breakdown.length === 0 ? (
               <p className="text-sm text-slate-500 italic text-center py-8">
-                No hay calentamientos asignados en este periodo.
+                No hay nada asignado en este periodo.
               </p>
             ) : (
               <div className="space-y-2">

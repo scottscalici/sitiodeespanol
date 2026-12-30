@@ -1947,9 +1947,17 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   quarters. **Every song on the calendar is a grade** (Español Práctico; his rule, Dec 29, 2026): a 100 for the whole class once its day has
   come (`songGrade()`), worked out and never saved. Only the exceptions are: tapping the song's column in the Gradebook saves them as a note
   with `songId`, and the site's own grade wins over the same song in a Schoology file.
+- **Export to Schoology** (Gradebook → 📤, `utils/exportarNotas.js`, `components/ExportarNotas.jsx`; his plan, Dec 30, 2026): the site has every
+  grade, Schoology only carries them, and PowerSchool puts the weights (he never set any in Schoology). One class and one quarter per file, built from
+  `gradeFor()` so it always equals Mi nota; what doesn't count yet is blank, never 0. Trabajo de Clase and Práctica are one grade each per quarter
+  ("Práctica Q3"). Next to a VHL/KWL grade, Práctica is worth its real points instead of 100, or PowerSchool would count it too much. He matches each
+  column to a Schoology grade by hand, so names needn't be exact. `lesson_plan_notes/notas_enviadas_<course>_<section>` remembers the last file, to
+  check only what is new or changed.
 - **Práctica de cada lección** (`utils/practicaSets.js`; Scott, Dec 29, 2026): his own homework in place of VHL/KWL, and the only thing
   in the Práctica category once those are gone. A segment is a practice card with `countsAs: 'practica'` and `lesson: 'Práctica de lección 3'`
-  (never a día); any other card is Trabajo de Clase, always. A tarea of type Práctica picks one or more of them (`segments`, the checkboxes
+  (never a día); any other card is a class práctica (the purple card).
+  **Both count in Práctica** (his call, Dec 30, 2026); only class prácticas dated before Jan 1, 2027 stay in Trabajo de Clase (`PRACTICA_FROM`), which is
+  now just calentamientos and curiosidades. A tarea of type Práctica picks one or more of them (`segments`, the checkboxes
   in Tareas) and gives them their dates; several tareas on one day are fine, and a segment belongs to only one. **A lesson is ONE grade: points
   earned out of the points possible so far** (10 a big segment, 5 a short one, or the card's own `points`), counted in the quarter each segment
   is due, so a lesson can be "(Q2)" and "(Q3)". A segment counts as soon as it's turned in, whatever its score, or once it's late. **His late rule: full value until the class after the due date starts, then 10% less with each class (not

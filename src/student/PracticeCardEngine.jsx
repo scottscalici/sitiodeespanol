@@ -20,8 +20,7 @@ import { normalizeLegacyPracticeQuestion } from '../utils/legacyPracticeQuestion
 // and shows a results screen, same submit-then-grade shape as Calentamiento's
 // "Revisar Bloque". From there the student can go back in, see every item
 // colored live as they fix things, and hit Enviar again for a better score —
-// nothing ever locks. Its grade is folded into the same "Promedio
-// Calentamientos" average students and teachers already see (see
+// nothing ever locks. Its grade counts in Práctica (see
 // src/utils/warmupBreakdown.js), and completing it for the first time awards
 // its point value as ordinary XP (never re-awarded on a later resubmit).
 export default function PracticeCardEngine({ onClose }) {

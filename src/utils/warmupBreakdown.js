@@ -5,8 +5,8 @@ export const vocabOnlyWarmupId = (course, dia) => `${course}_dia${Number(dia)}_v
 
 export const practiceHref = (card, assignmentId) => `/practica/tarjeta/${card}${assignmentId ? `?assignment=${assignmentId}` : ''}`;
 
-// A practice card that is a lesson's homework (utils/practicaSets.js) counts in Práctica,
-// never here: everything in this file is classwork.
+// A practice card that is a lesson's homework (utils/practicaSets.js) has its own dates and
+// grade there, so it's never one of the ones in this file.
 export const isHomework = (card) => card.countsAs === 'practica';
 
 // Shared "which calentamientos were assigned, and how did this student do
@@ -50,6 +50,12 @@ export const getAssignedWarmups = (calentamientos, fechaByDia, course, todayStr,
     })
     .sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''));
 };
+
+// The class prácticas (the purple card) used to count in Trabajo de Clase, when there were
+// only a few. The ones from this date on count in Práctica, with the lessons' homework.
+const PRACTICA_FROM = '2027-01-01';
+export const getClassworkCards = (...args) => getAssignedWarmups(...args).filter((c) => c.fecha < PRACTICA_FROM);
+export const getPracticaCards = (...args) => getAssignedWarmups(...args).filter((c) => c.fecha >= PRACTICA_FROM);
 
 // Every curiosidad that actually has interactive questions attached, isn't
 // excused, applies to `course` (via its s2_dia/s4_dia/etc. field), and is

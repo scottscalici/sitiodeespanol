@@ -348,8 +348,8 @@ export default function PracticeCardAdmin() {
           <h4 className="text-sm font-black text-slate-700">Cuenta como</h4>
           <div className="mt-2 grid gap-3 sm:grid-cols-2">
             {[
-              [false, 'Trabajo de Clase', 'La rutina de la clase, en su día.'],
-              [true, 'Práctica', 'Tarea de una lección, en lugar de VHL o KWL. Cada una da sus puntos y la lección es una sola nota.'],
+              [false, 'Práctica de clase', 'La tarjeta morada, en su día. Cuenta en Práctica.'],
+              [true, 'Práctica de una lección', 'Tarea de una lección, en lugar de VHL o KWL. Cada una da sus puntos y la lección es una sola nota.'],
             ].map(([value, name, help]) => (
               <label key={name} className={`flex cursor-pointer gap-3 text-left rounded-xl border-2 p-3 ${homework === value ? 'border-sky-600 bg-sky-50' : 'border-slate-200'}`}>
                 <input type="radio" name="countsAs" checked={homework === value} onChange={() => setHomework(value)} className="mt-1" />
@@ -378,9 +378,9 @@ export default function PracticeCardAdmin() {
 
         {!homework && <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between gap-4">
           <div>
-            <h4 className="text-xs font-black text-slate-700 uppercase">Peso en el Promedio de Clase</h4>
+            <h4 className="text-xs font-black text-slate-700 uppercase">Cuántos puntos vale</h4>
             <p className="text-[11px] text-slate-400">
-              Cuánto vale esta tarjeta en el promedio de calentamientos (independiente de los puntos de clasificación arriba). Un calentamiento vale 5 por defecto.
+              En la categoría Práctica (no son los puntos de clasificación de arriba). Lo normal es 5.
             </p>
           </div>
           <input type="number" min="0.5" step="0.5" value={gradeWeight} onChange={(e) => setGradeWeight(e.target.value)} className="w-24 p-2.5 border rounded-xl font-bold text-center bg-slate-50 shrink-0" />
