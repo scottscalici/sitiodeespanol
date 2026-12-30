@@ -7,6 +7,13 @@
 // `fechaByDia` resolves a día number to this student's own cycle's actual
 // calendar date (see Dashboard.jsx) — falls back to a bare "Día X" if that
 // día has no resolvable date (e.g. a day beyond the loaded academic-year map).
+// Whether a tarea is assigned and not due yet on `liveDia`. Goes by the real dates, because the
+// días aren't always in order: a B class has its midterm (39) before día 38.
+export const isOpenOn = (task, liveDia, fechaByDia = {}) => {
+  const [from, now, to] = [task.day_assigned, liveDia, task.day_due].map((d) => fechaByDia[Number(d)]);
+  return (from && now ? from <= now : Number(task.day_assigned) <= Number(liveDia)) && (to && now ? to >= now : Number(task.day_due) >= Number(liveDia));
+};
+
 export const formatDueDate = (diaNum, fechaByDia = {}) => {
   const fecha = fechaByDia[Number(diaNum)];
   if (!fecha) return `Día ${diaNum}`;

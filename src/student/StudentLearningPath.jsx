@@ -270,7 +270,9 @@ export default function StudentLearningPath() {
   const pathPoints = progressNode?.path_points || 0;
 
   const selectedTask = assignedTasks.find((t) => t.path_id === selectedPathId);
-  const isPastDue = selectedTask && Number(selectedTask.day_due) < liveDia;
+  // By date: a B class has its midterm (día 39) before día 38.
+  const isPast = (t) => (fechaByDia[Number(t.day_due)] ? fechaByDia[Number(t.day_due)] < new Date().toLocaleDateString('en-CA') : Number(t.day_due) < liveDia);
+  const isPastDue = selectedTask && isPast(selectedTask);
 
   const skipSegmentToken = (userData?.perkTokens || []).find((t) => t.kind === 'skip_segment');
 
@@ -450,7 +452,7 @@ export default function StudentLearningPath() {
                 >
                   {assignedTasks.map((task) => (
                     <option key={task.path_id} value={task.path_id}>
-                      {task.titulo || task.path_id} {Number(task.day_due) < liveDia ? '(Vencido)' : ''}
+                      {task.titulo || task.path_id} {isPast(task) ? '(Vencido)' : ''}
                     </option>
                   ))}
                 </select>

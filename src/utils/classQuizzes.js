@@ -34,10 +34,14 @@ export const isOralQuiz = ({ course, label, config, date }) => {
 };
 export const isMatchingQuiz = (label, config) => config?.format === 'matching' && isVocabQuiz(label, config);
 
+// A calendar day can be for some classes only (`sections: ['1B']`), as in midterms, when 1B and
+// 4B meet on different B days. A teacher looking at no class in particular sees them all.
+export const meetsOn = (day, section) => !day.sections?.length || !section || day.sections.includes(sectionKey(section));
+
 // The dates `section` meets, in order, as calendar entries.
 export const classMeetings = (calendar, section) => {
   const ciclo = sectionKey(section).slice(-1);
-  return (calendar || []).filter((c) => c.dia != null && c.fecha && c.ciclo === ciclo).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  return (calendar || []).filter((c) => c.dia != null && c.fecha && c.ciclo === ciclo && meetsOn(c, section)).sort((a, b) => a.fecha.localeCompare(b.fecha));
 };
 export const writtenMeeting = (record, calendar) =>
   record?.result === 'written' ? classMeetings(calendar, record.section).find((c) => c.fecha > record.after) || null : null;

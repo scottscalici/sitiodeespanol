@@ -23,7 +23,7 @@ const EvaluacionesSequencer = () => {
           const configData = configSnap.data();
           if (configData.map && Array.isArray(configData.map)) {
             configData.map.forEach((item) => {
-              if (item.dia !== null && item.dia !== undefined && item.status === 'school') {
+              if (item.dia !== null && item.dia !== undefined && ['school', 'half-day'].includes(item.status)) {
                 const dayNum = Number(item.dia);
                 if (!mapping[dayNum]) mapping[dayNum] = [];
                 
@@ -32,7 +32,7 @@ const EvaluacionesSequencer = () => {
                   const parts = item.fecha.split('-');
                   if (parts.length === 3) formattedDate = `${parts[1]}/${parts[2]}`;
                 }
-                mapping[dayNum].push(`${formattedDate}${item.ciclo ? ` (${item.ciclo})` : ''}`);
+                mapping[dayNum].push(`${formattedDate}${item.sections ? ` (${item.sections.join(', ')})` : item.ciclo ? ` (${item.ciclo})` : ''}`);
               }
             });
           }

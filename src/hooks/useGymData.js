@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
+import { meetsOn } from '../utils/classQuizzes';
 import { getCachedCollection, getCachedDoc } from '../utils/firestoreCache';
 
 const CONFIG = {
@@ -77,8 +78,10 @@ const normalizeActivities = (raw) => {
 // class doesn't meet today would see whichever cycle's class happens to be
 // in session (e.g. a B-day student visiting on an A-day would briefly see
 // today's A-day's día number) rather than their own most recent meeting.
-export const useGymData = (userCourse = 's2', userCiclo = 'A') => {
-  const [data, setData] = useState(null);
+export const useGymData = (userCourse = 's2', userCiclo = 'A', section = null) => {
+  const [everything, setData] = useState(null);
+  // Midterm days are for one class each, so everybody gets only their own class's calendar.
+  const data = useMemo(() => (everything?.cal ? { ...everything, cal: everything.cal.filter((c) => meetsOn(c, section)) } : everything), [everything, section]);
   const [loading, setLoading] = useState(true);
   const [liveDia, setLiveDia] = useState(1);
 

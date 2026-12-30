@@ -1972,6 +1972,10 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   count in lección 4. Check every form against `verbs` before saving.
   Descubre 2, lección 3 (`practica_s2_leccion3_1`, `_1b`, up to `_4b`) is the model: pictures are our own drawings (SVG saved as WebP in Storage,
   `practice_cards/leccion3/`), with one possible answer each, and tap areas about 40px or more on a phone.
+- **Midterms are día 39** (2026–27; Scott, Dec 30, 2026, the numbering his whole building uses): 1B Jan 12, 4B Jan 14, 4A Jan 15, nobody on the 13th. Nothing is
+  planned that day except "Examen del semestre" in Evaluaciones, which also hides the calentamiento card. Día 38 is Jan 11 for A and **Jan 19 for B, after día 39**:
+  días aren't always in date order, so compare dates, not numbers (`isOpenOn()`). A calendar day may have `sections: ['1B']`, for one class only: read it through
+  `meetsOn()`, `classMeetings()` or `classDatesFor()`.
 - **Asistencia** (`/admin-asistencia`, `utils/asistencia.js`; Scott, Dec 30, 2026): the seating chart, tap whoever is absent. Its only use is the extra
   class on lesson prácticas, never on rutas (his call). Kept in `lesson_plan_notes/asistencia_<SECTION>` and each student's `studentData/<uid>/notas/faltas`,
   never in `users`, which classmates can read. Any page using `segmentsFor()` for one student must pass the `absences`.

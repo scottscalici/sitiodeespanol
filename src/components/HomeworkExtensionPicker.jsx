@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
-import { extendableTasks, extendHomework } from '../utils/homeworkExtension';
+import { meetsOn } from '../utils/classQuizzes';
+import { extendableTasks, extendedDia, extendHomework } from '../utils/homeworkExtension';
 import { formatDueDate } from '../utils/formatDueDate';
 
 // Where a student spends an Extensión de Tarea: pick the homework, confirm, done.
@@ -24,7 +25,7 @@ export default function HomeworkExtensionPicker({ token }) {
       .then(([tareas, year]) => {
         const days = (year.data()?.map || []).filter((d) => d.dia != null && d.fecha);
         const ciclo = /[AB]$/i.exec(userData?.section || '')?.[0].toUpperCase();
-        const mine = days.filter((d) => !d.ciclo || !ciclo || d.ciclo === ciclo);
+        const mine = days.filter((d) => !d.ciclo || !ciclo || d.ciclo === ciclo).filter((d) => meetsOn(d, userData?.section));
         const today = new Date().toLocaleDateString('en-CA');
         const past = mine.filter((d) => d.fecha <= today).sort((a, b) => b.fecha.localeCompare(a.fecha));
         setHomework({
@@ -56,7 +57,7 @@ export default function HomeworkExtensionPicker({ token }) {
   if (error && !homework) return <p className="text-sm text-rose-300">{error}</p>;
   if (!homework) return <p className="text-sm text-slate-400">Cargando tus tareas...</p>;
 
-  const options = extendableTasks(homework.tasks, userData?.homeworkExtensions, course, homework.liveDia);
+  const options = extendableTasks(homework.tasks, userData?.homeworkExtensions, course, homework.liveDia, homework.fechaByDia);
   const date = (dia) => formatDueDate(dia, homework.fechaByDia);
   if (!options.length) {
     return (
@@ -73,7 +74,7 @@ export default function HomeworkExtensionPicker({ token }) {
           <div className="flex-1 min-w-40">
             <p className="text-sm font-bold text-white">{task.titulo}</p>
             <p className="text-xs text-slate-400">
-              {chosen?.id === task.id ? `Nueva fecha: ${date(Number(task.day_due) + 1)}` : `Vence: ${date(task.day_due)}`}
+              {chosen?.id === task.id ? `Nueva fecha: ${date(extendedDia(task.day_due))}` : `Vence: ${date(task.day_due)}`}
             </p>
           </div>
           {chosen?.id === task.id ? (

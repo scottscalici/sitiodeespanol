@@ -1,5 +1,5 @@
 import { SECTION_DEFS } from './lessonPlanSections';
-import { classMeetings, sectionKey } from './classQuizzes';
+import { classMeetings, meetsOn, sectionKey } from './classQuizzes';
 import { mergeScheduleBlocks } from './classSchedule';
 import { normalizeGrammarId } from './grammarPages';
 import { videoPictures, videoSource } from './videos';
@@ -19,7 +19,7 @@ const sessionsOn = (entry, blocks) =>
     ? []
     : (blocks || [])
         .map((b) => ({ ...b, section: sectionKey(b.section) }))
-        .filter((b) => COURSE_OF[b.section] && b.section.endsWith(entry.ciclo) && b.start && b.end)
+        .filter((b) => COURSE_OF[b.section] && b.section.endsWith(entry.ciclo) && meetsOn(entry, b.section) && b.start && b.end)
         .map((b) => ({
           id: `${entry.fecha}_${b.section}`,
           date: entry.fecha,

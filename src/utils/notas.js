@@ -3,6 +3,7 @@ import { computeGradedPercent, getUnitSummary, isPastEffectiveDueDate, workWorth
 import { buildWarmupBreakdown, getAssignedCuriosidades, getAssignedWarmups, practiceHref } from './warmupBreakdown';
 import { withExtensions } from './homeworkExtension';
 import { lessonGroups, lessonHref, segmentsFor } from './practicaSets';
+import { meetsOn } from './classQuizzes';
 import { gradedDias } from './selfEvaluation';
 import { toArray } from './songs';
 
@@ -53,7 +54,7 @@ export const datesFor = (calendar, section) => Object.fromEntries(classDatesFor(
 // Every class of one section, [{ dia, fecha }]. Some días have two.
 export const classDatesFor = (calendar, section) => {
   const ciclo = String(section || '').trim().slice(-1).toUpperCase();
-  return (calendar || []).filter((c) => c.dia != null && c.fecha && (!c.ciclo || !ciclo || c.ciclo === ciclo)).map((c) => ({ dia: Number(c.dia), fecha: c.fecha }));
+  return (calendar || []).filter((c) => c.dia != null && c.fecha && (!c.ciclo || !ciclo || c.ciclo === ciclo) && meetsOn(c, section)).map((c) => ({ dia: Number(c.dia), fecha: c.fecha }));
 };
 const inRange = (fecha, range) => !range || Boolean(fecha && fecha >= range.startDate && fecha <= range.endDate);
 

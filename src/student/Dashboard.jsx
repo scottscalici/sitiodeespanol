@@ -14,7 +14,7 @@ import { fetchLateRules } from '../utils/notasData';
 import { getAssignedWarmups, getAssignedCuriosidades, buildWarmupBreakdown, weightedAverageFromBreakdown, vocabOnlyWarmupId, practiceHref } from '../utils/warmupBreakdown';
 import { getAssignedDominioTasks, isArchivedAndVisible, fetchUnitProgressMeta, getUnitSummary } from '../utils/learningPathProgress';
 import { isImageUrl } from '../utils/isImageUrl';
-import { formatDueDate } from '../utils/formatDueDate';
+import { formatDueDate, isOpenOn } from '../utils/formatDueDate';
 import { withExtensions } from '../utils/homeworkExtension';
 import { loadGoogleFont } from '../utils/loadGoogleFont';
 
@@ -118,7 +118,7 @@ const Dashboard = () => {
   // three agree on which cycle's calendar entries apply to this student. A
   // picked preview section overrides this the same way it overrides course.
   const userCiclo = previewSection ? previewSection.cycle : userData?.section ? userData.section.slice(-1).toUpperCase() : 'A';
-  const { data, loading, liveDia, setLiveDia, course } = useGymData(activeCourse, userCiclo);
+  const { data, loading, liveDia, setLiveDia, course } = useGymData(activeCourse, userCiclo, previewSection ? previewSection.id : userData?.section);
   const navigate = useNavigate();
 
   // The day being viewed keeps ITS OWN calendar date's theme permanently —
@@ -426,7 +426,7 @@ const Dashboard = () => {
   const [tareaProgressMeta, setTareaProgressMeta] = useState({});
   useEffect(() => {
     const tasks = withExtensions(data?.tareas?.[course], userData?.homeworkExtensions, course).filter(
-      (t) => t.tipo === 'Dominio' && t.path_id && t.day_assigned <= liveDia && t.day_due >= liveDia
+      (t) => t.tipo === 'Dominio' && t.path_id && isOpenOn(t, liveDia, fechaByDia)
     );
     let cancelled = false;
     Promise.all(tasks.map((t) => fetchUnitProgressMeta(t.path_id).then((meta) => [t.path_id, meta])))
@@ -435,7 +435,7 @@ const Dashboard = () => {
       })
       .catch((error) => console.error('Error fetching tarea progress meta:', error));
     return () => { cancelled = true; };
-  }, [course, liveDia, data?.tareas, userData?.homeworkExtensions]);
+  }, [course, liveDia, data?.tareas, userData?.homeworkExtensions, fechaByDia]);
 
   // --- CALCULATE MAX DAY SAFELY ---
   const maxAllowedDay = useMemo(() => {
@@ -472,9 +472,7 @@ const Dashboard = () => {
 
   // --- TAREAS FILTERING ---
   const safeTareas = withExtensions(data?.tareas?.[course], userData?.homeworkExtensions, course);
-  const courseTasks = safeTareas.filter(
-    (t) => t.day_assigned <= liveDia && t.day_due >= liveDia
-  );
+  const courseTasks = safeTareas.filter((t) => isOpenOn(t, liveDia, fechaByDia));
 
   // --- TAREAS STICKY NOTE: per-line completion/link/ink-color ---
   // "Completed" is the raw learning-path completion percent hitting 100 —
@@ -513,6 +511,9 @@ const Dashboard = () => {
   const activePlatformTareas = safeTareas.filter(
     (t) => Number(t.day_assigned) === Number(liveDia) && PLATFORM_TAREA_INFO[t.tipo]
   );
+
+  // A midterm day has no calentamiento.
+  const isMidterm = (data?.evals?.[course] || []).some((e) => Number(e.dia) === Number(liveDia) && /^examen del semestre/i.test(e.label || ''));
 
   // --- VIDEO FILTERING ---
   const activeVideos = (data?.activities || []).filter((act) => {
@@ -686,7 +687,7 @@ const Dashboard = () => {
               />
   
               {/* ⏱️ CALENTAMIENTO CARD — WORKOUT-APP STYLE */}
-              <div className="relative group">
+              {!isMidterm && <div className="relative group">
                 <div
                   className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-orange-500 via-red-500 to-rose-600 p-6 shadow-xl transition-all hover:shadow-2xl hover:-translate-y-1"
                   style={cardTheme('calentamiento').style}
@@ -761,7 +762,7 @@ const Dashboard = () => {
                     badge (top-right). Sits outside the Link's overflow-hidden
                     box so it can actually overlap the rounded corner. */}
                 {warmupDone && <ForgeStamp className="absolute -bottom-4 left-6" />}
-              </div>
+              </div>}
 
               {/* ✏️ PRÁCTICA — SMALL GRADED ACTIVITIES (GUSTAR, ETC.) */}
               {activePracticeCards.map((card) => (

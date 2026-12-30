@@ -28,6 +28,7 @@ const CalendarManager = () => {
             ciclo: day.ciclo || '',
             note: day.note || '',
             manualOverride: day.manualOverride || false,
+            ...(day.sections ? { sections: day.sections } : {}),
           }));
           setDays(sanitized);
         } else {
@@ -147,6 +148,8 @@ const CalendarManager = () => {
         ciclo: day.ciclo || null,
         note: day.note || '',
         manualOverride: day.manualOverride || false,
+        // Only these classes meet that day (midterms).
+        ...(day.sections ? { sections: day.sections } : {}),
       }));
 
       const docId = `academic_year_${selectedYear}`;
