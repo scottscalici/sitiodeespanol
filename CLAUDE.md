@@ -4174,57 +4174,14 @@ A student with no `avatarConfig` yet (or missing `.options`) renders that style'
   for the full mechanic and why wiring it only into `WorkoutEngine.jsx` is
   what keeps it out of the real reassessment exam for free. Displayed
   read-only (no action needed there) on `/mis-recompensas`.
-- **Chest Rewards Redesign, Phase 4** (Dec 2026 — pets join the duplicate
-  economy): Phase 2's `accessoryCounts`/Trade Market was built
-  `avatar_accessory`-only, so a dupe PET pull just vanished — `ownedPetIds`'
-  `arrayUnion` is a no-op on an id already present, nothing earned (every
-  chest tier pays 0 points anyway), nothing to trade. Surfaced for real
-  when Scott pulled a dupe Gato and had no spare to list. Fixed by giving
-  pets the exact same mechanism, kept entirely SEPARATE from accessories
-  rather than merged into one fungible pool — a pet spare only ever
-  converts/trades for another pet spare, never an accessory one, even
-  within the same rarity tier.
-  - **`petCounts`** (object `{ [petId]: number }`) — the pet-side mirror of
-    `accessoryCounts`, added alongside `ownedPetIds` (never replacing it,
-    same convention). Written by `MisCofresPage.jsx`'s `handleOpen` on
-    EVERY pet grant now (`increment(1)` via `petCounts.<id>`, dupe or not)
-    — previously this branch only ever touched `ownedPetIds`.
-  - **`tradeMarket.js`'s internal `kind` concept** (`'accessory'`|`'pet'`,
-    via two tiny helpers, `countsField(kind)`/`ownedField(kind)`) now runs
-    through every function: `convertSparesToChest` derives `kind` from the
-    chosen items' own catalog `type` and REFUSES a mix of pet+accessory
-    items in one spend; `listItemForTrade` derives `kind` the same way and
-    snapshots it onto the new `trade_listings` doc (there's nowhere else
-    for `cancelListing` — which gets no catalog argument — to learn it
-    from later); `buyListing` reads `listing.kind` as the source of truth
-    and also verifies the BUYER's offered items are the same kind as the
-    listing (can't pay pet spares for an accessory listing or vice versa).
-    `kind` is never guessed from an item's id string — a handful of pets
-    (Loro, Dragón, Grifo) still carry an `unlockable_avatar_*` id from
-    before they were converted from `avatar_accessory` to `pet`, so the id
-    prefix alone is not a reliable signal; it always comes from the
-    catalog's own `type` field (or, for an already-created listing, the
-    `kind` snapshotted on it at creation). A listing from before this
-    change has no `kind` field at all — `countsField`/`ownedField` default
-    that to `'accessory'`, which is correct, since every one of those
-    really was.
-  - **`TradeMarketPage.jsx`** now fetches `pet` catalog docs alongside
-    `avatar_accessory` ones, computes a second breakdown
-    (`petSpareBreakdown`, from `userData.petCounts`) alongside the existing
-    `spareBreakdown`, and renders a whole separate "Tus Duplicados —
-    Mascotas" section via a new shared `DuplicatesSection` component (the
-    old inline JSX block, extracted so it could be rendered twice without
-    duplicating ~60 lines) — its `openPanel` keys are namespaced by
-    `sectionKind` (`convert:pet:common` vs `convert:accessory:common`)
-    since both sections can have a row for the SAME tier id open at once
-    and `openPanel` is one shared piece of page state. A Mercado listing
-    reads which breakdown to pay FROM via its own `kind` field
-    (`breakdownForKind(l.kind)`), and shows a small 🐾 tag next to a pet
-    listing's name so it's visually distinct from an accessory one.
-  - **`MisCofresPage.jsx`'s dupe-pet reveal text** now links to
-    `/mercado`, matching the dupe-accessory text exactly — it used to just
-    say "you already had this pet" with no mention that the duplicate was
-    now worth anything.
+- **Chest Rewards Redesign, Phase 4** (Dec 2026): pets have duplicates too, counted in
+  **`petCounts`** (`{ [petId]: number }`), the pet-side mirror of `accessoryCounts`. The two counts are
+  separate fields, but **pets and accessories of the same rarity mix freely in every trade** (Scott,
+  Dec 29, 2026; they used to be kept apart): 3 rare accessories and 2 rare pets make a mega chest, and
+  either one pays for any offer. `/mercado` shows them in one list. Which field an item's count is in
+  always comes from the catalog's own `type` (`countsKeyOf` in `tradeMarket.js`), never from its id: a
+  few pets still have an `unlockable_avatar_*` id. A listing keeps its own `kind`, because
+  `cancelListing` gets no catalog; without one it is an older offer, always an accessory.
 **Example:**
 ```json
 {

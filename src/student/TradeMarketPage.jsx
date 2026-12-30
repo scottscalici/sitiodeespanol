@@ -27,49 +27,41 @@ import MarketHall from '../components/scenes/MarketHall';
 const TIER_COLORS = ['#b3261e', '#d97706', '#7c3aed', '#2563a8', '#3f7d4e']; // rarest first
 const BUY = 'rounded-lg px-4 py-3 font-black disabled:cursor-not-allowed disabled:opacity-40';
 
-// What the student has more than one of, by rarity. Accessories and pets are two
-// separate lists because they never trade for each other.
-function Duplicates({ kind, title, breakdown, tiers, tierLabel, openPanel, setOpenPanel, busy, onConvert, onList }) {
-  const rows = tiers.filter((t) => breakdown[t.id]?.length);
-  if (!rows.length) return null;
-  return (
-    <div className="rounded-xl bg-[#fffaf0] p-5 shadow-md ring-1 ring-[#d9c7a3]">
-      <h3 className="text-xl! font-black! text-stone-900! m-0!">{title}</h3>
-      {rows.map((t) => {
-        const items = breakdown[t.id];
-        const total = items.reduce((s, it) => s + it.spareCount, 0);
-        const need = convertQtyFor(tiers, t.id);
-        const chest = tierLabel(nextTierUp(tiers, t.id));
-        const price = `${listingQtyFor(tiers, t.id)} de nivel ${tierLabel(nextTierDown(tiers, t.id))}`;
-        const panelKey = `convert:${kind}:${t.id}`;
-        return (
-          <div key={t.id} className="mt-4 border-t-2 border-dashed border-[#d9c7a3] pt-4">
-            <p className="font-bold">Nivel {tierLabel(t.id)}: {total} {total === 1 ? 'duplicado' : 'duplicados'}</p>
-            <ul className="m-0 mt-2 list-none space-y-2 p-0">
-              {items.map((it) => (
-                <li key={it.itemId} className="flex flex-wrap items-center gap-3">
-                  {it.imageUrl && <img src={it.imageUrl} alt="" className="h-11 w-11 shrink-0 object-contain" />}
-                  <span className="min-w-[6rem] flex-1 leading-tight">
-                    <strong className="block">{it.label}{it.spareCount > 1 && ` (${it.spareCount})`}</strong>
-                    <span className="text-sm text-stone-600">Se vende por {price}</span>
-                  </span>
-                  <button type="button" disabled={busy} onClick={() => onList(it.itemId)} aria-label={`Vender ${it.label}`} className={`${BUY} bg-[#1f6f5c] text-white hover:bg-[#185a4b]`}>Vender</button>
-                </li>
-              ))}
-            </ul>
-            <button type="button" disabled={total < need} onClick={() => setOpenPanel(openPanel === panelKey ? null : panelKey)} aria-expanded={openPanel === panelKey} className={`${BUY} mt-3 bg-[#f2c14e] text-stone-950 hover:bg-[#e9b339]`}>
-              Cambiar {need} por un cofre {chest}
-            </button>
-            {openPanel === panelKey && (
-              <div className="mt-3">
-                <SparePicker items={items} target={need} busy={busy} confirmLabel={`Cambiar por un cofre ${chest}`} onConfirm={(chosen) => onConvert(t.id, chosen)} />
-              </div>
-            )}
+// What the student has more than one of: one card per rarity, pets and accessories together.
+function Duplicates({ breakdown, tiers, tierLabel, openPanel, setOpenPanel, busy, onConvert, onList }) {
+  return tiers.filter((t) => breakdown[t.id]?.length).map((t) => {
+    const items = breakdown[t.id];
+    const total = items.reduce((s, it) => s + it.spareCount, 0);
+    const need = convertQtyFor(tiers, t.id);
+    const chest = tierLabel(nextTierUp(tiers, t.id));
+    const price = `${listingQtyFor(tiers, t.id)} de nivel ${tierLabel(nextTierDown(tiers, t.id))}`;
+    const panelKey = `convert:${t.id}`;
+    return (
+      <div key={t.id} className="rounded-xl bg-[#fffaf0] p-5 shadow-md ring-1 ring-[#d9c7a3]">
+        <h3 className="text-xl! font-black! text-stone-900! m-0!">Nivel {tierLabel(t.id)}: {total} {total === 1 ? 'duplicado' : 'duplicados'}</h3>
+        <ul className="m-0 mt-3 list-none space-y-2 p-0">
+          {items.map((it) => (
+            <li key={it.itemId} className="flex flex-wrap items-center gap-3">
+              {it.imageUrl && <img src={it.imageUrl} alt="" className="h-11 w-11 shrink-0 object-contain" />}
+              <span className="min-w-[6rem] flex-1 leading-tight">
+                <strong className="block">{it.label}{it.spareCount > 1 && ` (${it.spareCount})`}</strong>
+                <span className="text-sm text-stone-600">{it.pet ? 'Mascota. ' : ''}Se vende por {price}</span>
+              </span>
+              <button type="button" disabled={busy} onClick={() => onList(it.itemId)} aria-label={`Vender ${it.label}`} className={`${BUY} bg-[#1f6f5c] text-white hover:bg-[#185a4b]`}>Vender</button>
+            </li>
+          ))}
+        </ul>
+        <button type="button" disabled={total < need} onClick={() => setOpenPanel(openPanel === panelKey ? null : panelKey)} aria-expanded={openPanel === panelKey} className={`${BUY} mt-3 bg-[#f2c14e] text-stone-950 hover:bg-[#e9b339]`}>
+          Cambiar {need} por un cofre {chest}
+        </button>
+        {openPanel === panelKey && (
+          <div className="mt-3">
+            <SparePicker items={items} target={need} busy={busy} confirmLabel={`Cambiar por un cofre ${chest}`} onConfirm={(chosen) => onConvert(t.id, chosen)} />
           </div>
-        );
-      })}
-    </div>
-  );
+        )}
+      </div>
+    );
+  });
 }
 
 export default function TradeMarketPage() {
@@ -121,20 +113,7 @@ export default function TradeMarketPage() {
   const tiers = chestConfig.tiers;
   const tierLabel = (id) => tiers.find((t) => t.id === id)?.label || id;
 
-  // Two separate, non-mixing breakdowns — pets and accessories never trade
-  // for each other (see tradeMarket.js's header comment). getSpareBreakdown
-  // only ever looks up ids that are actual keys in whichever counts object
-  // is passed in, so handing it the same merged catalogItems for both calls
-  // is safe — a pet id simply never appears as a key in accessoryCounts.
-  const spareBreakdown = useMemo(
-    () => getSpareBreakdown(userData?.accessoryCounts || {}, catalogItems),
-    [userData?.accessoryCounts, catalogItems]
-  );
-  const petSpareBreakdown = useMemo(
-    () => getSpareBreakdown(userData?.petCounts || {}, catalogItems),
-    [userData?.petCounts, catalogItems]
-  );
-  const breakdownForKind = (kind) => (kind === 'pet' ? petSpareBreakdown : spareBreakdown);
+  const spares = useMemo(() => getSpareBreakdown(userData, catalogItems), [userData, catalogItems]);
 
   const myListings = listings.filter((l) => l.sellerUid === uid);
   const marketListings = listings.filter((l) => l.sellerUid !== uid);
@@ -182,7 +161,7 @@ export default function TradeMarketPage() {
     });
 
   const colorOf = (tier) => TIER_COLORS[Math.max(0, tiers.findIndex((t) => t.id === tier)) % TIER_COLORS.length];
-  const hasDuplicates = Object.keys(spareBreakdown).length + Object.keys(petSpareBreakdown).length > 0;
+  const hasDuplicates = Object.keys(spares).length > 0;
   const stallOf = (l) => ({
     item: l.itemLabel,
     image: l.itemImageUrl,
@@ -196,7 +175,6 @@ export default function TradeMarketPage() {
     </p>
   );
   const isNew = (l) => Boolean(known) && !known.includes(l.id);
-  const shared = { tiers, tierLabel, openPanel, setOpenPanel, busy, onConvert: handleConvert, onList: handleList };
 
   return (
     <div className="relative min-h-screen font-sans text-stone-900">
@@ -211,7 +189,7 @@ export default function TradeMarketPage() {
             <li>Un duplicado es cada copia de más. Tu primera copia siempre se queda contigo.</li>
             <li>Un artículo cuesta 5 duplicados del nivel de abajo, o 1 duplicado de su mismo nivel.</li>
             <li>También puedes cambiar 5 duplicados de un nivel por un cofre del nivel de arriba.</li>
-            <li>Las mascotas se cambian por mascotas, y los accesorios por accesorios.</li>
+            <li>Puedes mezclar mascotas y accesorios, si son del mismo nivel.</li>
           </ul>
         </details>
         <p role="status" className={status ? `mt-4! rounded-lg px-4 py-3 font-bold text-white ${status.ok ? 'bg-[#15803d]' : 'bg-[#b3261e]'}` : ''}>{status?.text}</p>
@@ -253,13 +231,10 @@ export default function TradeMarketPage() {
                 </Stall>
               ))}
               {marketListings.map((l) => {
-                // A pet is only paid for with pets (an offer without `kind` is an
-                // older one, always an accessory).
-                const mine = breakdownForKind(l.kind);
                 const pay = [{ key: `buy:${l.id}`, tier: l.priceTier, qty: l.priceQty, verb: 'Comprar' }];
                 // At the lowest level both ways to pay are the same one.
                 if (l.tier !== l.priceTier) pay.push({ key: `swap:${l.id}`, tier: l.tier, qty: SAME_TIER_SWAP_QTY, verb: 'Cambiar' });
-                const can = (p) => (mine[p.tier] || []).reduce((s, it) => s + it.spareCount, 0) >= p.qty;
+                const can = (p) => (spares[p.tier] || []).reduce((s, it) => s + it.spareCount, 0) >= p.qty;
                 const chosen = pay.find((p) => p.key === openPanel);
                 return (
                   <Stall key={l.id} {...stallOf(l)} seller={traderName(l.sellerName)} opening={isNew(l)}>
@@ -275,7 +250,7 @@ export default function TradeMarketPage() {
                     ) : (
                       <p className="text-stone-600">Todavía no tienes los duplicados que pide.</p>
                     )}
-                    {chosen && <SparePicker key={chosen.key} items={mine[chosen.tier]} target={chosen.qty} busy={busy} confirmLabel="Cerrar el trato" onConfirm={(offered) => handleBuy(l, offered)} />}
+                    {chosen && <SparePicker key={chosen.key} items={spares[chosen.tier]} target={chosen.qty} busy={busy} confirmLabel="Cerrar el trato" onConfirm={(offered) => handleBuy(l, offered)} />}
                   </Stall>
                 );
               })}
@@ -287,8 +262,7 @@ export default function TradeMarketPage() {
           <h2 className="mb-4! text-2xl! font-black! text-stone-900!">Tus duplicados</h2>
           {hasDuplicates ? (
             <div className="grid items-start gap-6 md:grid-cols-2">
-              <Duplicates kind="accessory" title="Accesorios" breakdown={spareBreakdown} {...shared} />
-              <Duplicates kind="pet" title="Mascotas" breakdown={petSpareBreakdown} {...shared} />
+              <Duplicates breakdown={spares} tiers={tiers} tierLabel={tierLabel} openPanel={openPanel} setOpenPanel={setOpenPanel} busy={busy} onConvert={handleConvert} onList={handleList} />
             </div>
           ) : (
             <p className="text-lg">
