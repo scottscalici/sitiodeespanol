@@ -117,8 +117,8 @@ export const segmentsFor = ({ progress, extensions, course, tasks, cards, fechaB
         grade,
         credit,
         earned: (credit / 100) * points,
-        // Until its time is up it can only help.
-        counts: !excused && (late || forced || credit >= 100),
+        // As soon as it's turned in, whatever the score; not done, once its time is up.
+        counts: !excused && (late || done),
         // Points still to win now, and once `next` comes.
         toWin: left * worth,
         toWinNext: left * (next ? worthAt(next) : 0),

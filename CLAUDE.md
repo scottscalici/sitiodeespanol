@@ -1952,7 +1952,7 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   (never a día); any other card is Trabajo de Clase, always. A tarea of type Práctica picks one or more of them (`segments`, the checkboxes
   in Tareas) and gives them their dates; several tareas on one day are fine, and a segment belongs to only one. **A lesson is ONE grade: points
   earned out of the points possible so far** (10 a big segment, 5 a short one, or the card's own `points`), counted in the quarter each segment
-  is due, so a lesson can be "(Q2)" and "(Q3)". **His late rule: full value until the class after the due date starts, then 10% less with each class (not
+  is due, so a lesson can be "(Q2)" and "(Q3)". A segment counts as soon as it's turned in, whatever its score, or once it's late. **His late rule: full value until the class after the due date starts, then 10% less with each class (not
   each day, as the rutas do), never under 50%, closed on the quarter's last day, never done = 0. One extra class per absence**, by itself, from
   attendance (`extendDays` adds more by hand, in classes). Each segment saves `credit`, what its grade counts for, next to `grade`,
   and `steps`, when each point was earned: credit is worked out again from them, so an absence written down later gives points back.

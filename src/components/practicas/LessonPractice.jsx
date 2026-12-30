@@ -21,7 +21,7 @@ export default function LessonPractice({ group, open, scrollTo }) {
       </summary>
       <div className="px-5 pb-5">
         <Segments segments={group.segments} from={lessonHref(group.lesson)} />
-        <p className="mb-0! mt-2! text-sm text-[#5f5040]">Es una sola nota: tus puntos de los que ya cuentan. Se guarda tu mejor resultado en cada actividad.</p>
+        <p className="mb-0! mt-2! text-sm text-[#5f5040]">Es una sola nota. Cada actividad cuenta cuando la envías, o cuando ya pasó su fecha. Se guarda tu mejor resultado en cada actividad.</p>
       </div>
     </details>
   );
