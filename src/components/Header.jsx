@@ -196,7 +196,7 @@ const Header = ({
       className={`${headerGradientStyle ? '' : headerGradientClass} rounded-xl p-8 text-white shadow-lg flex flex-col gap-6`}
       style={headerGradientStyle || undefined}
     >
-      <div className="flex justify-between items-center">
+      <div className="flex justify-between items-center gap-4">
       <div className="flex flex-col gap-1">
         <h1
           className="text-5xl font-black tracking-tight uppercase text-white"
@@ -259,7 +259,16 @@ const Header = ({
           />
         </div>
 
-        <div className="flex items-center gap-4 mt-1">
+        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 mt-1">
+          {isAdmin && (
+            <Link
+              to="/admin-tele"
+              title="La pantalla de la clase"
+              className="text-[10px] font-black uppercase tracking-widest bg-white text-slate-900 hover:bg-slate-200 rounded-full px-3 py-1.5 shadow-sm transition-all"
+            >
+              📺 La Tele
+            </Link>
+          )}
           {isAdmin && (
             <Link
               to="/admin-daily-plan-hub"
