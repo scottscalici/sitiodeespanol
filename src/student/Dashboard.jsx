@@ -45,7 +45,7 @@ import RadioCard from '../components/radio/RadioCard';
 import OtrosDias from '../components/OtrosDias';
 import { extraToday } from '../utils/postales';
 import StadiumCard from '../components/estadio/StadiumCard';
-import PracticeCard from '../components/PracticeCard';
+import PracticeCard, { HomeworkCard } from '../components/PracticeCard';
 import ReadingCard from '../components/ReadingCard';
 import VocabFlashcard from '../components/VocabFlashcard';
 import { videoPictures, videoSource } from '../utils/videos';
@@ -504,7 +504,7 @@ const Dashboard = () => {
       : t.url || null;
     const diasRestantes = Number(t.day_due) - Number(liveDia);
     const inkColor = diasRestantes <= 0 ? '#dc2626' : diasRestantes === 1 ? '#b45309' : '#1d4ed8';
-    return { ...t, completed, href, parts, isExternal: !isDominio && !mine.length && !!t.url, inkColor };
+    return { ...t, completed, href, parts, mine, isExternal: !isDominio && !mine.length && !!t.url, inkColor };
   });
 
   // --- CONVERSACIÓN FILTERING ---
@@ -522,6 +522,16 @@ const Dashboard = () => {
 
   // A midterm day has no calentamiento.
   const isMidterm = (data?.evals?.[course] || []).some((e) => Number(e.dia) === Number(liveDia) && /^examen del semestre/i.test(e.label || ''));
+
+  // The lessons' homework also goes in the main panel, one card per lesson: what's given
+  // today, and what's still open from before until it's done. Never on a midterm day.
+  const homeworkCards = new Map();
+  (isMidterm ? [] : tareaNoteLines).forEach((t) => {
+    if (t.tipo !== 'Práctica' || !t.mine.length || (t.completed && Number(t.day_assigned) !== Number(liveDia))) return;
+    const parts = t.mine.map((s) => ({ id: s.id, done: s.done, entry: userData?.progress?.practiceCards?.[s.id] }));
+    const lesson = t.mine[0].lesson;
+    homeworkCards.set(lesson, [...(homeworkCards.get(lesson) || []), { id: t.id, title: t.titulo, due: formatDueDateForDia(t.day_due), parts }]);
+  });
 
   // --- VIDEO FILTERING ---
   const activeVideos = (data?.activities || []).filter((act) => {
@@ -774,8 +784,13 @@ const Dashboard = () => {
 
               {/* ✏️ PRÁCTICA — SMALL GRADED ACTIVITIES (GUSTAR, ETC.) */}
               {activePracticeCards.map((card) => (
-                <PracticeCard key={card.assignmentId ? `${card.id}_${card.assignmentId}` : card.id} card={card} />
+                <PracticeCard
+                  key={card.assignmentId ? `${card.id}_${card.assignmentId}` : card.id}
+                  card={card}
+                  entry={userData?.progress?.practiceCards?.[card.assignmentId ? `${card.id}__${card.assignmentId}` : card.id]}
+                />
               ))}
+              {[...homeworkCards].map(([lesson, tasks]) => <HomeworkCard key={lesson} lesson={lesson} tasks={tasks} />)}
 
               {/* 📖 LECTURA — comprehension readings assigned for today */}
               {activeReadingCards.map((card) => (
@@ -1128,7 +1143,7 @@ const Dashboard = () => {
               <OtrosDias
                 dia={liveDia}
                 today={{
-                  practica: activePracticeCards.length > 0,
+                  practica: activePracticeCards.length > 0 || homeworkCards.size > 0,
                   conversacion: activeConversaciones.length > 0,
                   musica: !!dailySong,
                   video: activeVideos.length > 0,

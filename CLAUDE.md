@@ -1974,6 +1974,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   `practice_cards/leccion3/`), with one possible answer each, and tap areas about 40px or more on a phone.
   Spanish 4 has the same for Unit 3 (`practica_s4_unidad3_4` to `_6b`, plus `_g1` to `_g3` on adverbial clauses; lesson `Práctica de Unidad 3`),
   pictures in `practice_cards/unidad3/`. A card only reaches students once a Práctica tarea has it.
+  It shows in Tareas and, like a class práctica, as a purple card in the main panel (`HomeworkCard`, one per lesson): from the day it's
+  given until it's done or due, never on a midterm day.
 - **Midterms are día 39** (2026–27; Scott, Dec 30, 2026, the numbering his whole building uses): 1B Jan 12, 4B Jan 14, 4A Jan 15, nobody on the 13th. Nothing is
   planned that day except "Examen del semestre" in Evaluaciones, which also hides the calentamiento card. Día 38 is Jan 11 for A and **Jan 19 for B, after día 39**:
   días aren't always in date order, so compare dates, not numbers (`isOpenOn()`). A calendar day may have `sections: ['1B']`, for one class only: read it through

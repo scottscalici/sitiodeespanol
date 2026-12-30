@@ -85,7 +85,7 @@ export default function OtrosDias({ dia, today }) {
   const panel = useId();
 
   const rows = [
-    { key: 'practica', name: 'prácticas', art: <Papel />, line: 'Hoy no hay práctica de clase', to: '/practicas', link: 'Mis prácticas' },
+    { key: 'practica', name: 'prácticas', art: <Papel />, line: 'Hoy no hay práctica', to: '/practicas', link: 'Mis prácticas' },
     { key: 'conversacion', name: 'conversaciones', art: <Cup closed className="h-full w-full -translate-y-2 scale-150" />, line: 'El café está cerrado hoy', to: '/conversaciones', link: 'Conversaciones anteriores' },
     { key: 'musica', name: 'música', art: <Disc />, line: 'Hoy no hay canción nueva', to: '/musica', link: 'Tienda de Discos' },
     !mine.some((c) => Number(c.dia) === Number(dia)) && { key: 'audio', name: 'audios', art: <Radio off className="h-full w-full" />, line: 'La radio está apagada', to: '/radio', link: 'Audios anteriores' },
