@@ -69,7 +69,7 @@ const importedItems = (imported, key, range, today) =>
       title: n.title,
       fecha: n.date,
       match: matchKey(n.title),
-      inSchoology: n.source === 'schoology',
+      there: n.schoology, // what Schoology has, for the export
       ...(key === 'evaluaciones' && n.percent < RETAKE_BELOW && !isExam(n.title) ? { href: '/recuperacion', action: 'Recuperación' } : {}),
       ...(n.percent === EXEMPT ? { counts: false, note: 'Exento' } : n.percent === MISSING ? { counts: false, note: 'Falta', missing: true } : scored(n.percent, n.max)),
     }));
@@ -83,7 +83,7 @@ const withoutTwins = (items) => {
     const other = best.get(i.match);
     if (!other) return best.set(i.match, i);
     const keep = value(i) > value(other) ? i : other;
-    return best.set(i.match, { ...keep, fecha: [other.fecha, i.fecha].filter(Boolean).sort()[0], href: i.href || other.href, inSchoology: !!(other.inSchoology && i.inSchoology) });
+    return best.set(i.match, { ...keep, fecha: [other.fecha, i.fecha].filter(Boolean).sort()[0], href: i.href || other.href, there: other.there ?? i.there });
   });
   return [...best.values()];
 };

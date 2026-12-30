@@ -31,7 +31,10 @@ export const fetchKnownNames = async () => (await getDoc(namesRef())).data()?.na
 export const notesFor = (notes, uid) =>
   notes
     .filter((n) => n.scores?.[uid] !== undefined)
-    .map(({ id, title, category, max, date, source, songId, scores }) => ({ id, title, category, max, date, source, ...(songId && { songId }), percent: scores[uid] }));
+    .map(({ id, title, category, max, date, source, songId, scores, schoology }) => ({
+      id, title, category, max, date, source, ...(songId && { songId }), percent: scores[uid],
+      ...(schoology?.[uid] !== undefined && { schoology: schoology[uid] }),
+    }));
 
 const updateCopies = (batch, notes, uids) => {
   const updatedAt = new Date().toISOString();
@@ -40,6 +43,8 @@ const updateCopies = (batch, notes, uids) => {
 
 // incoming: [{ course, category, title, max, date, source, songId?, scores: { uid: percent } }].
 // All or nothing: the grades, the students' copies and the names learned go in one save.
+// `schoology` on a note is what Schoology's own file had, so the export can tell what is
+// different here (utils/exportarNotas.js).
 export const saveNotes = async (notes, incoming, names) => {
   const updatedAt = new Date().toISOString();
   const byId = new Map(notes.map((n) => [n.id, n]));
@@ -48,9 +53,13 @@ export const saveNotes = async (notes, incoming, names) => {
   incoming.forEach((n) => {
     const id = n.songId ? songNoteId(n.course, n.songId) : noteId(n.course, n.category, n.title);
     const old = byId.get(id)?.scores || {};
-    // A blank in a newer file never erases a grade that's already here.
-    const fresh = Object.fromEntries(Object.entries(n.scores).filter(([uid, p]) => p !== MISSING || old[uid] === undefined));
-    const merged = { ...n, kind: KIND, updatedAt, scores: { ...old, ...fresh } };
+    const there = byId.get(id)?.schoology || {};
+    const fromSchoology = n.source === 'schoology';
+    // A blank in a newer file never erases a grade that's already here, and Schoology's old
+    // number never replaces one that was corrected here after it.
+    const fresh = Object.fromEntries(Object.entries(n.scores).filter(([uid, p]) => old[uid] === undefined || (p !== MISSING && !(fromSchoology && p === there[uid]))));
+    const schoology = fromSchoology ? { ...there, ...Object.fromEntries(Object.entries(n.scores).filter(([, p]) => typeof p === 'number')) } : there;
+    const merged = { ...n, kind: KIND, updatedAt, scores: { ...old, ...fresh }, ...(Object.keys(schoology).length && { schoology }) };
     byId.set(id, { ...merged, id });
     batch.set(noteRef(id), merged);
     Object.keys(n.scores).forEach((uid) => touched.add(uid));

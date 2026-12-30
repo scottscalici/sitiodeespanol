@@ -8,6 +8,7 @@ const names = (students, uids, nameOf) => uids.map((uid) => students.find((s) =>
 const Status = ({ state }) => {
   if (state.isNew) return <span className="font-bold text-amber-300">Nueva en el archivo</span>;
   if (state.changed || state.gone.length) return <span className="font-bold text-sky-300">{state.changed === 1 ? '1 nota cambió' : `${state.changed} notas cambiaron`}</span>;
+  if (state.imported) return <span className="text-slate-400">Igual que en Schoology</span>;
   return <span className="text-slate-400">Sin cambios desde el {shortDate(state.at)}</span>;
 };
 
@@ -17,7 +18,7 @@ const Row = ({ column, state, checked, onChange, students, nameOf }) => (
       <input type="checkbox" checked={checked} onChange={onChange} className="mt-1 h-5 w-5 shrink-0 accent-emerald-500" />
       <span className="min-w-0 flex-1">
         <span className="block font-bold text-white break-words">{column.title}</span>
-        <span className="block text-sm text-slate-300">{column.max} puntos · {Object.keys(column.scores).length} de {students.length} con nota · {column.site || !state.isNew ? <Status state={state} /> : 'Vino de Schoology'}</span>
+        <span className="block text-sm text-slate-300">{column.max} puntos · {Object.keys(column.scores).length} de {students.length} con nota · <Status state={state} /></span>
         {state.newMax && <span className="block text-sm text-amber-300">Ahora vale {column.max} puntos: cámbialos en Schoology antes de importar.</span>}
         {state.gone.length > 0 && <span className="block text-sm text-amber-300">Ya no {state.gone.length === 1 ? 'tiene' : 'tienen'} esta nota, y el archivo no la borra. Bórrala en Schoology: {names(students, state.gone, nameOf)}.</span>}
       </span>
@@ -49,10 +50,11 @@ const Columns = ({ students, grades, quarter, practicaPoints, course, section, n
   if (!columns.length) return <p className="mb-0! mt-4!">Todavía no hay notas para exportar en este trimestre.</p>;
 
   const states = new Map(columns.map((c) => [c.key, compareSent(c, sent[c.key])]));
-  const isOn = (c) => picked[c.key] ?? (states.get(c.key).isNew ? c.site : states.get(c.key).changed > 0);
+  const isOn = (c) => picked[c.key] ?? (states.get(c.key).isNew || states.get(c.key).changed > 0);
   const chosen = columns.filter(isOn);
-  const mine = columns.filter((c) => c.site);
-  const there = columns.filter((c) => !c.site);
+  const same = (c) => states.get(c.key).imported && !states.get(c.key).changed && !states.get(c.key).gone.length;
+  const mine = columns.filter((c) => !same(c));
+  const there = columns.filter(same);
   const all = mine.every(isOn);
   const row = (c) => (
     <Row key={c.key} column={c} state={states.get(c.key)} checked={isOn(c)} onChange={(e) => setPicked({ ...picked, [c.key]: e.target.checked })} students={students} nameOf={nameOf} />
@@ -95,7 +97,7 @@ const Columns = ({ students, grades, quarter, practicaPoints, course, section, n
       {there.length > 0 && (
         <details className="mt-4 border-t border-slate-700 pt-2">
           <summary className="cursor-pointer py-2 font-bold text-sky-300">Ya están en Schoology ({there.length})</summary>
-          <p className="m-0! mb-2! text-sm text-slate-300">No hace falta mandarlas. Marca una solo si corregiste algo aquí.</p>
+          <p className="m-0! mb-2! text-sm text-slate-300">No hace falta mandarlas: son iguales aquí y allí. Si corriges una aquí, sube sola a la lista de arriba.</p>
           <ul className="m-0! list-none! p-0!">{there.map(row)}</ul>
         </details>
       )}

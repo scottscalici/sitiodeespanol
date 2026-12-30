@@ -16,13 +16,13 @@ const pooled = (items) => {
 };
 
 // students: one class. grades: Map(id -> gradeFor()). quarter: "Q2". practicaPoints: practicaTotal().
-// Returns [{ key, title, category, max, fecha, site, scores: { uid: points } }] in the grade's own
-// order. `site` is false when it came from Schoology, so it's already there.
+// Returns [{ key, title, category, max, fecha, scores, there }] in the grade's own order. `scores`
+// and `there` are { uid: points }: the grade here, and what Schoology had when it was imported.
 export const exportColumns = ({ students, grades, quarter, practicaPoints }) => {
   const columns = new Map();
-  const add = (key, fields, uid, share) => {
-    const col = columns.get(key) || { key, fecha: '', scores: {}, ...fields };
-    if (fields.site) col.site = true;
+  const add = (key, fields, uid, share, there) => {
+    const col = columns.get(key) || { key, fecha: '', scores: {}, there: {}, ...fields };
+    if (typeof there === 'number') col.there[uid] = round((there / 100) * col.max);
     if (share !== null) col.scores[uid] = round(share * col.max);
     columns.set(key, col);
   };
@@ -36,11 +36,11 @@ export const exportColumns = ({ students, grades, quarter, practicaPoints }) => 
       const whole = key === 'clase' ? items : key === 'practica' ? items.filter(siteWork) : [];
       if (whole.length) {
         const max = key === 'practica' && withBooks && practicaPoints ? practicaPoints : 100;
-        add(`${key}_${quarter}`, { title: `${name} ${quarter}`, category: name, max, site: true }, s.id, pooled(whole));
+        add(`${key}_${quarter}`, { title: `${name} ${quarter}`, category: name, max }, s.id, pooled(whole));
       }
       items.filter((i) => !whole.includes(i)).forEach((i) => {
         const max = key === 'evaluaciones' && isExam(i.title) ? EXAM_POINTS : QUIZ_POINTS;
-        add(`${key}_${i.match || i.id}`, { title: i.title, category: name, max, fecha: i.fecha || '', site: !i.inSchoology }, s.id, i.counts ? i.earned / i.max : null);
+        add(`${key}_${i.match || i.id}`, { title: i.title, category: name, max, fecha: i.fecha || '' }, s.id, i.counts ? i.earned / i.max : null, i.there);
       });
     });
   });
@@ -59,15 +59,20 @@ const sentRef = (course, section) => doc(db, 'lesson_plan_notes', `notas_enviada
 export const fetchSent = async (course, section) => (await getDoc(sentRef(course, section))).data()?.columns || {};
 export const saveSent = (course, section, columns) => setDoc(sentRef(course, section), { columns, updatedAt: new Date().toISOString() });
 
-// isNew: never in a file. changed: how many grades are different. gone: students whose grade
-// was in the last file and now has none; an empty cell doesn't erase it in Schoology.
-export const compareSent = (column, sent) => {
-  if (!sent) return { isNew: true, changed: 0, gone: [], newMax: false };
+// Compared with the last file or, if it was never in one, with what came from Schoology.
+// isNew: in neither. imported: it came from Schoology and was never sent. changed: how many
+// grades are different. gone: students who had a grade and now have none; an empty cell
+// doesn't erase it in Schoology.
+export const compareSent = (column, last) => {
+  const imported = !last && Object.keys(column.there).length > 0;
+  if (!last && !imported) return { isNew: true, changed: 0, gone: [], newMax: false };
+  const sent = last || { max: column.max, scores: column.there };
   const uids = Object.keys(column.scores);
   return {
     isNew: false,
+    imported,
     at: sent.at,
-    changed: uids.filter((uid) => sent.scores?.[uid] !== column.scores[uid]).length,
+    changed: uids.filter((uid) => !(Math.abs(sent.scores?.[uid] - column.scores[uid]) < 0.05)).length,
     gone: Object.keys(sent.scores || {}).filter((uid) => column.scores[uid] === undefined),
     newMax: sent.max !== column.max,
   };
