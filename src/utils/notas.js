@@ -2,7 +2,7 @@ import { GRADING } from '../data/gradeWeights';
 import { computeGradedPercent, getUnitSummary, isPastEffectiveDueDate, workWorthToday } from './learningPathProgress';
 import { buildWarmupBreakdown, getAssignedCuriosidades, getAssignedWarmups, practiceHref } from './warmupBreakdown';
 import { withExtensions } from './homeworkExtension';
-import { lessonGrade, lessonHref, lessonTasks } from './practicaSets';
+import { lessonGroups, lessonHref, segmentsFor } from './practicaSets';
 import { gradedDias } from './selfEvaluation';
 import { toArray } from './songs';
 
@@ -16,6 +16,9 @@ import { toArray } from './songs';
 export const QUIZ_POINTS = 100;
 export const EXAM_POINTS = 500;
 export const EXEMPT = 'exento';
+// The class has this grade and the student doesn't (absent, usually). Never a zero: it stays
+// out of the grade, and "Mi nota" says it's still missing.
+export const MISSING = 'falta';
 // Under this, a quiz offers Recuperación (same as the home card).
 const RETAKE_BELOW = 80;
 // The ones the site already works out by itself, so they are never imported.
@@ -46,9 +49,11 @@ export const currentRange = (quarters, today) => {
   return last ? { startDate: nextDay(last.endDate), endDate: '9999-12-31' } : null;
 };
 // día -> date for one section: A and B meet on different dates.
-export const datesFor = (calendar, section) => {
+export const datesFor = (calendar, section) => Object.fromEntries(classDatesFor(calendar, section).map((c) => [c.dia, c.fecha]));
+// Every class of one section, [{ dia, fecha }]. Some días have two.
+export const classDatesFor = (calendar, section) => {
   const ciclo = String(section || '').trim().slice(-1).toUpperCase();
-  return Object.fromEntries((calendar || []).filter((c) => c.dia != null && c.fecha && (!c.ciclo || !ciclo || c.ciclo === ciclo)).map((c) => [Number(c.dia), c.fecha]));
+  return (calendar || []).filter((c) => c.dia != null && c.fecha && (!c.ciclo || !ciclo || c.ciclo === ciclo)).map((c) => ({ dia: Number(c.dia), fecha: c.fecha }));
 };
 const inRange = (fecha, range) => !range || Boolean(fecha && fecha >= range.startDate && fecha <= range.endDate);
 
@@ -64,7 +69,7 @@ const importedItems = (imported, key, range, today) =>
       fecha: n.date,
       match: matchKey(n.title),
       ...(key === 'evaluaciones' && n.percent < RETAKE_BELOW && !isExam(n.title) ? { href: '/recuperacion', action: 'Recuperación' } : {}),
-      ...(n.percent === EXEMPT ? { counts: false, note: 'Exento' } : scored(n.percent, n.max)),
+      ...(n.percent === EXEMPT ? { counts: false, note: 'Exento' } : n.percent === MISSING ? { counts: false, note: 'Falta', missing: true } : scored(n.percent, n.max)),
     }));
 
 // A grade can be in both places: a quiz taken again on the site and in the Schoology file, or
@@ -116,33 +121,31 @@ const pathItems = ({ student, course, tasks, metas, fechaByDia, range, today }) 
         note: due || percent >= 100 ? null : 'Todavía no cuenta',
         href: `/student-learning-path/${t.day_assigned}?path=${encodeURIComponent(t.path_id)}`,
         worth,
+        drops: worth > 0.5 && !!t.enforceDueDate && !node?.teacherOverride?.waivePenalty,
         canWin,
         action: percent >= 100 || !canWin ? 'Ver' : 'Seguir',
       })];
     });
 
-const lessonItems = ({ student, course, tasks, practiceCards, fechaByDia, range, today }) =>
-  withExtensions(lessonTasks(tasks), student.homeworkExtensions, course)
-    .filter((t) => fechaByDia[Number(t.day_assigned)] <= today)
-    .flatMap((t) => {
-      const g = lessonGrade({ progress: student.progress, course, task: t, cards: practiceCards, fechaByDia, today });
-      if (!g || !inRange(g.fecha, range)) return [];
-      const title = (t.titulo || t.lesson).trim();
-      const counts = !g.excused && (g.due || g.percent >= 100);
-      return [item({
-        id: t.id,
-        title,
-        fecha: g.fecha,
-        match: matchKey(title),
-        ...scored(g.percent, 100),
-        counts,
-        note: g.excused ? 'Exento' : counts ? null : 'Todavía no cuenta',
-        href: lessonHref(t),
-        worth: g.worth,
-        canWin: g.canWin,
-        action: g.percent >= 100 || !g.canWin ? 'Ver' : g.finished ? 'Mejorar' : 'Seguir',
-      })];
-    });
+const lessonItems = ({ student, course, tasks, practiceCards, fechaByDia, quarters, classStart, classDates, now, range }) =>
+  lessonGroups(
+    segmentsFor({ progress: student.progress, extensions: student.homeworkExtensions, course, tasks, cards: practiceCards, fechaByDia, quarters, classStart, classDates, now })
+      .filter((s) => inRange(s.fecha, range))
+  ).map((g) => item({
+    id: g.key,
+    title: g.title,
+    fecha: g.fecha,
+    match: matchKey(g.lesson),
+    earned: g.earned,
+    max: g.max,
+    percent: g.percent,
+    counts: g.max > 0,
+    note: g.max > 0 ? null : g.segments.every((s) => s.excused) ? 'Exento' : 'Todavía no cuenta',
+    href: lessonHref(g.lesson),
+    action: 'Ver',
+    canWin: g.segments.reduce((n, s) => n + (s.counts ? s.toWin : 0), 0),
+    segments: g.segments,
+  }));
 
 const speakingItems = ({ course, conversations, handedIn, fechaByDia, range, today }) =>
   (conversations || []).filter((c) => [c.courses || []].flat().includes(course)).flatMap((c) => {
@@ -207,11 +210,13 @@ const classworkItems = ({ student, course, calentamientos, practiceCards, curios
 };
 
 // data = { student, course, today, range, fechaByDia, tasks, metas, attempts, evaluaciones,
-// conversations, handedIn (Set of ids), songs, calentamientos, practiceCards, curiosidades, imported }
+// conversations, handedIn (Set of ids), songs, calentamientos, practiceCards, curiosidades, imported,
+// quarters, classStart, classDates (the last three for the lessons' homework) }
 // Returns { percent, categories: [{ key, name, weight, share, percent, earned, max, gives,
 // loses, items }] }. `share` is what the category is worth out of 100 today, `gives` and
 // `loses` how many of those points the student has and is missing. An item's `wins` is how
 // many it can still give back: less than it `loses` when late work is only worth part.
+// `missing` is what the class did and this student still hasn't.
 export const gradeFor = (data) => {
   const { imported, range, today } = data;
   const lists = {
@@ -236,11 +241,16 @@ export const gradeFor = (data) => {
     const items = c.items.map((i) => {
       if (!i.counts || !i.max) return i;
       const missing = i.max - i.earned;
-      return { ...i, loses: points(missing), wins: points(Math.min(missing, i.canWin ?? missing)) };
+      return {
+        ...i,
+        loses: points(missing),
+        wins: points(Math.min(missing, i.canWin ?? missing)),
+        ...(i.segments && { segments: i.segments.map((s) => ({ ...s, wins: s.counts ? points(s.toWin) : 0 })) }),
+      };
     });
     return { ...c, items, share, gives: (c.percent / 100) * share, loses: Math.max(0, (1 - c.percent / 100) * share) };
   });
-  return { percent: total ? withShare.reduce((n, c) => n + c.gives, 0) : null, categories: withShare };
+  return { percent: total ? withShare.reduce((n, c) => n + c.gives, 0) : null, categories: withShare, missing: categories.flatMap((c) => c.items).filter((i) => i.missing) };
 };
 
 // --- Reading the files ---
@@ -333,6 +343,8 @@ export const cellPercent = (cell, { source, max = 100, boost = 0 }) => {
   // The class-work curve only helps, and a zero stays a zero.
   return Math.round((boost && percent > 0 ? Math.max(percent, Math.min(100, percent + boost)) : percent) * 100) / 100;
 };
+// A blank is something they never did. "Pending" and "-" (not given to them) aren't.
+export const isBlank = (cell) => /^(not attempted)?$/i.test(String(cell ?? '').trim());
 export const averagePercent = (cells, options) => {
   const numbers = cells.map(toNumber).filter((n) => n !== null);
   return numbers.length ? cellPercent(String(numbers.reduce((a, b) => a + b, 0) / numbers.length), options) : null;

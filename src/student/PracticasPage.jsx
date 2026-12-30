@@ -5,8 +5,8 @@ import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import useClassDays from '../hooks/useClassDays';
 import { getCachedDoc, getCachedQuery } from '../utils/firestoreCache';
-import { withExtensions } from '../utils/homeworkExtension';
-import { lessonGrade, lessonTasks } from '../utils/practicaSets';
+import { lessonGroups, segmentsFor } from '../utils/practicaSets';
+import { fetchLateRules } from '../utils/notasData';
 import { longDate, shortDate } from '../utils/examFlights';
 import { lastSeen, saveSeen } from '../utils/lastSeen';
 import { cutsFor, practiceAverage, practicesSoFar, worthFixing } from '../utils/practicas';
@@ -105,6 +105,7 @@ export default function PracticasPage() {
   const asked = useSearchParams()[0].get('leccion');
   const [cards, setCards] = useState(null);
   const [tasks, setTasks] = useState([]);
+  const [rules, setRules] = useState({});
   const [openId, setOpenId] = useState(null);
   const seenKey = `practicas:${userData?.uid}`;
   const [seen] = useState(() => lastSeen(seenKey) || {});
@@ -114,8 +115,10 @@ export default function PracticasPage() {
     Promise.all([
       getCachedQuery(`practice_cards:course:${course}`, () => getDocs(query(collection(db, 'practice_cards'), where('course', '==', course)))),
       getCachedDoc('curriculum_tracks', 'tareas_master'),
+      fetchLateRules(userData?.section),
     ])
-      .then(([found, tareas]) => {
+      .then(([found, tareas, late]) => {
+        setRules(late);
         setTasks(tareas?.[course] || []);
         setCards(found);
       })
@@ -123,20 +126,14 @@ export default function PracticasPage() {
         console.error('Error loading the prácticas:', err);
         setCards([]);
       });
-  }, [course]);
+  }, [course, userData?.section]);
 
   const list = useMemo(() => practicesSoFar(cards || [], course, days, userData?.progress), [cards, course, days, userData?.progress]);
   // Assigned so far, the one due last on top.
-  const lessons = useMemo(() => {
-    const fechaByDia = Object.fromEntries(dates);
-    return withExtensions(lessonTasks(tasks), userData?.homeworkExtensions, course)
-      .filter((t) => days.has(Number(t.day_assigned)))
-      .flatMap((task) => {
-        const grade = lessonGrade({ progress: userData?.progress, course, task, cards, fechaByDia, today });
-        return grade ? [{ task, grade }] : [];
-      })
-      .sort((a, b) => Number(b.task.day_due) - Number(a.task.day_due));
-  }, [tasks, cards, course, days, dates, today, userData?.homeworkExtensions, userData?.progress]);
+  const lessons = useMemo(() => (
+    lessonGroups(segmentsFor({ progress: userData?.progress, extensions: userData?.homeworkExtensions, course, tasks, cards, fechaByDia: Object.fromEntries(dates), ...rules }))
+      .sort((a, b) => b.fecha.localeCompare(a.fecha))
+  ), [tasks, cards, course, dates, rules, userData?.homeworkExtensions, userData?.progress]);
   const loading = !ready || cards === null;
   useEffect(() => {
     if (!loading) saveSeen(seenKey, Object.fromEntries(list.map((p) => [p.id, cutsOf(p) ?? 0])));
@@ -159,8 +156,8 @@ export default function PracticasPage() {
             <h2 className="m-0! text-2xl! font-black! text-[#2b2118]!">Práctica de cada lección</h2>
             <p className="mb-0! mt-1! text-[#5f5040]">Tu tarea. Cuenta en Práctica.</p>
             <div className="mt-4 space-y-4">
-              {lessons.map(({ task, grade }, i) => (
-                <LessonPractice key={task.id} task={task} grade={grade} open={asked ? task.id === asked : i === 0} scrollTo={task.id === asked} />
+              {lessons.map((g, i) => (
+                <LessonPractice key={g.key} group={g} open={asked ? g.lesson === asked : i === 0 || g.segments.some((s) => s.status === 'hacer')} scrollTo={i === lessons.findIndex((l) => l.lesson === asked)} />
               ))}
             </div>
           </section>

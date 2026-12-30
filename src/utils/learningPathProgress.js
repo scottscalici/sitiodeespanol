@@ -126,7 +126,7 @@ export const getEffectiveDueDateTime = (dueDateTime, teacherOverride) => {
   return extendDays > 0 ? new Date(dueDateTime.getTime() + extendDays * MS_PER_DAY) : dueDateTime;
 };
 
-const dayLateMultiplier = (daysLate, penaltyPerDay, waivePenalty) => {
+export const dayLateMultiplier = (daysLate, penaltyPerDay, waivePenalty) => {
   if (waivePenalty) return 1;
   const rate = Math.max(0, Number(penaltyPerDay) || 0) / 100;
   return Math.max(0.5, 1 - rate * Math.max(0, daysLate));

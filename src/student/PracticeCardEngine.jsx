@@ -5,10 +5,9 @@ import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { awardPoints, isAdminPreview } from '../utils/pointsHelper';
 import { getCachedDoc } from '../utils/firestoreCache';
-import { withExtensions } from '../utils/homeworkExtension';
-import { workWorthToday } from '../utils/learningPathProgress';
 import { datesFor } from '../utils/notas';
-import { creditAfter, lessonOverride, lessonTasks } from '../utils/practicaSets';
+import { creditAfter, segmentsFor } from '../utils/practicaSets';
+import { fetchLateRules } from '../utils/notasData';
 import { isHomework } from '../utils/warmupBreakdown';
 import { QUESTION_TYPES, getItemCount, getQuestionPreview } from '../shared/questionTypes';
 import { normalizeLegacyPracticeQuestion } from '../utils/legacyPracticeQuestion';
@@ -121,8 +120,8 @@ export default function PracticeCardEngine({ onClose }) {
 
         if (data) {
           if (isHomework(data)) {
-            const [tareas, year] = await Promise.all([getCachedDoc('curriculum_tracks', 'tareas_master'), getCachedDoc('config', 'academic_year_2026_2027')]);
-            setHomework({ tasks: tareas?.[data.course] || [], calendar: year?.map || [] });
+            const [tareas, year, rules] = await Promise.all([getCachedDoc('curriculum_tracks', 'tareas_master'), getCachedDoc('config', 'academic_year_2026_2027'), fetchLateRules(userData?.section)]);
+            setHomework({ tasks: tareas?.[data.course] || [], calendar: year?.map || [], ...rules });
           }
           const loadedQuestions = (data.questions || []).map(normalizeLegacyPracticeQuestion);
           setCardData({ id: resolvedId, ...data, questions: loadedQuestions });
@@ -228,9 +227,19 @@ export default function PracticeCardEngine({ onClose }) {
 
   // What each point is worth today: less than 1 only in a lesson's homework, past its date.
   const worthToday = () => {
-    const { course } = cardData;
-    const task = homework && withExtensions(lessonTasks(homework.tasks), userData?.homeworkExtensions, course).find((t) => t.lesson === cardData.lesson);
-    return task ? workWorthToday(task, datesFor(homework.calendar, userData?.section), lessonOverride(userData?.progress, course, task)) : 1;
+    const { tasks, calendar, quarters, classStart, classDates } = homework;
+    const [segment] = segmentsFor({
+      progress: userData?.progress,
+      extensions: userData?.homeworkExtensions,
+      course: cardData.course,
+      tasks,
+      cards: [cardData],
+      fechaByDia: datesFor(calendar, userData?.section),
+      quarters,
+      classStart,
+      classDates,
+    });
+    return segment ? segment.worth : 1;
   };
 
   // Grades every question from its latest known state (this session's

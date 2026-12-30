@@ -9,8 +9,9 @@ import { useActiveTheme, ThemeContext, ThemeStyleSync } from '../context/ThemeCo
 import { parseHeaderGradientStyle } from '../utils/parseHeaderGradient';
 import { resolveCardTheme } from '../utils/resolveCardTheme';
 import PromedioModal from '../components/PromedioModal';
-import { lessonGrade, lessonHref } from '../utils/practicaSets';
-import { getAssignedWarmups, getAssignedCuriosidades, buildWarmupBreakdown, weightedAverageFromBreakdown, vocabOnlyWarmupId } from '../utils/warmupBreakdown';
+import { lessonHref, overdue, segmentsFor } from '../utils/practicaSets';
+import { fetchLateRules } from '../utils/notasData';
+import { getAssignedWarmups, getAssignedCuriosidades, buildWarmupBreakdown, weightedAverageFromBreakdown, vocabOnlyWarmupId, practiceHref } from '../utils/warmupBreakdown';
 import { getAssignedDominioTasks, isArchivedAndVisible, fetchUnitProgressMeta, getUnitSummary } from '../utils/learningPathProgress';
 import { isImageUrl } from '../utils/isImageUrl';
 import { formatDueDate } from '../utils/formatDueDate';
@@ -200,6 +201,7 @@ const Dashboard = () => {
   const [warmupBreakdown, setWarmupBreakdown] = useState([]);
   const [showWarmupModal, setShowWarmupModal] = useState(false);
   const [practiceCards, setPracticeCards] = useState([]);
+  const [lateRules, setLateRules] = useState({});
   const [readingCards, setReadingCards] = useState([]);
   const [platformLogos, setPlatformLogos] = useState({});
   const warmupAverage = weightedAverageFromBreakdown(warmupBreakdown);
@@ -237,12 +239,14 @@ const Dashboard = () => {
           getCachedQuery(`${name}:course:${course}`, () =>
             getDocs(query(collection(db, name), where('course', '==', course)))
           );
-        const [calentamientos, allPracticeCards, allReadingCards, platformLogosDoc] = await Promise.all([
+        const [calentamientos, allPracticeCards, allReadingCards, platformLogosDoc, rules] = await Promise.all([
           scopedQuery('calentamientos'),
           scopedQuery('practice_cards'),
           scopedQuery('reading_cards'),
           getCachedDoc('config', 'platform_logos'),
+          fetchLateRules(previewSection ? previewSection.id : userData?.section),
         ]);
+        setLateRules(rules);
         setPracticeCards(allPracticeCards);
         // Not yet folded into the warmup/classwork average below — reading
         // cards are shown to students the same way practice cards are, but
@@ -278,7 +282,7 @@ const Dashboard = () => {
       }
     };
     computeWarmupBreakdown();
-  }, [course, data?.cal, fechaByDia, userData?.progress?.warmups, userData?.progress?.practiceCards, userData?.progress?.curiosidades]);
+  }, [course, data?.cal, fechaByDia, previewSection, userData?.section, userData?.progress?.warmups, userData?.progress?.practiceCards, userData?.progress?.curiosidades]);
 
   // Fetch Music
   useEffect(() => {
@@ -477,6 +481,9 @@ const Dashboard = () => {
   // whether the student actually finished the path — not the due-date/
   // late-penalty-adjusted grade a path can also carry; a late-but-finished
   // path still gets crossed out here.
+  // The lessons' homework (utils/practicaSets.js): what each tarea has, and what's overdue.
+  const segments = segmentsFor({ progress: userData?.progress, extensions: userData?.homeworkExtensions, course, tasks: data?.tareas?.[course], cards: practiceCards, fechaByDia, ...lateRules });
+  const missingPractice = overdue(segments).length;
   const tareaNoteLines = courseTasks.map((t) => {
     const isDominio = t.tipo === 'Dominio' && !!t.path_id;
     let completed = false;
@@ -484,17 +491,14 @@ const Dashboard = () => {
       const meta = tareaProgressMeta[t.path_id] || { isFlat: true, pods: [], totalPods: 0 };
       completed = getUnitSummary(userData?.progress, t.path_id, meta).percent === 100;
     }
-    // Its activities on the site, when it has them (utils/practicaSets.js).
-    const lesson = t.tipo === 'Práctica' && t.lesson
-      ? lessonGrade({ progress: userData?.progress, course, task: t, cards: practiceCards, fechaByDia, today: '' })
-      : null;
-    if (lesson) completed = lesson.finished;
-    const href = lesson ? lessonHref(t) : isDominio
+    const mine = segments.filter((s) => s.task.id === t.id);
+    if (mine.length) completed = mine.every((s) => s.done);
+    const href = mine.length ? (mine.length === 1 ? practiceHref(mine[0].id) : lessonHref(mine[0].lesson)) : isDominio
       ? `/student-learning-path/${liveDia}?${course ? `course=${course}&` : ''}path=${t.path_id}`
       : t.url || null;
     const diasRestantes = Number(t.day_due) - Number(liveDia);
     const inkColor = diasRestantes <= 0 ? '#dc2626' : diasRestantes === 1 ? '#b45309' : '#1d4ed8';
-    return { ...t, isDominio, completed, href, isExternal: !isDominio && !lesson && !!t.url, inkColor };
+    return { ...t, isDominio, completed, href, isExternal: !isDominio && !mine.length && !!t.url, inkColor };
   });
 
   // --- CONVERSACIÓN FILTERING ---
@@ -1181,6 +1185,11 @@ const Dashboard = () => {
                     />
 
                     <div className="flex flex-col gap-3" style={{ fontFamily: "'Caveat', cursive" }}>
+                      {missingPractice > 0 && (
+                        <Link to="/practicas" className="block text-[1.15rem] font-bold leading-snug text-red-700 underline underline-offset-4 hover:opacity-80">
+                          Te {missingPractice === 1 ? 'falta 1 práctica' : `faltan ${missingPractice} prácticas`}
+                        </Link>
+                      )}
                       {tareaNoteLines.length === 0 ? (
                         <p className="text-center text-xl text-slate-700">No hay tareas.</p>
                       ) : (

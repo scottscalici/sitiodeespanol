@@ -4,7 +4,7 @@ import { getCachedCollection, getCachedDoc, getCachedQuery, invalidateDocCache }
 import { fetchUnitProgressMeta } from './learningPathProgress';
 import { fetchBundle } from './bundles';
 import { fetchMySelfEvaluations, hasSelfEvaluation } from './selfEvaluation';
-import { currentRange, datesFor, matchKey } from './notas';
+import { MISSING, classDatesFor, currentRange, datesFor, matchKey } from './notas';
 
 // Where imported grades live. Never in `users`: classmates can read those profiles.
 //   lesson_plan_notes/nota_<course>_<title>  one grade for everybody. Only the teacher can
@@ -46,7 +46,10 @@ export const saveNotes = async (notes, incoming, names) => {
   const touched = new Set();
   incoming.forEach((n) => {
     const id = n.songId ? songNoteId(n.course, n.songId) : noteId(n.course, n.category, n.title);
-    const merged = { ...n, kind: KIND, updatedAt, scores: { ...byId.get(id)?.scores, ...n.scores } };
+    const old = byId.get(id)?.scores || {};
+    // A blank in a newer file never erases a grade that's already here.
+    const fresh = Object.fromEntries(Object.entries(n.scores).filter(([uid, p]) => p !== MISSING || old[uid] === undefined));
+    const merged = { ...n, kind: KIND, updatedAt, scores: { ...old, ...fresh } };
     byId.set(id, { ...merged, id });
     batch.set(noteRef(id), merged);
     Object.keys(n.scores).forEach((uid) => touched.add(uid));
@@ -74,6 +77,14 @@ export const setNotaVisible = async (visible) => {
   invalidateDocCache('config', 'notas');
 };
 
+// What the late rule of the lessons' homework needs (utils/practicaSets.js).
+export const classStartOf = (blocks, section) =>
+  (blocks || []).find((b) => (b.section || '').trim().toUpperCase() === (section || '').trim().toUpperCase())?.start;
+export const fetchLateRules = async (section) => {
+  const [quarters, schedule, year] = await Promise.all([getCachedDoc('config', 'academic_quarters'), getCachedDoc('config', 'class_schedule'), getCachedDoc('config', 'academic_year_2026_2027')]);
+  return { quarters: quarters?.quarters || [], classStart: classStartOf(schedule?.blocks, section), classDates: classDatesFor(year?.map, section) };
+};
+
 // Everything gradeFor() needs that is the same for a whole class.
 export const fetchPaths = async (tasks) => {
   const ids = [...new Set(tasks.filter((t) => t.tipo === 'Dominio' && t.path_id).map((t) => t.path_id))];
@@ -85,9 +96,9 @@ export const fetchMyGradeData = async (uid, student) => {
   const { course, section } = student;
   const today = new Date().toLocaleDateString('en-CA');
   const ofCourse = (name) => getCachedQuery(`${name}:course:${course}`, () => getDocs(query(collection(db, name), where('course', '==', course))));
-  const [year, quarters, tareas, evals, copy, attempts, conversations, handedIn, songs, calentamientos, practiceCards, curiosidades] = await Promise.all([
+  const [year, { quarters, classStart, classDates }, tareas, evals, copy, attempts, conversations, handedIn, songs, calentamientos, practiceCards, curiosidades] = await Promise.all([
     getCachedDoc('config', 'academic_year_2026_2027'),
-    getCachedDoc('config', 'academic_quarters'),
+    fetchLateRules(section),
     getCachedDoc('curriculum_tracks', 'tareas_master'),
     getCachedDoc('curriculum_tracks', 'evaluaciones_master'),
     getDoc(copyRef(uid)),
@@ -105,7 +116,10 @@ export const fetchMyGradeData = async (uid, student) => {
   return {
     course,
     today,
-    range: currentRange(quarters?.quarters, today),
+    range: currentRange(quarters, today),
+    quarters,
+    classStart,
+    classDates,
     fechaByDia,
     tasks,
     metas: await fetchPaths(tasks.filter((t) => fechaByDia[Number(t.day_assigned)] <= today)),

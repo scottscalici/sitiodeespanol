@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { EXAM_POINTS, EXEMPT, LIVE_CATEGORIES, QUIZ_POINTS, averagePercent, cellPercent, decodeFile, looksLikeExam, matchKey, nameKey, readGradeFile, studentFinder } from '../../../utils/notas';
+import { EXAM_POINTS, EXEMPT, LIVE_CATEGORIES, MISSING, QUIZ_POINTS, averagePercent, cellPercent, decodeFile, isBlank, looksLikeExam, matchKey, nameKey, readGradeFile, studentFinder } from '../../../utils/notas';
 import { deleteNote, fetchNotaVisible, noteId, saveNotes, setNotaVisible } from '../../../utils/notasData';
 
 const SOURCE = { vhl: 'VHL', kwl: 'KWL', schoology: 'Schoology' };
@@ -8,7 +8,7 @@ const BOOST = 10;
 const field = 'rounded-lg border border-slate-600 bg-slate-900 p-2 text-sm text-white [color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-sky-500';
 const button = 'rounded-lg px-4 py-2.5 text-sm font-bold disabled:opacity-50';
 const nameOf = (s) => `${s.firstName || ''} ${s.lastName || ''}`.trim() || s.email;
-const show = (p) => (p === null ? '—' : p === EXEMPT ? 'Exento' : `${p}%`);
+const show = (p) => (p === null ? '—' : p === EXEMPT ? 'Exento' : p === MISSING ? 'Falta' : `${p}%`);
 
 // The grades a file can give, already filled in so most files only need a look.
 const draftFor = (file, today) => {
@@ -30,7 +30,9 @@ const draftFor = (file, today) => {
 const percentOf = (file, grade, row) => {
   const options = { source: file.source, max: grade.max, boost: grade.boost ? BOOST : 0 };
   if (grade.average) return averagePercent(grade.picks.map((i) => row.cells[i]), options);
-  return cellPercent(row.cells[grade.index ?? file.lessonGrade], options);
+  const cell = row.cells[grade.index ?? file.lessonGrade];
+  // Speaking work wasn't given to everybody, so a blank there says nothing.
+  return cellPercent(cell, options) ?? (grade.category !== 'practico' && isBlank(cell) ? MISSING : null);
 };
 
 const GradeRow = ({ grade, file, onChange }) => {
@@ -250,7 +252,7 @@ export default function ImportarNotas({ students, notes, names, onSaved }) {
                 </tbody>
               </table>
             </div>
-            <p className="mb-0! mt-2! text-sm text-slate-400">Una raya es "sin nota": no cuenta como cero.</p>
+            <p className="mb-0! mt-2! text-sm text-slate-400">Una raya es "sin nota". "Falta" tampoco cuenta como cero, pero "Mi nota" le dice al estudiante que todavía le falta.</p>
           </div>
 
           {repeated && <p className="m-0! text-sm font-bold text-rose-300">Dos notas tienen el mismo título. Cambia uno.</p>}
@@ -279,7 +281,7 @@ export default function ImportarNotas({ students, notes, names, onSaved }) {
             <li key={n.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-700 py-2">
               <div>
                 <p className="m-0! font-bold text-white">{n.title}</p>
-                <p className="m-0! text-sm text-slate-300">{n.course?.toUpperCase()} · {CATEGORY[n.category]} · {n.date} · {n.max} puntos · {Object.keys(n.scores || {}).length} estudiantes · {SOURCE[n.source]}</p>
+                <p className="m-0! text-sm text-slate-300">{n.course?.toUpperCase()} · {CATEGORY[n.category]} · {n.date} · {n.max} puntos · {Object.values(n.scores || {}).filter((p) => p !== MISSING).length} estudiantes · {SOURCE[n.source]}</p>
               </div>
               {deleting === n.id ? (
                 <span className="flex gap-2">

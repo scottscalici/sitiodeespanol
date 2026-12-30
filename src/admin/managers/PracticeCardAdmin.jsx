@@ -6,6 +6,7 @@ import { getCachedCollection, invalidateCollectionCache } from '../../utils/fire
 import { QUESTION_TYPES, TYPE_LABELS, finalizeQuestion, reconstructQuestion, parseBulkRowPlain, parseBulkSections } from '../../shared/questionTypes';
 import { normalizeLegacyPracticeQuestion } from '../../utils/legacyPracticeQuestion';
 import { isHomework } from '../../utils/warmupBreakdown';
+import { pointsOf } from '../../utils/practicaSets';
 import PracticeCardPreviewModal from './PracticeCardPreviewModal';
 
 const DEFAULT_TYPE = 'multiple_choice';
@@ -24,6 +25,7 @@ export default function PracticeCardAdmin() {
   // Classwork on a día, or one activity of a lesson's homework (utils/practicaSets.js).
   const [homework, setHomework] = useState(false);
   const [lesson, setLesson] = useState('');
+  const [points, setPoints] = useState('');
   const [topic, setTopic] = useState('');
   const [questions, setQuestions] = useState([emptyQuestion()]);
   // Extra scheduled occurrences beyond the card's own Curso/Día above —
@@ -66,6 +68,7 @@ export default function PracticeCardAdmin() {
       setExcused(c.excused || false);
       setHomework(isHomework(c));
       setLesson(c.lesson || '');
+      setPoints(c.points || '');
       setTopic(c.topic || '');
       setAssignments(c.assignments || []);
       setQuestions(c.questions?.length ? reconstructEditableFields(c.questions) : [emptyQuestion()]);
@@ -227,13 +230,14 @@ export default function PracticeCardAdmin() {
           assignments: homework ? [] : assignments,
           countsAs: homework ? 'practica' : 'clase',
           lesson: homework ? lesson.trim() : '',
+          points: homework ? Number(points) || null : null,
           questions: cleanQuestions,
           createdAt: new Date().toISOString(),
         },
         { merge: true }
       );
       invalidateCollectionCache('practice_cards');
-      alert(homework ? '¡Guardada! Para darle fecha, pon su lección en una tarea de tipo "Práctica" en Tareas.' : '¡Tarjeta de práctica guardada!');
+      alert(homework ? '¡Guardada! Para darle fecha, márcala en una tarea de tipo "Práctica" en Tareas.' : '¡Tarjeta de práctica guardada!');
     } catch (error) {
       console.error('Error saving practice card:', error);
       alert(`Error: ${error.message}`);
@@ -345,7 +349,7 @@ export default function PracticeCardAdmin() {
           <div className="mt-2 grid gap-3 sm:grid-cols-2">
             {[
               [false, 'Trabajo de Clase', 'La rutina de la clase, en su día.'],
-              [true, 'Práctica', 'Tarea de una lección, en lugar de VHL o KWL. Todas las de la lección hacen una sola nota de 100.'],
+              [true, 'Práctica', 'Tarea de una lección, en lugar de VHL o KWL. Cada una da sus puntos y la lección es una sola nota.'],
             ].map(([value, name, help]) => (
               <label key={name} className={`flex cursor-pointer gap-3 text-left rounded-xl border-2 p-3 ${homework === value ? 'border-sky-600 bg-sky-50' : 'border-slate-200'}`}>
                 <input type="radio" name="countsAs" checked={homework === value} onChange={() => setHomework(value)} className="mt-1" />
@@ -358,6 +362,12 @@ export default function PracticeCardAdmin() {
               <span className="block text-sm font-bold text-slate-700 mb-1">¿De qué lección? Escribe el mismo nombre en todas las de esa lección.</span>
               <input type="text" list="lecciones" value={lesson} onChange={(e) => setLesson(e.target.value)} placeholder="Práctica de lección 3" className="w-full p-2.5 border rounded-xl font-bold placeholder:font-normal" />
               <datalist id="lecciones">{lessons.map((l) => <option key={l} value={l} />)}</datalist>
+            </label>
+          )}
+          {homework && (
+            <label className="mt-3 block">
+              <span className="block text-sm font-bold text-slate-700 mb-1">Puntos. Vacío = {pointsOf({ questions })} por su número de preguntas.</span>
+              <input type="number" min="1" value={points} onChange={(e) => setPoints(e.target.value)} className="w-24 p-2.5 border rounded-xl font-bold" />
             </label>
           )}
         </fieldset>

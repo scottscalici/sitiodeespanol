@@ -1,24 +1,25 @@
-import { computeGradedPercent, getDueDateTime, getEffectiveDueDateTime, isPastEffectiveDueDate, workWorthToday } from './learningPathProgress';
+import { dayLateMultiplier } from './learningPathProgress';
 import { isHomework } from './warmupBreakdown';
+import { withExtensions } from './homeworkExtension';
 
-// "Práctica de lección 3": the homework that takes the place of VHL or KWL. Its activities
-// are practice cards marked `countsAs: 'practica'` with the same `lesson`, and a "Práctica"
-// tarea with that `lesson` gives them their dates. The whole lesson is ONE grade out of 100
-// in the Práctica category, the average of its activities, and none of them is classwork.
-export const lessonTasks = (tasks) => (tasks || []).filter((t) => t.tipo === 'Práctica' && t.lesson);
-export const lessonHref = (task) => `/practicas?leccion=${encodeURIComponent(task.id)}`;
-
-export const activitiesOf = (task, cards, course) =>
+// The homework that takes the place of VHL or KWL. A segment is a practice card marked
+// `countsAs: 'practica'` with its `lesson`; a "Práctica" tarea gives one or more of them
+// (`segments`, card ids) their dates. Each is worth `points`, and a lesson is ONE grade: the
+// points earned out of the ones possible. A lesson that crosses two quarters is one in each.
+export const lessonTasks = (tasks) => (tasks || []).filter((t) => t.tipo === 'Práctica' && t.segments?.length);
+export const lessonHref = (lesson) => `/practicas?leccion=${encodeURIComponent(lesson)}`;
+// A big one (15 to 20 questions) is worth 10, a short one 5, unless the card says otherwise.
+export const pointsOf = (card) => Number(card.points) || ((card.questions || []).length >= 13 ? 10 : 5);
+export const homeworkCards = (cards, course) =>
   (cards || [])
-    .filter((c) => isHomework(c) && c.course === course && c.lesson === task.lesson && !c.excused)
+    .filter((c) => isHomework(c) && c.course === course && !c.excused)
     .sort((a, b) => a.id.localeCompare(b.id, 'es', { numeric: true }));
 
-// The teacher's exception for one student and one lesson, in progress.practiceSets[key]:
+// The teacher's exception for one student and one tarea, in progress.practiceSets[key]:
 // { extendDays, waivePenalty, forceCreditPercent, excused }.
 export const lessonKey = (course, task) => `${course}_${task.id}`;
-export const lessonOverride = (progress, course, task) => progress?.practiceSets?.[lessonKey(course, task)]?.teacherOverride;
 
-// What an activity counts for after a better try. Same rule as the rutas: what was already
+// What a segment counts for after a better try. Same rule as the rutas: what was already
 // earned stays, and only the improvement is worth less when it's late. `credit` is saved
 // with the grade, so changing the tarea later never changes work already done.
 export const creditAfter = (entry, newGrade, worth) => {
@@ -26,40 +27,117 @@ export const creditAfter = (entry, newGrade, worth) => {
   const credit = (entry?.credit ?? best) + Math.max(0, newGrade - best) * worth;
   return Math.round(Math.min(100, credit) * 10) / 10;
 };
-const creditOf = (entry) => entry?.credit ?? entry?.grade ?? 0;
 
-// One student's grade in one lesson, or null when it has no activities yet. `task` comes
-// from withExtensions(). `canWin` is how many points can still be earned today.
-export const lessonGrade = ({ progress, course, task, cards, fechaByDia, today }) => {
-  const activities = activitiesOf(task, cards, course).map((c) => {
-    const entry = progress?.practiceCards?.[c.id];
-    return {
-      id: c.id,
-      title: (c.title || '').trim() || 'Actividad',
-      done: !!entry?.completed,
-      started: !!entry?.inProgress,
-      grade: entry?.grade ?? 0,
-      credit: creditOf(entry),
-    };
-  });
-  if (!activities.length) return null;
-  const average = (of) => activities.reduce((n, a) => n + of(a), 0) / activities.length;
-  const override = lessonOverride(progress, course, task);
-  const forced = override?.forceCreditPercent != null;
-  const fecha = fechaByDia[Number(task.day_due)];
-  const worth = workWorthToday(task, fechaByDia, override);
-  const percent = Math.round(computeGradedPercent({ teacherOverride: override }, average((a) => a.credit), task, fechaByDia));
-  return {
-    activities,
-    fecha,
-    // The student's own last day, with the extra ones the teacher gave.
-    until: getEffectiveDueDateTime(getDueDateTime(task.day_due, fechaByDia), override)?.toLocaleDateString('en-CA'),
-    override,
-    percent,
-    worth,
-    excused: !!override?.excused,
-    due: fecha < today && (!task.enforceDueDate || isPastEffectiveDueDate(task, fechaByDia, override)),
-    finished: activities.every((a) => a.done),
-    canWin: forced ? 0 : average((a) => (100 - a.grade) * worth),
-  };
+const dayOf = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+const plusDays = (date, n) => {
+  const d = new Date(date);
+  d.setDate(d.getDate() + n);
+  return d;
 };
+const iso = (date) => date.toLocaleDateString('en-CA');
+
+// Full value until the class after the due date starts. From that day on it loses 10% a day
+// (the tarea's own rate), never under half, and the quarter's last day closes it.
+const deadlines = ({ task, fecha, override, classDates, quarter, classStart }) => {
+  const nextClass = classDates.map((c) => c.fecha).filter((f) => f > fecha).sort()[0];
+  const extra = Number(override?.extendDays) || 0;
+  const free = plusDays(nextClass ? new Date(`${nextClass}T${classStart || '07:30'}:00`) : plusDays(new Date(`${fecha}T00:00:00`), 1), extra);
+  const lastDay = quarter && new Date(`${quarter.endDate}T23:59:59`);
+  // Extra days the teacher gave can go past the end of the quarter.
+  const closes = lastDay && extra && free > lastDay ? free : lastDay;
+  const worthAt = (when) => {
+    if (closes && when > closes) return 0;
+    if (!task.enforceDueDate || when < free) return 1;
+    return dayLateMultiplier(Math.round((dayOf(when) - dayOf(free)) / 864e5) + 1, task.latePenaltyPerDay, override?.waivePenalty);
+  };
+  // The quarter can close before the next class: then that's the last day at full value.
+  const until = closes && closes < free ? { fecha: iso(closes) } : { fecha: iso(free), untilClass: true };
+  return { free, worthAt, until };
+};
+
+// Every segment one student has been given so far, in the order they are due.
+// `quarters`, `classStart` ("08:05") and `classDates` are that section's (fetchLateRules). A
+// día can have two dates: it's given on the first one and due on the last (fechaByDia).
+export const segmentsFor = ({ progress, extensions, course, tasks, cards, fechaByDia, quarters, classStart, classDates = [], now = new Date() }) => {
+  const byId = new Map(homeworkCards(cards, course).map((c) => [c.id, c]));
+  const used = new Set(); // a segment counts once, in the first tarea that has it
+  const given = withExtensions(lessonTasks(tasks), extensions, course)
+    .sort((a, b) => Number(a.day_assigned) - Number(b.day_assigned))
+    .flatMap((task) => {
+      const fecha = fechaByDia[Number(task.day_due)];
+      if (!fecha) return [];
+      const q = (quarters || []).findIndex((x) => x.startDate && x.endDate && x.startDate <= fecha && fecha <= x.endDate);
+      return task.segments.filter((id) => byId.has(id) && !used.has(id) && used.add(id)).map((id) => ({ task, fecha, q, card: byId.get(id) }));
+    });
+  const quartersOf = (lesson) => new Set(given.filter((g) => g.card.lesson === lesson).map((g) => g.q)).size;
+  const end = dayOf(now);
+  end.setHours(47, 59, 0, 0); // tomorrow night
+
+  return given
+    .filter(({ task }) => classDates.some((c) => c.dia === Number(task.day_assigned) && c.fecha <= iso(now)))
+    .map(({ task, fecha, q, card }) => {
+      const override = progress?.practiceSets?.[lessonKey(course, task)]?.teacherOverride;
+      const { free, worthAt, until } = deadlines({ task, fecha, override, classDates, quarter: quarters?.[q], classStart });
+      const entry = progress?.practiceCards?.[card.id];
+      const forced = override?.forceCreditPercent != null;
+      const points = pointsOf(card);
+      const grade = entry?.grade ?? 0;
+      const credit = forced ? Math.max(0, Math.min(100, Number(override.forceCreditPercent) || 0)) : entry?.credit ?? grade;
+      const worth = worthAt(now);
+      const late = now >= free || !worth;
+      const excused = !!override?.excused;
+      const left = forced || excused ? 0 : ((100 - grade) / 100) * points;
+      const done = !!entry?.completed || forced;
+      return {
+        id: card.id,
+        title: (card.title || '').trim() || 'Actividad',
+        lesson: card.lesson,
+        group: `${course}_${card.lesson}_${q}`,
+        groupTitle: quartersOf(card.lesson) > 1 && q >= 0 ? `${card.lesson} (Q${q + 1})` : card.lesson,
+        task,
+        fecha,
+        until,
+        late,
+        override,
+        excused,
+        points,
+        worth,
+        done,
+        started: !!entry?.inProgress,
+        grade,
+        credit,
+        earned: (credit / 100) * points,
+        // Until its time is up it can only help.
+        counts: !excused && (late || forced || credit >= 100),
+        // Points still to win today, and tomorrow.
+        toWin: left * worth,
+        toWinTomorrow: left * worthAt(end),
+        // hacer | mejorar | listo | cerrada
+        status: excused ? 'listo' : done ? (left * worth >= 0.05 ? 'mejorar' : 'listo') : worth ? 'hacer' : 'cerrada',
+      };
+    })
+    .sort((a, b) => a.fecha.localeCompare(b.fecha));
+};
+
+// One grade per lesson (and quarter): { key, title, lesson, fecha, segments, earned, max, percent }.
+export const lessonGroups = (segments) => {
+  const groups = new Map();
+  segments.forEach((s) => groups.set(s.group, [...(groups.get(s.group) || []), s]));
+  return [...groups].map(([key, list]) => {
+    const counting = list.filter((s) => s.counts);
+    const max = counting.reduce((n, s) => n + s.points, 0);
+    const earned = counting.reduce((n, s) => n + s.earned, 0);
+    return { key, title: list[0].groupTitle, lesson: list[0].lesson, fecha: list.at(-1).fecha, segments: list, max, earned, percent: max ? (earned / max) * 100 : null };
+  });
+};
+
+const plain = (n) => (Math.round(n * 10) / 10).toString();
+export const pointsText = (n) => `${plain(n)} ${plain(n) === '1' ? 'punto' : 'puntos'}`;
+// "Vale 9 hoy y 8 mañana."
+export const worthText = (s, verb = 'Vale') => {
+  if (plain(s.toWin) === plain(s.toWinTomorrow)) return `${verb} ${pointsText(s.toWin)}.`;
+  return s.toWinTomorrow ? `${verb} ${plain(s.toWin)} hoy y ${plain(s.toWinTomorrow)} mañana.` : `${verb} ${pointsText(s.toWin)} y hoy es el último día.`;
+};
+
+// Past their date and still possible to do: what the home page counts.
+export const overdue = (segments) => segments.filter((s) => s.status === 'hacer' && s.late);

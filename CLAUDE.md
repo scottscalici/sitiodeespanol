@@ -1939,19 +1939,26 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   Schoology's own export for quizzes given there) are never saved in `users`, which classmates can read: the real one is
   `lesson_plan_notes/nota_<course>_<category>_<title>` (teacher only), and each student's copy is `studentData/<uid>/notas/importadas`,
   rewritten in the same save. Same title = same grade, so importing again updates it. VHL's Lesson Grade already leaves the exam out, and
-  its blanks are "no grade", not zeros. Names learned from a Schoology file are in `lesson_plan_notes/notas_nombres`. Hidden from students
+  its blanks are "no grade", not zeros. A blank in a quiz, exam or práctica the
+  class has is saved as `'falta'` (`MISSING`): not in the grade, but Mi nota says it's still missing (his call). Names learned from a Schoology file are in `lesson_plan_notes/notas_nombres`. Hidden from students
   until his switch is on (`config/notas.visible`). His Schoology gradebook (Dec 29, 2026) averages the
   percent of every grade equally: no category weights, and a lesson exam counts like one quiz, so its numbers won't match these. **PowerSchool, the official
   grade, works exactly like `gradeFor()`** (same weights, points added up, no score = not counted): checked against every 4A grade of both
   quarters. **Every song on the calendar is a grade** (Español Práctico; his rule, Dec 29, 2026): a 100 for the whole class once its day has
   come (`songGrade()`), worked out and never saved. Only the exceptions are: tapping the song's column in the Gradebook saves them as a note
   with `songId`, and the site's own grade wins over the same song in a Schoology file.
-- **Práctica de cada lección** (`utils/practicaSets.js`; Scott, Dec 29, 2026): his own homework in place of VHL/KWL. A practice card with
-  `countsAs: 'practica'` and `lesson: 'Práctica de lección 3'` is one of its activities; any other card is Trabajo de Clase, always. The dates come from
-  a tarea of type Práctica with that same `lesson`, so these cards never have a día. The whole lesson is ONE grade of 100, the average of its
-  activities (not of their questions), with the rutas' late rule: each activity saves `credit`, what its grade counts for, next to `grade`. If VHL has the same title, the
-  higher one counts. Students do them at `/practicas?leccion=<tarea id>`; exceptions are `progress.practiceSets['<course>_<tarea id>'].teacherOverride`
-  (the lesson's column in the Gradebook). Write new activities inspired by the types VHL and KWL have, never their exercises.
+- **Práctica de cada lección** (`utils/practicaSets.js`; Scott, Dec 29, 2026): his own homework in place of VHL/KWL, and the only thing
+  in the Práctica category once those are gone. A segment is a practice card with `countsAs: 'practica'` and `lesson: 'Práctica de lección 3'`
+  (never a día); any other card is Trabajo de Clase, always. A tarea of type Práctica picks one or more of them (`segments`, the checkboxes
+  in Tareas) and gives them their dates; several tareas on one day are fine, and a segment belongs to only one. **A lesson is ONE grade: points
+  earned out of the points possible so far** (10 a big segment, 5 a short one, or the card's own `points`), counted in the quarter each segment
+  is due, so a lesson can be "(Q2)" and "(Q3)". **His late rule: full value until the class after the due date starts, then 10% less per day, never
+  under 50%, closed on the quarter's last day, never done = 0.** Each segment saves `credit`, what its grade counts for, next to `grade`.
+  Pages read all this through `segmentsFor()` and `lessonGroups()`, with `fetchLateRules(section)` for the class's dates. Students see
+  Sin hacer / Para mejorar / Listo (`practicas/Segments.jsx`) in `/practicas?leccion=` and Mi nota, and "Te faltan N prácticas" on the
+  Tareas note. In the Gradebook, the lesson's column title says who is missing what, and a student's cell gives an exception for one tarea
+  (`progress.practiceSets['<course>_<tarea id>'].teacherOverride`). If VHL has the same title, the higher one counts. Write new activities
+  inspired by the types VHL and KWL have, never their exercises.
   **Two big activities per vocabulary section, one per class** (his call: about 25 words every two classes, so short daily ones can't keep
   up): part 1 recognizes the words, part 2 produces them, with the same pictures, and every word of the section is in one of them.
   **Review goes backwards only** (his rule): 3.1 has only 3.1 words, 3.2 is mostly 3.2 but brings back every 3.1 word, and so on; never a word

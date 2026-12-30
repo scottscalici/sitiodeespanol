@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { shortDate } from '../../utils/examFlights';
+import { practiceHref } from '../../utils/warmupBreakdown';
+import { worthText } from '../../utils/practicaSets';
+import Segments from '../practicas/Segments';
 
 const one = (n) => (Math.round(n * 10) / 10).toString();
 const MISSING = { background: 'repeating-linear-gradient(135deg, #f3c9c4 0 5px, #fae5e2 5px 10px)' };
@@ -23,10 +26,11 @@ const Bar = ({ categories }) => (
   </div>
 );
 
-const itemScore = (i) => (i.percent === null ? i.note : i.max > 100 ? `${one(i.earned)} de ${i.max}` : `${one(i.percent)}%`);
+const itemScore = (i) => (i.percent === null ? i.note : i.max > 100 || i.segments ? `${one(i.earned)} de ${i.max}` : `${one(i.percent)}%`);
 
 const Item = ({ i, links }) => (
-  <li className="flex items-center justify-between gap-3 border-t border-[#ddd3bb] py-2.5">
+  <li className="border-t border-[#ddd3bb] py-2.5">
+  <div className="flex items-center justify-between gap-3">
     <div className="min-w-0">
       <p className="m-0! font-bold text-slate-900 break-words">{i.title}</p>
       <p className="m-0! text-sm text-slate-600">
@@ -39,6 +43,8 @@ const Item = ({ i, links }) => (
       <p className={`m-0! font-black ${i.counts ? 'text-slate-900' : 'text-slate-500'}`}>{itemScore(i)}</p>
       {i.counts && i.loses >= 0.05 && <p className="m-0! text-sm font-bold text-[#a8324a]">−{one(i.loses)}</p>}
     </div>
+  </div>
+  {i.segments && <div className="mt-2 rounded-lg bg-white/70 p-3 text-slate-900"><Segments segments={i.segments} from="/mi-nota" links={links} /></div>}
   </li>
 );
 
@@ -80,16 +86,24 @@ const CLASSWORK = {
   practica: { title: 'Prácticas de clase', href: '/practicas' },
   curiosidad: { title: 'Curiosidades', href: '/curiosidades' },
 };
-// What could still go up, the most points first. Something from a book's own site has no link.
+// A lesson's homework goes segment by segment, so each line opens the one to do.
+const pieces = (i) =>
+  i.segments
+    ? i.segments.map((s) => ({ ...s, href: practiceHref(s.id), action: s.status === 'mejorar' ? 'Mejorar' : 'Hacer', drops: s.toWinTomorrow < s.toWin, text: s.late && worthText(s) }))
+    : [i];
+// What could still go up: first two things that will be worth less tomorrow, then the most
+// points. Something from a book's own site has no link.
 const whereToStart = (categories) => {
-  const items = categories.flatMap((c) => c.items).filter((i) => i.counts && i.href && i.wins > 0);
+  const items = categories.flatMap((c) => c.items).flatMap(pieces).filter((i) => i.counts && i.href && i.wins > 0);
   const classwork = Object.entries(CLASSWORK).map(([kind, place]) => ({
     id: kind,
     ...place,
     action: 'Ver cuáles',
     wins: items.filter((i) => i.kind === kind).reduce((n, i) => n + i.wins, 0),
   }));
-  return [...items.filter((i) => !i.kind), ...classwork].filter((i) => i.wins >= 0.1).sort((a, b) => b.wins - a.wins).slice(0, 3);
+  const best = [...items.filter((i) => !i.kind), ...classwork].filter((i) => i.wins >= 0.05).sort((a, b) => b.wins - a.wins);
+  const urgent = best.filter((i) => i.drops).slice(0, 2);
+  return [...urgent, ...best.filter((i) => !urgent.includes(i))].slice(0, 4);
 };
 
 // The whole grade: what each category gives and takes away. The student's page and the
@@ -100,9 +114,20 @@ export default function NotaDetalle({ grade, links = true }) {
   const empty = categories.filter((c) => c.percent === null);
   const start = whereToStart(categories);
 
-  if (grade.percent === null) return <p className="m-0! text-slate-700">Todavía no hay notas en este periodo.</p>;
+  const missing = grade.missing.length > 0 && (
+    <section className="mb-6 rounded-lg bg-[#fdeceb] p-4 text-left ring-1 ring-[#e5a8a2]">
+      <h2 className="m-0! text-lg! font-black! text-slate-900!">Todavía te {grade.missing.length === 1 ? 'falta' : 'faltan'}</h2>
+      <ul className="m-0! mt-1! list-none! p-0!">
+        {grade.missing.map((i) => <li key={i.id} className="py-1"><span className="font-bold text-slate-900">{i.title}</span> <span className="text-sm text-slate-700">({shortDate(i.fecha)})</span></li>)}
+      </ul>
+      <p className="mb-0! mt-1! text-sm text-slate-700">La clase ya hizo esto y tú no. Habla con tu profe para ponerte al día.</p>
+    </section>
+  );
+
+  if (grade.percent === null) return <>{missing}<p className="m-0! text-slate-700">Todavía no hay notas en este periodo.</p></>;
   return (
     <div className="text-left">
+      {missing}
       <Bar categories={categories} />
       <p className="mt-2! mb-0! text-sm text-slate-700">Cada color es una categoría. La parte rayada son los puntos que faltan.</p>
 
@@ -114,8 +139,9 @@ export default function NotaDetalle({ grade, links = true }) {
               <li key={i.id} className="flex items-center justify-between gap-3 py-1.5">
                 <span className="min-w-0">
                   <span className="block font-bold text-slate-900 break-words">{i.title}</span>
-                  <span className="block text-sm text-slate-700">Aquí puedes ganar {one(i.wins)} puntos</span>
-                  {i.worth < 1 && <span className="block text-sm text-slate-700">Ya pasó la fecha: lo que hagas hoy vale el {Math.round(i.worth * 100)}%</span>}
+                  <span className="block text-sm text-slate-700">Aquí tu nota puede subir {one(i.wins)}</span>
+                  {i.text && <span className="block text-sm text-slate-700">{i.text}</span>}
+                  {!i.text && i.worth < 1 && <span className="block text-sm text-slate-700">Ya pasó la fecha: lo que hagas hoy vale el {Math.round(i.worth * 100)}%</span>}
                 </span>
                 {links
                   ? <Link to={i.href} className="shrink-0 rounded-lg bg-[#1f5a46] px-4 py-3 text-sm font-bold text-white hover:bg-[#174534]">{i.action}</Link>

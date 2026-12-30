@@ -277,7 +277,7 @@ const PracticeCardsUploader = () => {
           gradeWeight: Number(item.gradeWeight) || 5,
           excused: !!item.excused,
           topic: (item.topic || '').trim(),
-          ...(item.countsAs === 'practica' && { countsAs: 'practica', lesson: item.lesson.trim() }),
+          ...(item.countsAs === 'practica' && { countsAs: 'practica', lesson: item.lesson.trim(), points: Number(item.points) || null }),
           // Same transform the single-card editor runs at save time — lets a
           // question be authored in its more natural raw shape (e.g.
           // word_bank_cloze's {{answer}}-tagged rawText) instead of the
