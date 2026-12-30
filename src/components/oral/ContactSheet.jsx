@@ -21,14 +21,14 @@ const Holes = () => (
 
 // A theme's photos as a photographer's contact sheet: one roll of film, and a red ring
 // around each photo the student has already talked about.
-export default function ContactSheet({ fotos, name, mine }) {
+export default function ContactSheet({ fotos, name, mine, base }) {
   return (
     <ul className="m-0! grid list-none! grid-cols-2 gap-y-3 p-0! sm:grid-cols-3 lg:grid-cols-4">
       {fotos.map((f, i) => {
         const record = mine?.get(f.id);
         return (
           <li key={f.id} className="bg-[#14110f]">
-            <Link to={`/oral/${f.id}`} className="group block focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-[#f5c518]">
+            <Link to={`${base}/${f.id}`} className="group block focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-[#f5c518]">
               <Holes />
               <span className="relative mx-1.5 block aspect-3/2 overflow-hidden rounded-sm bg-stone-700">
                 <Foto foto={f} className="h-full w-full object-cover transition-[filter] group-hover:brightness-110" />

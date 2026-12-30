@@ -1892,12 +1892,14 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   Saved in `conversacion_notes` as `{uid}_{id}__rubrica` with `kind: 'rubrica'`, private to the
   student and the teacher, and apart from the notes, which overwrite their own record. The
   Gradebook and its CSV get an `[Español Práctico] <título>` column once the day has come.
-- **Oral del IB: habla de una foto** (`/oral`, `utils/oral.js`, `components/oral/`; Dec 25, 2026): 99
-  photos with questions, as a contact sheet per IB theme. **Teacher only (Scott, Dec 31, 2026): they are the photos of the real exam, and
-  students must never see them or their questions ahead of time.** So the routes are `AdminRoute`, and everything is in
-  `lesson_plan_notes/oral_fotos` and `oral_foto_<id>`, which only he can read: never in Storage (public), another collection or this repo.
-  A student page needs other photos, chosen by him. `/oral/examen` is a practice exam with the
-  IB's times. `/admin-oral` plays the recordings and grades them with the IB rubric (`data/oralRubric.json`). Recordings are never a grade.
+- **Oral del IB: habla de una foto** (`/oral`, `utils/oral.js`, `components/oral/`; Dec 25, 2026), a contact sheet per IB theme. There are
+  two sets, and they must never mix. **Practice, for students**: 50 free Flickr photos (CC BY, so the credit under each one must stay) with
+  questions of our own, in `oral_practica/_bundle` and Storage `oral_practica/`. **The real exam's 99 photos (`/admin-oral/fotos`, teacher only;
+  Scott, Dec 30, 2026): students must never see them or their questions ahead of time.** They are in `lesson_plan_notes/oral_fotos` and
+  `oral_foto_<id>`, which only he can read: never in Storage (public), another collection or this repo, and check a new practice question against
+  theirs before saving it. `/oral/examen` is a practice exam with the IB's times. `/admin-oral` plays the recordings, grades them with the IB rubric
+  (`data/oralRubric.json`) and assigns a practice theme to a día (a `conversaciones` doc with `externalLink`; with a día it has the
+  self-evaluation rubric too, `canHaveRubric`). Recordings are never a grade.
   **Student recordings go in `conversacion_notes`, never in Storage**, where every file is public. A document
   holds under 1 MB, so the sound is in separate pieces (`kind: 'oral_audio'`): any new query on that collection
   must filter by `kind`, or it downloads everybody's audio. `useRecorder` is reusable anywhere.

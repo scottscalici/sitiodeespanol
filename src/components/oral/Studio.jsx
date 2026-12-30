@@ -82,7 +82,7 @@ const Saved = ({ record, tramo }) =>
 
 // One photo: prepare, present it and answer about it. In the exam (`exam`) those are three
 // steps in order, with the IB's times and no help on the screen.
-export default function Studio({ foto, tema, number, exam, saved, onSaved }) {
+export default function Studio({ foto, tema, number, exam, saved, onSaved, base }) {
   const { currentUser, userData } = useAuth();
   const uid = currentUser && !currentUser.isAnonymous ? currentUser.uid : null;
   const [step, setStep] = useState(exam ? 'preparar' : 'todo'); // exam: preparar | presentar | contestar
@@ -130,6 +130,7 @@ export default function Studio({ foto, tema, number, exam, saved, onSaved }) {
             </details>
           )}
         </figcaption>
+        {foto.credito && <p className="m-0! px-1 pt-1 text-xs text-stone-300">Foto: <a href={foto.fuente} target="_blank" rel="noopener noreferrer" className="underline">{foto.credito}</a></p>}
       </figure>
 
       {saved && !exam && <Review record={saved} />}
@@ -189,7 +190,7 @@ export default function Studio({ foto, tema, number, exam, saved, onSaved }) {
                 </p>
               </div>
               <p className="mt-3! mb-0! text-stone-700">Solo tu profe y tú pueden escucharla.</p>
-              {status === 'saved' && <Link to={`/oral?tema=${foto.tema}`} className="mt-4 inline-block font-bold underline underline-offset-4">Elegir otra foto</Link>}
+              {status === 'saved' && <Link to={`${base}?tema=${foto.tema}`} className="mt-4 inline-block font-bold underline underline-offset-4">Elegir otra foto</Link>}
             </>
           )}
         </section>

@@ -13,10 +13,10 @@ import { hasSelfEvaluation } from '../utils/selfEvaluation';
 const BACK = 'mb-6 inline-block rounded-lg bg-white px-4 py-2 font-bold text-stone-900 ring-1 ring-stone-300 hover:underline';
 const H1 = 'text-3xl! sm:text-4xl! font-black! tracking-tight! text-stone-900! m-0!';
 
-const Exam = ({ temas, fotos, mine, onSaved }) => {
+const Exam = ({ temas, fotos, mine, onSaved, base }) => {
   const [pair] = useState(() => examPair(fotos));
   const [foto, setFoto] = useState(null);
-  if (foto) return <Studio exam foto={foto} tema={temas[foto.tema]} saved={mine?.get(foto.id)} onSaved={onSaved} />;
+  if (foto) return <Studio exam base={base} foto={foto} tema={temas[foto.tema]} saved={mine?.get(foto.id)} onSaved={onSaved} />;
   return (
     <>
       <h1 className={H1}>Simulacro del oral</h1>
@@ -34,7 +34,9 @@ const Exam = ({ temas, fotos, mine, onSaved }) => {
 };
 
 // /oral, the photos for the IB oral; /oral/:id, one of them; /oral/examen, a practice exam.
-export default function OralPage() {
+// The teacher's /admin-oral/fotos is the same with the real exam's photos (`secret`).
+export default function OralPage({ secret = false }) {
+  const base = secret ? '/admin-oral/fotos' : '/oral';
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
   const { currentUser, userData } = useAuth();
@@ -46,13 +48,13 @@ export default function OralPage() {
   const [assigned, setAssigned] = useState([]);
 
   useEffect(() => {
-    fetchOral()
+    fetchOral(secret)
       .then(setData)
       .catch((err) => {
         console.error('Error loading the photos:', err);
         setData({ temas: {}, fotos: [] });
       });
-  }, []);
+  }, [secret]);
   useEffect(() => {
     getCachedCollection('conversaciones')
       .then((list) => setAssigned(list.filter((c) => c.oral && hasSelfEvaluation(c))))
@@ -71,7 +73,7 @@ export default function OralPage() {
   const tema = TEMA_IDS.includes(params.get('tema')) ? params.get('tema') : TEMA_IDS[0];
   const shown = useMemo(() => fotos.filter((f) => f.tema === (foto?.tema || tema)), [fotos, foto, tema]);
   // The rubric comes with a theme from the day it's assigned, like in Tabú.
-  const today = assigned.find((c) => c.id === oralAssignmentId(foto?.tema || tema) && (isAdmin || ([c.courses || []].flat().includes(course) && [c.dias || []].flat().some((d) => days.has(Number(d))))));
+  const today = !secret && assigned.find((c) => c.id === oralAssignmentId(foto?.tema || tema) && (isAdmin || ([c.courses || []].flat().includes(course) && [c.dias || []].flat().some((d) => days.has(Number(d))))));
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [id]);
@@ -79,18 +81,18 @@ export default function OralPage() {
   let page;
   if (!data) page = <p className="text-lg font-bold">Revelando las fotos…</p>;
   else if (!fotos.length || (id && id !== 'examen' && !foto)) page = <p className="text-lg font-bold">{fotos.length ? 'No encontramos esa foto.' : 'Las fotos no cargaron. Actualiza la página.'}</p>;
-  else if (id === 'examen') page = <Exam temas={temas} fotos={fotos} mine={mine} onSaved={onSaved} />;
-  else if (foto) page = <Studio key={foto.id} foto={foto} tema={temas[foto.tema]} number={shown.indexOf(foto) + 1} saved={mine?.get(foto.id)} onSaved={onSaved} />;
+  else if (id === 'examen') page = <Exam base={base} temas={temas} fotos={fotos} mine={mine} onSaved={onSaved} />;
+  else if (foto) page = <Studio key={foto.id} base={base} foto={foto} tema={temas[foto.tema]} number={shown.indexOf(foto) + 1} saved={mine?.get(foto.id)} onSaved={onSaved} />;
   else {
     const done = shown.filter((f) => mine?.has(f.id)).length;
     page = (
       <>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-prose">
-            <h1 className={H1}>Habla de una foto</h1>
-            <p className="mt-2! text-lg">Práctica para el oral del IB. Elige una foto, grábate y entrega tu grabación.</p>
+            <h1 className={H1}>{secret ? 'Fotos del examen de verdad' : 'Habla de una foto'}</h1>
+            <p className="mt-2! text-lg">{secret ? 'Solo tú puedes ver estas fotos y sus preguntas.' : 'Práctica para el oral del IB. Elige una foto, grábate y entrega tu grabación.'}</p>
           </div>
-          <Link to="/oral/examen" className="inline-flex min-h-12 items-center rounded-xl bg-[#b42318] px-6 py-3 text-lg font-black text-white hover:bg-[#8f1b12]">Hacer un simulacro</Link>
+          <Link to={`${base}/examen`} className="inline-flex min-h-12 items-center rounded-xl bg-[#b42318] px-6 py-3 text-lg font-black text-white hover:bg-[#8f1b12]">Hacer un simulacro</Link>
         </div>
         <nav aria-label="Temas" className="mt-6 mb-4 flex flex-wrap gap-2">
           {TEMA_IDS.map((t) => (
@@ -100,7 +102,7 @@ export default function OralPage() {
           ))}
         </nav>
         {done > 0 && <p className="mb-3! font-bold">En este tema ya hablaste de {done === 1 ? 'una foto' : `${done} fotos`}, de {shown.length}.</p>}
-        <ContactSheet fotos={shown} name={temas[tema]?.nombre} mine={mine} />
+        <ContactSheet fotos={shown} name={temas[tema]?.nombre} mine={mine} base={base} />
       </>
     );
   }
@@ -110,7 +112,7 @@ export default function OralPage() {
       {/* The light table the film is on. */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 bg-[#eceae3]" />
       <main className={`relative z-10 mx-auto px-4 pt-8 ${id && id !== 'examen' ? 'max-w-3xl' : id ? 'max-w-4xl' : 'max-w-5xl'}`}>
-        <Link to={id ? `/oral${foto ? `?tema=${foto.tema}` : ''}` : '/conversaciones'} className={BACK}>← {id ? 'Volver a las fotos' : 'Volver a Conversaciones'}</Link>
+        <Link to={id ? `${base}${foto ? `?tema=${foto.tema}` : ''}` : secret ? '/admin-oral' : '/conversaciones'} className={BACK}>← {id ? 'Volver a las fotos' : secret ? 'Volver a las grabaciones' : 'Volver a Conversaciones'}</Link>
         {page}
         {today && fotos.length > 0 && id !== 'examen' && <div className="mt-10"><SelfEvaluation key={today.id} activityId={today.id} ib /></div>}
       </main>

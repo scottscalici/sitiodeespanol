@@ -316,8 +316,10 @@ function AuthenticatedApp({ loading, user, role }) {
             <Route path="/escribir" element={<EscribirPage />} />
             <Route path="/escribir/:id" element={<EscribirPage />} />
             <Route path="/admin-escritos" element={<AdminRoute user={user} role={role}><EscritosManager /></AdminRoute>} />
-            <Route path="/oral" element={<AdminRoute user={user} role={role}><OralPage /></AdminRoute>} />
-            <Route path="/oral/:id" element={<AdminRoute user={user} role={role}><OralPage /></AdminRoute>} />
+            <Route path="/oral" element={<OralPage />} />
+            <Route path="/oral/:id" element={<OralPage />} />
+            <Route path="/admin-oral/fotos" element={<AdminRoute user={user} role={role}><OralPage key="secret" secret /></AdminRoute>} />
+            <Route path="/admin-oral/fotos/:id" element={<AdminRoute user={user} role={role}><OralPage key="secret" secret /></AdminRoute>} />
             <Route path="/admin-oral" element={<AdminRoute user={user} role={role}><OralManager /></AdminRoute>} />
             <Route path="/admin-ruido" element={<AdminRoute user={user} role={role}><RuidoPage /></AdminRoute>} />
             <Route path="/admin-tele" element={<AdminRoute user={user} role={role}><TelePage /></AdminRoute>} />

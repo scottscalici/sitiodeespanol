@@ -5,7 +5,7 @@ import { SavedSound } from '../../components/oral/Sound';
 import rubric from '../../data/oralRubric.json';
 import { longDate } from '../../utils/examFlights';
 import { getCachedCollection } from '../../utils/firestoreCache';
-import { CRITERIOS, TEMA_IDS, TRAMOS, aspectsOf, clock, deleteRecording, fetchAllRecordings, fetchOral, isReviewed, loadSound, pointsFor, saveReview } from '../../utils/oral';
+import { CRITERIOS, TEMA_IDS, TRAMOS, aspectsOf, assignOral, clock, deleteRecording, fetchAllRecordings, fetchOral, isReviewed, loadSound, oralAssignmentId, pointsFor, saveReview } from '../../utils/oral';
 
 const H2 = 'text-2xl! font-black! text-slate-900! m-0!';
 const PLAIN = 'min-h-11 rounded-lg border border-slate-400 bg-white px-4 py-2 font-bold hover:bg-slate-100';
@@ -117,13 +117,43 @@ const Recording = ({ record, ibLevel, foto, tema, onChange, onRemove }) => {
   );
 };
 
-// The recordings, the ones nobody has answered first, and the photos.
+const Assign = ({ tema, nombre, dia }) => {
+  const [value, setValue] = useState(dia ?? '');
+  const [status, setStatus] = useState('');
+  const save = async () => {
+    const text = String(value).trim();
+    const next = text === '' ? null : Number(text);
+    if (text === String(dia ?? '') && !status) return;
+    if (next !== null && !Number.isInteger(next)) return;
+    setStatus('Guardando…');
+    try {
+      await assignOral(tema, nombre, next);
+      setStatus('Guardado');
+    } catch (err) {
+      console.error('Error assigning the oral:', err);
+      setStatus('No se guardó');
+    }
+  };
+  return (
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
+      <Link to={`/oral?tema=${tema}`} className="min-w-0 flex-1 basis-56 font-bold text-teal-800 underline underline-offset-4">{nombre}</Link>
+      <label className="flex items-center gap-2">
+        Día
+        <input value={value} onChange={(e) => setValue(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} inputMode="numeric" className="w-20 rounded-lg border border-slate-400 bg-white p-2 text-center font-bold" />
+      </label>
+      <span role="status" className="w-24 text-sm text-slate-600">{status}</span>
+    </li>
+  );
+};
+
+// The recordings, the ones nobody has answered first, the day each theme is assigned and the
+// exam's photos.
 export default function OralManager() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => {
-    Promise.all([fetchOral(), fetchAllRecordings(), getCachedCollection('users')])
-      .then(([oral, records, users]) => setData({ ...oral, levels: new Map(users.map((u) => [u.id, u.ibLevel])), records: records.sort((a, b) => isReviewed(a) - isReviewed(b)) }))
+    Promise.all([fetchOral(), fetchAllRecordings(), getCachedCollection('conversaciones', { force: true }), getCachedCollection('users')])
+      .then(([oral, records, conversations, users]) => setData({ ...oral, levels: new Map(users.map((u) => [u.id, u.ibLevel])), records: records.sort((a, b) => isReviewed(a) - isReviewed(b)), dias: Object.fromEntries(conversations.filter((c) => c.oral).map((c) => [c.id, [c.dias || []].flat()[0]])) }))
       .catch((err) => {
         console.error('Error loading the recordings:', err);
         setError('No se pudo cargar. Actualiza la página.');
@@ -153,11 +183,16 @@ export default function OralManager() {
             </ul>
           </section>
           <section className="mt-10">
-            <h2 className={H2}>Fotos</h2>
-            <p className="mt-1! max-w-prose">Son las del oral de verdad, así que solo tú puedes verlas.</p>
+            <h2 className={H2}>Asignar un tema</h2>
+            <p className="mt-1! max-w-prose">Escribe un día para que salga en Conversación con Español 4. Son las fotos de práctica, y los estudiantes pueden usar todos los temas cuando quieran.</p>
             <ul className="m-0! list-none! divide-y divide-slate-200 rounded-xl border border-slate-300 bg-white px-4! py-2!">
-              {TEMA_IDS.map((t) => <li key={t} className="py-3"><Link to={`/oral?tema=${t}`} className="font-bold text-teal-800 underline underline-offset-4">{data.temas[t]?.nombre}</Link></li>)}
+              {TEMA_IDS.map((t) => <Assign key={t} tema={t} nombre={data.temas[t]?.nombre} dia={data.dias[oralAssignmentId(t)]} />)}
             </ul>
+          </section>
+          <section className="mt-10">
+            <h2 className={H2}>Fotos del examen de verdad</h2>
+            <p className="mt-1! max-w-prose">Solo tú puedes ver estas fotos y sus preguntas.</p>
+            <Link to="/admin-oral/fotos" className="font-bold text-teal-800 underline underline-offset-4">Ver las fotos del examen</Link>
           </section>
         </>
       )}
