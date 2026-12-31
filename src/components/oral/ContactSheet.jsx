@@ -31,7 +31,7 @@ export default function ContactSheet({ fotos, name, mine, base }) {
             <Link to={`${base}/${f.id}`} className="group block focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-[#f5c518]">
               <Holes />
               <span className="relative mx-1.5 block aspect-3/2 overflow-hidden rounded-sm bg-stone-700">
-                <Foto foto={f} className="h-full w-full object-cover transition-[filter] group-hover:brightness-110" />
+                <Foto small foto={f} className="h-full w-full object-cover transition-[filter] group-hover:brightness-110" />
                 {record && <Ring n={i} />}
               </span>
               <span className="flex items-baseline justify-between px-2 pt-1 text-sm font-bold text-[#f0a63c]">

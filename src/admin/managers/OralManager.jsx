@@ -95,7 +95,7 @@ const Recording = ({ record, ibLevel, foto, tema, onChange, onRemove }) => {
   return (
     <li className="rounded-xl border border-slate-300 bg-white p-4">
       <div className="flex flex-wrap items-start gap-4">
-        {foto && <Foto foto={foto} className="h-auto w-40 rounded-md" />}
+        {foto && <Foto small foto={foto} className="h-auto w-40 rounded-md" />}
         <div className="min-w-0 flex-1 basis-64">
           <h3 className="text-lg! font-black! text-slate-900! m-0!">{record.nombre}</h3>
           <p className="m-0! text-slate-700">

@@ -4,10 +4,15 @@ import { getCachedDoc, invalidateCollectionCache } from './firestoreCache';
 import { shuffled } from './tabu';
 
 // The IB oral with photos. There are two sets, and they must never mix:
-//   Practice, for students (/oral): free photos, in oral_practica/_bundle
+//   Practice, for students (/oral), in oral_practica/_bundle:
 //     { temas: { [id]: { nombre, preguntas: [{ p, f }] } },
-//       fotos: { [id]: { tema, n, descripcion, w, h, imagen, credito, fuente, preguntas: [{ p, f }] } } }
+//       fotos: { [id]: { tema, n, titulo?, descripcion, w, h, preguntas: [{ p, f }], ayuda?: true,
+//                        imagen?, credito?, fuente? } } }
 //     (p = the question, f = an easier one about the same thing)
+//     The free photos have an address (`imagen`). The class's own old ones (ficha-*, ronda-*)
+//     aren't free, so they are only for people who are signed in, never in Storage:
+//     oral_practica/foto_{id}: { type, bytes, ayuda?: [{ titulo, items }] }
+//     oral_practica/mini_{tema}: { type, fotos: { [id]: bytes } }, small, for the contact sheet
 //   The real exam's (/admin-oral/fotos): students must not see them, or their questions, ahead
 //   of time, so they are in records only the teacher can read, never in Storage (public) or in
 //   a collection students can open:
@@ -29,22 +34,25 @@ export const PREPARACION = 15 * 60;
 
 export const fetchOral = async (secret = false) => {
   const data = secret ? (await getDoc(doc(db, 'lesson_plan_notes', 'oral_fotos'))).data() : await getCachedDoc('oral_practica', '_bundle');
-  const fotos = Object.entries(data?.fotos || {}).map(([id, f]) => ({ id, ...f })).sort((a, b) => a.n - b.n);
+  const fotos = Object.entries(data?.fotos || {}).map(([id, f]) => ({ id, ...f, secret })).sort((a, b) => a.n - b.n);
   return { temas: data?.temas || {}, fotos };
 };
+// A record with photos is read once, the first time it's needed.
 const loaded = new Map();
-// Each of the exam's photos is read once, the first time it's needed.
-export const fotoUrl = (id) => {
-  if (!loaded.has(id)) {
-    const photo = getDoc(doc(db, 'lesson_plan_notes', `oral_foto_${id}`)).then((snap) => {
-      const { type, bytes } = snap.data() || {};
-      return bytes ? URL.createObjectURL(new Blob([bytes.toUint8Array()], { type })) : null;
-    });
-    photo.catch(() => loaded.delete(id));
-    loaded.set(id, photo);
+const once = (ref, read) => {
+  if (!loaded.has(ref.path)) {
+    const record = getDoc(ref).then((snap) => read(snap.data() || {}));
+    record.catch(() => loaded.delete(ref.path));
+    loaded.set(ref.path, record);
   }
-  return loaded.get(id);
+  return loaded.get(ref.path);
 };
+const asUrl = (bytes, type) => (bytes ? URL.createObjectURL(new Blob([bytes.toUint8Array()], { type })) : null);
+export const loadFoto = ({ id, secret }) =>
+  once(secret ? doc(db, 'lesson_plan_notes', `oral_foto_${id}`) : doc(db, 'oral_practica', `foto_${id}`), ({ type, bytes, ayuda }) => ({ url: asUrl(bytes, type), ayuda }));
+const loadMinis = (tema) =>
+  once(doc(db, 'oral_practica', `mini_${tema}`), ({ type, fotos = {} }) => Object.fromEntries(Object.entries(fotos).map(([id, bytes]) => [id, asUrl(bytes, type)])));
+export const fotoUrl = async (foto, small) => (small && !foto.secret ? (await loadMinis(foto.tema))[foto.id] : (await loadFoto(foto)).url);
 export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 // In the exam the teacher shows two photos from different themes and the student picks.

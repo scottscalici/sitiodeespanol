@@ -1894,8 +1894,9 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   student and the teacher, and apart from the notes, which overwrite their own record. The
   Gradebook and its CSV get an `[Español Práctico] <título>` column once the day has come.
 - **Oral del IB: habla de una foto** (`/oral`, `utils/oral.js`, `components/oral/`; Dec 25, 2026), a contact sheet per IB theme. There are
-  two sets, and they must never mix. **Practice, for students**: 50 free Flickr photos (CC BY, so the credit under each one must stay) with
-  questions of our own, in `oral_practica/_bundle` and Storage `oral_practica/`. **The real exam's 99 photos (`/admin-oral/fotos`, teacher only;
+  two sets, and they must never mix. **Practice, for students** (`oral_practica`): 50 free Flickr photos (CC BY, so the credit under each one must stay;
+  files in Storage), and since Dec 31, 2026 his own old ones, 76 topic cards (`ficha-*`, his questions and vocabulary) and 167 photos former students sent him (`ronda-*`).
+  Those aren't free, so never put them in Storage: they are records that need a login (`foto_{id}`, plus one `mini_{tema}` for the contact sheet). **The real exam's 99 photos (`/admin-oral/fotos`, teacher only;
   Scott, Dec 30, 2026): students must never see them or their questions ahead of time.** They are in `lesson_plan_notes/oral_fotos` and
   `oral_foto_<id>`, which only he can read: never in Storage (public), another collection or this repo, and check a new practice question against
   theirs before saving it. `/oral/examen` is a practice exam with the IB's times. `/admin-oral` plays the recordings, grades them with the IB rubric

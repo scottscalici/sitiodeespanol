@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { PREPARACION, TRAMOS, clock, loadSound, maxSeconds, questionsFor, saveRecording } from '../../utils/oral';
+import { PREPARACION, TRAMOS, clock, loadFoto, loadSound, maxSeconds, questionsFor, saveRecording } from '../../utils/oral';
 import Foto from './Foto';
 import Recorder from './Recorder';
 import Review from './Review';
@@ -45,6 +45,33 @@ const Countdown = ({ onEnd }) => {
   return <p className="m-0! text-5xl font-black tabular-nums" role="timer">{clock(left)}</p>;
 };
 
+// The words that came with the class's own topic cards.
+const Ayuda = ({ foto }) => {
+  const [lists, setLists] = useState([]);
+  useEffect(() => {
+    let cancelled = false;
+    loadFoto(foto)
+      .then(({ ayuda = [] }) => !cancelled && setLists(ayuda))
+      .catch((err) => console.error('Error loading the vocabulary:', err));
+    return () => {
+      cancelled = true;
+    };
+  }, [foto]);
+  return (
+    <details className="mt-5 rounded-lg bg-stone-100 px-4 py-2 text-lg">
+      <summary className="min-h-7 cursor-pointer font-bold">Ver ayuda: vocabulario</summary>
+      <dl className="m-0! mt-2! grid gap-x-8 gap-y-3 pb-2 sm:grid-cols-2">
+        {lists.map(({ titulo, items }) => (
+          <div key={titulo}>
+            <dt className="font-bold">{titulo}</dt>
+            <dd className="m-0! leading-relaxed">{items.join(', ')}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
+};
+
 const Notes = ({ value, onChange }) => (
   <label className="mt-4 block font-bold">
     Tus notas (hasta 10 líneas)
@@ -81,7 +108,7 @@ const Saved = ({ record, tramo }) =>
   ) : null;
 
 // One photo: prepare, present it and answer about it. In the exam (`exam`) those are three
-// steps in order, with the IB's times and no help on the screen.
+// steps in order, with the IB's times and only the vocabulary as help.
 export default function Studio({ foto, tema, number, exam, saved, onSaved, base }) {
   const { currentUser, userData } = useAuth();
   const uid = currentUser && !currentUser.isAnonymous ? currentUser.uid : null;
@@ -122,7 +149,7 @@ export default function Studio({ foto, tema, number, exam, saved, onSaved, base 
       <figure className="m-0 overflow-hidden rounded-2xl bg-[#14110f] p-2 sm:p-3">
         <Foto foto={foto} className="mx-auto h-auto max-h-[70vh] w-auto max-w-full rounded-md" />
         <figcaption className="flex flex-wrap items-baseline justify-between gap-x-4 px-1 pt-2 font-bold text-[#f0a63c]">
-          <span>{tema?.nombre}{number ? `, foto ${number}` : ''}</span>
+          <span>{tema?.nombre}{number ? `, foto ${number}` : ''}{foto.titulo ? `: ${foto.titulo}` : ''}</span>
           {!exam && (
             <details className="text-white">
               <summary className="cursor-pointer py-1">¿Qué se ve?</summary>
@@ -146,6 +173,7 @@ export default function Studio({ foto, tema, number, exam, saved, onSaved, base 
           ) : (
             <Guion />
           )}
+          {foto.ayuda && <Ayuda foto={foto} />}
           <Notes value={notes} onChange={setNotes} />
           {exam && <button type="button" onClick={() => setStep('presentar')} className={`mt-5 ${MAIN}`}>Ya puedo empezar</button>}
         </section>
