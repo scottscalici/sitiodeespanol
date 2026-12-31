@@ -19,7 +19,10 @@ export default function CuriosidadReading({ reading, number, total }) {
           <ScreenPlayer source={source} title={reading.title} onState={ignore} onBlocked={onBlocked} />
         </div>
       ) : reading.img && (
-        <img src={reading.img} alt="" className="max-h-56 w-full shrink-0 self-start rounded-xl object-contain sm:max-h-72 sm:w-56" />
+        <div className="w-full shrink-0 self-start sm:w-56">
+          <img src={reading.img} alt="" className="max-h-56 w-full rounded-xl object-contain sm:max-h-72" />
+          {reading.credito && <p className="m-0! pt-1 text-xs! text-sky-200">Foto: <a href={reading.fuente} target="_blank" rel="noopener noreferrer" className="underline">{reading.credito}</a></p>}
+        </div>
       )}
       {blocked && (
         <p role="status" className="m-0! rounded-lg bg-amber-300 p-3 text-base! font-bold text-stone-950">YouTube está bloqueado en esta red, así que este video no se puede ver aquí. En casa, sí.</p>

@@ -326,7 +326,7 @@ const CuriosidadQuestionsModal = ({ curiosidad, onClose, onSave }) => {
                   placeholder="Texto"
                   className="w-full border border-slate-300 rounded-lg p-2 text-sm"
                 />
-                <ImageUploadField value={r.img} onChange={(url) => updateReading(r.id, { img: url })} folder="curiosidades" />
+                <ImageUploadField value={r.img} onChange={(url) => updateReading(r.id, { img: url, credito: '', fuente: '' })} folder="curiosidades" />
                 <input
                   type="text"
                   value={r.video || ''}
