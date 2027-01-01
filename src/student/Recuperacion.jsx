@@ -439,6 +439,7 @@ export default function Recuperacion() {
 
         {phase === 'session' && gateSegment && (
           <WorkoutEngine
+            course={course}
             key={`${selectedCircle.id}_${sessionNonce}`}
             segment={gateSegment}
             history={EMPTY_HISTORY}

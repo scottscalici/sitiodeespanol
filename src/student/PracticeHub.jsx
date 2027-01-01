@@ -436,6 +436,7 @@ export default function PracticeHub() {
 
       {activeCircle && (
         <WorkoutEngine
+          course={course}
           key={`${activeCircle.id}_${sessionNonce}`}
           segment={activeCircle.segment}
           history={EMPTY_HISTORY}

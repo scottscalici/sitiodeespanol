@@ -46,8 +46,14 @@ const GENERIC_QUESTION_FILLERS = [
 const HISTORY_CHANCE_BY_MODE = { new: 0, mixed: 0.5, review: 1 };
 const LEGACY_HISTORY_CHANCE = 0.2;
 
-export default function WorkoutEngine({ segment, history = [], sentenceHistory = [], podIndex = 0, onClose, onComplete }) {
+// Words that don't belong, mixed in with a sentence to put in order (Scott, Jan 1, 2027): none for
+// Spanish 2, who found them too hard, and two for Spanish 4.
+const extraTilesFor = (course) => (course === 's4' ? 2 : 0);
+
+// `course` is the class the page is open for, which for the teacher isn't their own.
+export default function WorkoutEngine({ course, segment, history = [], sentenceHistory = [], podIndex = 0, onClose, onComplete }) {
   const { currentUser, userData } = useAuth();
+  const extraTiles = extraTilesFor(course || userData?.course);
 
   // Local, optimistic copy of the student's Pass Card count — AuthContext
   // deliberately has no live listener on users/{uid} (see CLAUDE.md's
@@ -458,6 +464,7 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
       // multiple-choice passes false so a multi-word term like "Las Bellas
       // Artes" stays whole instead of showing up as a bare "las" option.
       const getWordDistractors = (count, excludeWordsArray = [], { truncateToFirstWord = true } = {}) => {
+          if (count <= 0) return [];
           let options = [];
           const excludeLower = excludeWordsArray.map(w => w.trim().toLowerCase());
 
@@ -526,7 +533,7 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
 
               generatedQueue.push({
                   id: `q_rev_${i}`, type: 'sentence_builder', prompt: engTrans, engTrans: engTrans,
-                  options: shuffle([...correctWords, ...getWordDistractors(2, correctWords)]),
+                  options: shuffle([...correctWords, ...getWordDistractors(extraTiles, correctWords)]),
                   correctAnswer: spaSentence.replace(/[.,!?¿¡]/g, '').trim(), topic: `Repaso: ${revConcept.label}`,
                   _pointCategory: 'regular'
               });
@@ -628,7 +635,7 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
                   const correctWords = cleanDisplay.split(' ');
                   generatedQueue.push({
                       id: `q_${i}`, type: 'sentence_builder', prompt: engTrans, engTrans: engTrans,
-                      options: shuffle([...correctWords, ...getGrammarWordDistractors(2, correctWords, targetTags)]),
+                      options: shuffle([...correctWords, ...getGrammarWordDistractors(extraTiles, correctWords, targetTags)]),
                       correctAnswer: cleanDisplay, altAnswers: targetAltAnswers, topic: target.tags || 'Gramática', _pointCategory: 'sentence'
                   });
               }
@@ -656,7 +663,7 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
                   const correctWords = cleanDisplay.split(' ');
                   generatedQueue.push({
                       id: `q_${i}`, type: 'sentence_builder', prompt: engTrans, engTrans: engTrans,
-                      options: shuffle([...correctWords, ...getGrammarWordDistractors(2, correctWords, targetTags)]),
+                      options: shuffle([...correctWords, ...getGrammarWordDistractors(extraTiles, correctWords, targetTags)]),
                       correctAnswer: cleanDisplay, altAnswers: targetAltAnswers, topic: target.tags || 'Gramática', _pointCategory: 'sentence'
                   });
               }
@@ -711,7 +718,7 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
                   // Also exclude the phrase's individual words, not just the
                   // combined tile text, so a distractor draw can't put a
                   // second freestanding "mal" on the board alongside it.
-                  let wordBank = shuffle([...correctWords, ...getWordDistractors(3, [...correctWords, ...infinitive.split(' ')])]);
+                  let wordBank = shuffle([...correctWords, ...getWordDistractors(extraTiles, [...correctWords, ...infinitive.split(' ')])]);
                   generatedQueue.push({
                       id: `q_${i}`, type: 'sentence_builder_complex',
                       prompt: engTrans, engTrans: engTrans, options: wordBank,
@@ -749,7 +756,7 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
                   // --- SCRAMBLED SENTENCE: rebuild the whole sentence, blank filled in ---
                   let cleanDisplay = spaSentence.replace(onePartMatch[0], answer).replace(/[.,!?¿¡]/g, '').trim();
                   let correctWords = cleanDisplay.split(' ');
-                  generatedQueue.push({ id: `q_${i}`, type: 'sentence_builder', prompt: engTrans, engTrans: engTrans, options: shuffle([...correctWords, ...getGrammarWordDistractors(2, correctWords, targetTags)]), correctAnswer: cleanDisplay, altAnswers: targetAltAnswers, topic: target.tags || 'Gramática', _pointCategory: 'sentence' });
+                  generatedQueue.push({ id: `q_${i}`, type: 'sentence_builder', prompt: engTrans, engTrans: engTrans, options: shuffle([...correctWords, ...getGrammarWordDistractors(extraTiles, correctWords, targetTags)]), correctAnswer: cleanDisplay, altAnswers: targetAltAnswers, topic: target.tags || 'Gramática', _pointCategory: 'sentence' });
               }
           } else {
               let cleanDisplay = spaSentence.replace(/[.,!?¿¡]/g, '').trim();
@@ -767,7 +774,7 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
                   generatedQueue.push({ id: `q_${i}`, type: 'speak', isDictation: true, prompt: cleanDisplay, engTrans: engTrans, correctAnswer: cleanDisplay, altAnswers: targetAltAnswers, topic: target.tags || 'Dictado (Hablar)', _pointCategory: 'sentence' });
               } else {
                   let correctWords = cleanDisplay.split(' ');
-                  generatedQueue.push({ id: `q_${i}`, type: 'sentence_builder', prompt: engTrans, engTrans: engTrans, options: shuffle([...correctWords, ...getGrammarWordDistractors(2, correctWords, targetTags)]), correctAnswer: cleanDisplay, altAnswers: targetAltAnswers, topic: target.tags || 'Gramática', _pointCategory: 'sentence' });
+                  generatedQueue.push({ id: `q_${i}`, type: 'sentence_builder', prompt: engTrans, engTrans: engTrans, options: shuffle([...correctWords, ...getGrammarWordDistractors(extraTiles, correctWords, targetTags)]), correctAnswer: cleanDisplay, altAnswers: targetAltAnswers, topic: target.tags || 'Gramática', _pointCategory: 'sentence' });
               }
           }
         }
@@ -991,7 +998,7 @@ export default function WorkoutEngine({ segment, history = [], sentenceHistory =
     };
 
     generateQuestions();
-  }, [segment, history]);
+  }, [segment, history, extraTiles]);
 
   // ========================================================================
   // RECONOCIMIENTO DE VOZ Y OPT-OUT

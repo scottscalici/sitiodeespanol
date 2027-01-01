@@ -633,6 +633,7 @@ export default function StudentLearningPath() {
       {/* RENDER THE WORKOUT ENGINE IF ACTIVE */}
       {activeWorkoutSegment && (
         <WorkoutEngine
+          course={course}
           segment={activeWorkoutSegment}
           podIndex={pods.findIndex((p) => p.segments.some((s) => s.id === activeWorkoutSegment.id))}
           history={activeWorkoutHistory.history}
