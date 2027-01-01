@@ -249,13 +249,13 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   weekly puzzle, the same for Spanish 2 and 4, whose answers' first letters spell a word. Made at `/admin-misterio`; students solve it at
   `/juegos/misterio` (newest open one) or `/juegos/misterio/{date}`; `/juegos/misterio/archivo` lists every open one. The El Recreo tile
   shows the dates, and nothing has to be opened by hand: a puzzle opens by its date. Its switch (with the Pasapalabra
-  ones) is on since Jan 1, 2027, so it opens when he merges. **Scoring is flat,
-  on purpose: 2 per clue, 10 for the word, unlimited tries for both, no bonus for being early** (it would make students pass the word
-  around, and knowing it helps with clues that are hard for everybody). Rules are pure functions in `utils/misterio.js`, saving in
-  `misterioData.js`. A puzzle is `misterio_puzzles/{date it opens}` with its own copy of the clues, so the bank can change freely. Dates are
+  ones) is on since Jan 1, 2027, so it opens when he merges. **Points (his numbers, Jan 1, 2027): 4 per clue,
+  2 once it has shown a letter, 20 for the word. Unlimited tries, and on purpose no bonus for being early** (it would make students pass the word
+  around, and knowing it helps with clues that are hard for everybody). Each different wrong answer shows one more letter of that clue, from the second on: the first never
+  shows, because those spell the word. Rules are pure functions in `utils/misterio.js`, saving in `misterioData.js`. A puzzle is `misterio_puzzles/{date it opens}` with its own copy of the clues, so the bank can change freely. Dates are
   Michigan's (`today()`, `opensAt()`), never class days. `config/misterio` holds the settings and the list of dates and can be read without
   a login: never a word or clue there. Students may only `get` a puzzle that is already open (a rule, by the server's clock), so never list
-  that collection on a student page. Progress is `progress.misterio[date]`: which rows are solved and how many there are, never what was typed, because classmates
+  that collection on a student page. Progress is `progress.misterio[date]`: which rows are solved, which showed a letter and how many there are, never what was typed, because classmates
   can read profiles. That mark also means "paid": `saveSolved()` gives `awardPoints()` a function instead of a number, which saves the points
   and the mark together, so nothing pays twice. Do the same in any new game that pays once. Never merge an empty map into a profile:
   Firestore replaces what was there. The word can be a phrase (REYES MAGOS): one row per
@@ -1459,11 +1459,12 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   anything that aims must use `reachableMonsters()`: a tunnelling Ciguapa and a
   flying Duende are `untouchable`.
   (9) **Levels and foods are pure rules in `levels.js`** (Scott's design, Jan 1, 2027). The game teaches no Spanish: it's the
-  reward for learning it, so it should be fun before it's hard, and it opens at 10,000 ranking points (`ENTRY_POINTS`, both courses).
+  reward for learning it, so it should be fun before it's hard, and it opens at 10,000 ranking points, 8,000 in Spanish 4 (`entryPoints`).
   Eleven worlds of three steps, 1-1 to 11-3, saved in `users.comidaCulturaLevel` as a plain number, 1 to 34 (34 = all beaten). Each world
   adds one monster to the Chupacabras. Every food after the Burrito and the Elote needs two keys, a world beaten AND points (`foodKeys`), and
   comes along to any level, old ones too; replaying earns nothing. Keep the Chile first, the Mesa before world 7 and the Nopal before world 11.
-  Three rows until the student has the Chile, then five from 2-1 on (`lanesFor`; his call); use `this.lanes`, never `LANE_COUNT`, for where
+  A world opens only with the food of the one before, both keys (`furthestLevel`; his call): without the points nobody moves on, they replay.
+  One row in 1-1, three in the rest of world 1, then five (`lanesFor`); use `this.lanes`, never `LANE_COUNT`, for where
   things can happen. An admin gets what each world could have at most.
   **Matched to the original PvZ's values, same day.** Costs, recharges,
   firing rate, income, arming/chewing times and durability now equal the real

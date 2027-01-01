@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { fetchVisibility } from '../utils/pasapalabraAccess';
 import InstallPage from '../components/comida/InstallPage';
 import Locked from '../components/comida/Locked';
-import { ENTRY_POINTS } from '../games/comidaContraCultura/levels';
+import { entryPoints } from '../games/comidaContraCultura/levels';
 import tacoArtUrl from '../games/comidaContraCultura/assets/doubletaco.svg';
 
 // The canvas is GAME_WIDTH × 600 (970×600). The aspect-ratio/max-width
@@ -134,7 +134,7 @@ const Game = ({ app = false }) => {
 };
 
 // Students can only play once the game's switch is on (see pasapalabraAccess.js) and
-// they have ENTRY_POINTS.
+// they have their course's points.
 // `app` is /comida/, the address of the Home Screen icon.
 export default function ComidaContraCultura({ app = false }) {
   const { userData } = useAuth();
@@ -152,7 +152,7 @@ export default function ComidaContraCultura({ app = false }) {
   }, [isAdmin]);
 
   const points = userData?.total_points || 0;
-  if (!isAdmin && userData && status === 'open' && points < ENTRY_POINTS) return <Locked points={points} />;
+  if (!isAdmin && userData && status === 'open' && points < entryPoints(userData.course)) return <Locked points={points} needed={entryPoints(userData.course)} />;
   if (isAdmin || (userData && status === 'open')) {
     if (!app) return <Game />;
     return openedFromIcon() ? <Game app /> : <InstallPage />;

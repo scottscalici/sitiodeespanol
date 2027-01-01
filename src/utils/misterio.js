@@ -9,8 +9,9 @@ export const DEFAULT_SETTINGS = {
   weekday: 3, // 0 = Sunday
   // Any number of tries, for the clues and for the word, and no bonus for being
   // first or fast: Scott's call, so nobody gains by passing the word around.
-  pointsPerClue: 2,
-  pointsWord: 10,
+  pointsPerClue: 4,
+  pointsHelped: 2, // for a clue that already showed a letter, one or all of them
+  pointsWord: 20,
 };
 
 // --- Words and letters -----------------------------------------------------
@@ -128,32 +129,46 @@ export const checkRow = (typed, { answer, alternates = [] }) => {
 const spellings = (text) => [plain(text), plain(text).replace(/^(EL|LA|LOS|LAS) /, '')].map((t) => lettersOf(t).join(''));
 export const checkWord = (typed, word) => spellings(typed).some((said) => spellings(word).some((right) => saysWord(said, right)));
 
+// After each wrong answer a clue shows one more letter, from the second on. The first one
+// never shows: together they spell the mystery word.
+export const lettersToShow = (answer) => lettersOf(answer).length - 1;
+// The answer as boxes: a letter, or '' while it's hidden.
+export const boxesFor = (answer, shown, knowsFirst = false) => [...answer].map((letter, i) => ((i === 0 ? knowsFirst : i <= shown) ? letter : ''));
+
 // --- What a student has done -------------------------------------------------
 
-// progress.misterio[date] = { filas: { '0': true, ... }, palabra: true, de: 9 }. Only
+// progress.misterio[date] = { filas: { '0': true, ... }, ayudas: { '3': true }, palabra: true,
+// de: 9 }. `ayudas` are the clues that showed a letter after a wrong answer. Only
 // which ones, never what was typed: classmates can read each other's profiles. `de` is
 // how many clues there are, so the archive doesn't have to read every puzzle.
 export const readProgress = (userData, date) => {
   const saved = userData?.progress?.misterio?.[date] || {};
-  return { rows: Object.keys(saved.filas || {}).map(Number), word: saved.palabra === true, total: saved.de || 0 };
+  return { rows: Object.keys(saved.filas || {}).map(Number), helped: Object.keys(saved.ayudas || {}).map(Number), word: saved.palabra === true, total: saved.de || 0 };
 };
 
-const progressFields = (date, { rows, word, total }) => {
+const marks = (rows) => Object.fromEntries(rows.map((i) => [i, true]));
+const progressFields = (date, { rows, helped, word, total }) => {
   const solved = { de: total };
   // Left out when empty: Firestore would replace the saved clues with an empty list.
-  if (rows.length) solved.filas = Object.fromEntries(rows.map((i) => [i, true]));
+  if (rows.length) solved.filas = marks(rows);
+  if (helped.length) solved.ayudas = marks(helped);
   if (word) solved.palabra = true;
   return { progress: { misterio: { [date]: solved } } };
 };
 
 // What to save and pay for `done`, given the profile as it really is: only what isn't
 // marked there yet. null when all of it was already paid.
-export const newWork = (userData, date, done, { pointsPerClue, pointsWord }) => {
+export const newWork = (userData, date, done, { pointsPerClue, pointsHelped, pointsWord }) => {
   const saved = readProgress(userData, date);
   const rows = done.rows.filter((i) => !saved.rows.includes(i));
+  const helped = done.helped.filter((i) => !saved.helped.includes(i));
   const word = done.word && !saved.word;
-  if (!rows.length && !word) return null;
-  return { points: rows.length * pointsPerClue + (word ? pointsWord : 0), fields: progressFields(date, { rows, word, total: done.total }) };
+  if (!rows.length && !helped.length && !word) return null;
+  const pays = (i) => (saved.helped.includes(i) || helped.includes(i) ? pointsHelped : pointsPerClue);
+  return {
+    points: rows.reduce((sum, i) => sum + pays(i), 0) + (word ? pointsWord : 0),
+    fields: progressFields(date, { rows, helped, word, total: done.total }),
+  };
 };
 
 // --- Dates: always the calendar in Michigan, whatever the computer's clock says

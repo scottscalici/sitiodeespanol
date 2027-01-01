@@ -1671,33 +1671,35 @@ monster along with him. A food needs **two keys**: a world beaten and a number o
 ranking points. Levels already beaten can be replayed for fun. The game teaches no
 Spanish; it's an incentive to keep learning it. All of it is in `levels.js`.
 
-- The game opens at **10,000 points** (both courses), and the food scale starts there.
-- Three rows until the student has the Chile, five from 2-1 on after that. 2-1 is the
+- The game opens at **10,000 points** in Spanish 2 and **8,000** in Spanish 4, and the food
+  scale starts there.
+- **A world opens with the food of the one before**, both keys: whoever is short of points
+  waits, and can replay (`furthestLevel`).
+- 1-1 has one row, 1-2 and 1-3 three, and all five from 2-1 on. 2-1 is the
   Chupacabras alone again, because the five rows are what's new; the Cucuy comes in 2-2.
 - A third step brings back the last two monsters, and 11-3 brings back all of them.
 
 | Food | Key 1 | Key 2, Spanish 2 | Key 2, Spanish 4 |
 |---|---|---|---|
 | Burrito, Elote | — | — | — |
-| Chile Explosivo | World 1 | 12,000 | 11,500 |
-| Mesa | World 2 | 14,000 | 13,000 |
-| Salsa Picante | World 3 | 16,000 | 14,500 |
-| Piragua | World 4 | 18,000 | 16,000 |
-| Nopal | World 5 | 20,000 | 17,500 |
-| Quesadilla | World 6 | 22,000 | 19,000 |
-| Taco Doble | World 7 | 24,000 | 20,500 |
-| Molcajete | World 8 | 26,000 | 22,000 |
-| Limón | World 9 | 28,000 | 23,500 |
-| Fajitas | World 10 | 30,000 | 25,000 |
+| Chile Explosivo | World 1 | 12,000 | 9,500 |
+| Mesa | World 2 | 14,000 | 11,000 |
+| Salsa Picante | World 3 | 16,000 | 12,500 |
+| Piragua | World 4 | 18,000 | 14,000 |
+| Nopal | World 5 | 20,000 | 15,500 |
+| Quesadilla | World 6 | 22,000 | 17,000 |
+| Taco Doble | World 7 | 24,000 | 18,500 |
+| Molcajete | World 8 | 26,000 | 20,000 |
+| Limón | World 9 | 28,000 | 21,500 |
+| Fajitas | World 10 | 30,000 | 23,000 |
 
-- Scott chose the steps, the 10,000, the two keys and the three rows. The Chile going
+- Scott chose the steps, the points to open it, the two keys, the rows and the waiting. The Chile going
   first, the smaller Spanish 4 steps and how many monsters come are free to change.
-- Test bot (uses 7 of the 12 foods), wins with only the first two foods / with all its
-  world allows: worlds 1 to 4, 65 of 66 / 58 of 66; 5 to 9, 74 of 75 / 63 of 75; 10 and
-  11, 32 of 36 / 24 of 36, hardest at 10-2, 11-2 and 11-3 (half). Five rows from the
-  start with two foods won about half in world 3 and a third in world 5: that is why
-  the rows wait for the Chile. The Ciguapa and the Carreta come in smaller numbers
-  (`FEWER`), because eight of them was never won.
+- Test bot (uses 7 of the 12 foods) with what each world gives: about 9 wins in 10 in worlds
+  1 to 3, 8 or 9 in 10 in 5 to 9, and 6 or 7 in 10 in 10 and 11, hardest at 10-2, 11-2 and
+  11-3 (half). Five rows with only two foods won about half in world 3: that's why the
+  Chile comes before them. The Cegua, the Ciguapa and the Carreta come in smaller numbers
+  (`FEWER`): eight Ciguapas were never beaten.
 
 ## Future food roster — PvZ reskin ideas, logged as Scott gives them
 

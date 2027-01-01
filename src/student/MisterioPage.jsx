@@ -5,7 +5,8 @@ import PointsIndicator from '../components/PointsIndicator';
 import SaveAgain from '../components/semanal/SaveAgain';
 import { useSaves } from '../components/semanal/useWeekly';
 import { Cap, Pane, SignStyles, Wall } from '../components/misterio/Sign';
-import { checkRow, checkWord, formatDate, plain, readProgress, splitDates, today } from '../utils/misterio';
+import { boxesFor, checkRow, checkWord, formatDate, lettersToShow, plain, readProgress, splitDates, today } from '../utils/misterio';
+import { lastSeen, saveSeen } from '../utils/lastSeen';
 import { fetchPuzzle, fetchSettings, saveSolved } from '../utils/misterioData';
 import { fetchVisibility } from '../utils/pasapalabraAccess';
 
@@ -15,19 +16,36 @@ const TYPING = { autoComplete: 'off', autoCorrect: 'off', autoCapitalize: 'none'
 
 const MESSAGES = {
   wrong: 'Todavía no. Intenta otra vez.',
+  letter: 'Todavía no, pero aquí tienes una letra.',
+  again: 'Esa ya la probaste. Intenta con otra.',
   other: '¡Buena idea! Busca otra palabra.',
 };
 
-function ClueRow({ id, row, letter, solved, known, onRight }) {
+// The letters a clue has given so far.
+const Letters = ({ boxes }) => (
+  <p className="m-0! mb-2! flex flex-wrap gap-1">
+    <span className="sr-only">{`La palabra tiene ${boxes.length} letras: ${boxes.map((letter) => letter || 'una escondida').join(', ')}.`}</span>
+    {boxes.map((letter, i) => (
+      <span key={i} aria-hidden="true" className={`flex h-8 w-6 items-center justify-center border-b-2 text-lg font-black ${letter ? 'border-amber-300 text-amber-200' : 'border-slate-500'}`}>{letter}</span>
+    ))}
+  </p>
+);
+
+function ClueRow({ id, row, letter, solved, known, shown, onRight, onWrong }) {
   const [typed, setTyped] = useState('');
   const [message, setMessage] = useState('');
+  const [tried, setTried] = useState([]);
 
   const submit = (e) => {
     e.preventDefault();
     if (!typed.trim()) return;
     const verdict = checkRow(typed, row);
-    if (verdict === 'right') onRight();
-    else setMessage(MESSAGES[verdict]);
+    if (verdict === 'right') return onRight();
+    if (verdict === 'other') return setMessage(MESSAGES.other);
+    if (tried.includes(plain(typed))) return setMessage(MESSAGES.again);
+    setTried([...tried, plain(typed)]);
+    setMessage(shown < lettersToShow(row.answer) ? MESSAGES.letter : MESSAGES.wrong);
+    return onWrong();
   };
 
   return (
@@ -42,20 +60,23 @@ function ClueRow({ id, row, letter, solved, known, onRight }) {
               {row.answer.slice(1)}
             </p>
           ) : (
-            <form onSubmit={submit} className="flex gap-2">
-              <input
-                data-clue=""
-                value={typed}
-                onChange={(e) => {
-                  setTyped(e.target.value);
-                  setMessage('');
-                }}
-                aria-labelledby={id}
-                className={FIELD}
-                {...TYPING}
-              />
-              <button type="submit" className={CHECK}>Revisar</button>
-            </form>
+            <>
+              {shown > 0 && <Letters boxes={boxesFor(row.answer, shown, known)} />}
+              <form onSubmit={submit} className="flex gap-2">
+                <input
+                  data-clue=""
+                  value={typed}
+                  onChange={(e) => {
+                    setTyped(e.target.value);
+                    setMessage('');
+                  }}
+                  aria-labelledby={id}
+                  className={FIELD}
+                  {...TYPING}
+                />
+                <button type="submit" className={CHECK}>Revisar</button>
+              </form>
+            </>
           )}
           <p role="status" className={`text-sm font-bold text-rose-200 ${message && !solved ? 'mt-1.5!' : 'm-0!'}`}>{solved ? '' : message}</p>
         </div>
@@ -101,15 +122,20 @@ function WordBox({ word, solved, onRight }) {
 function Puzzle({ puzzle, settings, next, preview }) {
   const total = puzzle.rows.length;
   const { keeps, save, unsaved, flash, userData } = useSaves((uid, progress) => saveSolved(uid, puzzle.date, { ...progress, total }, settings), preview);
-  const [mine, setMine] = useState({ rows: [], word: false }); // solved on this visit
+  const [mine, setMine] = useState({ rows: [], helped: [], word: false }); // on this visit
+  // How many letters each clue has shown: { '3': 2 }. Kept in this browser; the profile only
+  // knows which clues showed any.
+  const lettersKey = `misterio:${userData?.uid}:${puzzle.date}`;
+  const [letters, setLetters] = useState(() => (preview ? null : lastSeen(lettersKey)) || {});
   const list = useRef(null);
 
-  const saved = keeps ? readProgress(userData, puzzle.date) : { rows: [], word: false };
-  const join = (extra) => ({ rows: [...new Set([...saved.rows, ...extra.rows])], word: saved.word || extra.word });
+  const saved = keeps ? readProgress(userData, puzzle.date) : { rows: [], helped: [], word: false };
+  const both = (a, b = []) => [...new Set([...a, ...b])];
+  const join = (extra) => ({ rows: both(saved.rows, extra.rows), helped: both(both(saved.helped, extra.helped), Object.keys(letters).map(Number)), word: saved.word || extra.word });
   const done = join(mine);
 
   const solve = (extra) => {
-    const next = { rows: [...new Set([...mine.rows, ...(extra.rows || [])])], word: mine.word || !!extra.word };
+    const next = { rows: both(mine.rows, extra.rows), helped: both(mine.helped, extra.helped), word: mine.word || !!extra.word };
     setMine(next);
     save(join(next));
   };
@@ -121,7 +147,15 @@ function Puzzle({ puzzle, settings, next, preview }) {
     next?.focus();
   };
 
-  const letters = [...puzzle.word].filter((c) => /[A-ZÑ]/.test(plain(c)));
+  const shownIn = (i) => letters[i] || (done.helped.includes(i) ? 1 : 0);
+  const showLetter = (i) => {
+    const next = { ...letters, [i]: Math.min(shownIn(i) + 1, lettersToShow(puzzle.rows[i].answer)) };
+    setLetters(next);
+    if (!preview) saveSeen(lettersKey, next);
+    if (!done.helped.includes(i)) solve({ helped: [i] });
+  };
+
+  const initials = [...puzzle.word].filter((c) => /[A-ZÑ]/.test(plain(c)));
   const count = puzzle.rows.filter((_, i) => done.rows.includes(i)).length;
   const complete = count === total && done.word;
 
@@ -139,7 +173,7 @@ function Puzzle({ puzzle, settings, next, preview }) {
           </p>
         )}
         <p className="mt-4! max-w-2xl text-base text-slate-100">
-          Responde las pistas en el orden que quieras. Las primeras letras, de arriba abajo, forman una palabra misteriosa. Cada pista vale {settings.pointsPerClue} puntos y la palabra, {settings.pointsWord}. Puedes intentarlo todas las veces que quieras, y los acentos no importan.
+          Responde las pistas en el orden que quieras. Las primeras letras, de arriba abajo, forman una palabra misteriosa. Cada pista vale {settings.pointsPerClue} puntos y la palabra, {settings.pointsWord}. Si fallas una pista, te damos una letra y vale {settings.pointsHelped}. Puedes intentarlo todas las veces que quieras, y los acentos no importan.
         </p>
         <p className="mt-3! mb-4! font-black text-amber-200">{count} de {total} pistas</p>
 
@@ -150,10 +184,12 @@ function Puzzle({ puzzle, settings, next, preview }) {
               key={i}
               id={`pista-${i}`}
               row={row}
-              letter={done.word ? letters[i] : plain(row.answer)[0]}
+              letter={done.word ? initials[i] : plain(row.answer)[0]}
               solved={done.rows.includes(i)}
               known={done.word}
+              shown={shownIn(i)}
               onRight={() => solveRow(i)}
+              onWrong={() => showLetter(i)}
             />
           ))}
         </ol>

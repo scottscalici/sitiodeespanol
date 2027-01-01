@@ -3,7 +3,7 @@ import { fetchLoadout, saveLoadout, saveLevel, spendChancla, TOTAL_LOADOUT_SLOTS
 import { lastSeen, saveSeen } from '../../utils/lastSeen';
 import { preloadArt, createTextures } from './art';
 import {
-  buildSchedule, FOODS, foodKeys, foodOfWorld, isNewAt, lanesFor, LEVEL_COUNT, levelAt, levelName, missingKeys, starOf, stepOf, STEPS, worldOf,
+  buildSchedule, FOODS, foodKeys, foodOfWorld, furthestLevel, isNewAt, lanesFor, LEVEL_COUNT, levelAt, levelName, missingKeys, starOf, stepOf, STEPS, worldOf,
 } from './levels';
 
 // Comida con Cultura (first called Comida contra Cultura) — first-step mechanics prototype (see
@@ -602,6 +602,7 @@ export default class MainScene extends Phaser.Scene {
     this.chanclas = []; // the ones this student has won and not thrown yet
     this.savedPicks = null; // the arsenal this student last chose by hand
     this.progressLoaded = false;
+    this.canStart = false; // once the progress has loaded, or has failed to
   }
 
   preload() {
@@ -816,12 +817,16 @@ export default class MainScene extends Phaser.Scene {
       saved = await fetchLoadout(this.uid);
     } catch (err) {
       console.error('Comida con Cultura: failed to load progress', err);
-      if (this.sys.isActive()) this.flashMessage(FIELD_X + 400, 180, 'No se pudo cargar tu progreso. Recarga la página.', '#f87171', 5000);
+      if (!this.sys.isActive()) return;
+      this.canStart = true;
+      this.renderLevelCard();
+      this.flashMessage(FIELD_X + 400, 585, 'No se pudo cargar tu progreso. Recarga la página.', '#f87171', 5000);
       return;
     }
     if (!this.sys.isActive()) return; // left the page, or restarted, meanwhile
     const { picks, level, isAdmin, chanclas, points, course } = saved;
     this.progressLoaded = true;
+    this.canStart = true;
     this.points = points;
     this.course = course;
     this.savedPicks = picks;
@@ -830,9 +835,10 @@ export default class MainScene extends Phaser.Scene {
     this.renderChanclaButton();
     this.maxLevel = Math.max(this.maxLevel, Math.min(level, LEVEL_COUNT + 1));
     if (this.battleStarted) return;
-    if (!this.levelChosen) this.level = Math.min(this.maxLevel, LEVEL_COUNT);
     // Admins can play any level, but still progress like a student.
-    this.selectableLevel = isAdmin ? LEVEL_COUNT : Math.min(this.maxLevel, LEVEL_COUNT);
+    this.selectableLevel = isAdmin ? LEVEL_COUNT : furthestLevel(this.keyState());
+    if (!this.levelChosen) this.level = isAdmin ? Math.min(this.maxLevel, LEVEL_COUNT) : this.selectableLevel;
+    this.level = Math.min(this.level, this.selectableLevel);
     this.noticeNewFood();
     this.showLevel();
   }
@@ -849,7 +855,7 @@ export default class MainScene extends Phaser.Scene {
 
   // Everything that depends on the chosen level: rows, arsenal and card.
   showLevel() {
-    this.lanes = lanesFor(this.level, this.hasFood('mine'));
+    this.lanes = lanesFor(this.level);
     this.bareRows.forEach((row, lane) => row.setVisible(!this.lanes.includes(lane)));
     this.closeLoadoutPicker();
     this.setUpArsenal();
@@ -1104,7 +1110,8 @@ export default class MainScene extends Phaser.Scene {
     card.start = text(cx, 434, '', 20, '#ffffff');
     this.showLevel();
 
-    button.once('pointerdown', () => {
+    button.on('pointerdown', () => {
+      if (!this.canStart) return;
       const { world, previous, next, steps, ...rest } = card;
       [shade, title, button, world, previous, next, ...steps, ...Object.values(rest)]
         .flatMap((item) => (item.destroy ? item : Object.values(item)))
@@ -1137,10 +1144,10 @@ export default class MainScene extends Phaser.Scene {
     name.setText(isNewAt(this.level) ? `¡Nuevo! ${MONSTER_KINDS[kind].name}` : MONSTER_KINDS[kind].name);
     let line = MONSTER_KINDS[kind].intro;
     if (this.level > 1 && !isNewAt(this.level)) line = stepOf(this.level) === STEPS && here > 2 ? 'Ahora vienen más, y vuelven viejos conocidos.' : 'Ahora vienen más.';
-    if (here > 1 && kind === starOf(1)) line = this.lanes.length === 5 ? '¡Ahora son cinco filas!' : 'Él solo otra vez, pero vienen más.';
+    if (here > 1 && kind === starOf(1)) line = '¡Ahora son cinco filas!';
     if (this.level === LEVEL_COUNT) line = '¡La última batalla! Vuelven todos los monstruos.';
     intro.setText(line);
-    start.setText(this.level < this.maxLevel && !this.isAdmin ? '▶ Jugar otra vez' : '▶ Comenzar Batalla');
+    start.setText(!this.canStart ? 'Cargando...' : this.level < this.maxLevel && !this.isAdmin ? '▶ Jugar otra vez' : '▶ Comenzar Batalla');
     this.renderFoodCard();
   }
 
@@ -1160,6 +1167,7 @@ export default class MainScene extends Phaser.Scene {
         `Próxima comida: ${PLANT_CATALOG[food].name}`,
         `${world ? '○' : '✓'} Gana el mundo ${keys.world}`,
         this.isAdmin ? `○ ${keys.points.toLocaleString('en-US')} puntos` : `${points ? '○' : '✓'} ${keys.points.toLocaleString('en-US')} puntos${need}`,
+        `También abre el mundo ${keys.world + 1}.`,
       );
     } else {
       lines.push('¡Ya tienes todas las comidas!');
@@ -2371,12 +2379,15 @@ export default class MainScene extends Phaser.Scene {
     if (!this.stopGameplay()) return;
     const cx = FIELD_X + 400;
     const isLast = this.level === LEVEL_COUNT;
-    const nextLevel = isLast ? this.level : this.level + 1;
+    const nextWorld = worldOf(this.level) + 1;
     const firstTime = this.level + 1 > this.maxLevel;
     if (firstTime) this.unlockLevel(this.level + 1);
     const worldWon = stepOf(this.level) === STEPS;
+    // The next world may still be waiting for points.
+    const shut = !isLast && worldWon && !this.isAdmin && furthestLevel(this.keyState()) < this.level + 1;
+    const nextLevel = isLast || shut ? this.level : this.level + 1;
     // Beating a world turns one of its food's two keys.
-    const food = firstTime && worldWon ? foodOfWorld(worldOf(this.level)) : null;
+    const food = (firstTime || shut) && worldWon ? foodOfWorld(worldOf(this.level)) : null;
 
     // Same overlay-scoped restart listener as endGame() above, for the
     // same reason — the sidebar stays clickable on the victory screen too.
@@ -2403,6 +2414,12 @@ export default class MainScene extends Phaser.Scene {
       line(340, '¡Venciste a todos los monstruos!', 24, '#fde047', 'bold');
       line(380, 'Abuela te invita a comer.', 16, '#cbd5e1');
       line(440, 'Toca para seguir jugando', 16, '#ffffff', 'bold');
+    } else if (shut) {
+      const kind = starOf(this.level + 1);
+      preview(cx + 145, `Mundo ${nextWorld}, cerrado`, kind === 'sombreron' ? 'sombreron-hatted' : kind, MONSTER_KINDS[kind].name, '#cbd5e1', 0.45);
+      this.add.image(cx + 187, 385, 'lock').setDisplaySize(30, 30);
+      line(470, 'Gana puntos en el sitio y se abren los dos.', 15, '#fde047');
+      line(505, 'Toca para seguir', 16, '#ffffff', 'bold');
     } else {
       const kind = starOf(nextLevel);
       let heading = `En el ${levelName(nextLevel)} vienen más`;

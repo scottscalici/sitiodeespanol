@@ -13,6 +13,7 @@ const short = (date) => formatDate(date, { day: 'numeric', month: 'short' });
 
 const NUMBERS = [
   ['pointsPerClue', 'Puntos por pista'],
+  ['pointsHelped', 'Puntos por pista con letras'],
   ['pointsWord', 'Puntos por la palabra misteriosa'],
 ];
 

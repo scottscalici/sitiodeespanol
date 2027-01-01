@@ -21,16 +21,16 @@ export const levelName = (level) => `${worldOf(level)}-${stepOf(level)}`;
 // makes the start of a level survivable; the Mesa and the Nopal, early because only they stop La Patasola (world 7) and La Carreta (world 11).
 export const FOODS = ['burrito', 'elote', 'mine', 'table', 'hotsauce', 'piragua', 'nopal', 'quesadilla', 'doubletaco', 'smasher', 'lime', 'fajita'];
 const FREE_FOODS = 2;
-// Ranking points to open the game at all, in both courses; the foods' own points
-// are counted from there.
-export const ENTRY_POINTS = 10000;
-// Less for Spanish 4, whose students earn points more slowly.
+// Ranking points to open the game at all; the foods' own points are counted from
+// there. Less for Spanish 4, whose students earn points more slowly.
+const ENTRY_POINTS = { s2: 10000, s4: 8000 };
+export const entryPoints = (course) => ENTRY_POINTS[course] || ENTRY_POINTS.s2;
 const POINTS_PER_FOOD = { s2: 2000, s4: 1500 };
 
 // What a food asks for, or null if it's free.
 export const foodKeys = (kind, course) => {
   const n = FOODS.indexOf(kind) - FREE_FOODS + 1;
-  return n < 1 ? null : { world: n, points: ENTRY_POINTS + n * (POINTS_PER_FOOD[course] || POINTS_PER_FOOD.s2) };
+  return n < 1 ? null : { world: n, points: entryPoints(course) + n * (POINTS_PER_FOOD[course] || POINTS_PER_FOOD.s2) };
 };
 // The food that beating a world gives a key to, if any.
 export const foodOfWorld = (world) => FOODS[world + FREE_FOODS - 1] || null;
@@ -46,17 +46,28 @@ export const missingKeys = (kind, { maxLevel, points, course }) => {
   };
 };
 
+// The furthest level a student can play. A world stays shut until they have the food
+// of the one before, both keys: without the points nobody moves on (Scott's call).
+export const furthestLevel = (student) => {
+  let world = 1;
+  while (world < WORLD_COUNT) {
+    const { world: toBeat, points } = missingKeys(foodOfWorld(world), student);
+    if (toBeat || points) break;
+    world += 1;
+  }
+  return Math.min(student.maxLevel, levelAt(world, STEPS));
+};
+
 const FIVE_ROWS = levelAt(2, 1);
 // The monster a level is about, and whether that's the level where it arrives.
 export const starOf = (level) => (level === FIVE_ROWS ? MONSTER_ORDER[0] : MONSTER_ORDER[worldOf(level) - 1]);
 export const isNewAt = (level) => level > 1 && starOf(level) !== starOf(level - 1);
 
-// Rows in play: one in the very first level, then three, and all five from world 2 on
-// once the student has the Chile. Without it five rows are too much to hold, so a
-// student still short of its points keeps three. The rest are bare soil.
-export const lanesFor = (level, hasChile) => {
+// Rows in play: one in the very first level, three in the rest of world 1, and all
+// five once the Chile has opened world 2. The rest are bare soil.
+export const lanesFor = (level) => {
   if (level === 1) return [2];
-  return level < FIVE_ROWS || !hasChile ? [1, 2, 3] : [0, 1, 2, 3, 4];
+  return level < FIVE_ROWS ? [1, 2, 3] : [0, 1, 2, 3, 4];
 };
 
 // Every level has these five stages (see MainScene.js for how the waits were
@@ -74,8 +85,9 @@ const COUNTS = [[5, 5, 0, 0, 6], [5, 6, 3, 6, 9], [5, 8, 5, 10, 15]];
 const SHORTER = { 2: [5, 7, 4, 8, 11], 3: [5, 8, 5, 9, 13] };
 // How many of each stage's monsters are the world's own.
 const OWN = [[0, 1, 0, 0, 2], [0, 2, 0, 1, 3], [0, 2, 1, 2, 3]];
-// These two are each worth several of the others.
-const FEWER = { ciguapa: [[0, 1, 0, 0, 1], [0, 1, 0, 1, 1], [0, 1, 0, 1, 2]], carreta: [[0, 1, 0, 0, 1], [0, 1, 0, 1, 1], [0, 1, 0, 1, 2]] };
+// Each of these is worth several of the others.
+const FEW = [[0, 1, 0, 0, 1], [0, 1, 0, 1, 1], [0, 1, 0, 1, 2]];
+const FEWER = { cegua: [[0, 1, 0, 0, 1], [0, 1, 0, 1, 2], [0, 2, 0, 2, 2]], ciguapa: FEW, carreta: FEW };
 // Earlier monsters that come back in a third step.
 const BACK = [0, 0, 0, 2, 4];
 const EVERYONE_BACK = [0, 0, 0, 4, 5];
