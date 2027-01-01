@@ -4,6 +4,7 @@ import SelfEvaluation from '../components/cafe/SelfEvaluation';
 import ContactSheet from '../components/oral/ContactSheet';
 import Foto from '../components/oral/Foto';
 import PasajeList, { PasajeCover } from '../components/oral/Pasajes';
+import Simulacro from '../components/oral/Simulacro';
 import Studio from '../components/oral/Studio';
 import { useAuth } from '../context/AuthContext';
 import useClassDays from '../hooks/useClassDays';
@@ -19,23 +20,27 @@ const tab = (on) => `${TAB} ${on ? 'bg-[#14110f] text-[#f0a63c]' : 'bg-white tex
 const RED = 'inline-flex min-h-12 items-center rounded-xl bg-[#b42318] px-6 py-3 text-lg font-black text-white hover:bg-[#8f1b12]';
 const TEXT = 'text-lg font-bold';
 
-const Exam = ({ temas, items, mine, onSaved, base }) => {
+const Exam = ({ temas, items, mine, onSaved, onPick, base }) => {
   const [pair] = useState(() => examPair(items));
   const [foto, setFoto] = useState(null);
+  const pick = (f) => {
+    setFoto(f);
+    onPick();
+  };
   const isText = Boolean(items[0].texto);
-  if (foto) return <Studio exam base={base} back={isText ? `${base}?obra=${foto.obra}` : undefined} foto={foto} tema={temas[foto.tema]} saved={mine?.get(foto.id)} onSaved={onSaved} />;
+  if (foto) return <Simulacro foto={foto} temas={temas} back={isText ? `${base}?obra=${foto.obra}` : `${base}?tema=${foto.tema}`} saved={mine?.get(foto.id)} onSaved={onSaved} />;
   return (
     <>
       <h1 className={H1}>Simulacro del oral</h1>
-      <p className="mt-2! max-w-prose text-lg">Elige {isText ? 'uno de estos dos pasajes' : 'una de estas dos fotos'}. Después tienes {isText ? 20 : 15} minutos para prepararte, hasta 4 para {isText ? 'presentarlo' : 'presentarla'} y hasta 5 para contestar preguntas.</p>
+      <p className="mt-2! max-w-prose text-lg">Elige {isText ? 'uno de estos dos pasajes' : 'una de estas dos fotos'}. Tienes {isText ? 20 : 15} minutos para prepararte y después hablas de 12 a 15: presentas {isText ? 'el pasaje' : 'la foto'} (3 a 4), contestas preguntas sobre {isText ? 'él' : 'ella'} (4 a 5) y conversas sobre un tema nuevo (5 a 6). Tú decides cuándo pasar a cada parte.</p>
       <div className="mt-6 grid gap-6 sm:grid-cols-2">
         {pair.map((f) =>
           isText ? (
-            <button key={f.id} type="button" onClick={() => setFoto(f)} className="cursor-pointer rounded-sm bg-[#fffdf7] p-5 text-left text-stone-900 shadow-sm ring-1 ring-[#d8cfb8] hover:shadow-lg focus-visible:outline-4 focus-visible:outline-[#b42318]">
+            <button key={f.id} type="button" onClick={() => pick(f)} className="cursor-pointer rounded-sm bg-[#fffdf7] p-5 text-left text-stone-900 shadow-sm ring-1 ring-[#d8cfb8] hover:shadow-lg focus-visible:outline-4 focus-visible:outline-[#b42318]">
               <PasajeCover pasaje={f}><span className="mt-3 block text-lg font-bold underline underline-offset-4">Elegir este</span></PasajeCover>
             </button>
           ) : (
-            <button key={f.id} type="button" onClick={() => setFoto(f)} className="group cursor-pointer rounded-2xl bg-[#14110f] p-2 text-left focus-visible:outline-4 focus-visible:outline-[#b42318]">
+            <button key={f.id} type="button" onClick={() => pick(f)} className="group cursor-pointer rounded-2xl bg-[#14110f] p-2 text-left focus-visible:outline-4 focus-visible:outline-[#b42318]">
               <Foto foto={f} className="aspect-3/2 w-full rounded-md object-cover group-hover:brightness-110" />
               <span className="block px-1 pt-2 pb-1 text-lg font-bold text-white">{temas[f.tema]?.nombre}: <span className="underline underline-offset-4">elegir esta</span></span>
             </button>
@@ -114,7 +119,15 @@ export default function OralPage({ secret = false }) {
       .then((list) => setMine(new Map(list.map((r) => [r.foto, r]))))
       .catch((err) => console.error('Error loading your recordings:', err));
   }, [uid]);
-  const onSaved = (record) => setMine((now) => new Map(now).set(record.foto, record));
+  const [busy, setBusy] = useState(false); // in the middle of a practice exam
+  const onSaved = (record) => {
+    setBusy(false);
+    setMine((now) => new Map(now).set(record.foto, record));
+  };
+  const leave = (e) => {
+    if (busy && !window.confirm('¿Salir del simulacro? Vas a perder lo que no entregaste.')) e.preventDefault();
+    else setBusy(false);
+  };
 
   const { temas = {}, fotos = [] } = data || {};
   const foto = fotos.find((f) => f.id === id);
@@ -142,7 +155,7 @@ export default function OralPage({ secret = false }) {
   else if (wantsTexts && !pasajes.length) page = <p className={TEXT}>Los pasajes no cargaron. Actualiza la página.</p>;
   else if (!wantsTexts && !fotos.length) page = <p className={TEXT}>Las fotos no cargaron. Actualiza la página.</p>;
   else if (id && id !== 'examen' && !foto && !pasaje) page = <p className={TEXT}>{isPasaje(id) ? 'No encontramos ese pasaje.' : 'No encontramos esa foto.'}</p>;
-  else if (id === 'examen') page = <Exam key={String(textExam)} base={base} temas={temas} items={textExam ? pasajes : fotos} mine={mine} onSaved={onSaved} />;
+  else if (id === 'examen') page = <Exam key={String(textExam)} base={base} temas={temas} items={textExam ? pasajes : fotos} mine={mine} onSaved={onSaved} onPick={() => setBusy(true)} />;
   else if (foto || pasaje) page = <Studio key={id} base={base} back={planId || pasaje ? list : undefined} foto={foto || pasaje} tema={foto && temas[foto.tema]} number={foto && !planId ? shown.indexOf(foto) + 1 : undefined} saved={mine?.get(id)} onSaved={onSaved} />;
   else if (planId) page = plan ? <Plan plan={plan} fotos={fotos} pasajes={pasajes || []} seesPasajes={seesPasajes} mine={mine} base={base} /> : <p className={TEXT}>Este oral se abre el día de la clase.</p>;
   else {
@@ -188,7 +201,7 @@ export default function OralPage({ secret = false }) {
       {/* The light table the film is on. */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 bg-[#eceae3]" />
       <main className={`relative z-10 mx-auto px-4 pt-8 ${id && id !== 'examen' ? 'max-w-3xl' : id ? 'max-w-4xl' : 'max-w-5xl'}`}>
-        <Link to={id ? (textExam ? `${base}?obra=marina` : list) : secret ? '/admin-oral' : '/conversaciones'} className={BACK}>← {id ? (planId ? 'Volver a lo de hoy' : isPasaje(id) || textExam ? 'Volver a los pasajes' : 'Volver a las fotos') : secret ? 'Volver a las grabaciones' : 'Volver a Conversaciones'}</Link>
+        <Link to={id ? (textExam ? `${base}?obra=marina` : list) : secret ? '/admin-oral' : '/conversaciones'} onClick={leave} className={BACK}>← {id ? (planId ? 'Volver a lo de hoy' : isPasaje(id) || textExam ? 'Volver a los pasajes' : 'Volver a las fotos') : secret ? 'Volver a las grabaciones' : 'Volver a Conversaciones'}</Link>
         {page}
         {today && hasSelfEvaluation(today) && fotos.length > 0 && <div className="mt-10"><SelfEvaluation key={today.id} activityId={today.id} ib /></div>}
       </main>

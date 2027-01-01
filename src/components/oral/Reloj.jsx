@@ -78,7 +78,7 @@ export default function Reloj({ start, simulacro, className }) {
           </li>
         ))}
       </ul>
-      <p className="mt-4! mb-0!">¿Quieres hacerlo en orden y con tiempo, como en el examen? <Link to={simulacro} className="inline-block py-1 font-bold underline underline-offset-4">Hacer un simulacro</Link></p>
+      <p className="mt-4! mb-0!">¿Quieres practicar el examen completo, paso a paso? <Link to={simulacro} className="inline-block py-1 font-bold underline underline-offset-4">Hacer un simulacro</Link></p>
       {run && <Running key={run.id} seconds={run.seconds} onClose={() => setRun(null)} />}
     </section>
   );

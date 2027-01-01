@@ -5,7 +5,7 @@ import { Player } from './Sound';
 
 const WIDTH = 60;
 // The last few seconds while it records, the whole recording afterwards.
-const Wave = ({ bars, live }) => {
+export const Wave = ({ bars, live }) => {
   const step = live ? 1 : Math.max(1, bars.length / WIDTH);
   const shown = live ? bars.slice(-WIDTH) : Array.from({ length: Math.min(WIDTH, bars.length) }, (_, i) => Math.max(...bars.slice(Math.floor(i * step), Math.floor((i + 1) * step)), 0));
   return (

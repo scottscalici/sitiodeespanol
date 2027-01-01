@@ -26,12 +26,13 @@ import { shuffled } from './tabu';
 // (files in Storage are public). A document holds under 1 MB, so the sound is apart, in
 // pieces, and nothing that lists recordings downloads it:
 //   {uid}_{foto}__oral: { uid, kind: 'oral', foto, nombre, examen, submittedAt,
-//     tramos: { presentacion|preguntas: { segundos, tipo, partes } }, revision }
+//     tramos: { presentacion|preguntas|tema: { segundos, tipo, partes, tema? } }, revision }
 //   {uid}_{foto}__oral_{tramo}_{n}: { uid, kind: 'oral_audio', audio }
 export const TEMA_IDS = ['identidades', 'experiencias', 'ingenio', 'organizacion', 'planeta'];
 export const TRAMOS = [
-  { id: 'presentacion', nombre: 'Presentación', max: 4 * 60 },
-  { id: 'preguntas', nombre: 'Respuestas', max: 5 * 60 },
+  { id: 'presentacion', nombre: 'Presentación', min: 3 * 60, max: 4 * 60 },
+  { id: 'preguntas', nombre: 'Interacción 1', min: 4 * 60, max: 5 * 60 },
+  { id: 'tema', nombre: 'Interacción 2', min: 5 * 60, max: 6 * 60 }, // only in the practice exam: a new theme
 ];
 export const maxSeconds = (tramo) => TRAMOS.find((t) => t.id === tramo).max;
 export const PREPARACION = 15 * 60;
@@ -78,6 +79,10 @@ export const examPair = (items) => {
 // passage's questions follow its text, so they stay in order.
 export const questionsFor = (foto, tema) => (foto.texto ? foto.preguntas : [...shuffled(foto.preguntas), ...shuffled(tema?.preguntas || []).slice(0, 4)]);
 
+// The second conversation: in SL about any theme but the photo's, in HL about any of the five.
+export const newTheme = (temas, foto) => shuffled(TEMA_IDS.filter((t) => t !== foto.tema && temas[t]?.preguntas?.length))[0];
+export const themeQuestions = (tema) => shuffled(tema?.preguntas || []);
+
 const KIND = 'oral';
 const PIECE = 900000;
 const recordDoc = (uid, foto) => doc(db, 'conversacion_notes', `${uid}_${foto}__${KIND}`);
@@ -99,7 +104,7 @@ export const saveRecording = async ({ uid, nombre, foto, examen, clips, previous
     for (let n = 0; n < partes; n += 1) {
       await setDoc(pieceDoc(uid, foto, tramo, n), { uid, kind: 'oral_audio', audio: Bytes.fromUint8Array(bytes.slice(n * PIECE, (n + 1) * PIECE)) });
     }
-    tramos[tramo] = { segundos: Math.round(clip.seconds), tipo: clip.blob.type, partes };
+    tramos[tramo] = { segundos: Math.round(clip.seconds), tipo: clip.blob.type, partes, ...(clip.tema && { tema: clip.tema }) };
   }
   const record = { uid, kind: KIND, foto, nombre, examen: Boolean(examen), tramos, submittedAt: new Date().toISOString(), ...(previous?.revision && { revision: previous.revision }) };
   await setDoc(recordDoc(uid, foto), record);

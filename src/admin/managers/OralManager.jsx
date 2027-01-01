@@ -82,7 +82,7 @@ const Rubric = ({ record, ibLevel, onSaved }) => {
   );
 };
 
-const Recording = ({ record, ibLevel, foto, tema, pasaje, onChange, onRemove }) => {
+const Recording = ({ record, ibLevel, foto, tema, temas, pasaje, onChange, onRemove }) => {
   const [open, setOpen] = useState(false);
   const remove = async () => {
     if (!window.confirm(`¿Borrar la grabación de ${record.nombre}? No se puede recuperar.`)) return;
@@ -105,7 +105,7 @@ const Recording = ({ record, ibLevel, foto, tema, pasaje, onChange, onRemove }) 
           </p>
           <div className="mt-3 flex flex-col items-start gap-2">
             {TRAMOS.filter((t) => record.tramos[t.id]).map((t) => (
-              <div key={t.id} className="w-full"><SavedSound key={record.submittedAt} load={() => loadSound(record, t.id)} label={`${t.nombre} de ${record.nombre}`}>▶ {t.nombre} ({clock(record.tramos[t.id].segundos)})</SavedSound></div>
+              <div key={t.id} className="w-full"><SavedSound key={record.submittedAt} load={() => loadSound(record, t.id)} label={`${t.nombre} de ${record.nombre}`}>▶ {t.nombre}{record.tramos[t.id].tema && `: ${temas[record.tramos[t.id].tema]?.nombre}`} ({clock(record.tramos[t.id].segundos)})</SavedSound></div>
             ))}
           </div>
         </div>
@@ -179,7 +179,7 @@ export default function OralManager() {
                 const foto = fotos.get(r.foto);
                 const key = `${r.uid}_${r.foto}`;
                 const change = (next) => setData((d) => ({ ...d, records: d.records.flatMap((x) => (`${x.uid}_${x.foto}` === key ? next : [x])) }));
-                return <Recording key={key} record={r} ibLevel={data.levels.get(r.uid)} foto={foto} tema={data.temas[foto?.tema]} pasaje={data.pasajes.get(r.foto)} onChange={(n) => change([n])} onRemove={() => change([])} />;
+                return <Recording key={key} record={r} ibLevel={data.levels.get(r.uid)} foto={foto} tema={data.temas[foto?.tema]} temas={data.temas} pasaje={data.pasajes.get(r.foto)} onChange={(n) => change([n])} onRemove={() => change([])} />;
               })}
             </ul>
           </section>
