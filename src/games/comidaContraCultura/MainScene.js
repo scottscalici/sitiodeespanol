@@ -1,6 +1,10 @@
 import Phaser from 'phaser';
 import { fetchLoadout, saveLoadout, saveLevel, spendChancla, TOTAL_LOADOUT_SLOTS } from '../../utils/comidaCulturaLoadout';
+import { lastSeen, saveSeen } from '../../utils/lastSeen';
 import { preloadArt, createTextures } from './art';
+import {
+  buildSchedule, FOODS, foodKeys, foodOfWorld, isNewAt, lanesFor, LEVEL_COUNT, levelAt, levelName, missingKeys, starOf, stepOf, STEPS, worldOf,
+} from './levels';
 
 // Comida con Cultura (first called Comida contra Cultura) — first-step mechanics prototype (see
 // docs/comida-contra-cultura.md). All the art is image files in ./assets
@@ -255,61 +259,7 @@ const PROJECTILE_DAMAGE = 3;
 // with the original game's values. The 20s opening pause and Oleada 1's
 // deliberate cluster are unchanged.
 //
-// Every level has these stages; buildSchedule() decides who fills them, and
-// EARLY_COUNTS below makes the first levels shorter.
-const STAGES = [
-  { kind: 'steady', count: 5, initialDelayMs: 20000, intervalMs: 15000 },
-  { kind: 'steady', count: 8, intervalMs: 9000 },
-  { kind: 'steady', count: 5, intervalMs: 200, label: '¡Oleada 1!' },
-  { kind: 'steady', count: 10, intervalMs: 9000 },
-  { kind: 'steady', count: 15, intervalMs: 4700, label: '¡Oleada Final!', final: true },
-];
-
-// One new monster per level (Scott's ask), easiest first: level N has the
-// first N of these. The Chupacabras fills every spot nobody else takes.
-const MONSTER_ORDER = ['chupacabras', 'cucuy', 'sombreron', 'cegua', 'cadejo', 'llorona', 'patasola', 'duende', 'silbon', 'ciguapa', 'carreta'];
-export const LEVEL_COUNT = MONSTER_ORDER.length;
-// Each level also sends its monsters this much closer together (never the
-// opening, so there's always time to set up).
-const PACE_PER_LEVEL = 0.025;
-
-// How many monsters each stage sends on the short early levels, when there are
-// only a few foods to answer with. Later levels use the full STAGES counts.
-const EARLY_COUNTS = {
-  1: [4, 4, 0, 0, 2],
-  2: [5, 6, 0, 0, 7],
-  3: [5, 6, 3, 6, 8],
-  4: [5, 7, 4, 8, 11],
-  5: [5, 8, 5, 9, 13],
-};
-// Rows in play, like the original's first levels: one, then three, then all
-// five. The rest are bare soil.
-const lanesFor = (level) => {
-  if (level === 1) return [2];
-  return level <= 3 ? [1, 2, 3] : [0, 1, 2, 3, 4];
-};
-const levelName = (level) => `1-${level}`;
-
-// The exact lineup of a level, so replaying it is always equally hard. The new
-// monster comes alone in the second stage, then mixes with the earlier ones.
-export const buildSchedule = (level) => {
-  const oldestFirst = MONSTER_ORDER.slice(1, level);
-  const newestFirst = [...oldestFirst].reverse();
-  const [newest, ...rest] = newestFirst;
-  const casts = [
-    { from: [], spots: 0 },
-    { from: newestFirst, spots: 1 },
-    { from: rest, spots: 1 },
-    { from: [newest, ...oldestFirst.slice(0, -1)], spots: Math.min(5, level - 1) },
-    { from: newestFirst, spots: Math.min(9, level + 1) },
-  ];
-  return STAGES.map((stage, i) => {
-    const { from, spots } = casts[i];
-    const count = EARLY_COUNTS[level]?.[i] ?? stage.count;
-    const intervalMs = i === 0 ? stage.intervalMs : stage.intervalMs * (1 - PACE_PER_LEVEL * (level - 1));
-    return { ...stage, count, intervalMs, lineup: Array.from({ length: count }, (_, n) => (n < spots && from[n % from.length]) || 'chupacabras') };
-  }).filter((stage) => stage.count > 0);
-};
+// The stages themselves, and who comes in each level, are in levels.js.
 
 // Monster difficulty still scales with `this.wave` (unchanged formulas
 // below) — but `this.wave` now only ticks up twice, right as each of the
@@ -597,10 +547,7 @@ const PROJECTILE_RADIUS = 7;
 // is planted and is shared by the whole board, not per slot. `tip` is shown in
 // the arsenal picker and while the food is armed.
 //
-// The ORDER matters: level N is played with the first N foods, so each win
-// earns the next one. It follows the original game's own order, and Mesa and
-// Nopal must come no later than the monsters only they stop (La Patasola, 7th;
-// La Carreta, 11th).
+// Which foods a student has, and the order they're earned in, is in levels.js.
 const PLANT_CATALOG = {
   burrito: { name: 'Burrito', cost: BURRITO_COST, color: 0x16a34a, rechargeMs: FAST_RECHARGE_MS, plant: 'plantBurrito', tip: 'Dispara frijoles.' },
   elote: { name: 'Elote', cost: ELOTE_COST, color: 0xca8a04, rechargeMs: FAST_RECHARGE_MS, plant: 'plantElote', tip: 'Te da pesos.' },
@@ -618,8 +565,6 @@ const PLANT_CATALOG = {
 
 // Art key for a kind — the kind itself, unless its row names another.
 const textureFor = (kind) => PLANT_CATALOG[kind].texture || kind;
-const FOODS = Object.keys(PLANT_CATALOG);
-const foodEarnedAt = (level) => FOODS[level - 1];
 
 // Sidebar layout — 9 boxes stacked vertically in the SIDEBAR_WIDTH-wide
 // strip, a header above them, each with room for a small name label below.
@@ -645,12 +590,15 @@ export default class MainScene extends Phaser.Scene {
     this.uid = data?.uid || null;
     // Both carried through scene.restart(); loadLoadout() raises maxLevel to
     // the student's saved progress. It's LEVEL_COUNT + 1 once they beat the
-    // last level.
+    // last level. See levels.js for how a level's number becomes "2-1".
     this.maxLevel = data?.maxLevel || 1;
     this.level = data?.level || Math.min(this.maxLevel, LEVEL_COUNT);
     this.levelChosen = !!data?.level;
     this.selectableLevel = Math.min(this.maxLevel, LEVEL_COUNT);
     this.isAdmin = false;
+    this.points = 0; // the student's ranking points, one of the two keys to a food
+    this.course = null;
+    this.newFood = null; // one earned since this browser last opened the game
     this.chanclas = []; // the ones this student has won and not thrown yet
     this.savedPicks = null; // the arsenal this student last chose by hand
     this.progressLoaded = false;
@@ -776,7 +724,8 @@ export default class MainScene extends Phaser.Scene {
         align: 'center',
         wordWrap: { width: SIDEBAR_WIDTH - 4 },
       }).setOrigin(0.5);
-      const box = { frame, icon, plus, label, index };
+      const lock = this.add.image(SIDEBAR_WIDTH / 2 + 15, y + 13, 'lock').setDisplaySize(15, 15).setVisible(false);
+      const box = { frame, icon, plus, label, lock, index };
       frame.on('pointerdown', () => this.onLoadoutBoxClick(box));
       return box;
     });
@@ -862,8 +811,19 @@ export default class MainScene extends Phaser.Scene {
   // is already handled by fetchLoadout() itself, which just returns the
   // in-memory defaults with no Firestore read at all.
   async loadLoadout() {
-    const { picks, level, isAdmin, chanclas } = await fetchLoadout(this.uid);
+    let saved;
+    try {
+      saved = await fetchLoadout(this.uid);
+    } catch (err) {
+      console.error('Comida con Cultura: failed to load progress', err);
+      if (this.sys.isActive()) this.flashMessage(FIELD_X + 400, 180, 'No se pudo cargar tu progreso. Recarga la página.', '#f87171', 5000);
+      return;
+    }
+    if (!this.sys.isActive()) return; // left the page, or restarted, meanwhile
+    const { picks, level, isAdmin, chanclas, points, course } = saved;
     this.progressLoaded = true;
+    this.points = points;
+    this.course = course;
     this.savedPicks = picks;
     this.isAdmin = isAdmin;
     this.chanclas = chanclas;
@@ -873,12 +833,23 @@ export default class MainScene extends Phaser.Scene {
     if (!this.levelChosen) this.level = Math.min(this.maxLevel, LEVEL_COUNT);
     // Admins can play any level, but still progress like a student.
     this.selectableLevel = isAdmin ? LEVEL_COUNT : Math.min(this.maxLevel, LEVEL_COUNT);
+    this.noticeNewFood();
     this.showLevel();
+  }
+
+  // A food can also arrive between games, when the points are the last key.
+  noticeNewFood() {
+    if (this.isAdmin) return;
+    const owned = FOODS.filter((kind) => this.hasFood(kind)).length;
+    const key = `comida:${this.uid}`;
+    const before = lastSeen(key);
+    if (before && owned > before) this.newFood = FOODS[owned - 1];
+    if (owned !== before) saveSeen(key, owned);
   }
 
   // Everything that depends on the chosen level: rows, arsenal and card.
   showLevel() {
-    this.lanes = lanesFor(this.level);
+    this.lanes = lanesFor(this.level, this.hasFood('mine'));
     this.bareRows.forEach((row, lane) => row.setVisible(!this.lanes.includes(lane)));
     this.closeLoadoutPicker();
     this.setUpArsenal();
@@ -886,12 +857,31 @@ export default class MainScene extends Phaser.Scene {
     this.renderLevelCard();
   }
 
-  // Level N is played with the first N foods, even when it's replayed. Beating
-  // the last level opens every food everywhere; admins get that on the last
-  // level without beating it, so all of them can be tried.
+  // Every food a student has earned comes along to any level, old ones included.
+  // The teacher always has enough points, and the worlds before the one on screen
+  // count as beaten, so each world can be tried with what it can be played with.
+  keyState() {
+    return this.isAdmin
+      ? { maxLevel: levelAt(worldOf(this.level), 1), points: Infinity, course: this.course }
+      : { maxLevel: this.maxLevel, points: this.points, course: this.course };
+  }
+
+  missing(kind) {
+    return missingKeys(kind, this.keyState());
+  }
+
   hasFood(kind) {
-    const all = this.maxLevel > LEVEL_COUNT || (this.isAdmin && this.level === LEVEL_COUNT);
-    return FOODS.includes(kind) && (all || FOODS.indexOf(kind) < this.level);
+    if (!FOODS.includes(kind)) return false;
+    const { world, points } = this.missing(kind);
+    return !world && !points;
+  }
+
+  // What a locked food is waiting for: 'short' fits under an arsenal box.
+  whatIsMissing(kind, short = false) {
+    const { world, points } = this.missing(kind);
+    const number = points.toLocaleString('en-US');
+    if (short) return [world && `Mundo ${world}`, points && `+${number}`, !world && 'pts'].filter(Boolean).join(' ');
+    return [world && `Gana el mundo ${world}`, points && `te faltan ${number} puntos`].filter(Boolean).join(' y ').replace(/^t/, 'T');
   }
 
   // While every food fits in the boxes, they fill themselves in order. Past
@@ -914,12 +904,15 @@ export default class MainScene extends Phaser.Scene {
   renderLoadoutSidebar() {
     this.loadoutBoxes.forEach((box) => {
       if (!this.picking && !this.loadout[box.index]) {
+        const locked = FOODS[box.index];
         box.frame.setFillStyle(0x0f172a, 1).setStrokeStyle(2, 0x1e293b, 1);
         box.plus.setVisible(false);
-        box.icon.setTexture('lock').setDisplaySize(22, 22).setAlpha(0.6).setVisible(true);
-        box.label.setText(`Gana el ${levelName(box.index)}`);
+        box.icon.setTexture(textureFor(locked)).setDisplaySize(34, 34).setAlpha(0.25).setVisible(true);
+        box.lock.setVisible(true);
+        box.label.setText(this.whatIsMissing(locked, true));
         return;
       }
+      box.lock.setVisible(false);
       const kind = this.loadout[box.index];
       const item = kind ? PLANT_CATALOG[kind] : null;
       const rechargeUntil = this.rechargeUntilFor(kind);
@@ -945,6 +938,11 @@ export default class MainScene extends Phaser.Scene {
   }
 
   onLoadoutBoxClick(box) {
+    if (!this.picking && !this.loadout[box.index]) {
+      const locked = FOODS[box.index];
+      this.flashMessage(FIELD_X + 400, 585, `${PLANT_CATALOG[locked].name}: ${this.whatIsMissing(locked).toLowerCase()}`, '#fde047', 2600);
+      return;
+    }
     if (!this.battleStarted) {
       if (this.picking) this.openLoadoutPicker(box);
       return;
@@ -1020,7 +1018,7 @@ export default class MainScene extends Phaser.Scene {
         this.add.rectangle(menuX, y, 320, 28, 0x0f172a),
         this.add.image(menuX - 144, y, textureFor(kind)).setDisplaySize(24, 24).setAlpha(0.35),
         this.add.text(menuX - 126, y - 6, PLANT_CATALOG[kind].name, { fontSize: '12px', fontStyle: 'bold', color: '#64748b' }).setOrigin(0, 0.5),
-        this.add.text(menuX - 126, y + 7, `Gana el nivel ${levelName(FOODS.indexOf(kind))}`, { fontSize: '10px', color: '#94a3b8' }).setOrigin(0, 0.5),
+        this.add.text(menuX - 126, y + 7, this.whatIsMissing(kind), { fontSize: '10px', color: '#94a3b8' }).setOrigin(0, 0.5),
         this.add.image(menuX + 142, y, 'lock').setDisplaySize(16, 16).setAlpha(0.6),
       );
     });
@@ -1052,47 +1050,65 @@ export default class MainScene extends Phaser.Scene {
     return this.add.rectangle(SIDEBAR_WIDTH, 0, GAME_WIDTH - SIDEBAR_WIDTH, 600, 0x000000, alpha).setOrigin(0);
   }
 
-  // Title, the level's new monster, arrows to replay earlier levels, and start.
+  // Title, the world and its three steps, its monster, start, and the next food.
   createStartOverlay() {
     const cx = FIELD_X + 400;
-    const text = (y, content, size, color, style = 'bold') => this.add.text(cx, y, content, {
+    const text = (x, y, content, size, color, style = 'bold') => this.add.text(x, y, content, {
       fontSize: `${size}px`,
       fontStyle: style,
       color,
       align: 'center',
     }).setOrigin(0.5);
+    const choose = (level) => {
+      this.level = Phaser.Math.Clamp(level, 1, this.selectableLevel);
+      this.levelChosen = true;
+      this.showLevel();
+    };
 
     const arrow = (x, label, step) => {
-      const button = this.add.rectangle(x, 185, 44, 44, 0x334155).setInteractive({ useHandCursor: true });
-      const sign = this.add.text(x, 185, label, { fontSize: '20px', color: '#ffffff' }).setOrigin(0.5);
-      button.on('pointerdown', () => {
-        this.level = Phaser.Math.Clamp(this.level + step, 1, this.selectableLevel);
-        this.levelChosen = true;
-        this.showLevel();
-      });
+      const button = this.add.rectangle(x, 150, 48, 44, 0x334155).setInteractive({ useHandCursor: true });
+      const sign = text(x, 150, label, 20, '#ffffff', 'normal');
+      // To the same step of the next world, or the furthest one open there.
+      button.on('pointerdown', () => choose(levelAt(worldOf(this.level) + step, stepOf(this.level))));
       return { button, sign };
+    };
+    const stepButton = (_, i) => {
+      const x = cx + (i - 1) * 122;
+      const button = this.add.rectangle(x, 208, 112, 46, 0x334155).setInteractive({ useHandCursor: true });
+      const sign = text(x, 208, '', 18, '#ffffff');
+      const lock = this.add.image(x + 38, 208, 'lock').setDisplaySize(16, 16);
+      button.on('pointerdown', () => {
+        const level = levelAt(worldOf(this.level), i + 1);
+        if (level <= this.selectableLevel) choose(level);
+        else this.flashMessage(cx, 585, `Primero gana el ${levelName(level - 1)}`, '#fde047', 1600);
+      });
+      return { button, sign, lock };
     };
 
     const shade = this.addFieldShade(0.75);
-    const title = text(125, 'Comida con Cultura', 32, '#ffffff');
+    const title = text(cx, 108, 'Comida con Cultura', 28, '#ffffff');
     const card = {
-      level: text(185, '', 28, '#fde047'),
-      previous: arrow(cx - 130, '◀', -1),
-      next: arrow(cx + 130, '▶', 1),
-      art: this.add.image(cx, 272, 'chupacabras').setDisplaySize(110, 110),
-      name: text(345, '', 18, '#ffffff'),
-      intro: text(370, '', 14, '#cbd5e1', 'normal'),
-      foodArt: this.add.image(cx - 180, 515, 'burrito').setDisplaySize(64, 64),
-      foodText: this.add.text(cx - 135, 515, '', { fontSize: '14px', color: '#ffffff', lineSpacing: 5 }).setOrigin(0, 0.5),
+      world: text(cx, 150, '', 26, '#fde047'),
+      previous: arrow(cx - 150, '◀', -1),
+      next: arrow(cx + 150, '▶', 1),
+      steps: Array.from({ length: STEPS }, stepButton),
+      art: this.add.image(cx, 292, 'chupacabras').setDisplaySize(96, 96),
+      name: text(cx, 356, '', 18, '#ffffff'),
+      intro: text(cx, 380, '', 14, '#cbd5e1', 'normal'),
+      foodArt: this.add.image(cx - 180, 526, 'burrito').setDisplaySize(60, 60),
+      foodLock: this.add.image(cx - 156, 548, 'lock').setDisplaySize(22, 22),
+      foodText: this.add.text(cx - 135, 526, '', { fontSize: '14px', color: '#ffffff', lineSpacing: 5 }).setOrigin(0, 0.5),
     };
     this.levelCard = card;
-    const button = this.add.rectangle(cx, 430, 260, 60, 0x16a34a).setInteractive({ useHandCursor: true });
-    const buttonLabel = text(430, '▶ Comenzar Batalla', 20, '#ffffff');
+    const button = this.add.rectangle(cx, 434, 260, 56, 0x16a34a).setInteractive({ useHandCursor: true });
+    card.start = text(cx, 434, '', 20, '#ffffff');
     this.showLevel();
 
     button.once('pointerdown', () => {
-      [shade, title, button, buttonLabel, card.level, card.art, card.name, card.intro, card.foodArt, card.foodText,
-        card.previous.button, card.previous.sign, card.next.button, card.next.sign].forEach((item) => item.destroy());
+      const { world, previous, next, steps, ...rest } = card;
+      [shade, title, button, world, previous, next, ...steps, ...Object.values(rest)]
+        .flatMap((item) => (item.destroy ? item : Object.values(item)))
+        .forEach((item) => item.destroy());
       this.levelCard = null;
       this.startBattle();
     });
@@ -1100,21 +1116,59 @@ export default class MainScene extends Phaser.Scene {
 
   renderLevelCard() {
     if (!this.levelCard) return;
-    const { level, previous, next, art, name, intro, foodArt, foodText } = this.levelCard;
-    const kind = MONSTER_ORDER[this.level - 1];
-    level.setText(`Nivel ${levelName(this.level)}`);
-    art.setTexture(kind === 'sombreron' ? 'sombreron-hatted' : kind);
-    name.setText(this.level === 1 ? MONSTER_KINDS[kind].name : `¡Nuevo! ${MONSTER_KINDS[kind].name}`);
-    intro.setText(MONSTER_KINDS[kind].intro);
-    const food = foodEarnedAt(this.level);
-    let hint = 'Ya está en tu Arsenal.';
-    if (this.picking) hint = 'Elige tus 9 comidas: toca una casilla.';
-    foodArt.setTexture(textureFor(food)).setDisplaySize(64, 64);
-    foodText.setText([`${this.level === 1 ? 'Tu primera comida:' : '¡Comida nueva!'} ${PLANT_CATALOG[food].name}`, PLANT_CATALOG[food].tip, hint]);
-    [[previous, this.level > 1], [next, this.level < this.selectableLevel]].forEach(([{ button, sign }, usable]) => {
+    const { world, previous, next, steps, art, name, intro, start } = this.levelCard;
+    const here = worldOf(this.level);
+    const kind = starOf(this.level);
+    world.setText(`Mundo ${here}`);
+    [[previous, here > 1], [next, here < worldOf(this.selectableLevel)]].forEach(([{ button, sign }, usable]) => {
       button.setVisible(usable);
       sign.setVisible(usable);
     });
+    steps.forEach(({ button, sign, lock }, i) => {
+      const level = levelAt(here, i + 1);
+      const open = level <= this.selectableLevel;
+      const won = level < this.maxLevel;
+      const chosen = level === this.level;
+      button.setFillStyle(chosen ? 0xca8a04 : (won ? 0x166534 : 0x334155), open ? 1 : 0.5).setStrokeStyle(chosen ? 3 : 0, 0xfde047, 1);
+      sign.setText(`${won ? '✓ ' : ''}${levelName(level)}`).setAlpha(open ? 1 : 0.5).setX(button.x - (open ? 0 : 10));
+      lock.setVisible(!open);
+    });
+    art.setTexture(kind === 'sombreron' ? 'sombreron-hatted' : kind);
+    name.setText(isNewAt(this.level) ? `¡Nuevo! ${MONSTER_KINDS[kind].name}` : MONSTER_KINDS[kind].name);
+    let line = MONSTER_KINDS[kind].intro;
+    if (this.level > 1 && !isNewAt(this.level)) line = stepOf(this.level) === STEPS && here > 2 ? 'Ahora vienen más, y vuelven viejos conocidos.' : 'Ahora vienen más.';
+    if (here > 1 && kind === starOf(1)) line = this.lanes.length === 5 ? '¡Ahora son cinco filas!' : 'Él solo otra vez, pero vienen más.';
+    if (this.level === LEVEL_COUNT) line = '¡La última batalla! Vuelven todos los monstruos.';
+    intro.setText(line);
+    start.setText(this.level < this.maxLevel && !this.isAdmin ? '▶ Jugar otra vez' : '▶ Comenzar Batalla');
+    this.renderFoodCard();
+  }
+
+  // Under the start button: the food that just arrived, or the next one and its two keys.
+  renderFoodCard() {
+    const { foodArt, foodLock, foodText } = this.levelCard;
+    const nextFood = FOODS.find((kind) => !this.hasFood(kind));
+    const food = this.newFood || nextFood;
+    const lines = [];
+    if (this.newFood) {
+      lines.push(`¡Comida nueva! ${PLANT_CATALOG[food].name}`, PLANT_CATALOG[food].tip);
+    } else if (food) {
+      const keys = foodKeys(food, this.course);
+      const { world, points } = this.missing(food);
+      const need = points ? ` (te faltan ${points.toLocaleString('en-US')})` : '';
+      lines.push(
+        `Próxima comida: ${PLANT_CATALOG[food].name}`,
+        `${world ? '○' : '✓'} Gana el mundo ${keys.world}`,
+        this.isAdmin ? `○ ${keys.points.toLocaleString('en-US')} puntos` : `${points ? '○' : '✓'} ${keys.points.toLocaleString('en-US')} puntos${need}`,
+      );
+    } else {
+      lines.push('¡Ya tienes todas las comidas!');
+    }
+    if (this.picking) lines.push('Elige tus 9 comidas: toca una casilla.');
+    foodArt.setVisible(!!food);
+    foodLock.setVisible(!!food && !this.newFood);
+    if (food) foodArt.setTexture(textureFor(food)).setDisplaySize(60, 60).setAlpha(this.newFood ? 1 : 0.45);
+    foodText.setText(lines).setX(FIELD_X + (food ? 265 : 290));
   }
 
   startBattle() {
@@ -1324,7 +1378,7 @@ export default class MainScene extends Phaser.Scene {
   // Shared by the insufficient-funds message and the Molcajete's
   // on-cooldown message — same little "pop up and fade" treatment, just
   // different text/color.
-  flashMessage(x, y, text, color = '#f87171') {
+  flashMessage(x, y, text, color = '#f87171', ms = 900) {
     const msg = this.add.text(x, y - 100, text, {
       fontSize: '13px',
       fontStyle: 'bold',
@@ -1334,7 +1388,7 @@ export default class MainScene extends Phaser.Scene {
       targets: msg,
       alpha: 0,
       y: msg.y - 20,
-      duration: 900,
+      duration: ms,
       onComplete: () => msg.destroy(),
     });
   }
@@ -2318,30 +2372,44 @@ export default class MainScene extends Phaser.Scene {
     const cx = FIELD_X + 400;
     const isLast = this.level === LEVEL_COUNT;
     const nextLevel = isLast ? this.level : this.level + 1;
-    const food = this.level + 1 > this.maxLevel ? foodEarnedAt(this.level + 1) : null;
-    if (food) this.unlockLevel(this.level + 1);
+    const firstTime = this.level + 1 > this.maxLevel;
+    if (firstTime) this.unlockLevel(this.level + 1);
+    const worldWon = stepOf(this.level) === STEPS;
+    // Beating a world turns one of its food's two keys.
+    const food = firstTime && worldWon ? foodOfWorld(worldOf(this.level)) : null;
 
     // Same overlay-scoped restart listener as endGame() above, for the
     // same reason — the sidebar stays clickable on the victory screen too.
     const overlay = this.addFieldShade(0.65).setInteractive({ useHandCursor: true });
-    const line = (y, content, size, color, style = 'normal') => this.add.text(cx, y, content, { fontSize: `${size}px`, fontStyle: style, color }).setOrigin(0.5);
-    line(170, `¡Ganaste el nivel ${levelName(this.level)}!`, 28, '#4ade80', 'bold');
+    const line = (y, content, size, color, style = 'normal') => this.add.text(cx, y, content, { fontSize: `${size}px`, fontStyle: style, color, align: 'center' }).setOrigin(0.5);
+    line(170, worldWon ? `¡Ganaste el mundo ${worldOf(this.level)}!` : `¡Ganaste el nivel ${levelName(this.level)}!`, 28, '#4ade80', 'bold');
     line(205, `Derrotados: ${this.killCount}`, 18, '#86efac');
     this.showPesosReunidos(cx, 232);
-    const preview = (x, heading, texture, name, color) => {
+    const preview = (x, heading, texture, name, color, alpha = 1) => {
       line(275, heading, 16, '#cbd5e1').setX(x);
-      this.add.image(x, 345, texture).setDisplaySize(110, 110);
+      this.add.image(x, 345, texture).setDisplaySize(110, 110).setAlpha(alpha);
       line(415, name, 20, color, 'bold').setX(x);
     };
-    if (food) preview(isLast ? cx : cx - 125, '¡Ganaste una comida!', textureFor(food), PLANT_CATALOG[food].name, '#4ade80');
+    if (food) {
+      const { points } = this.isAdmin ? { points: 0 } : this.missing(food);
+      const x = cx - 145;
+      preview(x, points ? 'Una llave de dos para...' : '¡Ganaste una comida!', textureFor(food), PLANT_CATALOG[food].name, points ? '#cbd5e1' : '#4ade80', points ? 0.45 : 1);
+      if (points) {
+        this.add.image(x + 42, 385, 'lock').setDisplaySize(30, 30);
+        line(442, `Te faltan ${points.toLocaleString('en-US')} puntos`, 14, '#fde047').setX(x);
+      }
+    }
     if (isLast) {
-      line(food ? 450 : 330, '¡Venciste a todos los monstruos!', 22, '#fde047', 'bold');
-      line(food ? 485 : 365, 'Ahora tienes todas las comidas en todos los niveles.', 15, '#cbd5e1');
-      line(food ? 525 : 405, 'Toca para jugar otra vez', 16, '#ffffff', 'bold');
+      line(340, '¡Venciste a todos los monstruos!', 24, '#fde047', 'bold');
+      line(380, 'Abuela te invita a comer.', 16, '#cbd5e1');
+      line(440, 'Toca para seguir jugando', 16, '#ffffff', 'bold');
     } else {
-      const kind = MONSTER_ORDER[this.level];
-      preview(food ? cx + 125 : cx, `En el ${levelName(nextLevel)} llega...`, kind === 'sombreron' ? 'sombreron-hatted' : kind, MONSTER_KINDS[kind].name, '#fde047');
-      line(455, `Toca para ir al nivel ${levelName(nextLevel)}`, 16, '#ffffff', 'bold');
+      const kind = starOf(nextLevel);
+      let heading = `En el ${levelName(nextLevel)} vienen más`;
+      if (isNewAt(nextLevel)) heading = `En el ${levelName(nextLevel)} llega...`;
+      else if (worldWon) heading = `Ahora, el mundo ${worldOf(nextLevel)}`;
+      preview(food ? cx + 145 : cx, heading, kind === 'sombreron' ? 'sombreron-hatted' : kind, MONSTER_KINDS[kind].name, '#fde047');
+      line(485, 'Toca para seguir', 16, '#ffffff', 'bold');
     }
 
     overlay.once('pointerdown', () => this.restartAt(nextLevel));

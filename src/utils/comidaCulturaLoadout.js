@@ -1,24 +1,27 @@
-import { arrayRemove, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { arrayRemove, doc, getDocFromServer, setDoc, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 
 // Comida con Cultura's arsenal and progress, kept on the student's own
 // `users/{uid}` doc so they follow them across devices.
 //
-// There are always 9 boxes. Levels hand out one food at a time and the boxes
-// fill themselves until there are more foods than boxes; only then does the
-// student pick, and only then is a pick saved. Which foods a level has is
-// MainScene.js's business (see PLANT_CATALOG).
+// There are always 9 boxes. They fill themselves until there are more foods than
+// boxes; only then does the student pick, and only then is a pick saved. What each
+// food asks for is in games/comidaContraCultura/levels.js.
 export const TOTAL_LOADOUT_SLOTS = 9;
 
-// `picks` is null for a student who has never chosen.
+// `picks` is null for a student who has never chosen. Read from the server or not at
+// all: offline, a half-empty profile would look like level 1, and winning it would
+// then be saved over the real level.
 export const fetchLoadout = async (uid) => {
-  if (!uid) return { picks: null, level: 1, isAdmin: false, chanclas: [] };
-  const snap = await getDoc(doc(db, 'users', uid));
+  if (!uid) return { picks: null, level: 1, isAdmin: false, chanclas: [], points: 0, course: null };
+  const snap = await getDocFromServer(doc(db, 'users', uid));
   const data = snap.data() || {};
   return {
     picks: Array.isArray(data.comidaCulturaLoadout) ? data.comidaCulturaLoadout : null,
     level: data.comidaCulturaLevel || 1,
     isAdmin: data.role === 'admin',
+    points: data.total_points || 0,
+    course: data.course || null,
     chanclas: (data.perkTokens || []).filter((t) => t.kind === 'chancla'),
   };
 };

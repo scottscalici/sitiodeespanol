@@ -10,11 +10,11 @@ export const DEFAULT_SETTINGS = {
   name: 'Lunes: La Letra Colada',
   days: [1], // opening days, 0 = Sunday
   start: '2027-01-04', // the queue opens nothing before this
-  pointsPerWord: 2,
-  pointsHint: 1, // taken off the next word solved in that pair
+  pointsPerWord: 4,
+  pointsHint: 2, // taken off the next word solved in that pair
   // For finishing, hints or not: a bonus for using no hints would make asking a
   // friend for the answer worth more than asking the game for help.
-  pointsFinish: 10,
+  pointsFinish: 20,
 };
 
 export const maxPoints = (s) => PAIRS * 2 * s.pointsPerWord + s.pointsFinish;

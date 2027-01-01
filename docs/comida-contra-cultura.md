@@ -1663,6 +1663,42 @@ with a bean = 1: lit bean 2, Piragua 1 plus half speed (plain water after the
 Fajitas), Limón 1 per squirt. The one difference: the original's fire peas also
 splash onto neighbors, and ours don't.
 
+## Worlds of three steps, and two keys per food — Jan 1, 2027
+
+Scott's ask, replacing the eleven levels and the food-per-level order above: 1-1, 1-2
+and 1-3 have only the Chupacabras, more each step; then each world brings one harder
+monster along with him. A food needs **two keys**: a world beaten and a number of
+ranking points. Levels already beaten can be replayed for fun. The game teaches no
+Spanish; it's an incentive to keep learning it. All of it is in `levels.js`.
+
+- The game opens at **10,000 points** (both courses), and the food scale starts there.
+- Three rows until the student has the Chile, five from 2-1 on after that. 2-1 is the
+  Chupacabras alone again, because the five rows are what's new; the Cucuy comes in 2-2.
+- A third step brings back the last two monsters, and 11-3 brings back all of them.
+
+| Food | Key 1 | Key 2, Spanish 2 | Key 2, Spanish 4 |
+|---|---|---|---|
+| Burrito, Elote | — | — | — |
+| Chile Explosivo | World 1 | 12,000 | 11,500 |
+| Mesa | World 2 | 14,000 | 13,000 |
+| Salsa Picante | World 3 | 16,000 | 14,500 |
+| Piragua | World 4 | 18,000 | 16,000 |
+| Nopal | World 5 | 20,000 | 17,500 |
+| Quesadilla | World 6 | 22,000 | 19,000 |
+| Taco Doble | World 7 | 24,000 | 20,500 |
+| Molcajete | World 8 | 26,000 | 22,000 |
+| Limón | World 9 | 28,000 | 23,500 |
+| Fajitas | World 10 | 30,000 | 25,000 |
+
+- Scott chose the steps, the 10,000, the two keys and the three rows. The Chile going
+  first, the smaller Spanish 4 steps and how many monsters come are free to change.
+- Test bot (uses 7 of the 12 foods), wins with only the first two foods / with all its
+  world allows: worlds 1 to 4, 65 of 66 / 58 of 66; 5 to 9, 74 of 75 / 63 of 75; 10 and
+  11, 32 of 36 / 24 of 36, hardest at 10-2, 11-2 and 11-3 (half). Five rows from the
+  start with two foods won about half in world 3 and a third in world 5: that is why
+  the rows wait for the Chile. The Ciguapa and the Carreta come in smaller numbers
+  (`FEWER`), because eight of them was never won.
+
 ## Future food roster — PvZ reskin ideas, logged as Scott gives them
 
 Add to this list as he thinks of them; not built until picked up for a round.
@@ -1675,7 +1711,7 @@ Add to this list as he thinks of them; not built until picked up for a round.
 ## Future monster roster
 
 Everything on the original list is built. **No white Cadejo** (Scott's call), so
-no lawn-mower rescue either. A new monster would also mean a 12th level.
+no lawn-mower rescue either. A new monster would also mean a 12th world.
 
 ## Later
 

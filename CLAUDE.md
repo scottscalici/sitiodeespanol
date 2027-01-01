@@ -248,8 +248,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
 - **Palabra misteriosa** (working title "Miércoles Misterioso"; Scott's brief, Dec 27, 2026, all four steps done): a
   weekly puzzle, the same for Spanish 2 and 4, whose answers' first letters spell a word. Made at `/admin-misterio`; students solve it at
   `/juegos/misterio` (newest open one) or `/juegos/misterio/{date}`; `/juegos/misterio/archivo` lists every open one. The El Recreo tile
-  shows the dates, and nothing has to be opened by hand: a puzzle opens by its date. Hidden until its switch is on (with the Pasapalabra
-  ones); **remind Scott to turn it on** when he puts the site live (its rules are published, Dec 27, 2026). **Scoring is flat,
+  shows the dates, and nothing has to be opened by hand: a puzzle opens by its date. Its switch (with the Pasapalabra
+  ones) is on since Jan 1, 2027, so it opens when he merges. **Scoring is flat,
   on purpose: 2 per clue, 10 for the word, unlimited tries for both, no bonus for being early** (it would make students pass the word
   around, and knowing it helps with clues that are hard for everybody). Rules are pure functions in `utils/misterio.js`, saving in
   `misterioData.js`. A puzzle is `misterio_puzzles/{date it opens}` with its own copy of the clues, so the bank can change freely. Dates are
@@ -267,10 +267,10 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   same answer with the same clue twice. "Buscar parejas" (`findPairs`) finds new pairs in that bank. Rules in `utils/colada.js`, saving in `coladaData.js`; dates, opening and hiding work like the mystery
   word's, and its code is reused. **The queue is just dates**: every save (`saveAll`) works them out again for the puzzles that haven't
   opened, from the list of opening days, so nothing has to run on the day. Open puzzles never move. `config/colada` is public: only ids
-  and dates, never a letter. **Points (his numbers): 2 per word, a hint makes the next word of that pair pay 1, 10 for finishing even with
+  and dates, never a letter. **Points (his numbers, doubled Jan 1, 2027): 4 per word, a hint makes the next word of that pair pay 2, 20 for finishing even with
   hints. A total can never go down.** Answers are exact here, unlike the mystery word: ANO is not AÑO, and no typo is forgiven. **At most one pair per puzzle may start with the new letter**
-  (ala / pala): when most do, students stop reading the second clue (Scott, Dec 27, 2026). Hidden until
-  its switch is on: **remind Scott to turn it on** when he puts the site live. Progress is `progress.colada[id]`: words solved and hints
+  (ala / pala): when most do, students stop reading the second clue (Scott, Dec 27, 2026). Its switch is
+  on since Jan 1, 2027, so it opens when he merges. Progress is `progress.colada[id]`: words solved and hints
   used, where a hint is `true` until a word has paid for it and then `false`. What both weekly games share on a student's page is in
   `components/semanal/`.
 - **Béisbol** (`/juegos/beisbol`, solo; Dec 24, 2026): no Phaser, just drawings moved by
@@ -1455,17 +1455,16 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   player must click or read, like Abuela's coins, has to stay on the lawn.
   (8) A monster is one `MONSTER_KINDS` row plus its art (`<kind>`, `-hurt`,
   `-weak`, `-arm`), its behavior in `updateMonsterPower()`, and a place in
-  `MONSTER_ORDER`, which adds one monster per level (11 levels);
-  `buildSchedule(level)` makes the lineup. Progress is
-  `users.comidaCulturaLevel`. All damage must go through `damageMonster()`, and
+  `MONSTER_ORDER` (`levels.js`). All damage must go through `damageMonster()`, and
   anything that aims must use `reachableMonsters()`: a tunnelling Ciguapa and a
   flying Duende are `untouchable`.
-  (9) Level 1-N is played with the first N foods of `PLANT_CATALOG`, so its
-  ORDER is the unlock order; keep Mesa by 1-7 (Patasola) and Nopal by 1-11
-  (Carreta). `hasFood()` goes by the level being played, for admins too, except
-  that they get everything on 1-11. Beating 1-11 (`comidaCulturaLevel` 12) opens
-  all foods everywhere. `lanesFor()` gives 1-1 one row, 1-2 and 1-3 three, then
-  five; use `this.lanes`, never `LANE_COUNT`, for where things can happen.
+  (9) **Levels and foods are pure rules in `levels.js`** (Scott's design, Jan 1, 2027). The game teaches no Spanish: it's the
+  reward for learning it, so it should be fun before it's hard, and it opens at 10,000 ranking points (`ENTRY_POINTS`, both courses).
+  Eleven worlds of three steps, 1-1 to 11-3, saved in `users.comidaCulturaLevel` as a plain number, 1 to 34 (34 = all beaten). Each world
+  adds one monster to the Chupacabras. Every food after the Burrito and the Elote needs two keys, a world beaten AND points (`foodKeys`), and
+  comes along to any level, old ones too; replaying earns nothing. Keep the Chile first, the Mesa before world 7 and the Nopal before world 11.
+  Three rows until the student has the Chile, then five from 2-1 on (`lanesFor`; his call); use `this.lanes`, never `LANE_COUNT`, for where
+  things can happen. An admin gets what each world could have at most.
   **Matched to the original PvZ's values, same day.** Costs, recharges,
   firing rate, income, arming/chewing times and durability now equal the real
   game's, unscaled, because monsters already walk at its ~5s per square —

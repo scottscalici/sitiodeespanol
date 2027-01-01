@@ -10,6 +10,7 @@ import PenalesTile from '../components/arcade/PenalesTile';
 import { ChasquiTile, HotelTile, RuletaTile } from '../components/arcade/PracticeTiles';
 import { useActiveTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
+import { ENTRY_POINTS } from '../games/comidaContraCultura/levels';
 import { formatDate, splitDates } from '../utils/misterio';
 import * as colada from '../utils/coladaData';
 import * as misterio from '../utils/misterioData';
@@ -109,6 +110,7 @@ const RecreoHub = () => {
   const [weekly, setWeekly] = useState({}); // the weekly puzzles' settings
   const { userData } = useAuth();
   const isAdmin = userData?.role === 'admin';
+  const points = userData?.total_points || 0;
   const shownWeekly = Object.keys(WEEKLY).filter((game) => visibleGames[game] || isAdmin).join();
   const { theme } = useActiveTheme();
   const pageBgClass = theme?.styles?.pageBackground || 'bg-slate-900';
@@ -396,6 +398,11 @@ const RecreoHub = () => {
                   {weekly[game] && puzzleNews(weekly[game].dates).map((line) => (
                     <span key={line} className={`block mt-2 font-bold ${news}`}>{line}</span>
                   ))}
+                  {game === 'comida_cultura' && !isAdmin && userData && points < ENTRY_POINTS && (
+                    <span className="block mt-2 font-bold text-lime-300">
+                      🔒 Se abre con {ENTRY_POINTS.toLocaleString('en-US')} puntos. Te faltan {(ENTRY_POINTS - points).toLocaleString('en-US')}.
+                    </span>
+                  )}
                 </p>
                 <div className={`font-black uppercase text-xs tracking-widest flex items-center gap-2 ${badge}`} style={monoLabelStyle}>
                   JUGAR <span className="group-hover:translate-x-2 transition-transform">→</span>
