@@ -23,7 +23,12 @@ const Task = ({ task, busy, onDone, nameOf }) => (
     <button type="button" disabled={busy} onClick={onDone} aria-label={`${task.title}: ya está en Schoology`} title="Ya está en Schoology" className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-lg border-2 border-slate-400 bg-slate-900 text-xl font-black text-transparent hover:border-emerald-400 hover:text-emerald-400 focus-visible:text-emerald-400 disabled:cursor-wait disabled:opacity-50">✓</button>
     <div className="min-w-0 flex-1">
       <p className="m-0! font-bold break-words text-white">{task.title}</p>
-      <p className="m-0! text-sm text-slate-300">{[task.category, `${task.max} puntos`, task.fecha && shortDate(task.fecha), summary(task)].filter(Boolean).join(' · ')}</p>
+      <dl className="m-0! flex flex-wrap gap-x-4 text-sm text-slate-300">
+        {[['Categoría', task.category], ['Fecha', shortDate(task.fecha)], ['Puntos', task.max]].map(([label, value]) => (
+          <div key={label} className="flex gap-1"><dt>{label}:</dt><dd className="m-0! font-bold text-white">{value}</dd></div>
+        ))}
+      </dl>
+      <p className="m-0! text-sm text-slate-300">{summary(task)}</p>
       {task.oldMax && <p className="m-0! text-sm text-amber-300">Antes valía {points(task.oldMax)} puntos. Cambia los puntos en Schoology antes de importar.</p>}
       {(task.changes.length > 0 || task.gone.length > 0) && (
         <details>

@@ -25,6 +25,8 @@ export const exportColumns = ({ students, grades, quarter, practicaPoints }) => 
     const col = columns.get(key) || { key, fecha: '', scores: {}, there: {}, ...fields };
     if (typeof there === 'number') col.there[uid] = round((there / 100) * col.max);
     if (share !== null) col.scores[uid] = round(share * col.max);
+    // One student's extension moves only that student's date: the class's is the first one.
+    if (fields.fecha && fields.fecha < col.fecha) col.fecha = fields.fecha;
     columns.set(key, col);
   };
   const first = students.map((s) => grades.get(s.id)).find(Boolean);
@@ -108,7 +110,8 @@ export const schoologyTasks = ({ columns, uids, marks, today, range }) => {
     const gone = isNew ? [] : Object.keys(there).filter((uid) => scores[uid] === undefined);
     const oldMax = mark && mark.max !== c.max ? mark.max : null;
     const state = isNew ? 'crear' : changes.length || gone.length || oldMax ? 'cambiar' : 'lista';
-    return [{ ...c, scores, state, changes, gone, oldMax, at: mark?.at || null, moving: state !== 'lista' && (c.whole ? today <= range.endDate : c.fecha > today) }];
+    // A whole quarter's grade has no date of its own, and Schoology needs one inside the quarter.
+    return [{ ...c, fecha: c.fecha || range.endDate, scores, state, changes, gone, oldMax, at: mark?.at || null, moving: state !== 'lista' && (c.whole ? today <= range.endDate : c.fecha > today) }];
   });
 };
 export const isPending = (t) => t.state !== 'lista' && !t.moving;

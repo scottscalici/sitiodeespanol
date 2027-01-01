@@ -14,6 +14,7 @@ const stateOf = (column, courses) => {
     changed: found.reduce((n, t) => n + t.changes.length, 0),
     gone: found.flatMap((t) => t.gone),
     newMax: found.some((t) => t.oldMax),
+    fecha: column.fecha || found[0]?.fecha,
     at: found.map((t) => t.at).filter(Boolean).sort().pop(),
   };
 };
@@ -31,7 +32,7 @@ const Row = ({ column, state, checked, onChange, students, nameOf }) => (
       <input type="checkbox" checked={checked} onChange={onChange} className="mt-1 h-5 w-5 shrink-0 accent-emerald-500" />
       <span className="min-w-0 flex-1">
         <span className="block font-bold text-white break-words">{column.title}</span>
-        <span className="block text-sm text-slate-300">{column.max} puntos · {Object.keys(column.scores).length} de {students.length} con nota · <Status state={state} /></span>
+        <span className="block text-sm text-slate-300">{state.fecha && <>Fecha: {shortDate(state.fecha)} · </>}{column.max} puntos · {Object.keys(column.scores).length} de {students.length} con nota · <Status state={state} /></span>
         {state.newMax && <span className="block text-sm text-amber-300">Ahora vale {column.max} puntos: cámbialos en Schoology antes de importar.</span>}
         {state.gone.length > 0 && <span className="block text-sm text-amber-300">Ya no {state.gone.length === 1 ? 'tiene' : 'tienen'} esta nota, y el archivo no la borra. Bórrala en Schoology: {state.gone.map(nameOf).join(', ')}.</span>}
       </span>
