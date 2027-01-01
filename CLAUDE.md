@@ -1915,7 +1915,7 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   Those aren't free, so never put them in Storage: they are records that need a login (`foto_{id}`, plus one `mini_{tema}` for the contact sheet). **The real exam's 99 photos (`/admin-oral/fotos`, teacher only;
   Scott, Dec 30, 2026): students must never see them or their questions ahead of time.** They are in `lesson_plan_notes/oral_fotos` and
   `oral_foto_<id>`, which only he can read: never in Storage (public), another collection or this repo, and check a new practice question against
-  theirs before saving it. `/oral/examen` is a practice exam with the IB's times. `/admin-oral` plays the recordings, grades them with the IB rubric
+  theirs before saving it. `/oral/examen` is a practice exam with the IB's times; every other photo or passage has a clock set by hand (`Reloj.jsx`), with the real times as a note. `/admin-oral` plays the recordings, grades them with the IB rubric
   (`data/oralRubric.json`) and assigns a practice theme to a día (a `conversaciones` doc with `externalLink`; with a día it has the
   self-evaluation rubric too, `canHaveRubric`). Recordings are never a grade.
   **HL students also get book passages** (Jan 1, 2027; `components/oral/Pasajes.jsx`): 31 from *Marina* and *Como agua para chocolate*, in one

@@ -5,6 +5,7 @@ import { PREPARACION, PREPARACION_PASAJE, TRAMOS, clock, loadFoto, loadSound, ma
 import Foto from './Foto';
 import { Pasaje } from './Pasajes';
 import Recorder from './Recorder';
+import Reloj from './Reloj';
 import Review from './Review';
 import { SavedSound } from './Sound';
 
@@ -120,6 +121,7 @@ const Saved = ({ record, tramo }) =>
 export default function Studio({ foto, tema, number, exam, saved, onSaved, base, back }) {
   const { currentUser, userData } = useAuth();
   const isText = Boolean(foto.texto);
+  const isHL = userData?.ibLevel === 'hl';
   const prep = isText ? PREPARACION_PASAJE : PREPARACION;
   const uid = currentUser && !currentUser.isAnonymous ? currentUser.uid : null;
   const [step, setStep] = useState(exam ? 'preparar' : 'todo'); // exam: preparar | presentar | contestar
@@ -171,6 +173,8 @@ export default function Studio({ foto, tema, number, exam, saved, onSaved, base,
       </figure>}
 
       {saved && !exam && <Review record={saved} />}
+
+      {!exam && <Reloj className={CARD} start={(isText || isHL ? PREPARACION_PASAJE : PREPARACION) / 60} simulacro={`${base}/examen${isText || (isHL && !foto.secret) ? '?pasajes' : ''}`} />}
 
       {(!exam || step === 'preparar') && (
         <section className={CARD}>
