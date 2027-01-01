@@ -15,6 +15,7 @@ import RewardCelebration from './RewardCelebration';
 import ThemeUnlockToggle from './ThemeUnlockToggle';
 import SeatPickPrompt from './SeatPickPrompt';
 import { useActiveTheme } from '../context/ThemeContext';
+import { sceneOf } from './temas/escenas';
 import { parseHeaderGradientStyle } from '../utils/parseHeaderGradient';
 import { getTextEffectStyle } from '../utils/textEffects';
 import { darkenHex } from '../utils/color';
@@ -40,7 +41,7 @@ const Header = ({
   const { userData, currentUser } = useAuth();
   const { theme } = useActiveTheme() || {};
   const headerGradientClass = theme?.styles?.header || 'bg-gradient-to-r from-[#0f172a] via-[#1e3a8a] to-[#b91c1c]';
-  const headerGradientStyle = parseHeaderGradientStyle(headerGradientClass);
+  const headerGradientStyle = sceneOf(theme)?.header || parseHeaderGradientStyle(headerGradientClass);
   const headingFont = theme?.styles?.fontHeading;
   const titleEffectStyle = getTextEffectStyle(theme, 'headerTitle');
   const faqColor = resolveOverrideMain(theme?.styles?.cardOverrides?.faq);

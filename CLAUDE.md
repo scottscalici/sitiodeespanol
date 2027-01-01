@@ -335,6 +335,12 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   `lesson_plan_notes/tele_foto_<id>`, which only he can read, and `tele_fotos.list` has their names and countries (`utils/telePlaces.js`); he adds more in Plan.
   The one on screen is of the destacado's country (its `location`), when there is one.
   The destacado isn't a task (his call): it's a postcard beside the row and never takes a turn (`isAside`).
+- **Themes with a scene, and themes on La Tele** (Scott's ask, Jan 1, 2027; first one: `temas/ano_nuevo`, Jan 4-5). `styles.scene` names a drawing in
+  `components/temas/escenas.js`: a sky behind the page, a strip under the header and the header's own look, downloaded only on those days; it replaces
+  the floating particles, which stay on the theme for older code. Año Nuevo's twelve grapes are for fun: nothing saved, no points. Fireworks are
+  `fuegos({...})` from `temas/fuegos.js`. La Tele takes the theme of the date on screen (`tele/Tema.jsx`): any theme's particles float before and after
+  class, and an optional `tele` field on the theme adds `saludo`, `despedida`, `dichos` and `marca` (twelve of them instead of the bar). During class it stays
+  calm, and in an exam nothing moves. Try any theme on any day with `?previewThemeId=<id>`. The database is shared, so a new theme also shows on live.
 - **Quién necesita ayuda** (`/admin-ayuda`, logic in `classHelp.js`): last 30 days
   per section, counted on that section's own A/B class days. Words come from
   `users.missedWords` (written by `WorkoutEngine` at the end of a workout, no part

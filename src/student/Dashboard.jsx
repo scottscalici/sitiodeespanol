@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, Suspense } from 'react';
 import { useGymData } from '../hooks/useGymData';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '../firebase';
@@ -22,6 +22,7 @@ import { loadGoogleFont } from '../utils/loadGoogleFont';
 import Header from '../components/Header';
 import ThemeParticles from '../components/ThemeParticles';
 import ThemeHeroBanner from '../components/ThemeHeroBanner';
+import { sceneOf } from '../components/temas/escenas';
 import Evaluacion from '../components/Evaluacion';
 import MissedQuizPrompt from '../components/makeup/MissedQuizPrompt';
 import Countdown from '../components/Countdown';
@@ -601,6 +602,8 @@ const Dashboard = () => {
   const themeImage = (key) => theme?.styles?.imageOverrides?.[key];
   const pageBgClass = theme?.styles?.pageBackground || 'bg-slate-50/50';
   const pageBgStyle = parseHeaderGradientStyle(pageBgClass);
+  // A drawn scene takes the place of the floating particles.
+  const scene = sceneOf(theme);
 
   return (
     // A nested provider so every card below (Header, Countdown, Curiosidad,
@@ -650,7 +653,7 @@ const Dashboard = () => {
             style={{ backgroundImage: `url("${theme.styles.bgTexture}")`, backgroundRepeat: 'repeat', opacity: 0.06 }}
           />
         )}
-        <ThemeParticles particles={particleSpecies} />
+        {scene ? <Suspense fallback={null}><scene.Cielo /></Suspense> : <ThemeParticles particles={particleSpecies} />}
         <div className="w-full max-w-6xl mx-auto space-y-8 pb-24 pt-6 px-4 sm:px-6 relative z-10">
   
           {/* HEADER */}
@@ -682,6 +685,7 @@ const Dashboard = () => {
   
           {/* 🎨 SEASONAL THEME HERO BANNER */}
           <ThemeHeroBanner hero={theme?.hero} accent={theme?.styles?.accent} />
+          {scene && <Suspense fallback={<div className="h-60" />}><scene.Banda /></Suspense>}
   
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             {/* LEFT: LESSON CONTENT */}

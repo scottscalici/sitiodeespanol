@@ -5,6 +5,8 @@ import Arte, { ARTE_CSS } from '../../components/tele/Arte';
 import Fondo from '../../components/tele/Fondo';
 import Pantalla from '../../components/tele/Pantallas';
 import Plan from '../../components/tele/Plan';
+import { Marcas, TemaFondo, TemaLuces } from '../../components/tele/Tema';
+import { useActiveTheme } from '../../context/ThemeContext';
 import useTele from '../../hooks/useTele';
 import { loadGoogleFont } from '../../utils/loadGoogleFont';
 import { COURSE_OF, REFRANES, clock, countdown, dateOf, dayName, isAside, meetingOf, phaseAt, pruebaAt, runAt } from '../../utils/tele';
@@ -98,6 +100,12 @@ const CSS = `
 .tl-foot { position: absolute; z-index: 3; left: calc(var(--u) * 14); right: calc(var(--u) * 14); bottom: calc(var(--u) * 5); display: flex; align-items: center; gap: calc(var(--u) * 6); font-size: calc(var(--u) * 7.6); line-height: 1; font-weight: 600; }
 .tl-bar { flex: 1; height: calc(var(--u) * 2.4); border-radius: 99px; background: rgba(255,255,255,.24); overflow: hidden; }
 .tl-bar i { display: block; height: 100%; background: #ffc65c; }
+.tl-marcas { flex: 1; display: flex; align-items: center; justify-content: space-between; font-size: calc(var(--u) * 9); }
+.tl-marcas span { display: block; transition: opacity .6s, transform .6s; }
+.tl-marcas svg { display: block; width: calc(var(--u) * 10); height: calc(var(--u) * 11.5); }
+.tl-marcas .tl-ida { opacity: .28; filter: grayscale(1); transform: scale(.62); }
+.tl-noche { position: absolute; inset: 0; background: linear-gradient(rgba(7,11,36,.78), rgba(20,26,78,.52) 50%, rgba(70,28,70,.45)); }
+.tl-luces { position: absolute; left: 0; top: 0; height: 48px; transform-origin: 0 0; }
 .tl-keys { display: flex; gap: max(4px, calc(var(--u) * 1.5)); }
 .tl-keys button { min-width: max(40px, calc(var(--u) * 13)); height: max(40px, calc(var(--u) * 13)); padding: 0 calc(var(--u) * 4); border-radius: 999px; background: rgba(255,255,255,.17); font-size: max(13px, calc(var(--u) * 6)); font-weight: 700; }
 .tl-keys button:hover { background: rgba(255,255,255,.34); }
@@ -276,6 +284,11 @@ export default function TelePage() {
     };
   }, []);
 
+  // The theme of the day on screen, so a class looked at ahead of time shows its own.
+  const { resolveThemeForDate } = useActiveTheme() || {};
+  const theme = session ? resolveThemeForDate?.(session.date) : null;
+  const tema = theme?.tele || {};
+
   const phase = session && phaseAt(t, session);
   const shown = items?.filter((i) => !i.hidden && !isAside(i));
   const postal = items?.find((i) => !i.hidden && isAside(i));
@@ -367,7 +380,10 @@ export default function TelePage() {
   const place = (items || failed || none) && placeFor(places, settings.place, items?.find(isAside)?.data.map((d) => d.location).join(' '), turn);
   const waiting = opensAt && t < opensAt && opensAt - t < 60 * MIN;
   const soon = session && session.start - t < 60 * MIN;
-  const refran = REFRANES[(session?.dia || 0) % REFRANES.length];
+  // A theme's own sayings all take turns; of the usual ones there is one a day.
+  const refran = tema.dichos?.length
+    ? [tema.dichos[Math.floor(t / 40000) % tema.dichos.length]].map(({ inicio, resto, nota }) => [inicio, resto, nota])[0]
+    : REFRANES[(session?.dia || 0) % REFRANES.length];
   // The more activities left, the narrower each one, and "Calentamiento" still has to fit.
   const left = run ? run.rows.length - (phase === 'antes' ? 0 : run.index) : 1;
   const nameSize = size.tall ? 7 : Math.max(4.8, Math.min(7.4, (size.width - 28 - 26 * (run ? run.rows.length - left : 0) - 102) / Math.max(left - 1, 1) / 7.3));
@@ -393,7 +409,9 @@ export default function TelePage() {
     <div ref={page} onClick={letGo} className={`tl fixed inset-0 z-20 ${size.tall ? 'tl-tall' : ''}`} style={{ '--u': `${size.u}px`, '--w': size.width }}>
       <style>{CSS}</style>
       <Fondo place={place} />
+      <TemaFondo theme={theme} phase={phase} part={phase === 'clase' ? part : 0} turn={run?.index} quiet={Boolean(opened) || current?.kind === 'evaluacion' || phase !== 'clase'} />
       <div className="tl-shade" aria-hidden="true" />
+      {!opened && <TemaLuces theme={theme} u={size.u} />}
 
       {times && session && !opened && (
         <nav aria-label="Clases" className={`tl-class font-sans ${idle && !open ? 'tl-idle' : ''}`}>
@@ -424,7 +442,7 @@ export default function TelePage() {
           <div key={saying ? 'refran' : 'hola'} className="tl-in mt-auto">
             {saying
               ? <><p className="tl-big tl-mid m-0!"><b>{refran[0]}</b> {refran[1]}</p><p className="tl-sub">{refran[2]}</p></>
-              : <h1 className="tl-big m-0! text-inherit!">{greeting(hour)}<br />{soon ? <>¿Qué hay <b>hoy</b>?</> : <>Próxima clase: <b>{session.section}</b></>}</h1>}
+              : <h1 className="tl-big m-0! text-inherit!">{tema.saludo || greeting(hour)}<br />{soon ? <>¿Qué hay <b>hoy</b>?</> : <>Próxima clase: <b>{session.section}</b></>}</h1>}
           </div>
         )}
         {items && phase === 'antes' && (
@@ -444,7 +462,7 @@ export default function TelePage() {
         )}
 
         {items && phase === 'fin' && (
-          <div className="tl-in mt-auto"><h1 className="tl-big m-0! text-inherit!">Eso es todo.<br />{nextDay ? <>¡Hasta el <b>{nextDay}</b>!</> : '¡Hasta pronto!'}</h1>{homework}</div>
+          <div className="tl-in mt-auto"><h1 className="tl-big m-0! text-inherit!">{tema.despedida || 'Eso es todo.'}<br />{nextDay ? <>¡Hasta el <b>{nextDay}</b>!</> : '¡Hasta pronto!'}</h1>{homework}</div>
         )}
       </main>
 
@@ -471,7 +489,7 @@ export default function TelePage() {
       )}
 
       <div className="tl-foot">
-        {session && <><span>{clock(session.start)}</span><div className="tl-bar" role="progressbar" aria-label="La clase" aria-valuenow={Math.round(part * 100)}><i style={{ width: `${part * 100}%` }} /></div><span>{clock(session.end)}</span></>}
+        {session && <><span>{clock(session.start)}</span>{tema.marca ? <Marcas marca={tema.marca} part={part} /> : <div className="tl-bar" role="progressbar" aria-label="La clase" aria-valuenow={Math.round(part * 100)}><i style={{ width: `${part * 100}%` }} /></div>}<span>{clock(session.end)}</span></>}
         <div className="tl-keys">
           {run && phase === 'clase' && (
             <>

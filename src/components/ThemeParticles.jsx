@@ -12,7 +12,7 @@ import { useEffect, useRef } from 'react';
 // 'up'/'down' already wobbled horizontally). Kept on the same ~30ms tick
 // as the original single-species version so already-tuned speed values
 // still look the same.
-export default function ThemeParticles({ particles: speciesList }) {
+export default function ThemeParticles({ particles: speciesList, className = 'fixed inset-0 pointer-events-none z-50' }) {
   const canvasRef = useRef(null);
 
   useEffect(() => {
@@ -129,5 +129,5 @@ export default function ThemeParticles({ particles: speciesList }) {
 
   if (!(speciesList || []).some((s) => s?.count > 0)) return null;
 
-  return <canvas ref={canvasRef} className="fixed inset-0 pointer-events-none z-50" />;
+  return <canvas ref={canvasRef} className={className} />;
 }
