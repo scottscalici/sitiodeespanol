@@ -37,7 +37,9 @@ export const isInSeasonWindow = (seasonStart, seasonEnd, todayMD = getTodayMD())
 
 export const isAccessoryActive = (item, todayMD = getTodayMD()) => {
   if (item.active === true) return true;
-  if (item.active === false) return false;
+  // `activeWithMerge`: off on the live site, which doesn't know this field, and on as
+  // soon as it has the code these items need. Switching one by hand clears it.
+  if (item.active === false) return item.activeWithMerge === true;
   if (item.seasonStart && item.seasonEnd) {
     return isInSeasonWindow(item.seasonStart, item.seasonEnd, todayMD);
   }

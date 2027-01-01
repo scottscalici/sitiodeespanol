@@ -233,9 +233,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   (`throwChancla`), beats everything on the board, underground or flying, and is
   never earned any other way. A chest can give several (`tokenQty`).
 - **`scripts/mexico/add.js`** holds the México collection (art included) and those
-  two perks. The database is shared with the live site, so: the perks are saved
-  with `active: false`, and must be switched on ("Sale en cofres" in Recompensas
-  de Cofres) once `main` has the code; **remind Scott when he merges**. Run
+  two perks. The database is shared with the live site, so the perks are saved
+  with `active: false` plus `activeWithMerge: true` (Jan 1, 2027): off on the live site, on by themselves once it has this code. Run
   on Dec 23, 2026 with his OK, so México is already live.
 - **Pasapalabra games**: La Silla Azul, Una de Cuatro, Palabras Cruzadas and El
   Rosco. Rules are pure functions in `pasapalabraGame.js`; the shared look, clue
@@ -243,7 +242,7 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   hidden from students until its switch is on (Pasapalabra — Banco de Pistas →
   `config/pasapalabra`); the list of games is `pasapalabraAccess.js`. Comida con Cultura
   has a switch there too (on since Jan 1, 2027, so it opens when he merges; the live site's older copy of the game has no
-  switch). The chest's Chancla can be switched on once `main` has the code. In Una de Cuatro only the right answer is swapped
+  switch). The chest's Chancla opens with it too. In Una de Cuatro only the right answer is swapped
   after each question (`replaceAnswer`): the other three words must stay where they are.
 - **Palabra misteriosa** (working title "Miércoles Misterioso"; Scott's brief, Dec 27, 2026, all four steps done): a
   weekly puzzle, the same for Spanish 2 and 4, whose answers' first letters spell a word. Made at `/admin-misterio`; students solve it at

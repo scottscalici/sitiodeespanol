@@ -412,9 +412,9 @@ export default function ChestRewardsManager() {
 
   const handleUpdateActive = async (item, newActive) => {
     try {
-      await updateDoc(doc(db, 'unlockables', item.id), { active: newActive });
+      await updateDoc(doc(db, 'unlockables', item.id), { active: newActive, activeWithMerge: deleteField() });
       invalidateCollectionCache('unlockables');
-      setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, active: newActive } : i)));
+      setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, active: newActive, activeWithMerge: false } : i)));
     } catch (error) {
       console.error('Error updating active state:', error);
     }
@@ -822,7 +822,7 @@ export default function ChestRewardsManager() {
             <label className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-slate-400 cursor-pointer select-none">
               <input
                 type="checkbox"
-                checked={item.active !== false}
+                checked={isAccessoryActive(item)}
                 onChange={(e) => handleUpdateActive(item, e.target.checked)}
                 className="accent-indigo-500"
               />
@@ -835,7 +835,7 @@ export default function ChestRewardsManager() {
         <label className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-slate-300 cursor-pointer select-none">
           <input
             type="checkbox"
-            checked={item.active !== false}
+            checked={isAccessoryActive(item)}
             onChange={(e) => handleUpdateActive(item, e.target.checked)}
             className="accent-indigo-500"
           />
