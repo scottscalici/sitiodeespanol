@@ -99,41 +99,45 @@ const examItems = ({ attempts, evaluaciones, fechaByDia, range, today }) =>
     return [item({ id: a.circleId, title: label, fecha, match: matchKey(label), ...scored(a.score, isExam(label) ? EXAM_POINTS : QUIZ_POINTS), href: a.score < RETAKE_BELOW ? '/recuperacion' : '/mis-examenes', action: a.score < RETAKE_BELOW ? 'Recuperación' : 'Ver' })];
   });
 
-const pathItems = ({ student, course, tasks, metas, fechaByDia, range, today }) =>
-  withExtensions(tasks, student.homeworkExtensions, course)
+// Two rutas to choose from are ONE grade, the better of the two: the first one on the list
+// stands for both, and its link goes to the one that can raise the grade more.
+const pathItems = ({ student, course, tasks, metas, fechaByDia, range, today }) => {
+  const all = withExtensions(tasks, student.homeworkExtensions, course);
+  const data = { progress: student.progress, tasks: all, metas, fechaByDia };
+  const overrideOf = (t) => student.progress?.[t.path_id]?.teacherOverride;
+  const worthOf = (t) => workWorthToday(t, fechaByDia, overrideOf(t));
+  const left = (t) => (100 - getUnitSummary(student.progress, t.path_id, metas[t.path_id]).percent) * worthOf(t);
+  return all
     .filter((t) => t.tipo === 'Dominio' && t.path_id && metas[t.path_id]?.totalPods && fechaByDia[Number(t.day_assigned)] <= today)
-    .filter((t, i, all) => all.findIndex((o) => o.path_id === t.path_id) === i)
+    .filter((t, i, list) => list.findIndex((o) => o.path_id === t.path_id || o.path_id === t.orPath) === i)
     .flatMap((t) => {
       const fecha = fechaByDia[Number(t.day_due)];
       if (!inRange(fecha, range)) return [];
-      const node = student.progress?.[t.path_id];
-      const done = getUnitSummary(student.progress, t.path_id, metas[t.path_id]).percent;
-      const data = { progress: student.progress, tasks, metas, fechaByDia };
       const percent = Math.round(pathGrade(t, data));
+      const other = otherPath(t, all);
+      const gain = (p) => Math.max(0, earnedPercent(p, data) + left(p) - percent);
+      const go = other && metas[other.path_id]?.totalPods && gain(other) > gain(t) ? other : t;
       // Late work earns part of its points, and a grade the teacher typed can't go up.
-      const worth = workWorthToday(t, fechaByDia, node?.teacherOverride);
-      // With two to choose from, only the one that can raise the grade more is suggested.
-      const other = otherPath(t, tasks);
-      const gain = (p) => Math.max(0, earnedPercent(p, data) + (100 - getUnitSummary(student.progress, p.path_id, metas[p.path_id]).percent) * workWorthToday(p, fechaByDia, student.progress?.[p.path_id]?.teacherOverride) - percent);
-      const better = other && metas[other.path_id] && (gain(other) > gain(t) || (gain(other) === gain(t) && tasks.indexOf(other) < tasks.findIndex((o) => o.path_id === t.path_id)));
-      const canWin = other ? (better ? 0 : gain(t)) : node?.teacherOverride?.forceCreditPercent != null ? 0 : (100 - done) * worth;
+      const canWin = other ? gain(go) : overrideOf(t)?.forceCreditPercent != null ? 0 : left(t);
+      const worth = worthOf(go);
       // An extension the teacher gave counts too: it isn't late until that day has passed.
-      const due = fecha < today && (!t.enforceDueDate || isPastEffectiveDueDate(t, fechaByDia, node?.teacherOverride));
+      const due = fecha < today && (!t.enforceDueDate || isPastEffectiveDueDate(t, fechaByDia, overrideOf(t)));
+      const counts = due || percent >= 100;
       return [item({
         id: t.path_id,
         title: (t.titulo || 'Ruta').trim(),
         fecha,
         ...scored(percent, 100),
-        counts: due || percent >= 100,
-        note: !(due || percent >= 100) ? 'Todavía no cuenta' : other ? 'La mejor de las dos rutas' : null,
-        pays: other ? 2 : 1,
-        href: `/student-learning-path/${t.day_assigned}?path=${encodeURIComponent(t.path_id)}`,
+        counts,
+        note: !counts ? 'Todavía no cuenta' : other ? 'La mejor de las dos rutas' : null,
+        href: `/student-learning-path/${go.day_assigned}?path=${encodeURIComponent(go.path_id)}`,
         worth,
-        drops: worth > 0.5 && !!t.enforceDueDate && !node?.teacherOverride?.waivePenalty,
+        drops: worth > 0.5 && !!go.enforceDueDate && !overrideOf(go)?.waivePenalty,
         canWin,
         action: percent >= 100 || !canWin ? 'Ver' : 'Seguir',
       })];
     });
+};
 
 const lessonItems = ({ student, course, tasks, practiceCards, fechaByDia, quarters, classStart, classDates, absences, now, range }) =>
   lessonGroups(
@@ -258,7 +262,7 @@ export const gradeFor = (data) => {
       return {
         ...i,
         loses: points(missing),
-        wins: points(Math.min(missing, i.canWin ?? missing) * (i.pays || 1)),
+        wins: points(Math.min(missing, i.canWin ?? missing)),
         ...(i.segments && { segments: i.segments.map((s) => ({ ...s, wins: s.counts ? points(s.toWin) : 0 })) }),
       };
     });

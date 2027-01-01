@@ -1372,7 +1372,7 @@ const handleResetPassword = async () => {
                                       {unitPercent}%
                                     </span>
                                     {col.orPath && unitPercent > 0 ? (
-                                      <span title="Vale la mejor de las dos rutas" className="text-[10px]">🔀</span>
+                                      <span title="Las dos rutas son una sola nota: vale la mejor" className="text-[10px]">🔀</span>
                                     ) : pathOverride?.forceCreditPercent != null ? (
                                       <span title={`Crédito manual: ${pathOverride.forceCreditPercent}% (reemplaza el progreso real)`} className="text-[10px]">🎓</span>
                                     ) : !!pathOverride && (

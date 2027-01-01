@@ -1,4 +1,4 @@
-import { getDueDateTime, getEffectiveDueDateTime, pathGrade } from './learningPathProgress';
+import { getDueDateTime, getEffectiveDueDateTime, otherPath, pathGrade } from './learningPathProgress';
 import { getAssignedWarmups, buildWarmupBreakdown, weightedAverageFromBreakdown } from './warmupBreakdown';
 import { withExtensions } from './homeworkExtension';
 import { gradeQuestionCredit } from './reassessmentData';
@@ -36,7 +36,9 @@ const awayFlag = (student, pastMeetings) => {
 };
 
 const pathFlags = (student, tasks, metas, fechaByDia, now) =>
-  withExtensions(tasks, student.homeworkExtensions, student.course).flatMap((task) => {
+  withExtensions(tasks, student.homeworkExtensions, student.course).flatMap((task, i, all) => {
+    // Two rutas to choose from are one grade, so they are one flag.
+    if (task.orPath && all.findIndex((o) => o.path_id === task.orPath) < i && otherPath(task, all)) return [];
     const node = student.progress?.[task.path_id];
     const due = getEffectiveDueDateTime(getDueDateTime(task.day_due, fechaByDia), node?.teacherOverride);
     if (!due || due > now || due < daysAgo(now, WINDOW_DAYS) || !metas[task.path_id]?.totalPods) return [];
