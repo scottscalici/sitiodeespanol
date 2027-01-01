@@ -4,7 +4,7 @@ import { doc, getDoc, setDoc, updateDoc, deleteDoc, deleteField, onSnapshot } fr
 import { db } from '../../firebase';
 import { getCachedCollection, invalidateCollectionCache, invalidateDocCache } from '../../utils/firestoreCache';
 import RoomChrome from '../../components/RoomChrome';
-import { ROOM_PODS, FRONT_POD_IDS, ROOM_GRID_STYLE, chartIdFor, draftChartIdFor, emptyAssignments, podById } from '../../utils/seatingLayout';
+import { ROOM_PODS, ROOM_GRID_STYLE, chartIdFor, draftChartIdFor, emptyAssignments, podById, seatStudents } from '../../utils/seatingLayout';
 import { getDisplayName as displayName } from '../../utils/studentDisplay';
 
 export default function SeatingChartManager() {
@@ -26,6 +26,8 @@ export default function SeatingChartManager() {
   const [mode, setMode] = useState('live');
   const [chartDocExists, setChartDocExists] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  // Who the last "Llenar lugares vacíos" seated ({ chartId, ids }), so it can be undone.
+  const [lastFill, setLastFill] = useState(null);
 
   useEffect(() => {
     const load = async () => {
@@ -105,9 +107,11 @@ export default function SeatingChartManager() {
         updatedAt: new Date().toISOString(),
       });
       invalidateDocCache('seating_charts', chartId);
+      return true;
     } catch (err) {
       console.error('Error saving seating chart:', err);
       setStatus('❌ Error al guardar.');
+      return false;
     }
   };
 
@@ -132,54 +136,62 @@ export default function SeatingChartManager() {
     await persist({ ...assignments, [podId]: (assignments[podId] || []).filter((id) => id !== studentId) });
   };
 
+  const resultText = (ok, { conflicts, sinMesa }) =>
+    sinMesa.length > 0
+      ? `⚠️ ${ok} — no hay lugar para todos: ${sinMesa.length} sin mesa.`
+      : conflicts > 0
+      ? `${ok} — algunas restricciones de "evitar" no se pudieron respetar del todo.`
+      : `${ok}.`;
+
   const randomize = async () => {
-    if (!window.confirm('¿Volver a mezclar todas las mesas? Esto reemplaza las asignaciones actuales.')) return;
+    const seated = roster.length - unassigned.length;
+    if (
+      !window.confirm(
+        seated > 0
+          ? `¿Volver a mezclar TODAS las mesas? También mueve a los ${seated} que ya tienen mesa, incluso a los que la eligieron. Para dejarlos donde están, usa "Llenar lugares vacíos".`
+          : '¿Mezclar todas las mesas?'
+      )
+    )
+      return;
+    const result = seatStudents({ start: {}, ids: roster.map((s) => s.id), notesById });
+    if (!(await persist(result.assignments))) return;
+    setLastFill(null);
+    setStatus(resultText('🎲 Mezclado', result));
+  };
 
-    const next = emptyAssignments();
-    const countsOf = (podId) => next[podId].length;
-    const capacityOf = (podId) => podById(podId).capacity;
-    const conflictsWith = (podId, studentId) => {
-      const avoidIds = notesById[studentId]?.avoidIds || [];
-      return next[podId].some(
-        (occId) => avoidIds.includes(occId) || (notesById[occId]?.avoidIds || []).includes(studentId)
-      );
-    };
-    const placeInBestPod = (studentId, preferredPodIds) => {
-      const order = [...preferredPodIds, ...ROOM_PODS.map((p) => p.id).filter((id) => !preferredPodIds.includes(id))];
-      const openOrder = order.filter((id) => countsOf(id) < capacityOf(id));
-      if (openOrder.length === 0) return 'overflow';
-      const noConflict = openOrder.find((id) => !conflictsWith(id, studentId));
-      const podId = noConflict || openOrder[0];
-      next[podId] = [...next[podId], studentId];
-      return noConflict ? 'ok' : 'conflict';
-    };
+  // Seats only the students without a table; nobody who already has one moves.
+  // Reads the chart again first, in case a student picked a table just now.
+  const fillEmptySeats = async () => {
+    const waiting = mode === 'draft' ? roster.filter((s) => s.seatPickGrant?.chartId === chartId) : [];
+    if (
+      waiting.length > 0 &&
+      !window.confirm(
+        `${waiting.map(displayName).join(', ')} todavía no ha elegido mesa. Si llenas los lugares ahora, casi no le quedará dónde elegir. ¿Continuar?`
+      )
+    )
+      return;
+    try {
+      const snap = await getDoc(doc(db, 'seating_charts', chartId));
+      const start = snap.exists() ? snap.data().assignments || {} : {};
+      const seated = new Set(Object.values(start).flat());
+      const ids = roster.map((s) => s.id).filter((id) => !seated.has(id));
+      const result = seatStudents({ start, ids, notesById });
+      if (!(await persist(result.assignments))) return;
+      const placed = ids.filter((id) => !result.sinMesa.includes(id));
+      setLastFill({ chartId, ids: placed });
+      setStatus(resultText(`🧩 ${placed.length} con mesa nueva; los demás siguen donde estaban`, result));
+    } catch (err) {
+      console.error('Error filling empty seats:', err);
+      setStatus('❌ Error al llenar los lugares.');
+    }
+  };
 
-    const shuffled = roster.map((s) => s.id).sort(() => Math.random() - 0.5);
-    const frontWanters = shuffled.filter((id) => notesById[id]?.preferFront);
-    const rest = shuffled.filter((id) => !notesById[id]?.preferFront);
-
-    let hadConflict = false;
-    let hadOverflow = false;
-    frontWanters.forEach((id) => {
-      const result = placeInBestPod(id, FRONT_POD_IDS);
-      if (result === 'conflict') hadConflict = true;
-      if (result === 'overflow') hadOverflow = true;
-    });
-    rest.forEach((id) => {
-      const byLoad = [...ROOM_PODS].sort((a, b) => countsOf(a.id) - countsOf(b.id)).map((p) => p.id);
-      const result = placeInBestPod(id, byLoad);
-      if (result === 'conflict') hadConflict = true;
-      if (result === 'overflow') hadOverflow = true;
-    });
-
-    await persist(next);
-    setStatus(
-      hadOverflow
-        ? '⚠️ Mezclado — hay más estudiantes que lugares en las mesas; algunos quedaron sin mesa.'
-        : hadConflict
-        ? '🎲 Mezclado — algunas restricciones de "evitar" no se pudieron respetar del todo.'
-        : '🎲 Mezclado.'
-    );
+  const undoFill = async () => {
+    const ids = new Set(lastFill.ids);
+    const next = Object.fromEntries(Object.entries(assignments).map(([podId, list]) => [podId, list.filter((id) => !ids.has(id))]));
+    if (!(await persist(next))) return;
+    setLastFill(null);
+    setStatus('↩ Deshecho. Puedes llenarlos otra vez para otra mezcla.');
   };
 
   const savePreferredName = async (studentId, preferredName) => {
@@ -391,8 +403,26 @@ export default function SeatingChartManager() {
             disabled={!chartId || (mode === 'draft' && !chartDocExists)}
             className="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-black uppercase tracking-widest text-xs px-4 py-2.5 rounded-xl"
           >
-            🎲 Mezclar
+            🎲 Mezclar todo
           </button>
+
+          <button
+            onClick={fillEmptySeats}
+            disabled={!chartId || unassigned.length === 0 || (mode === 'draft' && !chartDocExists)}
+            title="Solo pone a los que no tienen mesa. Nadie más se mueve."
+            className="bg-teal-600 hover:bg-teal-500 disabled:opacity-50 text-white font-black uppercase tracking-widest text-xs px-4 py-2.5 rounded-xl"
+          >
+            🧩 Llenar lugares vacíos{unassigned.length > 0 ? ` (${unassigned.length})` : ''}
+          </button>
+
+          {lastFill && lastFill.chartId === chartId && (
+            <button
+              onClick={undoFill}
+              className="bg-slate-700 hover:bg-slate-600 text-white font-black uppercase tracking-widest text-xs px-4 py-2.5 rounded-xl"
+            >
+              ↩ Deshacer
+            </button>
+          )}
 
           {chartId && chartDocExists && (
             <Link

@@ -51,3 +51,45 @@ export const draftChartIdFor = (course, section) => `${course}_${section}_draft`
 
 // Builds a safe default chart shape when no doc exists yet in Firestore.
 export const emptyAssignments = () => Object.fromEntries(ROOM_PODS.map((p) => [p.id, []]));
+
+// Seats `ids` at random around whoever is already in `start`, who never move
+// (an empty `start` is a full shuffle). Students who prefer the front go
+// first; everybody else goes to the emptiest table. It tries again while an
+// "evitar" note is broken, and keeps the best try: with some seats already
+// taken, one single try often leaves two people together for no reason.
+export function seatStudents({ start, ids, notesById = {}, tries = 200 }) {
+  const oneTry = () => {
+    const next = { ...emptyAssignments(), ...Object.fromEntries(Object.entries(start || {}).map(([k, v]) => [k, [...v]])) };
+    const sinMesa = [];
+    let conflicts = 0;
+    const clash = (podId, id) =>
+      next[podId].some((o) => (notesById[id]?.avoidIds || []).includes(o) || (notesById[o]?.avoidIds || []).includes(id));
+    const place = (id, order) => {
+      const open = order.filter((podId) => next[podId].length < podById(podId).capacity);
+      if (!open.length) {
+        sinMesa.push(id);
+        return;
+      }
+      const good = open.find((podId) => !clash(podId, id));
+      if (!good) conflicts += 1;
+      next[good || open[0]].push(id);
+    };
+    const byLoad = () => ROOM_PODS.map((p) => p.id).sort((a, b) => next[a].length - next[b].length);
+    const shuffled = [...ids];
+    for (let i = shuffled.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    shuffled
+      .filter((id) => notesById[id]?.preferFront)
+      .forEach((id) => place(id, [...FRONT_POD_IDS, ...byLoad().filter((p) => !FRONT_POD_IDS.includes(p))]));
+    shuffled.filter((id) => !notesById[id]?.preferFront).forEach((id) => place(id, byLoad()));
+    return { assignments: next, conflicts, sinMesa };
+  };
+  let best = oneTry();
+  for (let i = 1; i < tries && best.conflicts > 0; i += 1) {
+    const other = oneTry();
+    if (other.conflicts < best.conflicts) best = other;
+  }
+  return best;
+}
