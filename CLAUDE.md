@@ -1971,9 +1971,11 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   grade, Schoology only carries them, and PowerSchool puts the weights (he never set any in Schoology). One class and one quarter per file, built from
   `gradeFor()` so it always equals Mi nota; what doesn't count yet is blank, never 0. Trabajo de Clase and Práctica are one grade each per quarter
   ("Práctica Q3"). Next to a VHL/KWL grade, Práctica is worth its real points instead of 100, or PowerSchool would count it too much. He matches each
-  column to a Schoology grade by hand, so names needn't be exact. `lesson_plan_notes/notas_enviadas_<course>_<section>` remembers the last file, to
-  check only what is new or changed. A grade never sent is compared with `schoology` on its note: what Schoology's own file had, kept apart from `scores`
-  so a correction made here shows as changed and importing Schoology's old number again can't undo it.
+  column to a Schoology grade by hand, so names needn't be exact. **What is in Schoology is only what he says** (`schoologyTasks`; the 📋 checklist, `PendienteSchoology.jsx`, his ask, Jan 1, 2027): he marks each grade
+  once it's there, or presses "Ya lo subí" after uploading a file; downloading marks nothing. Marks are `lesson_plan_notes/en_schoology_<course>_<section>`,
+  with `_hl` and `_sl` for 4B, which is two courses there. A grade never marked is compared with `schoology` on its note: what Schoology's own file had,
+  kept apart from `scores` so a correction made here shows as changed and importing Schoology's old number again can't undo it. Rutas not due yet and the
+  quarter's own grades don't count as pending until they close. Schoology's import fills in and changes grades but can't create them.
 - **Práctica de cada lección** (`utils/practicaSets.js`; Scott, Dec 29, 2026): his own homework in place of VHL/KWL, and the only thing
   in the Práctica category once those are gone. A segment is a practice card with `countsAs: 'practica'` and `lesson: 'Práctica de lección 3'`
   (never a día); any other card is a class práctica ("Práctica rápida", an index card).

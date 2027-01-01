@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { doc, getDoc, setDoc, updateDoc, arrayUnion, arrayRemove, deleteField, FieldPath } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
@@ -17,6 +17,7 @@ import NotasDeCancion from './components/NotasDeCancion';
 import TeacherRecuperacionTab from './components/TeacherRecuperacionTab';
 import ImportarNotas from './components/ImportarNotas';
 import ExportarNotas from './components/ExportarNotas';
+import PendienteSchoology from './components/PendienteSchoology';
 import NotaDetalle from '../../components/notas/NotaDetalle';
 import BadgeIcon from '../../components/BadgeIcon';
 import { getAllEarnedBadges, BADGE_TIER_LABELS } from '../../utils/gamification';
@@ -32,6 +33,7 @@ import { fetchGateCircles } from '../../utils/evaluaciones';
 import { EXEMPT, MISSING, classDatesFor, currentRange, datesFor, gradeFor, practicaTotal, songGrade, songTitle } from '../../utils/notas';
 import { fetchAbsences } from '../../utils/asistencia';
 import { classStartOf, fetchKnownNames, fetchNotes, fetchPaths, notesFor, songNoteId } from '../../utils/notasData';
+import { exportColumns, fetchMarks, isPending, markDone, schoologyCourses, schoologyTasks, unmark } from '../../utils/exportarNotas';
 import { lessonGroups, lessonKey, segmentsFor } from '../../utils/practicaSets';
 import { SELF_EVALUATION_GRADE, fetchAllSelfEvaluations, gradedDias, hasSelfEvaluation } from '../../utils/selfEvaluation';
 
@@ -51,6 +53,9 @@ const getCurrentQuarter = (quarters, todayStr) => {
     null
   );
 };
+
+// How long a quarter that ended keeps showing on the Schoology checklist's button.
+const RECENT_DAYS = 14;
 
 export default function TeacherGradebook() {
   const [searchParams] = useSearchParams();
@@ -120,6 +125,8 @@ export default function TeacherGradebook() {
   // by clicking a student's Promedio Calentamientos badge.
   const [breakdownModal, setBreakdownModal] = useState(null);
   const [exportOpen, setExportOpen] = useState(false);
+  const [schoologyMarks, setSchoologyMarks] = useState(null); // { course key: { column: mark } }
+  const [checklist, setChecklist] = useState(null); // the quarter's index, while it's open
   // { student, item, gradeInput, status } — opened by clicking one item's
   // score/"Sin Hacer" pill inside the breakdown popup above, to excuse that
   // one assignment for this student only or override its grade.
@@ -316,7 +323,7 @@ export default function TeacherGradebook() {
 
     const fetchGradeSources = async () => {
       try {
-        const [year, tareas, evaluaciones, songs, imported, names, schedule, absences] = await Promise.all([
+        const [year, tareas, evaluaciones, songs, imported, names, schedule, absences, marks] = await Promise.all([
           getCachedDoc('config', 'academic_year_2026_2027', { force }),
           getCachedDoc('curriculum_tracks', 'tareas_master', { force }),
           getCachedDoc('curriculum_tracks', 'evaluaciones_master', { force }),
@@ -325,6 +332,7 @@ export default function TeacherGradebook() {
           fetchKnownNames(),
           getCachedDoc('config', 'class_schedule', { force }),
           fetchAbsences(),
+          fetchMarks(),
         ]);
         const calendar = year?.map || [];
         const today = new Date().toLocaleDateString('en-CA');
@@ -332,6 +340,7 @@ export default function TeacherGradebook() {
         const metas = await fetchPaths([...(tareas?.s2 || []), ...(tareas?.s4 || [])].filter((t) => dates[Number(t.day_assigned)] <= today));
         setNotes(imported);
         setKnownNames(names);
+        setSchoologyMarks(marks);
         setGradeSources({ calendar, tareas, evaluaciones, metas, songs, blocks: schedule?.blocks || [], absences });
       } catch (error) {
         console.error('Error fetching what the class grade is made of:', error);
@@ -620,17 +629,18 @@ export default function TeacherGradebook() {
     if (viewQuarterId === 'current') return currentRange(quarters, new Date().toLocaleDateString('en-CA'));
     return quarters[Number(viewQuarterId)] || null; // 'all' is the whole year
   }, [quarters, viewQuarterId]);
-  const gradesByUid = useMemo(() => {
+  // Every student's, for any quarter: the Schoology checklist covers all the classes at once.
+  const gradesFor = useCallback((range) => {
     if (!gradeSources) return new Map();
     const { calendar, tareas, evaluaciones, metas, songs, blocks, absences } = gradeSources;
     const attempts = Object.values(attemptsByKey);
-    return new Map(visibleStudents.map((student) => {
+    return new Map(students.map((student) => {
       const { course, id } = student;
       return [id, gradeFor({
         student,
         course,
         today: new Date().toLocaleDateString('en-CA'),
-        range: gradeRange,
+        range,
         fechaByDia: datesFor(calendar, student.section),
         tasks: tareas?.[course] || [],
         metas,
@@ -649,14 +659,41 @@ export default function TeacherGradebook() {
         imported: notesFor(notes, id),
       })];
     }));
-  }, [gradeSources, gradeRange, visibleStudents, attemptsByKey, selfEvalConversations, selfEvaluations, allCalentamientos, allPracticeCards, allCuriosidades, notes, quarters]);
+  }, [gradeSources, students, attemptsByKey, selfEvalConversations, selfEvaluations, allCalentamientos, allPracticeCards, allCuriosidades, notes, quarters]);
+  const gradesByUid = useMemo(() => gradesFor(gradeRange), [gradesFor, gradeRange]);
 
   const classes = useMemo(() => [...new Set(students.filter((s) => s.course && s.section).map((s) => `${s.course}|${s.section}`))].sort(), [students]);
-  const classPracticaTotal = useMemo(() => {
-    if (!gradeSources || rosterFilter === 'all') return 0;
-    const [course, section] = rosterFilter.split('|');
-    return practicaTotal({ course, tasks: gradeSources.tareas?.[course], practiceCards: allPracticeCards, fechaByDia: datesFor(gradeSources.calendar, section), range: gradeRange });
-  }, [gradeSources, rosterFilter, allPracticeCards, gradeRange]);
+
+  // --- Schoology: what the file has, and the checklist of what is still missing there ---
+  // [{ index, label, recent, courses }] with courses null for the quarters nobody is looking at.
+  const today = new Date().toLocaleDateString('en-CA');
+  const quarterLists = useMemo(() => quarters.map((range, index) => {
+    const since = range.endDate ? (new Date(today) - new Date(range.endDate)) / 86400000 : NaN;
+    const now = range.startDate <= today && since <= 0;
+    const recent = now || (since > 0 && since <= RECENT_DAYS);
+    const list = { index, range, now, recent, label: range.label || `Q${index + 1}`, courses: null, columns: {} };
+    if (!gradeSources || !schoologyMarks || !(recent || index === checklist || (exportOpen && range === gradeRange))) return list;
+    const grades = range === gradeRange ? gradesByUid : gradesFor(range);
+    list.courses = classes.flatMap((key) => {
+      const [course, section] = key.split('|');
+      const ofClass = students.filter((s) => s.course === course && s.section === section);
+      const practicaPoints = practicaTotal({ course, tasks: gradeSources.tareas?.[course], practiceCards: allPracticeCards, fechaByDia: datesFor(gradeSources.calendar, section), range });
+      list.columns[key] = exportColumns({ students: ofClass, grades, quarter: `Q${index + 1}`, practicaPoints });
+      return schoologyCourses(ofClass, course, section).map((c) => ({ ...c, tasks: schoologyTasks({ columns: list.columns[key], uids: c.uids, marks: schoologyMarks[c.key], today, range }) }));
+    });
+    return list;
+  }), [quarters, today, gradeSources, schoologyMarks, checklist, exportOpen, gradeRange, gradesByUid, gradesFor, classes, students, allPracticeCards]);
+  const pendingCount = quarterLists.filter((q) => q.recent && q.courses).reduce((n, q) => n + q.courses.reduce((m, c) => m + c.tasks.filter(isPending).length, 0), 0);
+  const exportList = quarterLists.find((q) => q.range === gradeRange);
+  const markInSchoology = async (course, tasks) => {
+    const columns = await markDone(course.key, schoologyMarks[course.key] || {}, tasks);
+    setSchoologyMarks((prev) => ({ ...prev, [course.key]: columns }));
+  };
+  const unmarkInSchoology = async (course, task) => {
+    const columns = await unmark(course.key, schoologyMarks[course.key] || {}, task.key);
+    setSchoologyMarks((prev) => ({ ...prev, [course.key]: columns }));
+  };
+  const nameById = (uid) => getStudentDisplayName(students.find((s) => s.id === uid) || {});
 
   // Grades from a book's site have a column. The ones that came from Schoology don't:
   // they are already there.
@@ -914,9 +951,9 @@ const handleResetPassword = async () => {
 
   return (
     <div className="min-h-screen bg-slate-900 p-8 font-sans pb-20 relative">
-      <header className="max-w-6xl mx-auto mb-8 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
-        <div>
-          <h1 className="text-3xl font-black text-white uppercase tracking-tight">
+      <header className="max-w-6xl mx-auto mb-8 flex flex-col md:flex-row md:flex-wrap justify-between items-start md:items-end gap-4">
+        <div className="text-left">
+          <h1 className="m-0! text-3xl! font-black! text-white! uppercase tracking-tight">
             Panel de Control
           </h1>
           <p className="text-sky-400 font-bold uppercase tracking-widest text-xs mt-1">
@@ -924,7 +961,7 @@ const handleResetPassword = async () => {
           </p>
         </div>
 
-        <div className="flex bg-slate-800 rounded-lg p-1 border border-slate-700">
+        <div className="flex flex-wrap bg-slate-800 rounded-lg p-1 border border-slate-700">
           <button
             onClick={() => setActiveTab('gradebook')}
             className={`px-4 py-2 rounded-md text-xs font-bold uppercase tracking-widest transition-all ${
@@ -968,7 +1005,7 @@ const handleResetPassword = async () => {
         </div>
 
         {(activeTab === 'gradebook' || activeTab === 'diagnostics') && (
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap md:w-full">
             <select
               value={rosterFilter}
               onChange={(e) => setRosterFilter(e.target.value)}
@@ -1027,6 +1064,14 @@ const handleResetPassword = async () => {
                   title="Un archivo con las notas de una clase para importar en Schoology"
                 >
                   📤 Exportar a Schoology
+                </button>
+
+                <button
+                  onClick={() => setChecklist(quarterLists.find((q) => q.now)?.index ?? quarterLists.filter((q) => q.recent).pop()?.index ?? -1)}
+                  className={`border px-3 py-2.5 rounded-lg text-xs font-black uppercase tracking-widest transition-colors ${pendingCount ? 'bg-amber-900/40 hover:bg-amber-900/80 text-amber-200 border-amber-700/50' : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'}`}
+                  title="Lo que falta por poner en Schoology, de todas las clases"
+                >
+                  📋 Schoology{gradeSources && !loading && (pendingCount ? `: ${pendingCount} por hacer` : ': al día')}
                 </button>
               </>
             )}
@@ -1753,12 +1798,31 @@ const handleResetPassword = async () => {
           quarters={quarters}
           quarterIndex={quarters.indexOf(gradeRange)}
           onQuarter={setViewQuarterId}
-          ready={!loading && Boolean(gradeSources)}
+          ready={!loading && Boolean(exportList?.courses)}
           students={visibleStudents}
-          grades={gradesByUid}
-          practicaPoints={classPracticaTotal}
-          nameOf={getStudentDisplayName}
+          columns={exportList?.columns[rosterFilter] || []}
+          courses={(exportList?.courses || []).filter((c) => `${c.course}|${c.section}` === rosterFilter)}
+          nameOf={nameById}
+          onMark={markInSchoology}
           onClose={() => setExportOpen(false)}
+        />
+      )}
+
+      {checklist !== null && !exportOpen && (
+        <PendienteSchoology
+          quarters={quarterLists}
+          quarterIndex={checklist}
+          onQuarter={setChecklist}
+          ready={!loading && Boolean(gradeSources && schoologyMarks)}
+          onMark={markInSchoology}
+          onUnmark={unmarkInSchoology}
+          onFile={(course) => {
+            setRosterFilter(`${course.course}|${course.section}`);
+            setViewQuarterId(String(checklist));
+            setExportOpen(true);
+          }}
+          nameOf={nameById}
+          onClose={() => setChecklist(null)}
         />
       )}
 

@@ -1,4 +1,4 @@
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { collection, doc, getDocs, query, setDoc, where } from 'firebase/firestore';
 import { db } from '../firebase';
 import { EXAM_POINTS, QUIZ_POINTS, isExam } from './notas';
 
@@ -16,7 +16,8 @@ const pooled = (items) => {
 };
 
 // students: one class. grades: Map(id -> gradeFor()). quarter: "Q2". practicaPoints: practicaTotal().
-// Returns [{ key, title, category, max, fecha, scores, there }] in the grade's own order. `scores`
+// Returns [{ key, title, category, max, fecha, scores, there, whole }] in the grade's own order.
+// `whole` is one of the two grades for the entire quarter, which move with every class. `scores`
 // and `there` are { uid: points }: the grade here, and what Schoology had when it was imported.
 export const exportColumns = ({ students, grades, quarter, practicaPoints }) => {
   const columns = new Map();
@@ -36,7 +37,7 @@ export const exportColumns = ({ students, grades, quarter, practicaPoints }) => 
       const whole = key === 'clase' ? items : key === 'practica' ? items.filter(siteWork) : [];
       if (whole.length) {
         const max = key === 'practica' && withBooks && practicaPoints ? practicaPoints : 100;
-        add(`${key}_${quarter}`, { title: `${name} ${quarter}`, category: name, max }, s.id, pooled(whole));
+        add(`${key}_${quarter}`, { title: `${name} ${quarter}`, category: name, max, whole: true }, s.id, pooled(whole));
       }
       items.filter((i) => !whole.includes(i)).forEach((i) => {
         const max = key === 'evaluaciones' && isExam(i.title) ? EXAM_POINTS : QUIZ_POINTS;
@@ -53,30 +54,64 @@ export const exportColumns = ({ students, grades, quarter, practicaPoints }) => 
   return list.map((c) => (times.get(c.title) > 1 ? { ...c, title: `${c.title} (${c.category})` } : c));
 };
 
-// What the file had the last time, to say what's new: lesson_plan_notes/notas_enviadas_<course>_<section>,
-// { columns: { key: { at, max, scores } } }. Private to the teacher.
-const sentRef = (course, section) => doc(db, 'lesson_plan_notes', `notas_enviadas_${course}_${section}`);
-export const fetchSent = async (course, section) => (await getDoc(sentRef(course, section))).data()?.columns || {};
-export const saveSent = (course, section, columns) => setDoc(sentRef(course, section), { columns, updatedAt: new Date().toISOString() });
-
-// Compared with the last file or, if it was never in one, with what came from Schoology.
-// isNew: in neither. imported: it came from Schoology and was never sent. changed: how many
-// grades are different. gone: students who had a grade and now have none; an empty cell
-// doesn't erase it in Schoology.
-export const compareSent = (column, last) => {
-  const imported = !last && Object.keys(column.there).length > 0;
-  if (!last && !imported) return { isNew: true, changed: 0, gone: [], newMax: false };
-  const sent = last || { max: column.max, scores: column.there };
-  const uids = Object.keys(column.scores);
-  return {
-    isNew: false,
-    imported,
-    at: sent.at,
-    changed: uids.filter((uid) => !(Math.abs(sent.scores?.[uid] - column.scores[uid]) < 0.05)).length,
-    gone: Object.keys(sent.scores || {}).filter((uid) => column.scores[uid] === undefined),
-    newMax: sent.max !== column.max,
-  };
+// A class's courses in Schoology. 4B is two there, HL and SL, so it gets two checklists. Without
+// a Schoology ID a student isn't in any. Returns [{ key, name, course, section, uids }].
+export const schoologyCourses = (students, course, section) => {
+  const list = students.filter((s) => s.course === course && s.section === section && s.schoologyId);
+  const own = (level, of) => ({ key: [course, section, level].filter(Boolean).join('_'), name: [section, level?.toUpperCase()].filter(Boolean).join(' '), course, section, uids: new Set(of.map((s) => s.id)) });
+  const hl = list.filter((s) => s.ibLevel === 'hl');
+  const sl = list.filter((s) => s.ibLevel !== 'hl');
+  if (!list.length) return [];
+  return hl.length && sl.length ? [own('hl', hl), own('sl', sl)] : [own(null, list)];
 };
+
+// What is in Schoology as far as the teacher has said, one document per Schoology course:
+// lesson_plan_notes/en_schoology_<course>_<section>[_hl|_sl], { columns: { key: { at, max,
+// scores, before } } }. Private to the teacher. `before` is what it replaced, to undo a mistake.
+// Downloading a file changes nothing here: only the teacher knows if it was uploaded.
+const MARKS = 'en_schoology';
+export const fetchMarks = async () =>
+  Object.fromEntries((await getDocs(query(collection(db, 'lesson_plan_notes'), where('kind', '==', MARKS)))).docs.map((d) => [d.id.slice(MARKS.length + 1), d.data().columns || {}]));
+const saveMarks = async (key, columns) => {
+  await setDoc(doc(db, 'lesson_plan_notes', `${MARKS}_${key}`), { kind: MARKS, columns, updatedAt: new Date().toISOString() });
+  return columns;
+};
+export const markDone = (key, marks, tasks) => {
+  const at = new Date().toLocaleDateString('en-CA');
+  return saveMarks(key, {
+    ...marks,
+    ...Object.fromEntries(tasks.map((t) => {
+      const old = marks[t.key];
+      return [t.key, { at, max: t.max, scores: t.scores, before: old ? { at: old.at, max: old.max, scores: old.scores } : null }];
+    })),
+  });
+};
+export const unmark = (key, marks, taskKey) => {
+  const { [taskKey]: mark, ...rest } = marks;
+  return saveMarks(key, mark?.before ? { ...rest, [taskKey]: mark.before } : rest);
+};
+
+// The checklist of one Schoology course: its columns, compared with what the teacher marked or,
+// if never marked, with what came from Schoology when it was imported. state: 'crear' (it isn't
+// there), 'cambiar' or 'lista'. changes: [{ uid, from, to }]. gone: students who had a grade and
+// now have none; an empty cell in a file doesn't erase it. moving: it will still change by itself
+// (the quarter's own grades until it ends, a ruta before its date), so it isn't counted as pending.
+export const schoologyTasks = ({ columns, uids, marks, today, range }) => {
+  const mine = (scores) => Object.fromEntries(Object.entries(scores || {}).filter(([uid]) => uids.has(uid)));
+  return columns.flatMap((c) => {
+    const scores = mine(c.scores);
+    const mark = marks?.[c.key];
+    const there = mark ? mine(mark.scores) : mine(c.there);
+    if (!Object.keys(scores).length && !Object.keys(there).length) return [];
+    const isNew = !mark && !Object.keys(there).length;
+    const changes = isNew ? [] : Object.keys(scores).filter((uid) => !(Math.abs(there[uid] - scores[uid]) < 0.05)).map((uid) => ({ uid, from: there[uid] ?? null, to: scores[uid] }));
+    const gone = isNew ? [] : Object.keys(there).filter((uid) => scores[uid] === undefined);
+    const oldMax = mark && mark.max !== c.max ? mark.max : null;
+    const state = isNew ? 'crear' : changes.length || gone.length || oldMax ? 'cambiar' : 'lista';
+    return [{ ...c, scores, state, changes, gone, oldMax, at: mark?.at || null, moving: state !== 'lista' && (c.whole ? today <= range.endDate : c.fecha > today) }];
+  });
+};
+export const isPending = (t) => t.state !== 'lista' && !t.moving;
 
 const cell = (value) => {
   const s = String(value ?? '');
