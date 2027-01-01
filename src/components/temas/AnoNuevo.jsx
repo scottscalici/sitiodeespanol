@@ -5,7 +5,7 @@ import { fuegos } from './fuegos';
 import { newYear } from './escenas';
 
 // New Year's Eve in the plaza: the theme whose `styles.scene` is 'ano-nuevo'. `Cielo` is the
-// sky behind the whole page, and `Plaza` the strip with the clock and the twelve grapes.
+// sky behind the whole page, and `Banda` the strip with the clock and the twelve grapes.
 // For fun only: nothing here is saved, graded or worth points.
 const OFF = 'fuegosApagados'; // this browser would rather not have fireworks
 const SEEN = 'anoNuevoVisto'; // the day this browser last saw the big 2027
@@ -146,7 +146,7 @@ function Uva({ eaten }) {
   );
 }
 
-export function Plaza() {
+export function Banda() {
   const [eaten, setEaten] = useState([]);
   const quiet = useOff();
   const count = eaten.length;

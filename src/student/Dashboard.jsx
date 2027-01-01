@@ -684,7 +684,7 @@ const Dashboard = () => {
           <Anuncios anuncios={data?.anuncios} fecha={liveDiaFecha} course={course} />
   
           {/* 🎨 SEASONAL THEME HERO BANNER */}
-          <ThemeHeroBanner hero={theme?.hero} accent={theme?.styles?.accent} />
+          {!scene && <ThemeHeroBanner hero={theme?.hero} accent={theme?.styles?.accent} />}
           {scene && <Suspense fallback={<div className="h-60" />}><scene.Banda /></Suspense>}
   
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
