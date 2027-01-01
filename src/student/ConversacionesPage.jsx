@@ -13,7 +13,7 @@ const PRACTICE = 'inline-flex min-h-11 items-center rounded-lg bg-[#1d4a3a] px-5
 // Every conversation this student's class has had, newest first, on the café's menu.
 export default function ConversacionesPage() {
   const { course, days, ready } = useClassDays();
-  const { currentUser } = useAuth();
+  const { currentUser, userData } = useAuth();
   const uid = currentUser && !currentUser.isAnonymous ? currentUser.uid : null;
   const [docs, setDocs] = useState(null);
   const [evaluated, setEvaluated] = useState(null); // ids of the ones with a self-evaluation
@@ -53,7 +53,7 @@ export default function ConversacionesPage() {
           <p className="mt-1! text-lg">Todas las que ha tenido tu clase. Puedes volver a practicar cualquiera.</p>
           <div className="mt-4 flex flex-wrap gap-3">
             <Link to="/tabu" className={PRACTICE}>Tabú: describe la palabra</Link>
-            {course === 's4' && <Link to="/oral" className={PRACTICE}>Oral del IB: habla de una foto</Link>}
+            {course === 's4' && <Link to="/oral" className={PRACTICE}>Oral del IB: {userData?.ibLevel === 'hl' || userData?.role === 'admin' ? 'pasajes y fotos' : 'habla de una foto'}</Link>}
           </div>
           {docs === null || !ready ? (
             <p className="mt-6! text-lg">Abriendo el café…</p>

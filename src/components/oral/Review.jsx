@@ -1,10 +1,10 @@
-import { CRITERIOS, pointsFor } from '../../utils/oral';
+import { criteriosFor, pointsFor } from '../../utils/oral';
 
 // What the teacher said about a recording, for the student who made it.
 export default function Review({ record }) {
   const { revision, submittedAt } = record;
   if (!revision) return null;
-  const points = CRITERIOS.map((c) => ({ ...c, got: pointsFor(c, revision.niveles) })).filter((c) => c.got !== null);
+  const points = criteriosFor(record.foto).map((c) => ({ ...c, got: pointsFor(c, revision.niveles) })).filter((c) => c.got !== null);
   return (
     <section aria-labelledby="comentario" className="rounded-xl bg-[#fff6d6] p-5 text-stone-900 ring-1 ring-[#dcc36a]">
       <h2 id="comentario" className="text-xl! font-black! text-stone-900! m-0!">{revision.fecha >= submittedAt ? 'Comentario de tu profe' : 'Comentario sobre tu grabación anterior'}</h2>

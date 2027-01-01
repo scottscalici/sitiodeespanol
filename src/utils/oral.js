@@ -18,6 +18,10 @@ import { shuffled } from './tabu';
 //   a collection students can open:
 //     lesson_plan_notes/oral_fotos: the same shape, without imagen
 //     lesson_plan_notes/oral_foto_{id}: { type, bytes }
+// The HL oral is about a passage from a book instead. Practice ones, for the HL students:
+//     oral_practica/pasajes: { pasajes: { [id]: { obra, n, titulo, texto, preguntas: [text], pdf } } }
+//     lesson_plan_notes/oral_pasajes: { pasajes: { [id]: { respuestas: [text], ingles } } }, teacher only
+// A passage has `texto`, and everything else (recordings, comments) works like a photo's.
 // Recordings are in conversacion_notes, which only the student and the teacher can read
 // (files in Storage are public). A document holds under 1 MB, so the sound is apart, in
 // pieces, and nothing that lists recordings downloads it:
@@ -31,12 +35,21 @@ export const TRAMOS = [
 ];
 export const maxSeconds = (tramo) => TRAMOS.find((t) => t.id === tramo).max;
 export const PREPARACION = 15 * 60;
+export const PREPARACION_PASAJE = 20 * 60;
+export const OBRAS = { marina: 'Marina', comoagua: 'Como agua para chocolate' };
+export const isPasaje = (id) => /^(marina|comoagua)-practica-\d+$/.test(id || '');
+export const pasajeName = (p) => `${OBRAS[p.obra]}, práctica ${p.n}`;
 
 export const fetchOral = async (secret = false) => {
   const data = secret ? (await getDoc(doc(db, 'lesson_plan_notes', 'oral_fotos'))).data() : await getCachedDoc('oral_practica', '_bundle');
   const fotos = Object.entries(data?.fotos || {}).map(([id, f]) => ({ id, ...f, secret })).sort((a, b) => a.n - b.n);
   return { temas: data?.temas || {}, fotos };
 };
+export const fetchPasajes = async () => {
+  const { pasajes = {} } = (await getCachedDoc('oral_practica', 'pasajes')) || {};
+  return Object.entries(pasajes).map(([id, p]) => ({ id, ...p, preguntas: p.preguntas.map((q) => ({ p: q })) })).sort((a, b) => b.obra.localeCompare(a.obra) || a.n - b.n);
+};
+export const fetchPasajeKey = async (id) => (await getCachedDoc('lesson_plan_notes', 'oral_pasajes'))?.pasajes?.[id] || null;
 // A record with photos is read once, the first time it's needed.
 const loaded = new Map();
 const once = (ref, read) => {
@@ -55,13 +68,15 @@ const loadMinis = (tema) =>
 export const fotoUrl = async (foto, small) => (small && !foto.secret ? (await loadMinis(foto.tema))[foto.id] : (await loadFoto(foto)).url);
 export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-// In the exam the teacher shows two photos from different themes and the student picks.
-export const examPair = (fotos) => {
-  const [first, ...rest] = shuffled(fotos);
-  return first ? [first, rest.find((f) => f.tema !== first.tema)].filter(Boolean) : [];
+// In the exam the teacher shows two photos from different themes, or a passage from each
+// book, and the student picks.
+export const examPair = (items) => {
+  const [first, ...rest] = shuffled(items);
+  return first ? [first, rest.find((f) => (f.texto ? f.obra !== first.obra : f.tema !== first.tema))].filter(Boolean) : [];
 };
-// What the teacher asks after the presentation: about the photo, then about its theme.
-export const questionsFor = (foto, tema) => [...shuffled(foto.preguntas), ...shuffled(tema?.preguntas || []).slice(0, 4)];
+// What the teacher asks after the presentation: about the photo, then about its theme. A
+// passage's questions follow its text, so they stay in order.
+export const questionsFor = (foto, tema) => (foto.texto ? foto.preguntas : [...shuffled(foto.preguntas), ...shuffled(tema?.preguntas || []).slice(0, 4)]);
 
 const KIND = 'oral';
 const PIECE = 900000;
@@ -129,15 +144,40 @@ export const assignOral = async (tema, nombre, dia) => {
   invalidateCollectionCache('conversaciones');
 };
 
+// The exact photos and passages of one class day, saved as that day's conversation. `plan` is
+// one of these documents when it's being changed.
+export const planPicks = (plan) => ({ fotos: plan?.oral?.fotos || [], pasajes: plan?.oral?.pasajes || [] });
+export const isPlan = (c) => Boolean(c?.oral?.fotos);
+export const savePlan = async ({ id = `oral_plan_${Date.now()}_s4`, dia, fotos, pasajes }) => {
+  const what = [fotos.length && (fotos.length === 1 ? 'una foto' : 'fotos'), pasajes.length && (pasajes.length === 1 ? 'un pasaje' : 'pasajes')].filter(Boolean).join(' y ');
+  const plan = {
+    titulo: `Oral del IB, día ${dia}`,
+    subtitulo: `Habla de ${what} y entrega tu grabación`,
+    tag: 'Oral',
+    courses: ['s4'],
+    dias: [dia],
+    externalLink: `/oral?plan=${id}`,
+    oral: { fotos, pasajes },
+  };
+  await setDoc(doc(db, 'conversaciones', id), plan, { mergeFields: Object.keys(plan) });
+  invalidateCollectionCache('conversaciones');
+  return { id, ...plan };
+};
+export const deletePlan = async (id) => {
+  await deleteDoc(doc(db, 'conversaciones', id));
+  invalidateCollectionCache('conversaciones');
+};
+
 // The IB's 30 points, the way the old grader added them: each criterion is the average of
 // its parts (1 to 6), and Lengua counts double.
 export const CRITERIOS = [
   { id: 'lengua', nombre: 'Lengua', max: 12 },
-  { id: 'mensaje', nombre: 'Mensaje: la foto', max: 6 },
+  { id: 'mensaje', nombre: 'Mensaje: la foto', max: 6 }, // the passage, in HL
   { id: 'conversacion', nombre: 'Mensaje: la conversación', max: 6 },
   { id: 'interaccion', nombre: 'Interacción', max: 6 },
 ];
-export const aspectsOf = (rubric, criterio, nivel) => rubric[criterio === 'lengua' ? nivel : criterio];
+export const criteriosFor = (id) => (isPasaje(id) ? CRITERIOS.map((c) => (c.id === 'mensaje' ? { ...c, nombre: 'Mensaje: el pasaje' } : c)) : CRITERIOS);
+export const aspectsOf = (rubric, criterio, nivel, id) => rubric[criterio === 'lengua' ? nivel : criterio === 'mensaje' && isPasaje(id) ? 'mensajePasaje' : criterio];
 export const pointsFor = ({ id, max }, niveles = {}) => {
   const given = Object.values(niveles[id] || {});
   return given.length ? Math.round((given.reduce((a, b) => a + b, 0) / given.length) * (max / 6)) : null;

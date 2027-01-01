@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { PREPARACION, TRAMOS, clock, loadFoto, loadSound, maxSeconds, questionsFor, saveRecording } from '../../utils/oral';
+import { PREPARACION, PREPARACION_PASAJE, TRAMOS, clock, loadFoto, loadSound, maxSeconds, questionsFor, saveRecording } from '../../utils/oral';
 import Foto from './Foto';
+import { Pasaje } from './Pasajes';
 import Recorder from './Recorder';
 import Review from './Review';
 import { SavedSound } from './Sound';
@@ -20,9 +21,16 @@ const GUION = [
   ['Opina', 'Qué piensas tú y por qué.', 'En mi opinión… / Estoy de acuerdo con… porque…'],
 ];
 
-const Guion = () => (
+const GUION_PASAJE = [
+  ['Sitúa', 'Qué pasa en el pasaje, quiénes están y en qué momento de la obra.', 'El pasaje trata de… / En este momento de la novela…'],
+  ['Analiza', 'Cómo son los personajes, qué sienten y cómo lo cuenta el narrador.', 'El narrador describe… / Con esta imagen, la autora o el autor…'],
+  ['Apóyate', 'Di qué palabras del texto lo muestran.', 'Por ejemplo, el texto dice que… / Esto se ve cuando…'],
+  ['Opina', 'Qué significa para ti y por qué importa.', 'A mi parecer… / Me llama la atención que… porque…'],
+];
+
+const Guion = ({ pasos }) => (
   <ol className="m-0! mt-4! grid list-none! gap-x-8 gap-y-4 p-0! sm:grid-cols-2">
-    {GUION.map(([name, what, how]) => (
+    {pasos.map(([name, what, how]) => (
       <li key={name}>
         <strong className="text-lg font-black">{name}.</strong> {what}
         <span className="mt-1 block text-stone-700 italic">{how}</span>
@@ -31,10 +39,10 @@ const Guion = () => (
   </ol>
 );
 
-// Fifteen minutes, by the clock, so it's right even if the Chromebook goes to sleep.
-const Countdown = ({ onEnd }) => {
-  const [end] = useState(() => Date.now() + PREPARACION * 1000);
-  const [left, setLeft] = useState(PREPARACION);
+// The time to prepare, by the clock, so it's right even if the Chromebook goes to sleep.
+const Countdown = ({ seconds, onEnd }) => {
+  const [end] = useState(() => Date.now() + seconds * 1000);
+  const [left, setLeft] = useState(seconds);
   useEffect(() => {
     const timer = setInterval(() => setLeft(Math.max(0, Math.ceil((end - Date.now()) / 1000))), 500);
     return () => clearInterval(timer);
@@ -92,7 +100,7 @@ const Questions = ({ list, at, onNext, exam }) => {
     <div className="mt-4">
       <p aria-live="polite" className="m-0! min-h-20 text-xl leading-relaxed font-bold">{easy ? question.f : question.p}</p>
       <div className="mt-3 flex flex-wrap gap-3">
-        <button type="button" className={SECOND} onClick={() => setEasy(!easy)}>{easy ? 'Ver la pregunta original' : exam ? 'No entiendo: ¿la repite más fácil?' : 'Una más fácil'}</button>
+        {question.f && <button type="button" className={SECOND} onClick={() => setEasy(!easy)}>{easy ? 'Ver la pregunta original' : exam ? 'No entiendo: ¿la repite más fácil?' : 'Una más fácil'}</button>}
         <button type="button" className={SECOND} onClick={() => { setEasy(false); onNext(); }}>Siguiente pregunta</button>
       </div>
     </div>
@@ -107,10 +115,12 @@ const Saved = ({ record, tramo }) =>
     </div>
   ) : null;
 
-// One photo: prepare, present it and answer about it. In the exam (`exam`) those are three
+// One photo, or one passage (`texto`): prepare, present it and answer about it. In the exam (`exam`) those are three
 // steps in order, with the IB's times and only the vocabulary as help.
-export default function Studio({ foto, tema, number, exam, saved, onSaved, base }) {
+export default function Studio({ foto, tema, number, exam, saved, onSaved, base, back }) {
   const { currentUser, userData } = useAuth();
+  const isText = Boolean(foto.texto);
+  const prep = isText ? PREPARACION_PASAJE : PREPARACION;
   const uid = currentUser && !currentUser.isAnonymous ? currentUser.uid : null;
   const [step, setStep] = useState(exam ? 'preparar' : 'todo'); // exam: preparar | presentar | contestar
   const [notes, setNotes] = useState('');
@@ -146,7 +156,7 @@ export default function Studio({ foto, tema, number, exam, saved, onSaved, base 
   const show = (s) => !exam || step === s;
   return (
     <div className="flex flex-col gap-6">
-      <figure className="m-0 overflow-hidden rounded-2xl bg-[#14110f] p-2 sm:p-3">
+      {isText ? <Pasaje pasaje={foto} isAdmin={userData?.role === 'admin' && !exam} /> : <figure className="m-0 overflow-hidden rounded-2xl bg-[#14110f] p-2 sm:p-3">
         <Foto foto={foto} className="mx-auto h-auto max-h-[70vh] w-auto max-w-full rounded-md" />
         <figcaption className="flex flex-wrap items-baseline justify-between gap-x-4 px-1 pt-2 font-bold text-[#f0a63c]">
           <span>{tema?.nombre}{number ? `, foto ${number}` : ''}{foto.titulo ? `: ${foto.titulo}` : ''}</span>
@@ -158,7 +168,7 @@ export default function Studio({ foto, tema, number, exam, saved, onSaved, base 
           )}
         </figcaption>
         {foto.credito && <p className="m-0! px-1 pt-1 text-xs text-stone-300">Foto: <a href={foto.fuente} target="_blank" rel="noopener noreferrer" className="underline">{foto.credito}</a></p>}
-      </figure>
+      </figure>}
 
       {saved && !exam && <Review record={saved} />}
 
@@ -167,11 +177,11 @@ export default function Studio({ foto, tema, number, exam, saved, onSaved, base 
           <h2 className={H2}>Prepárate</h2>
           {exam ? (
             <>
-              <p className="mt-2! text-lg">Tienes 15 minutos. Escribe solo ideas: no puedes leer un texto.</p>
-              <Countdown onEnd={() => setStep('presentar')} />
+              <p className="mt-2! text-lg">Tienes {prep / 60} minutos. Escribe solo ideas: no puedes leer un texto.</p>
+              <Countdown seconds={prep} onEnd={() => setStep('presentar')} />
             </>
           ) : (
-            <Guion />
+            <Guion pasos={isText ? GUION_PASAJE : GUION} />
           )}
           {foto.ayuda && <Ayuda foto={foto} />}
           <Notes value={notes} onChange={setNotes} />
@@ -181,8 +191,8 @@ export default function Studio({ foto, tema, number, exam, saved, onSaved, base 
 
       {show('presentar') && (
         <section className={CARD}>
-          <h2 className={H2}>Preséntala</h2>
-          <p className="mt-2! text-lg">{exam ? 'Habla de 3 a 4 minutos sin parar.' : 'Habla de la foto. En el examen son de 3 a 4 minutos, pero puedes empezar con uno.'}</p>
+          <h2 className={H2}>{isText ? 'Preséntalo' : 'Preséntala'}</h2>
+          <p className="mt-2! text-lg">{exam ? 'Habla de 3 a 4 minutos sin parar.' : `Habla ${isText ? 'del pasaje' : 'de la foto'}. En el examen son de 3 a 4 minutos, pero puedes empezar con uno.`}</p>
           {exam && notes.trim() && <p className="mt-3! rounded-lg bg-stone-100 p-3 whitespace-pre-wrap">{notes}</p>}
           <div className="mt-4"><Recorder max={maxSeconds('presentacion')} onClip={keep('presentacion')} startLabel="Grabar tu presentación" /></div>
           {exam ? <button type="button" disabled={!clips.presentacion} onClick={() => setStep('contestar')} className={`mt-5 ${MAIN}`}>Pasar a las preguntas</button> : <Saved record={saved} tramo="presentacion" />}
@@ -218,7 +228,7 @@ export default function Studio({ foto, tema, number, exam, saved, onSaved, base 
                 </p>
               </div>
               <p className="mt-3! mb-0! text-stone-700">Solo tu profe y tú pueden escucharla.</p>
-              {status === 'saved' && <Link to={`${base}?tema=${foto.tema}`} className="mt-4 inline-block font-bold underline underline-offset-4">Elegir otra foto</Link>}
+              {status === 'saved' && <Link to={back || `${base}?tema=${foto.tema}`} className="mt-4 inline-block font-bold underline underline-offset-4">{isText ? 'Elegir otro pasaje' : 'Elegir otra foto'}</Link>}
             </>
           )}
         </section>

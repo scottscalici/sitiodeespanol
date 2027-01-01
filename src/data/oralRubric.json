@@ -620,5 +620,115 @@
     }
    ]
   }
+ ],
+ "mensajePasaje": [
+  {
+   "id": "focus",
+   "nombre": "Enfoque en el pasaje",
+   "niveles": [
+    {
+     "nivel": 6,
+     "en": "Highly focused and consistently relevant. The extract is used continuously as the core reference.",
+     "es": "La presentación es muy centrada y siempre pertinente. El pasaje se utiliza de forma continua como punto de referencia fundamental."
+    },
+    {
+     "nivel": 5,
+     "en": "Consistently relevant. The presentation is effectively anchored to the extract.",
+     "es": "La presentación es siempre pertinente y se apoya de manera eficaz en el pasaje."
+    },
+    {
+     "nivel": 4,
+     "en": "Mostly relevant to the extract. Stays on topic for the vast majority of the presentation.",
+     "es": "La presentación es, en su mayor parte, pertinente respecto al pasaje y se mantiene en el tema casi todo el tiempo."
+    },
+    {
+     "nivel": 3,
+     "en": "Generally focuses on the extract, but frequently strays into plot summary or the rest of the book.",
+     "es": "La presentación se centra por lo general en el pasaje, pero con frecuencia se desvía hacia el resumen o el resto de la obra."
+    },
+    {
+     "nivel": 2,
+     "en": "Barely touches on the extract. Mentions it briefly before talking about the book in general.",
+     "es": "Se hace un uso muy superficial del pasaje. Apenas se menciona antes de hablar de la obra en general."
+    },
+    {
+     "nivel": 1,
+     "en": "Completely irrelevant. Ignores the extract entirely and recites memorized material.",
+     "es": "La presentación no tiene relación con el pasaje y se limita a recitar material memorizado."
+    }
+   ]
+  },
+  {
+   "id": "interpretation",
+   "nombre": "Interpretación",
+   "niveles": [
+    {
+     "nivel": 6,
+     "en": "Nuanced, highly developed interpretations that combine explicit and implicit details of the extract.",
+     "es": "Se ofrecen interpretaciones muy desarrolladas y llenas de matices que combinan detalles explícitos e implícitos del pasaje."
+    },
+    {
+     "nivel": 5,
+     "en": "Draws on both explicit and implicit details. Interpretations are developed and logical.",
+     "es": "Se aprovechan tanto los detalles explícitos como los implícitos para ofrecer interpretaciones desarrolladas y lógicas."
+    },
+    {
+     "nivel": 4,
+     "en": "Good account of explicit details. Interpretations are mostly developed.",
+     "es": "Se explican bien los detalles explícitos y las interpretaciones están, en su mayor parte, desarrolladas."
+    },
+    {
+     "nivel": 3,
+     "en": "Basic account of what happens, with some attempt at personal interpretation that lacks support.",
+     "es": "Se explica de forma básica lo que ocurre y se intenta una interpretación personal, pero le falta justificación."
+    },
+    {
+     "nivel": 2,
+     "en": "Superficial retelling. Interpretations are purely literal and undeveloped.",
+     "es": "Se vuelve a contar el pasaje de manera superficial. Las interpretaciones son literales y carecen de desarrollo."
+    },
+    {
+     "nivel": 1,
+     "en": "Very incomplete, fragmented retelling. No personal interpretation.",
+     "es": "El pasaje se cuenta de forma fragmentada y muy incompleta, sin ninguna interpretación personal."
+    }
+   ]
+  },
+  {
+   "id": "support",
+   "nombre": "Apoyo en el texto",
+   "niveles": [
+    {
+     "nivel": 6,
+     "en": "Observations and opinions are convincing and always supported with well-chosen references to the extract.",
+     "es": "Las observaciones y opiniones son convincentes y siempre se apoyan en referencias bien elegidas del pasaje."
+    },
+    {
+     "nivel": 5,
+     "en": "Observations and opinions are effectively supported with references to the extract.",
+     "es": "Las observaciones y opiniones se apoyan de manera eficaz en referencias al pasaje."
+    },
+    {
+     "nivel": 4,
+     "en": "Most observations and opinions are supported with references to the extract.",
+     "es": "La mayoría de las observaciones y opiniones se apoya en referencias al pasaje."
+    },
+    {
+     "nivel": 3,
+     "en": "Some support from the extract, but opinions are often general.",
+     "es": "Hay algún apoyo en el pasaje, pero las opiniones suelen ser generales."
+    },
+    {
+     "nivel": 2,
+     "en": "Opinions are simple and rarely supported with the extract.",
+     "es": "Las opiniones son simples y pocas veces se apoyan en el pasaje."
+    },
+    {
+     "nivel": 1,
+     "en": "No references to the extract to support what is said.",
+     "es": "No hay ninguna referencia al pasaje que apoye lo que se dice."
+    }
+   ]
+  }
  ]
 }

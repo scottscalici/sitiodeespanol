@@ -1,22 +1,24 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Foto from '../../components/oral/Foto';
+import PlanDia from '../../components/oral/PlanDia';
 import { SavedSound } from '../../components/oral/Sound';
 import rubric from '../../data/oralRubric.json';
 import { longDate } from '../../utils/examFlights';
 import { getCachedCollection } from '../../utils/firestoreCache';
-import { CRITERIOS, TEMA_IDS, TRAMOS, aspectsOf, assignOral, clock, deleteRecording, fetchAllRecordings, fetchOral, isReviewed, loadSound, oralAssignmentId, pointsFor, saveReview } from '../../utils/oral';
+import { TEMA_IDS, TRAMOS, aspectsOf, assignOral, clock, criteriosFor, deleteRecording, fetchAllRecordings, fetchOral, fetchPasajes, isPasaje, isPlan, isReviewed, loadSound, oralAssignmentId, pasajeName, pointsFor, saveReview } from '../../utils/oral';
 
 const H2 = 'text-2xl! font-black! text-slate-900! m-0!';
 const PLAIN = 'min-h-11 rounded-lg border border-slate-400 bg-white px-4 py-2 font-bold hover:bg-slate-100';
 
 // The IB rubric. Tapping a level writes its comment; the text can be changed before saving.
 const Rubric = ({ record, ibLevel, onSaved }) => {
-  const [nivel, setNivel] = useState(record.revision?.nivel || (ibLevel === 'hl' ? 'ns' : 'nm'));
+  const [nivel, setNivel] = useState(record.revision?.nivel || (ibLevel === 'hl' || isPasaje(record.foto) ? 'ns' : 'nm'));
   const [niveles, setNiveles] = useState(record.revision?.niveles || {});
   const [comentario, setComentario] = useState(record.revision?.comentario || '');
   const [status, setStatus] = useState('');
-  const total = CRITERIOS.reduce((sum, c) => sum + (pointsFor(c, niveles) || 0), 0);
+  const criterios = criteriosFor(record.foto);
+  const total = criterios.reduce((sum, c) => sum + (pointsFor(c, niveles) || 0), 0);
 
   const pick = (criterio, aspect, level) => {
     const before = aspect.niveles.find((l) => l.nivel === niveles[criterio]?.[aspect.id]);
@@ -48,10 +50,10 @@ const Rubric = ({ record, ibLevel, onSaved }) => {
         ))}
         <p className="m-0! ml-auto! text-xl font-black tabular-nums">{total} de 30</p>
       </div>
-      {CRITERIOS.map((c) => (
+      {criterios.map((c) => (
         <details key={c.id} className="mt-3 rounded-lg border border-slate-300 bg-slate-50 p-3">
           <summary className="cursor-pointer font-black">{c.nombre} <span className="font-normal tabular-nums">({pointsFor(c, niveles) ?? '–'} de {c.max})</span></summary>
-          {aspectsOf(rubric, c.id, nivel).map((a) => (
+          {aspectsOf(rubric, c.id, nivel, record.foto).map((a) => (
             <fieldset key={a.id} className="m-0 mt-3 border-0 p-0">
               <legend className="p-0 font-bold">{a.nombre}</legend>
               <div className="mt-1 flex flex-col gap-1">
@@ -80,7 +82,7 @@ const Rubric = ({ record, ibLevel, onSaved }) => {
   );
 };
 
-const Recording = ({ record, ibLevel, foto, tema, onChange, onRemove }) => {
+const Recording = ({ record, ibLevel, foto, tema, pasaje, onChange, onRemove }) => {
   const [open, setOpen] = useState(false);
   const remove = async () => {
     if (!window.confirm(`¿Borrar la grabación de ${record.nombre}? No se puede recuperar.`)) return;
@@ -99,7 +101,7 @@ const Recording = ({ record, ibLevel, foto, tema, onChange, onRemove }) => {
         <div className="min-w-0 flex-1 basis-64">
           <h3 className="text-lg! font-black! text-slate-900! m-0!">{record.nombre}</h3>
           <p className="m-0! text-slate-700">
-            {tema?.nombre}. {longDate(new Date(record.submittedAt).toLocaleDateString('en-CA'))}{record.examen && '. Simulacro'}
+            {pasaje ? <Link to={`/oral/${pasaje.id}`} className="font-bold text-teal-800 underline underline-offset-4">{pasajeName(pasaje)}</Link> : tema?.nombre}. {longDate(new Date(record.submittedAt).toLocaleDateString('en-CA'))}{record.examen && '. Simulacro'}
           </p>
           <div className="mt-3 flex flex-col items-start gap-2">
             {TRAMOS.filter((t) => record.tramos[t.id]).map((t) => (
@@ -146,14 +148,13 @@ const Assign = ({ tema, nombre, dia }) => {
   );
 };
 
-// The recordings, the ones nobody has answered first, the day each theme is assigned and the
-// exam's photos.
+// The recordings, the ones nobody has answered first, what each day uses and the exam's photos.
 export default function OralManager() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => {
-    Promise.all([fetchOral(), fetchAllRecordings(), getCachedCollection('conversaciones', { force: true }), getCachedCollection('users')])
-      .then(([oral, records, conversations, users]) => setData({ ...oral, levels: new Map(users.map((u) => [u.id, u.ibLevel])), records: records.sort((a, b) => isReviewed(a) - isReviewed(b)), dias: Object.fromEntries(conversations.filter((c) => c.oral).map((c) => [c.id, [c.dias || []].flat()[0]])) }))
+    Promise.all([fetchOral(), fetchPasajes(), fetchAllRecordings(), getCachedCollection('conversaciones', { force: true }), getCachedCollection('users')])
+      .then(([oral, pasajes, records, conversations, users]) => setData({ ...oral, pasajes: new Map(pasajes.map((p) => [p.id, p])), plans: conversations.filter(isPlan), levels: new Map(users.map((u) => [u.id, u.ibLevel])), records: records.sort((a, b) => isReviewed(a) - isReviewed(b)), dias: Object.fromEntries(conversations.filter((c) => c.oral).map((c) => [c.id, [c.dias || []].flat()[0]])) }))
       .catch((err) => {
         console.error('Error loading the recordings:', err);
         setError('No se pudo cargar. Actualiza la página.');
@@ -164,7 +165,7 @@ export default function OralManager() {
   const fotos = new Map((data?.fotos || []).map((f) => [f.id, f]));
 
   return (
-    <div className="mx-auto max-w-4xl p-6 text-left text-slate-900">
+    <div className="mx-auto w-full max-w-4xl p-6 text-left text-slate-900">
       <h1 className="text-3xl! font-black! text-slate-900! m-0!">Oral: grabaciones y fotos</h1>
       {error && <p role="alert" className="font-bold text-rose-700">{error}</p>}
       {!data && !error && <p>Cargando…</p>}
@@ -178,12 +179,17 @@ export default function OralManager() {
                 const foto = fotos.get(r.foto);
                 const key = `${r.uid}_${r.foto}`;
                 const change = (next) => setData((d) => ({ ...d, records: d.records.flatMap((x) => (`${x.uid}_${x.foto}` === key ? next : [x])) }));
-                return <Recording key={key} record={r} ibLevel={data.levels.get(r.uid)} foto={foto} tema={data.temas[foto?.tema]} onChange={(n) => change([n])} onRemove={() => change([])} />;
+                return <Recording key={key} record={r} ibLevel={data.levels.get(r.uid)} foto={foto} tema={data.temas[foto?.tema]} pasaje={data.pasajes.get(r.foto)} onChange={(n) => change([n])} onRemove={() => change([])} />;
               })}
             </ul>
           </section>
           <section className="mt-10">
-            <h2 className={H2}>Asignar un tema</h2>
+            <h2 className={H2}>Elegir fotos y pasajes para un día</h2>
+            <p className="mt-1! max-w-prose">Marca exactamente lo que van a usar. Sale en Conversación ese día, con la autoevaluación. Los pasajes solo los ve Nivel Superior.</p>
+            <PlanDia temas={data.temas} fotos={data.fotos} plans={data.plans} onChange={(plans) => setData((d) => ({ ...d, plans }))} />
+          </section>
+          <section className="mt-10">
+            <h2 className={H2}>Asignar un tema completo</h2>
             <p className="mt-1! max-w-prose">Escribe un día para que salga en Conversación con Español 4. Son las fotos de práctica, y los estudiantes pueden usar todos los temas cuando quieran.</p>
             <ul className="m-0! list-none! divide-y divide-slate-200 rounded-xl border border-slate-300 bg-white px-4! py-2!">
               {TEMA_IDS.map((t) => <Assign key={t} tema={t} nombre={data.temas[t]?.nombre} dia={data.dias[oralAssignmentId(t)]} />)}

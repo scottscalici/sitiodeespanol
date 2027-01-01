@@ -1918,6 +1918,11 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   theirs before saving it. `/oral/examen` is a practice exam with the IB's times. `/admin-oral` plays the recordings, grades them with the IB rubric
   (`data/oralRubric.json`) and assigns a practice theme to a día (a `conversaciones` doc with `externalLink`; with a día it has the
   self-evaluation rubric too, `canHaveRubric`). Recordings are never a grade.
+  **HL students also get book passages** (Jan 1, 2027; `components/oral/Pasajes.jsx`): 31 from *Marina* and *Como agua para chocolate*, in one
+  document, `oral_practica/pasajes`; the answers are apart, in `lesson_plan_notes/oral_pasajes`, so only he can read them. Only `ibLevel: 'hl'` and
+  the teacher see them, with 20 minutes to prepare instead of 15 and their own rubric rows (`mensajePasaje`). `/admin-oral` → "Elegir fotos y
+  pasajes para un día" (`PlanDia.jsx`) saves the exact ones for a día as a `conversaciones` doc with `oral: { fotos, pasajes }`, opened at
+  `/oral?plan=<id>`. Only practice photos may ever be listed there.
   **Student recordings go in `conversacion_notes`, never in Storage**, where every file is public. A document
   holds under 1 MB, so the sound is in separate pieces (`kind: 'oral_audio'`): any new query on that collection
   must filter by `kind`, or it downloads everybody's audio. `useRecorder` is reusable anywhere.
