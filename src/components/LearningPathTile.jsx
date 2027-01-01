@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { fetchUnitProgressMeta, getUnitSummary, getAssignedDominioTasks, computeGradedPercent, isPastEffectiveDueDate, isArchivedAndVisible } from '../utils/learningPathProgress';
+import { fetchUnitProgressMeta, getUnitSummary, getAssignedDominioTasks, pathGrade, isPastEffectiveDueDate, isArchivedAndVisible } from '../utils/learningPathProgress';
 import { getPathCardTheme } from '../utils/pathThemes';
 import { formatDueDate, getDueBadgeClass } from '../utils/formatDueDate';
 import { useActiveTheme } from '../context/ThemeContext';
@@ -18,7 +18,7 @@ import { CardCornerDecoration, CardOverlay } from './CardDecorations';
 // teacher-extended) due date hasn't passed yet, as the normal full card.
 // 'archived' shows only past-due enforced tasks, as a slimmer, still fully
 // clickable row — opening one for extra practice can only ever raise its
-// locked grade, never lower it (see computeGradedPercent/buildGradedProgressNode).
+// locked grade, never lower it (see pathGrade/buildGradedProgressNode).
 // An un-enforced task (no `enforceDueDate`) is always 'active', matching
 // today's behavior exactly.
 const LearningPathTile = ({ liveDia, course, courseTasks = [], fechaByDia = {}, variant = 'active' }) => {
@@ -64,9 +64,8 @@ const LearningPathTile = ({ liveDia, course, courseTasks = [], fechaByDia = {}, 
     return (
       <div className="space-y-2">
         {assignedTasks.map((task) => {
-          const meta = progressMetaByPath[task.path_id] || { isFlat: true, pods: [], totalPods: 0 };
-          const { percent: livePercent } = getUnitSummary(userData?.progress, task.path_id, meta);
-          const percent = computeGradedPercent(userData?.progress?.[task.path_id], livePercent, task, fechaByDia);
+          const metas = { [task.path_id]: { isFlat: true, pods: [], totalPods: 0 }, ...progressMetaByPath };
+          const percent = Math.round(pathGrade(task, { progress: userData?.progress, tasks: courseTasks, metas, fechaByDia }));
 
           return (
             <Link

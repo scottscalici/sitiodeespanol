@@ -1,4 +1,4 @@
-import { computeGradedPercent, getDueDateTime, getEffectiveDueDateTime, getUnitSummary } from './learningPathProgress';
+import { getDueDateTime, getEffectiveDueDateTime, pathGrade } from './learningPathProgress';
 import { getAssignedWarmups, buildWarmupBreakdown, weightedAverageFromBreakdown } from './warmupBreakdown';
 import { withExtensions } from './homeworkExtension';
 import { gradeQuestionCredit } from './reassessmentData';
@@ -40,7 +40,7 @@ const pathFlags = (student, tasks, metas, fechaByDia, now) =>
     const node = student.progress?.[task.path_id];
     const due = getEffectiveDueDateTime(getDueDateTime(task.day_due, fechaByDia), node?.teacherOverride);
     if (!due || due > now || due < daysAgo(now, WINDOW_DAYS) || !metas[task.path_id]?.totalPods) return [];
-    const percent = computeGradedPercent(node, getUnitSummary(student.progress, task.path_id, metas[task.path_id]).percent, task, fechaByDia);
+    const percent = pathGrade(task, { progress: student.progress, tasks, metas, fechaByDia });
     return percent < PASSING ? [{ kind: 'path', weight: percent === 0 ? 2 : 1, text: `${(task.titulo || 'Ruta').trim()}: ${Math.round(percent)}%` }] : [];
   });
 

@@ -1954,7 +1954,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   points each category gives and is missing. Weights are in `data/gradeWeights.js`, shared with the FAQ. `gradeFor()` is the only place it
   is worked out; in the Gradebook, a student's name or Nota opens the same thing, "Por dónde empezar" included. Inside a category points are added up (quiz 100,
   lesson exam 500), and an empty category's weight goes to the others. When a quiz was retaken, the higher score counts (his call). **Late rutas (his rule, Dec 29, 2026): 10% less per day, never under 50%, and never started = 0.** The rate is saved with each point when
-  it's done, so changing a tarea's `latePenaltyPerDay` never changes work already done; "Por dónde empezar" counts only what can still be won (`wins`). It counts the current
+  it's done, so changing a tarea's `latePenaltyPerDay` never changes work already done; "Por dónde empezar" counts only what can still be won (`wins`). **Two rutas can be a choice** (his call, Jan 1, 2027): each
+  tarea has the other's path id in `orPath`, and `pathGrade()` gives both the better grade, ignoring a typed one that is lower. It counts the current
   quarter; with no dates typed for it, everything since the last one ended. **Imported grades** (Gradebook → Importar notas: VHL, KWL, or
   Schoology's own export for quizzes given there) are never saved in `users`, which classmates can read: the real one is
   `lesson_plan_notes/nota_<course>_<category>_<title>` (teacher only), and each student's copy is `studentData/<uid>/notas/importadas`,

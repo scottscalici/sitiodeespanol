@@ -162,6 +162,25 @@ export const computeGradedPercent = (progressNode, livePercent, task, fechaByDia
 };
 
 // Is this task's (possibly extended) deadline in the past, right now?
+// Two rutas can be a choice ("do either one"): each tarea names the other in `orPath`.
+export const otherPath = (task, tasks) => (task.orPath && (tasks || []).find((t) => t.path_id === task.orPath)) || null;
+
+// What the student's own work on one ruta is worth, without any grade typed by hand.
+export const earnedPercent = (task, { progress, metas, fechaByDia }) => {
+  const meta = metas[task.path_id];
+  if (!meta) return 0;
+  return computeGradedPercent({ ...progress?.[task.path_id], teacherOverride: undefined }, getUnitSummary(progress, task.path_id, meta).percent, task, fechaByDia);
+};
+
+// A ruta's grade. Both halves of a choice get the better one, and a typed grade never hides
+// work that is worth more: the student may have kept going after it was typed.
+export const pathGrade = (task, data) => {
+  const { progress, tasks, metas, fechaByDia } = data;
+  const other = otherPath(task, tasks);
+  if (!other) return computeGradedPercent(progress?.[task.path_id], getUnitSummary(progress, task.path_id, metas[task.path_id]).percent, task, fechaByDia);
+  return Math.max(...[task, other].flatMap((t) => [earnedPercent(t, data), Math.min(100, Number(progress?.[t.path_id]?.teacherOverride?.forceCreditPercent) || 0)]));
+};
+
 export const isPastEffectiveDueDate = (task, fechaByDia, teacherOverride) => {
   if (!task?.enforceDueDate) return false;
   const dueDateTime = getDueDateTime(task.day_due, fechaByDia);

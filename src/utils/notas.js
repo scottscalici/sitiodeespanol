@@ -1,5 +1,5 @@
 import { GRADING } from '../data/gradeWeights';
-import { computeGradedPercent, getUnitSummary, isPastEffectiveDueDate, workWorthToday } from './learningPathProgress';
+import { earnedPercent, getUnitSummary, isPastEffectiveDueDate, otherPath, pathGrade, workWorthToday } from './learningPathProgress';
 import { buildWarmupBreakdown, getAssignedCuriosidades, getAssignedWarmups, getClassworkCards, getPracticaCards, practiceHref } from './warmupBreakdown';
 import { withExtensions } from './homeworkExtension';
 import { homeworkCards, lessonGroups, lessonHref, lessonTasks, pointsOf, segmentsFor } from './practicaSets';
@@ -108,10 +108,15 @@ const pathItems = ({ student, course, tasks, metas, fechaByDia, range, today }) 
       if (!inRange(fecha, range)) return [];
       const node = student.progress?.[t.path_id];
       const done = getUnitSummary(student.progress, t.path_id, metas[t.path_id]).percent;
-      const percent = Math.round(computeGradedPercent(node, done, t, fechaByDia));
+      const data = { progress: student.progress, tasks, metas, fechaByDia };
+      const percent = Math.round(pathGrade(t, data));
       // Late work earns part of its points, and a grade the teacher typed can't go up.
       const worth = workWorthToday(t, fechaByDia, node?.teacherOverride);
-      const canWin = node?.teacherOverride?.forceCreditPercent != null ? 0 : (100 - done) * worth;
+      // With two to choose from, only the one that can raise the grade more is suggested.
+      const other = otherPath(t, tasks);
+      const gain = (p) => Math.max(0, earnedPercent(p, data) + (100 - getUnitSummary(student.progress, p.path_id, metas[p.path_id]).percent) * workWorthToday(p, fechaByDia, student.progress?.[p.path_id]?.teacherOverride) - percent);
+      const better = other && metas[other.path_id] && (gain(other) > gain(t) || (gain(other) === gain(t) && tasks.indexOf(other) < tasks.findIndex((o) => o.path_id === t.path_id)));
+      const canWin = other ? (better ? 0 : gain(t)) : node?.teacherOverride?.forceCreditPercent != null ? 0 : (100 - done) * worth;
       // An extension the teacher gave counts too: it isn't late until that day has passed.
       const due = fecha < today && (!t.enforceDueDate || isPastEffectiveDueDate(t, fechaByDia, node?.teacherOverride));
       return [item({
@@ -120,7 +125,8 @@ const pathItems = ({ student, course, tasks, metas, fechaByDia, range, today }) 
         fecha,
         ...scored(percent, 100),
         counts: due || percent >= 100,
-        note: due || percent >= 100 ? null : 'Todavía no cuenta',
+        note: !(due || percent >= 100) ? 'Todavía no cuenta' : other ? 'La mejor de las dos rutas' : null,
+        pays: other ? 2 : 1,
         href: `/student-learning-path/${t.day_assigned}?path=${encodeURIComponent(t.path_id)}`,
         worth,
         drops: worth > 0.5 && !!t.enforceDueDate && !node?.teacherOverride?.waivePenalty,
@@ -252,7 +258,7 @@ export const gradeFor = (data) => {
       return {
         ...i,
         loses: points(missing),
-        wins: points(Math.min(missing, i.canWin ?? missing)),
+        wins: points(Math.min(missing, i.canWin ?? missing) * (i.pays || 1)),
         ...(i.segments && { segments: i.segments.map((s) => ({ ...s, wins: s.counts ? points(s.toWin) : 0 })) }),
       };
     });

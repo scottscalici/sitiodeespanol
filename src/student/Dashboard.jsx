@@ -487,8 +487,8 @@ const Dashboard = () => {
     const isDominio = t.tipo === 'Dominio' && !!t.path_id;
     let completed = false;
     if (isDominio) {
-      const meta = tareaProgressMeta[t.path_id] || { isFlat: true, pods: [], totalPods: 0 };
-      completed = getUnitSummary(userData?.progress, t.path_id, meta).percent === 100;
+      // Either one of two rutas to choose from crosses out both.
+      completed = [t.path_id, t.orPath].some((id) => id && tareaProgressMeta[id] && getUnitSummary(userData?.progress, id, tareaProgressMeta[id]).percent === 100);
     }
     const given = segments.filter((s) => s.task.id === t.id);
     // The teacher looking at a day that hasn't come yet: nothing is given out, but it still opens.

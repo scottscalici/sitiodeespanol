@@ -7,8 +7,7 @@ import { getCachedCollection, getCachedDoc, invalidateCollectionCache } from '..
 import {
   fetchUnitProgressMeta,
   getAssignedDominioTasks,
-  getUnitSummary,
-  computeGradedPercent,
+  pathGrade,
 } from '../../utils/learningPathProgress';
 import LessonExceptionModal from './components/LessonExceptionModal';
 import LessonMissingModal from './components/LessonMissingModal';
@@ -261,6 +260,7 @@ export default function TeacherGradebook() {
               columnsByPathId[task.path_id] = {
                 path_id: task.path_id,
                 titulo: task.titulo,
+                orPath: task.orPath,
                 day_due: task.day_due,
                 enforceDueDate: task.enforceDueDate,
                 latePenaltyPerDay: task.latePenaltyPerDay,
@@ -497,13 +497,12 @@ export default function TeacherGradebook() {
   // Returns null when the unit doesn't apply to this student's course (so
   // the cell can render a blank dash) rather than a misleading 0%.
   // Past an enforced due date, this is the locked on-time-plus-late-credit
-  // percent (computeGradedPercent), not the raw live percent.
+  // percent (pathGrade), not the raw live percent.
   const getUnitPercentForStudent = (student, col) => {
     if (!col.courses.has(student.course)) return null;
     const meta = unitMeta[col.path_id];
     if (!meta || meta.totalPods === 0) return null;
-    const livePercent = getUnitSummary(student.progress, col.path_id, meta).percent;
-    return computeGradedPercent(student.progress?.[col.path_id], livePercent, col, calendarFechaByDia);
+    return Math.round(pathGrade(col, { progress: student.progress, tasks: unitColumns, metas: unitMeta, fechaByDia: calendarFechaByDia }));
   };
 
   // Writes (or clears) a per-student, per-learning-path override — a
@@ -1372,7 +1371,9 @@ const handleResetPassword = async () => {
                                     <span className={`text-xs font-black ${getFlagClasses(unitPercent).split(' ')[0]}`}>
                                       {unitPercent}%
                                     </span>
-                                    {pathOverride?.forceCreditPercent != null ? (
+                                    {col.orPath && unitPercent > 0 ? (
+                                      <span title="Vale la mejor de las dos rutas" className="text-[10px]">🔀</span>
+                                    ) : pathOverride?.forceCreditPercent != null ? (
                                       <span title={`Crédito manual: ${pathOverride.forceCreditPercent}% (reemplaza el progreso real)`} className="text-[10px]">🎓</span>
                                     ) : !!pathOverride && (
                                       <span title="Vencimiento/penalización anulada para este estudiante" className="text-[10px]">🛡️</span>

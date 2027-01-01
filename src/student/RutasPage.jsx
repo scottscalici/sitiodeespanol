@@ -5,7 +5,7 @@ import useClassDays from '../hooks/useClassDays';
 import { getCachedDoc } from '../utils/firestoreCache';
 import { shortDate } from '../utils/examFlights';
 import { withExtensions } from '../utils/homeworkExtension';
-import { computeGradedPercent, fetchUnitProgressMeta, getAssignedDominioTasks, getUnitSummary } from '../utils/learningPathProgress';
+import { fetchUnitProgressMeta, getAssignedDominioTasks, getUnitSummary, pathGrade } from '../utils/learningPathProgress';
 import Peak from '../components/rutas/Peak';
 import FarRange from '../components/scenes/FarRange';
 
@@ -54,14 +54,14 @@ export default function RutasPage() {
     const meta = metas[task.path_id];
     const node = userData?.progress?.[task.path_id];
     const live = meta ? getUnitSummary(userData?.progress, task.path_id, meta).percent : null;
-    const graded = meta ? Math.round(computeGradedPercent(node, live, task, fechaByDia)) : null;
+    const graded = meta ? Math.round(pathGrade(task, { progress: userData?.progress, tasks: assigned, metas, fechaByDia })) : null;
     const due = dates.get(Number(task.day_due));
     return {
       id: task.path_id,
       title: (task.titulo || task.path_id).trim(),
       kind: meta?.contentType,
-      // Credit the teacher gave by hand counts as climbed.
-      percent: node?.teacherOverride?.forceCreditPercent != null ? graded : live,
+      // Credit the teacher gave by hand counts as climbed, and so does the other ruta of a choice.
+      percent: node?.teacherOverride?.forceCreditPercent != null || (task.orPath && graded >= 100) ? Math.max(graded, task.orPath ? live : 0) : live,
       graded,
       due,
       late: Boolean(due) && due < today,
