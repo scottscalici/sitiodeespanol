@@ -738,16 +738,11 @@ const Dashboard = () => {
                       <ForgePicture lit={warmupDone} className="w-20 sm:w-36 shrink-0 rounded-xl shadow-lg" />
                     )}
 
-                    {/* pr-20 reserves room for the absolutely-positioned
-                        "Promedio" badge (a sibling outside this Link,
-                        top-4 right-4) when it's showing — without it, this
-                        column's own box (and the title's truncated text
-                        inside it) can still extend under that corner on
-                        narrow/phone widths, even though the text itself
-                        never overflows its own box. */}
-                    <div className={`min-w-0 flex-1 ${warmupAverage !== null ? 'pr-20 sm:pr-0' : ''}`}>
+                    {/* On a phone the text starts under the "Promedio" badge, which
+                        is in the top right corner; beside it, the title got cut. */}
+                    <div className={`min-w-0 flex-1 ${warmupAverage !== null ? 'pt-14 sm:pt-0' : ''}`}>
                       <span className="block text-xs font-black uppercase tracking-widest text-orange-100 mb-1 truncate">Rutina del Día · Día {liveDia}</span>
-                      <h3 className="text-2xl font-black text-white uppercase tracking-tighter truncate" style={{ color: cardTheme('calentamiento').headingColor }}>Calentamiento</h3>
+                      <h3 className="text-xl sm:text-2xl font-black text-white uppercase tracking-tighter truncate" style={{ color: cardTheme('calentamiento').headingColor }}>Calentamiento</h3>
                       <p className="text-orange-50/90 text-sm font-medium mt-1 line-clamp-2" style={{ color: cardTheme('calentamiento').textColor }}>Verbos y vocabulario programado para hoy.</p>
                     </div>
                   </div>
@@ -784,7 +779,7 @@ const Dashboard = () => {
                     "Iniciar Misión" button (bottom-right) and the Promedio
                     badge (top-right). Sits outside the Link's overflow-hidden
                     box so it can actually overlap the rounded corner. */}
-                {warmupDone && <ForgeStamp className="absolute -bottom-4 left-6" />}
+                {warmupDone && <ForgeStamp className="absolute -bottom-4 left-1 sm:left-6" />}
               </div>}
 
               {/* ✏️ PRÁCTICA — SMALL GRADED ACTIVITIES (GUSTAR, ETC.) */}

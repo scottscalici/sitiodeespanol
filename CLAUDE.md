@@ -349,6 +349,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   live. The themes as they were before are in `lesson_plan_notes/respaldo_temas_2027_01` and `_01b`.
   **Leones de Detroit** (`leones`, Jan 15 to 31, 2027, for the playoffs): if they lose, its end date moves up to that day. Our own lion and helmet, never the
   team's logo. Snow day, Super Bowl and Juegos Olímpicos have no dates on purpose: type them when needed. Calma has only a still sky.
+  `classic`'s card and header colors are deep on purpose (Jan 1, 2027), so white text on them can be read; the older, brighter
+  ones are in `lesson_plan_notes/respaldo_tema_classic_2027_01`.
 - **Quién necesita ayuda** (`/admin-ayuda`, logic in `classHelp.js`): last 30 days
   per section, counted on that section's own A/B class days. Words come from
   `users.missedWords` (written by `WorkoutEngine` at the end of a workout, no part
