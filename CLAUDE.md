@@ -242,8 +242,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   loading, saving and countdown are in `src/components/pasapalabra/`. Each game is
   hidden from students until its switch is on (Pasapalabra — Banco de Pistas →
   `config/pasapalabra`); the list of games is `pasapalabraAccess.js`. Comida con Cultura
-  has a switch there too (off; Scott, Dec 24, 2026: students don't play it yet), so the
-  chest's Chancla should wait for it. In Una de Cuatro only the right answer is swapped
+  has a switch there too (on since Jan 1, 2027, so it opens when he merges; the live site's older copy of the game has no
+  switch). The chest's Chancla can be switched on once `main` has the code. In Una de Cuatro only the right answer is swapped
   after each question (`replaceAnswer`): the other three words must stay where they are.
 - **Palabra misteriosa** (working title "Miércoles Misterioso"; Scott's brief, Dec 27, 2026, all four steps done): a
   weekly puzzle, the same for Spanish 2 and 4, whose answers' first letters spell a word. Made at `/admin-misterio`; students solve it at
