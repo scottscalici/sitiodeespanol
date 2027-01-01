@@ -7,6 +7,7 @@ const SHAPES = {
   lunar: (c, s) => { c.beginPath(); c.arc(0, 0, s * 0.45, 0, 7); c.fill(); },
   corazon: (c, s) => { c.beginPath(); c.moveTo(0, s * 0.6); c.bezierCurveTo(-s, -s * 0.1, -s * 0.5, -s * 0.8, 0, -s * 0.25); c.bezierCurveTo(s * 0.5, -s * 0.8, s, -s * 0.1, 0, s * 0.6); c.fill(); },
   trebol: (c, s) => { for (let i = 0; i < 4; i += 1) { c.beginPath(); c.arc(Math.cos(i * 1.571 + 0.785) * s * 0.33, Math.sin(i * 1.571 + 0.785) * s * 0.33, s * 0.32, 0, 7); c.fill(); } },
+  murcielago: (c, s) => { const z = s * 1.3; c.beginPath(); c.moveTo(0, -z * 0.2); c.lineTo(z * 0.15, -z * 0.45); c.quadraticCurveTo(z * 0.5, -z * 0.5, z, -z * 0.1); c.quadraticCurveTo(z * 0.6, -z * 0.05, z * 0.5, z * 0.25); c.quadraticCurveTo(z * 0.25, 0, 0, z * 0.45); c.quadraticCurveTo(-z * 0.25, 0, -z * 0.5, z * 0.25); c.quadraticCurveTo(-z * 0.6, -z * 0.05, -z, -z * 0.1); c.quadraticCurveTo(-z * 0.5, -z * 0.5, -z * 0.15, -z * 0.45); c.fill(); },
   birrete: (c, s) => { const z = s * 1.7; c.beginPath(); c.moveTo(0, -z * 0.45); c.lineTo(z, 0); c.lineTo(0, z * 0.45); c.lineTo(-z, 0); c.fill(); c.fillRect(-z * 0.45, z * 0.1, z * 0.9, z * 0.45); c.fillStyle = '#f5c451'; c.fillRect(z * 0.62, 0, z * 0.12, z * 0.7); },
 };
 

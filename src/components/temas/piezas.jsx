@@ -51,7 +51,7 @@ export function Tira({ titulo, dice, ink = '#fff', shade = 'rgba(0,0,0,.45)', fo
   return (
     <section aria-label={titulo} className={`relative overflow-hidden rounded-2xl text-left shadow-xl ${className}`} style={{ background: fondo, color: ink }}>
       {arte}
-      <div className="relative flex h-full flex-col p-5 sm:p-7">
+      <div className="relative flex h-full flex-col p-5 sm:p-7 pointer-events-none [&_button]:pointer-events-auto [&_input]:pointer-events-auto [&_svg]:pointer-events-auto">
         <h2 className="text-3xl! sm:text-4xl! m-0! leading-tight!" style={{ fontFamily: 'var(--font-heading)', color: ink, textShadow: `0 2px 10px ${shade}` }}>{titulo}</h2>
         <p aria-live="polite" className={`mt-1.5 mb-0 min-h-[4.2rem] sm:min-h-[3.2rem] ${ancho} text-base sm:text-lg leading-snug font-semibold`} style={{ textShadow: `0 1px 8px ${shade}` }}>
           <span key={dice.key} className="tm-dice inline-block">{dice.inicio && <b className="font-black">{dice.inicio} </b>}{dice.texto}</span>

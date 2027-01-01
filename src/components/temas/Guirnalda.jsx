@@ -28,6 +28,11 @@ const Corazon = ({ color }) => <><path d="M0 27C-14 17-14 5-7 3.500-3 2.700-.700
 const Trebol = ({ color }) => <><path d="M0 14c1 6 1 9 4 13" fill="none" stroke="#145c33" strokeWidth="2.400" strokeLinecap="round" />{[0, 120, 240].map((turn) => <path key={turn} transform={`translate(0 12) rotate(${turn})`} d="M0 0C-8-3-9-12-4.500-12.500-1.500-12.800 0-10 0-9 0-10 1.500-12.800 4.500-12.500 9-12 8-3 0 0Z" fill={color} />)}</>;
 const Carambano = ({ color, n }) => <><path d={`M-9-3H9L${3 - (n % 3)} ${14 + ((n * 7) % 4) * 6} 0 ${20 + ((n * 5) % 4) * 6}-4 ${10 + (n % 3) * 4}Z`} fill={color} opacity=".9" /><path d={`M-3 0-1 ${10 + ((n * 5) % 4) * 4}`} stroke="#fff" strokeWidth="1.600" strokeLinecap="round" /></>;
 
+const Calabaza = ({ color, n }) => <><circle cy="14" r="17" fill="#ffc35a" opacity=".22" className={`guirnalda-${n % 3}`} /><path d="M0 1v5" stroke="#3f7a3a" strokeWidth="3.500" /><path d="M0 5c9-3 14 2 14 10s-6 12-14 12-14-4-14-12S-9 2 0 5Z" fill={color} /><path d="M-4 5q-5 11 0 22M4 5q5 11 0 22" stroke="#000" strokeOpacity=".2" strokeWidth="1.600" fill="none" /><path d="M-8 14l4-4 2 5ZM8 14l-4-4-2 5ZM-9 18q9 4 18 0-2 6-9 6t-9-6Z" fill="#fff0a8" /></>;
+const Pompon = ({ color }) => <>{Array.from({ length: 9 }, (_, i) => <circle key={i} cx={Math.cos(i * 0.7) * 6} cy={9 + Math.sin(i * 0.7) * 6} r="4" fill={color} />)}<circle cy="9" r="6" fill={color} /><circle cx="-2" cy="7" r="2" fill="#fff" opacity=".5" /><path d="M-3 17l-3 12M0 17v14M3 17l3 12" stroke={color} strokeWidth="2.400" strokeLinecap="round" /></>;
+
+const Hoja = ({ color, n }) => <g transform={`rotate(${((n * 31) % 40) - 20})`}><path d="M0 2C-11 8-11 22 0 31 11 22 11 8 0 2Z" fill={color} /><path d="M0 3v26M0 13l-6-4M0 13l6-4M0 21l-6-4M0 21l6-4" stroke="#fff" strokeOpacity=".45" strokeWidth="1.400" /></g>;
+
 // [drawing, how many to a tile, dip of the string, its color, the colors by default]
 const TIPOS = {
   luces: [Luz, 24, 20, '#0a0f2a', ['#ffd77a', '#ff8a7a', '#cfe58a', '#9fc5ff', '#ffd77a', '#ffb3dd']],
@@ -36,12 +41,16 @@ const TIPOS = {
   banderines: [Banderin, 24, 14, '#3a2b3f', ['#f7b52b', '#e5397f', '#22a699', '#7a3fb0', '#f0642f', '#3b82d6']],
   corazones: [Corazon, 16, 14, '#8a2f4d', ['#e5395f', '#ff8fab', '#c2185b', '#ffc2d1']],
   treboles: [Trebol, 16, 14, '#145c33', ['#2f9e52', '#5cc46f', '#1f7f41', '#8bd67f']],
+  calabazas: [Calabaza, 16, 14, '#1c0f2e', ['#f58a1f', '#e0641a', '#ffa62e']],
+  pompones: [Pompon, 24, 12, '#7a2a1c', ['#e5397f', '#f7c52b', '#1f9e8f', '#d6302a', '#8e44ad', '#f0802c']],
+  hojas: [Hoja, 32, 12, '#5c3a28', ['#d9542c', '#f0a93c', '#c93a2c', '#e8902c', '#b5652c']],
   carambanos: [Carambano, 40, 0, '#dff1ff', ['#dff1ff', '#bfe2fb', '#eef9ff']],
 };
 
 // A string of something, hung along the top: party lights, papel picado, lanterns. It
 // repeats to fill any width. `id` has to be its own when two are on one page.
 export default function Guirnalda({ tipo = 'luces', colores, id = `guirnalda-${tipo}`, className = '', style }) {
+  if (tipo === 'ninguno') return null;
   const [drawing, count, dip, cord, usual] = TIPOS[tipo];
   const colors = colores || usual;
   return (

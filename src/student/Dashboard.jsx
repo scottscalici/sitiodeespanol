@@ -602,7 +602,7 @@ const Dashboard = () => {
   const themeImage = (key) => theme?.styles?.imageOverrides?.[key];
   const pageBgClass = theme?.styles?.pageBackground || 'bg-slate-50/50';
   const pageBgStyle = parseHeaderGradientStyle(pageBgClass);
-  // A drawn scene takes the place of the floating particles.
+  // A drawn scene takes the place of the floating particles, except a picture of the teacher's own.
   const scene = sceneOf(theme);
 
   return (
@@ -647,13 +647,14 @@ const Dashboard = () => {
             a Halloween theme) — independent of the per-card textures above,
             which only ever blend into ONE card's own gradient. Low opacity,
             tiled, non-interactive, sits behind everything. */}
-        {theme?.styles?.bgTexture && (
+        {theme?.styles?.bgTexture && !scene && (
           <div
             className="fixed inset-0 pointer-events-none z-[1]"
             style={{ backgroundImage: `url("${theme.styles.bgTexture}")`, backgroundRepeat: 'repeat', opacity: 0.06 }}
           />
         )}
-        {scene ? <Suspense fallback={null}><scene.Cielo /></Suspense> : <ThemeParticles particles={particleSpecies} />}
+        {scene && <Suspense fallback={null}><scene.Cielo /></Suspense>}
+        {(!scene || scene.conImagen) && <ThemeParticles particles={particleSpecies} />}
         <div className="w-full max-w-6xl mx-auto space-y-8 pb-24 pt-6 px-4 sm:px-6 relative z-10">
   
           {/* HEADER */}
@@ -685,7 +686,7 @@ const Dashboard = () => {
   
           {/* 🎨 SEASONAL THEME HERO BANNER */}
           {!scene && <ThemeHeroBanner hero={theme?.hero} accent={theme?.styles?.accent} />}
-          {scene && <Suspense fallback={<div className="h-60" />}><scene.Banda /></Suspense>}
+          {scene?.Banda && <Suspense fallback={<div className="h-60" />}><scene.Banda /></Suspense>}
   
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             {/* LEFT: LESSON CONTENT */}

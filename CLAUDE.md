@@ -335,17 +335,20 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   `lesson_plan_notes/tele_foto_<id>`, which only he can read, and `tele_fotos.list` has their names and countries (`utils/telePlaces.js`); he adds more in Plan.
   The one on screen is of the destacado's country (its `location`), when there is one.
   The destacado isn't a task (his call): it's a postcard beside the row and never takes a turn (`isAside`).
-- **Themes with a scene, and themes on La Tele** (Scott's ask, Jan 1, 2027): thirteen themes, New Year to the end of school. `styles.scene`
+- **Themes with a scene, and themes on La Tele** (Scott's ask, Jan 1, 2027): every theme but `classic` has one. `styles.scene`
   names one in `components/temas/escenas.js`, downloaded only on its days: `Cielo` (behind the page), `Banda` (the strip under the header, each
   with its own little thing to play with), the header's look and what hangs along the top (`Guirnalda.jsx`, also on La Tele). It replaces the
-  floating particles (`copos.js` has the scene's own) and the hero banner, which stay on the theme for older code. Shared pieces are in
+  floating particles (`copos.js` has the scene's own; `conImagen: true` keeps a picture Scott uploaded), the hero banner and `bgTexture`, which stay on
+  the theme for older code. A strip of things to tap is usually just `Tarjetas` with a list. Shared pieces are in
   `piezas.jsx`; only the sides of a `Cielo` show, so draw what matters near the edges. Nothing in them is saved or
   gives points. **Don't write that week's mystery word** (Carnaval, Las Fallas, Puebla, Verano...) in a scene or in `tele`; that's also why there
   is no Reyes theme on Jan 6, 2027. Fireworks are `fuegos({...})`, confetti and petals `confeti({...})`. La Tele takes the theme of the date on
   screen (`tele/Tema.jsx`): any theme's particles float before and after class, and an optional `tele` field adds `saludo`, `despedida`,
   `dichos` and `marca` (twelve of them instead of the bar). During class it stays calm, and in an exam nothing moves. Try any theme on any day
   with `?previewThemeId=<id>`. Dates move each year (Carnaval and Semana Santa follow Easter). The database is shared, so a theme also shows on
-  live. The themes as they were before are in `lesson_plan_notes/respaldo_temas_2027_01`.
+  live. The themes as they were before are in `lesson_plan_notes/respaldo_temas_2027_01` and `_01b`.
+  **Leones de Detroit** (`leones`, Jan 15 to 31, 2027, for the playoffs): if they lose, its end date moves up to that day. Our own lion and helmet, never the
+  team's logo. Snow day, Super Bowl and Juegos Olímpicos have no dates on purpose: type them when needed. Calma has only a still sky.
 - **Quién necesita ayuda** (`/admin-ayuda`, logic in `classHelp.js`): last 30 days
   per section, counted on that section's own A/B class days. Words come from
   `users.missedWords` (written by `WorkoutEngine` at the end of a workout, no part
