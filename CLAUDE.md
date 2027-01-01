@@ -1976,7 +1976,7 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   so a correction made here shows as changed and importing Schoology's old number again can't undo it.
 - **Práctica de cada lección** (`utils/practicaSets.js`; Scott, Dec 29, 2026): his own homework in place of VHL/KWL, and the only thing
   in the Práctica category once those are gone. A segment is a practice card with `countsAs: 'practica'` and `lesson: 'Práctica de lección 3'`
-  (never a día); any other card is a class práctica (the purple card).
+  (never a día); any other card is a class práctica ("Práctica rápida", an index card).
   **Both count in Práctica** (his call, Dec 30, 2026); only class prácticas dated before Jan 1, 2027 stay in Trabajo de Clase (`PRACTICA_FROM`), which is
   now just calentamientos and curiosidades. A tarea of type Práctica picks one or more of them (`segments`, the checkboxes
   in Tareas) and gives them their dates; several tareas on one day are fine, and a segment belongs to only one. **A lesson is ONE grade: points
@@ -2003,7 +2003,7 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   `practice_cards/leccion3/`), with one possible answer each, and tap areas about 40px or more on a phone.
   Spanish 4 has the same for Unit 3 (`practica_s4_unidad3_4` to `_6b`, plus `_g1` to `_g3` on adverbial clauses; lesson `Práctica de Unidad 3`),
   pictures in `practice_cards/unidad3/`. A card only reaches students once a Práctica tarea has it.
-  It shows in Tareas and, like a class práctica, as a purple card in the main panel (`HomeworkCard`, one per lesson): from the day it's
+  It shows in Tareas and, like a class práctica, in the main panel, as a spiral notebook (`HomeworkCard`, one per lesson; both take the theme's `practicaCard` color): from the day it's
   given until it's done or due, never on a midterm day.
 - **Midterms are día 39** (2026–27; Scott, Dec 30, 2026, the numbering his whole building uses): 1B Jan 12, 4B Jan 14, 4A Jan 15, nobody on the 13th. Nothing is
   planned that day except "Examen del semestre" in Evaluaciones, which also hides the calentamiento card. Día 38 is Jan 11 for A and **Jan 19 for B, after día 39**:
