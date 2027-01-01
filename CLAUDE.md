@@ -299,7 +299,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   `games/sports/`.
 - **La Ruleta, El Chasqui and Hotel Cien Puertas** (`/juegos/ruleta|chasqui|hotel`, `games/<name>/`; Dec 25, 2026),
   rebuilt from the old `imagenes` repo: wheel of fortune (alone, or teams on one screen, which saves nothing), por vs.
-  para, and pretérito vs. imperfecto. Hidden until their switches are on; scores in `pasapalabra_scores`. The hotel also
+  para, and pretérito vs. imperfecto. El Chasqui's and the hotel's switches are on since Jan 1, 2027 (they open
+  with the merge); La Ruleta's is off. Scores in `pasapalabra_scores`. The hotel also
   keeps which windows are lit there (`luces`, one digit per door, in the order of `pisos.js`: don't reorder it), and a
   window pays only once. Every sentence must allow just one answer, and every floor mixes both tenses.
 - **La siesta del gato** (`/admin-ruido`, teacher only, for the projector; rebuilt Dec 26, 2026, Scott's spec): too much
@@ -1959,8 +1960,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   `lesson_plan_notes/nota_<course>_<category>_<title>` (teacher only), and each student's copy is `studentData/<uid>/notas/importadas`,
   rewritten in the same save. Same title = same grade, so importing again updates it. VHL's Lesson Grade already leaves the exam out, and
   its blanks are "no grade", not zeros. A blank in a quiz, exam or práctica the
-  class has is saved as `'falta'` (`MISSING`): not in the grade, but Mi nota says it's still missing (his call). Names learned from a Schoology file are in `lesson_plan_notes/notas_nombres`. Hidden from students
-  until his switch is on (`config/notas.visible`). His Schoology gradebook (Dec 29, 2026) averages the
+  class has is saved as `'falta'` (`MISSING`): not in the grade, but Mi nota says it's still missing (his call). Names learned from a Schoology file are in `lesson_plan_notes/notas_nombres`. Students see it
+  when `config/notas.visible` is true (on since Jan 1, 2027, so it opens with the merge). His Schoology gradebook (Dec 29, 2026) averages the
   percent of every grade equally: no category weights, and a lesson exam counts like one quiz, so its numbers won't match these. **PowerSchool, the official
   grade, works exactly like `gradeFor()`** (same weights, points added up, no score = not counted): checked against every 4A grade of both
   quarters. **Every song on the calendar is a grade** (Español Práctico; his rule, Dec 29, 2026): a 100 for the whole class once its day has
