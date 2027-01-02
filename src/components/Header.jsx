@@ -26,6 +26,43 @@ import { resolveOverrideMain } from '../utils/resolveOverrideColor';
 // inside a component body, even as a useState lazy initializer.
 const getNow = () => Date.now();
 
+// `last` = the last day this person may open; a student never goes past it.
+const DaySelector = ({ day, onChange, last, className }) => {
+  const go = (to) => onChange(Math.max(1, last ? Math.min(to, last) : to));
+  // A mouse has the box's own little arrows.
+  const arrow = (to, name, sign) => (
+    <button
+      type="button"
+      aria-label={name}
+      disabled={to < 1 || to > last}
+      onClick={() => go(to)}
+      className="flex h-11 w-14 items-center justify-center text-lg leading-none text-white active:bg-white/20 disabled:opacity-30 sm:w-11 sm:[@media(pointer:fine)]:hidden"
+    >
+      {sign}
+    </button>
+  );
+  return (
+    <div className={`${className} items-center bg-white/10 border border-white/20 shadow-sm rounded-xl backdrop-blur-sm`}>
+      <span className="hidden sm:inline text-[10px] font-black uppercase tracking-wider text-slate-200">Ir al Día:</span>
+      {arrow(Number(day) + 1, 'Día siguiente', '▲')}
+      <input
+        type="number"
+        aria-label="Ir al día"
+        min="1"
+        max={last}
+        value={day}
+        onClick={(e) => e.target.select()}
+        onChange={(e) => {
+          const val = parseInt(e.target.value);
+          if (val) go(val);
+        }}
+        className="w-14 bg-black/30 text-white border border-white/30 rounded-md px-1 py-1 font-bold text-center outline-none focus:ring-2 focus:ring-sky-400 transition-all"
+      />
+      {arrow(Number(day) - 1, 'Día anterior', '▼')}
+    </div>
+  );
+};
+
 const Header = ({
   liveDia,
   setLiveDia,
@@ -214,6 +251,9 @@ const Header = ({
         </p>
       </div>
 
+      {/* On an upright phone, only this part of the right side shows. */}
+      <DaySelector day={liveDia} onChange={setLiveDia} last={isAdmin ? undefined : maxAllowedDay} className="flex sm:hidden flex-col shrink-0" />
+
       <div className="hidden sm:flex flex-col items-end gap-3">
 
         {/* PREVIEW AS A STUDENT IN ONE OF THESE SECTIONS (admin only) */}
@@ -235,30 +275,7 @@ const Header = ({
           </div>
         )}
 
-        {/* DAY SELECTOR WITH ADMIN OVERRIDE LOGIC */}
-        <div className="flex items-center gap-3 bg-white/10 border border-white/20 shadow-sm px-4 py-1.5 rounded-xl backdrop-blur-sm">
-          <label className="text-[10px] font-black uppercase tracking-wider text-slate-200">
-            Ir al Día:
-          </label>
-          <input
-            type="number"
-            min="1"
-            max={isAdmin ? undefined : maxAllowedDay} 
-            value={liveDia}
-            onChange={(e) => {
-              const val = parseInt(e.target.value);
-              if (!val) return;
-              
-              // 🛡️ Security Check: Prevent students from manually typing a future day
-              if (!isAdmin && val > maxAllowedDay) {
-                setLiveDia(maxAllowedDay); 
-              } else {
-                setLiveDia(val);
-              }
-            }}
-            className="w-14 bg-black/30 text-white border border-white/30 rounded-md px-1 py-1 font-bold text-center outline-none focus:ring-2 focus:ring-sky-400 transition-all"
-          />
-        </div>
+        <DaySelector day={liveDia} onChange={setLiveDia} last={isAdmin ? undefined : maxAllowedDay} className="flex gap-3 px-4 py-1.5" />
 
         <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 mt-1">
           {isAdmin && (
