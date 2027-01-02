@@ -258,7 +258,7 @@ export default function AvatarSlotPositionManager() {
                 <input
                   type="range"
                   min={5}
-                  max={110}
+                  max={150}
                   value={draft.scale}
                   onChange={(e) => setDraft((prev) => ({ ...prev, scale: Number(e.target.value) }))}
                   className="w-full"

@@ -4277,7 +4277,8 @@ A student with no `avatarConfig` yet (or missing `.options`) renders that style'
 **Worn items have to be drawn to be worn** (Jan 2, 2027, when the glasses, earrings, mustache and beard were redrawn and every style positioned). All
 items in a slot share a 200x200 layout, so one position per style fits them all: lenses at (54,100) and (146,100), clear glass so the eyes show; a mustache or beard
 centered on the spot between nose and mouth, (100,100), with a hole for the mouth; ONE earring, hanging from (100,10). On faces that show both ears, `both: true` on
-the style's position draws it again on the other ear, mirrored. `rotate` (degrees) is for turned faces. The hat positions are Scott's own.
+the style's position draws it again on the other ear, mirrored. `rotate` (degrees) is for turned faces. A hat: the head is x 45 to 155, and the part that hugs it is centered on (100,130). The hat positions are Scott's own, set with
+the Santa hat. Hats since Jan 2, 2027: Gorra Ñ and Boina (common), Corona de Flores (rare), Sombrero Mexicano and the Corona (mega).
 
 **Per-slot accessory placement — built, Dec 2026 (the second of the two steps the background-fix note above called out).** Makes `accessorySlot` real: a student can now wear a hat AND glasses AND earrings AND facial hair all at once, each independently equipped, laid over the avatar at a position that's correct for whatever style they're currently using — on top of (never instead of) the original single `'corner'` badge, which is completely untouched (same `accessoryId`/`accessoryImageUrl` fields, same rendering, same picker). Four confirmed design calls before building this: multiple slots worn simultaneously (not one-accessory-total); a visual drag tool for the admin side, not manual number fields; all 12 styles covered in this pass, not a subset; no student-facing fine-tune/"nudge" yet (deferred).
 
