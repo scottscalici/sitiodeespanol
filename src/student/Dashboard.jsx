@@ -782,6 +782,9 @@ const Dashboard = () => {
                 {warmupDone && <ForgeStamp className="absolute -bottom-4 left-1 sm:left-6" />}
               </div>}
 
+              {/* 💡 CURIOSIDAD — always right after the calentamiento */}
+              <Curiosidad curiosidades={activeCuriosidades} userData={userData} />
+
               {/* ✏️ PRÁCTICA — SMALL GRADED ACTIVITIES (GUSTAR, ETC.) */}
               {activePracticeCards.map((card) => (
                 <PracticeCard
@@ -796,9 +799,6 @@ const Dashboard = () => {
               {activeReadingCards.map((card) => (
                 <ReadingCard key={card.id} card={card} />
               ))}
-
-              {/* 💡 CURIOSIDAD */}
-              <Curiosidad curiosidades={activeCuriosidades} userData={userData} />
 
               {/* 📸 TARJETAS DE IMAGEN — one-off photo shares */}
               <ImageCards cards={activeImageCards} />
