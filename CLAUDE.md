@@ -2244,8 +2244,9 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   So a sentence that is about choosing a word (por / para) must be one blank, never tiles: give its segment `questionMix: { mc }` and the sentence
   `fullData: { mcOptions: ['por', 'para'], showEnglish: true }`, which puts the English above it. `s2-por-para` and `posesivos` (ruta and circle) work this way;
   `relativos_que_quien` too, without the English. After a comma both *quien* and *que* are right, so those never offer *que*.
-  To only type the verb inside its sentence, English above, with no putting in order: `conjugateOnly: true` on the segment
-  (`reflexivos_reciprocos`, whose last segment keeps both steps on purpose, and the three pretérito e imperfecto rutas).
+  **In every grammar ruta the verb comes first, the full sentence last** (his rule, Jan 2, 2027): `conjugateOnly: true` on a segment of verb
+  sentences means typing only the verb, English above; the final section (the Repaso, or the last segment) leaves it out, so students put the
+  sentence in order and conjugate. Si clauses never do, because they can go in two orders. Verb sentences ignore `questionMix.mc`.
   **A circle made only of verb sentences asks first** (his idea, Jan 2, 2027; `hasTwoWays` in `circleSegment.js`): just the verb, or the full sentence.
   A `conjugateOnly` circle doesn't ask (a si clause can go first or last) unless its segment has `alsoOrder: true`, like recíprocos.
 - **Verb labels per tense** (`utils/verbPatterns.js`, Dec 24, 2026): `tensePatterns(verb, tense)`

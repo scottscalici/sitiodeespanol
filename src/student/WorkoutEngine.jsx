@@ -728,7 +728,7 @@ export default function WorkoutEngine({ course, segment, history = [], sentenceH
                       id: `q_${i}`, type: 'sentence_builder_complex',
                       prompt: engTrans, engTrans: engTrans, options: wordBank,
                       correctSyntax: cleanDisplay.trim(), targetVerb: targetVerb, infinitive: infinitive,
-                      correctAnswer: cleanCorrect.trim(), topic: target.tags || 'Gramática (Ordena y Conjuga)', isVerb: true,
+                      correctAnswer: cleanCorrect.trim(), altAnswers: targetAltAnswers, topic: target.tags || 'Gramática (Ordena y Conjuga)', isVerb: true,
                       _pointCategory: 'sentence'
                   });
               }
@@ -1141,7 +1141,9 @@ export default function WorkoutEngine({ course, segment, history = [], sentenceH
             }
         } else {
             if (!userAnswer.trim()) return;
-            const { correct, missedArticle, missedAccent } = checkAnswerLeniently(userAnswer, currentQ.targetVerb, true);
+            // A verb can have two right forms (tuviera / tuviese).
+            const results = [currentQ.targetVerb, ...(currentQ.altAnswers || [])].map((a) => checkAnswerLeniently(userAnswer, a, true));
+            const { correct, missedArticle, missedAccent } = results.find((r) => r.correct) || results[0];
             setIsCorrect(correct); setMissedArticle(missedArticle); setMissedAccent(missedAccent); setIsChecked(true);
             if (!correct) {
                 markMissed(currentQ.id);
