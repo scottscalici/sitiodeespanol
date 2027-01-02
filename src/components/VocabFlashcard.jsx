@@ -3,8 +3,7 @@ import { Link } from 'react-router-dom';
 import { useActiveTheme } from '../context/ThemeContext';
 import { resolveCardTheme } from '../utils/resolveCardTheme';
 import { CardCornerDecoration, CardOverlay } from './CardDecorations';
-import { getVocabUnitWord } from '../utils/vocabUnitLabel';
-import { getCanonicalTextbookName } from '../utils/textbookAccess';
+import { chapterOf } from '../utils/vocabUnitLabel';
 import { getChapterSections, getFirstChapterSection } from '../utils/vocabChapterSections';
 import { formatVocabSectionLabel, isReferenceSection } from '../utils/vocabSectionLabel';
 import { loadGoogleFont } from '../utils/loadGoogleFont';
@@ -113,9 +112,8 @@ function FlipCard({ bundleId, bundle, isAdmin, course, quizSection, cardTheme, t
   const sections = useMemo(() => getChapterSections(bundle), [bundle]);
   // The section the class is on: the one of the next vocab quiz in this chapter.
   const currentSection = sections.find((s) => s === quizSection) || getFirstChapterSection(bundle);
-  const unitWord = bundle ? getVocabUnitWord(bundle.textbook) : '';
-  const chapterLabel = bundle ? `${unitWord} ${bundle.chapter}` : bundleId.replace(/_/g, ' ');
-  const textbookLabel = bundle ? getCanonicalTextbookName(bundle.textbook) : '';
+  // From the id, so it reads "Lección 3" before the words have loaded too.
+  const { label: chapterLabel, book: textbookLabel } = chapterOf(bundleId);
 
   const faceStyle = { backfaceVisibility: 'hidden', boxShadow: cardBoxShadow, ...cardTheme.style };
 
@@ -151,7 +149,7 @@ function FlipCard({ bundleId, bundle, isAdmin, course, quizSection, cardTheme, t
                 className="block text-xs font-black uppercase tracking-widest truncate"
                 style={{ color: cardTheme.textColor || 'rgba(255,255,255,0.75)' }}
               >
-                {textbookLabel || 'Vocabulario'}
+                {textbookLabel}
               </span>
               <h3
                 className="text-5xl leading-tight truncate"

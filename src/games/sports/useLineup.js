@@ -3,18 +3,11 @@ import { useAuth } from '../../context/AuthContext';
 import useClassDays from '../../hooks/useClassDays';
 import { getCachedBucketedItem, getCachedDoc } from '../../utils/firestoreCache';
 import { fetchVisibility } from '../../utils/pasapalabraAccess';
-import { getDefaultTextbook, getCanonicalTextbookName } from '../../utils/textbookAccess';
-import { getVocabUnitWord } from '../../utils/vocabUnitLabel';
+import { getDefaultTextbook } from '../../utils/textbookAccess';
+import { chapterOf } from '../../utils/vocabUnitLabel';
 import { VERB_IDS, verbItems, wordItems } from './questions';
 
 const GAME_VERBS = 16;
-
-// "descubre_2_ch4" -> "Descubre 2, Lección 4"
-const chapterOf = (id) => {
-  const [, book, number] = id.match(/^(.*)_ch(.+)$/) || [null, id, ''];
-  const name = getCanonicalTextbookName(book.replace(/_/g, ' '));
-  return { id, book: name, label: `${getVocabUnitWord(name)} ${number}` };
-};
 
 // Who may play, the chapters the student's class has had so far (from the vocab
 // calendar, newest last), and what a game asks about.
