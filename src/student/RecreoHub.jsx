@@ -8,6 +8,7 @@ import ComidaTile from '../components/arcade/ComidaTile';
 import MisterioTile from '../components/arcade/MisterioTile';
 import PenalesTile from '../components/arcade/PenalesTile';
 import { ChasquiTile, HotelTile, RuletaTile } from '../components/arcade/PracticeTiles';
+import useTodaysPuzzle from '../components/semanal/useTodaysPuzzle';
 import { useActiveTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { entryPoints } from '../games/comidaContraCultura/levels';
@@ -108,6 +109,7 @@ const RecreoHub = () => {
   // own pages check the same switches (see usePasapalabra.js).
   const [visibleGames, setVisibleGames] = useState({});
   const [weekly, setWeekly] = useState({}); // the weekly puzzles' settings
+  const todaysPuzzle = useTodaysPuzzle()?.game; // goes first, before Señordle
   const { userData } = useAuth();
   const isAdmin = userData?.role === 'admin';
   const points = userData?.total_points || 0;
@@ -146,6 +148,41 @@ const RecreoHub = () => {
   const monoLabelStyle = theme?.styles?.fontMono
     ? { fontFamily: 'var(--font-mono)', letterSpacing: '0.08em' }
     : undefined;
+
+  // A game with its own scene, unless a picture is uploaded.
+  const sceneTile = ({ game, Art, blurb, frame, ink, badge, news, label = 'Nuevo' }) => (
+    <Link key={game} to={SWITCHED_GAMES[game].path} className={`group relative bg-slate-800 border-2 border-slate-700 rounded-2xl p-6 transition-all duration-300 hover:-translate-y-2 overflow-hidden ${frame}`}>
+      <div className={`absolute top-4 right-4 z-20 bg-slate-900 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border ${badge}`} style={monoLabelStyle}>
+        {game === todaysPuzzle ? '¡Hoy!' : visibleGames[game] ? label : 'Solo admin'}
+      </div>
+      <div className="w-full h-48 mb-6 flex items-center justify-center overflow-hidden rounded-xl" style={archedTileStyle}>
+        {imageFor(game) ? (
+          <img
+            src={imageFor(game)}
+            alt={nameOf(game)}
+            className="w-full h-full object-contain group-hover:scale-110 transition-transform duration-500"
+          />
+        ) : (
+          <Art />
+        )}
+      </div>
+      <h2 className={`${nameOf(game).split(' ').some((word) => word.length > 9) ? 'text-2xl!' : 'text-3xl'} text-white font-black uppercase tracking-tight mb-2 transition-colors ${ink}`}>{nameOf(game)}</h2>
+      <p className="text-slate-400 text-sm font-medium mb-8">
+        {blurb}
+        {weekly[game] && puzzleNews(weekly[game].dates).map((line) => (
+          <span key={line} className={`block mt-2 font-bold ${news}`}>{line}</span>
+        ))}
+        {game === 'comida_cultura' && !isAdmin && userData && points < comidaPoints && (
+          <span className="block mt-2 font-bold text-lime-300">
+            🔒 Se abre con {comidaPoints.toLocaleString('en-US')} puntos. Te faltan {(comidaPoints - points).toLocaleString('en-US')}.
+          </span>
+        )}
+      </p>
+      <div className={`font-black uppercase text-xs tracking-widest flex items-center gap-2 ${badge}`} style={monoLabelStyle}>
+        JUGAR <span className="group-hover:translate-x-2 transition-transform">→</span>
+      </div>
+    </Link>
+  );
 
   return (
     <div
@@ -200,6 +237,9 @@ const RecreoHub = () => {
 
         {/* ARCADE CABINETS */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+
+          {/* The weekly puzzle, on the day it opens */}
+          {SCENE_GAMES.filter(({ game }) => game === todaysPuzzle).map(sceneTile)}
 
           {/* 1. SEÑORDLE */}
           <Link to="/juegos/senordle" className="group relative bg-slate-800 border-2 border-slate-700 rounded-2xl p-6 hover:border-emerald-500 transition-all duration-300 hover:shadow-[0_0_30px_rgba(16,185,129,0.3)] hover:-translate-y-2">
@@ -376,40 +416,8 @@ const RecreoHub = () => {
           {/* 13-14. Games with their own scene, unless a picture is uploaded. Their
               switches are next to the Pasapalabra ones. */}
           {SCENE_GAMES
-            .filter(({ game }) => visibleGames[game] || userData?.role === 'admin')
-            .map(({ game, Art, blurb, frame, ink, badge, news, label = 'Nuevo' }) => (
-              <Link key={game} to={SWITCHED_GAMES[game].path} className={`group relative bg-slate-800 border-2 border-slate-700 rounded-2xl p-6 transition-all duration-300 hover:-translate-y-2 overflow-hidden ${frame}`}>
-                <div className={`absolute top-4 right-4 z-20 bg-slate-900 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border ${badge}`} style={monoLabelStyle}>
-                  {visibleGames[game] ? label : 'Solo admin'}
-                </div>
-                <div className="w-full h-48 mb-6 flex items-center justify-center overflow-hidden rounded-xl" style={archedTileStyle}>
-                  {imageFor(game) ? (
-                    <img
-                      src={imageFor(game)}
-                      alt={nameOf(game)}
-                      className="w-full h-full object-contain group-hover:scale-110 transition-transform duration-500"
-                    />
-                  ) : (
-                    <Art />
-                  )}
-                </div>
-                <h2 className={`${nameOf(game).split(' ').some((word) => word.length > 9) ? 'text-2xl!' : 'text-3xl'} text-white font-black uppercase tracking-tight mb-2 transition-colors ${ink}`}>{nameOf(game)}</h2>
-                <p className="text-slate-400 text-sm font-medium mb-8">
-                  {blurb}
-                  {weekly[game] && puzzleNews(weekly[game].dates).map((line) => (
-                    <span key={line} className={`block mt-2 font-bold ${news}`}>{line}</span>
-                  ))}
-                  {game === 'comida_cultura' && !isAdmin && userData && points < comidaPoints && (
-                    <span className="block mt-2 font-bold text-lime-300">
-                      🔒 Se abre con {comidaPoints.toLocaleString('en-US')} puntos. Te faltan {(comidaPoints - points).toLocaleString('en-US')}.
-                    </span>
-                  )}
-                </p>
-                <div className={`font-black uppercase text-xs tracking-widest flex items-center gap-2 ${badge}`} style={monoLabelStyle}>
-                  JUGAR <span className="group-hover:translate-x-2 transition-transform">→</span>
-                </div>
-              </Link>
-            ))}
+            .filter(({ game }) => game !== todaysPuzzle && (visibleGames[game] || isAdmin))
+            .map(sceneTile)}
 
         </div>
       </div>

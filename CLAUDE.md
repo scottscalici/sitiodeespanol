@@ -272,7 +272,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   (ala / pala): when most do, students stop reading the second clue (Scott, Dec 27, 2026). Its switch is
   on since Jan 1, 2027, so it opens when he merges. Progress is `progress.colada[id]`: words solved and hints
   used, where a hint is `true` until a word has paid for it and then `false`. What both weekly games share on a student's page is in
-  `components/semanal/`.
+  `components/semanal/`. On the day a puzzle opens (by its date, `useTodaysPuzzle`), its picture replaces Señordle on the
+  Dashboard's El Recreo card and it goes first in El Recreo.
 - **Béisbol** (`/juegos/beisbol`, solo; Dec 24, 2026): no Phaser, just drawings moved by
   the browser. Rules are pure functions in `games/beisbol/rules.js`, questions in
   `games/sports/questions.js`, drawings in `art.jsx`, movement in `Field.jsx`. Pitches get harder by help

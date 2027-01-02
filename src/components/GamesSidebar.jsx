@@ -4,7 +4,12 @@ import { useActiveTheme } from '../context/ThemeContext';
 import { resolveCardTheme } from '../utils/resolveCardTheme';
 import { resolveOverrideMain } from '../utils/resolveOverrideColor';
 import { loadGoogleFont } from '../utils/loadGoogleFont';
+import ColadaTile from './arcade/ColadaTile';
+import MisterioTile from './arcade/MisterioTile';
 import { CardCornerDecoration, CardOverlay } from './CardDecorations';
+import useTodaysPuzzle from './semanal/useTodaysPuzzle';
+
+const PUZZLE_ART = { misterio: MisterioTile, colada: ColadaTile };
 
 const GamesSidebar = () => {
   const { theme } = useActiveTheme() || {};
@@ -15,6 +20,8 @@ const GamesSidebar = () => {
   // active theme, the same "always X color" convention as the Video card's
   // curtains and the Tareas sticky note's paper.
   const cardTheme = resolveCardTheme(theme, 'recreo');
+  const puzzle = useTodaysPuzzle();
+  const Art = PUZZLE_ART[puzzle?.game];
 
   useEffect(() => {
     loadGoogleFont('Press Start 2P', [400]);
@@ -22,7 +29,7 @@ const GamesSidebar = () => {
 
   return (
     <div className="space-y-4">
-      {/* 🎮 THE PORTAL TO EL RECREO — an arcade cabinet (Featuring Señordle) */}
+      {/* 🎮 THE PORTAL TO EL RECREO — an arcade cabinet (showing Señordle, or the weekly puzzle on the day it opens) */}
       <Link
         to="/recreo"
         className="recreo-cab group relative block overflow-hidden rounded-2xl p-6 shadow-xl border-2 border-slate-800 hover:shadow-indigo-500/20 transition-shadow duration-300"
@@ -67,7 +74,7 @@ const GamesSidebar = () => {
             </div>
 
             <p className="text-center text-rose-300 text-[9px] font-bold uppercase tracking-wider mt-1">
-              Señordle, Eslabones y más...
+              {puzzle ? `Hoy · ${puzzle.name}` : 'Señordle, Eslabones y más...'}
             </p>
 
             <div className="flex justify-between mt-2">
@@ -82,6 +89,7 @@ const GamesSidebar = () => {
               className="relative h-[140px] rounded-md overflow-hidden bg-[#030014]"
               style={{ boxShadow: 'inset 0 0 30px rgba(0,0,0,0.8)' }}
             >
+              {Art && <div className="absolute inset-0"><Art /></div>}
               <div
                 className="absolute inset-0"
                 style={{ background: 'repeating-linear-gradient(0deg, rgba(255,255,255,0.05) 0px, rgba(255,255,255,0.05) 1px, transparent 1px, transparent 3px)' }}
@@ -97,26 +105,28 @@ const GamesSidebar = () => {
                 style={{ background: `radial-gradient(ellipse at center, ${themeColor ? `${themeColor}59` : 'rgba(99,102,241,0.35)'}, rgba(0,0,0,0) 70%)` }}
               />
 
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5">
-                <div className="flex gap-1.5">
-                  {['S', 'E', 'Ñ', 'O', 'R'].map((letter, i) => (
-                    <div
-                      key={letter}
-                      className={`w-[26px] h-[26px] flex items-center justify-center rounded font-black text-sm transition-transform duration-300 group-hover:-translate-y-1
-                        ${i === 0 ? 'bg-emerald-500 text-white shadow-[0_0_10px_rgba(16,185,129,0.5)]'
-                          : i === 2 ? 'bg-amber-400 text-white shadow-[0_0_10px_rgba(251,191,36,0.5)]'
-                          : 'bg-zinc-800 border-2 border-zinc-600 text-zinc-300'}`}
-                      style={{ transitionDelay: `${i * 50}ms` }}
-                    >
-                      {letter}
-                    </div>
-                  ))}
-                </div>
+              <div className={`absolute inset-0 flex flex-col items-center gap-2.5 ${Art ? 'justify-end' : 'justify-center'}`}>
+                {!Art && (
+                  <div className="flex gap-1.5">
+                    {['S', 'E', 'Ñ', 'O', 'R'].map((letter, i) => (
+                      <div
+                        key={letter}
+                        className={`w-[26px] h-[26px] flex items-center justify-center rounded font-black text-sm transition-transform duration-300 group-hover:-translate-y-1
+                          ${i === 0 ? 'bg-emerald-500 text-white shadow-[0_0_10px_rgba(16,185,129,0.5)]'
+                            : i === 2 ? 'bg-amber-400 text-white shadow-[0_0_10px_rgba(251,191,36,0.5)]'
+                            : 'bg-zinc-800 border-2 border-zinc-600 text-zinc-300'}`}
+                        style={{ transitionDelay: `${i * 50}ms` }}
+                      >
+                        {letter}
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <div
-                  className="cab-coin text-[9px] tracking-wide"
+                  className={`text-[9px] tracking-wide ${Art ? 'w-full bg-[#030014] py-2 text-center' : ''}`}
                   style={{ fontFamily: "'Press Start 2P', monospace", color: '#f87171' }}
                 >
-                  ▸ ENTRAR AL RECREO ↗
+                  <span className="cab-coin">▸ ENTRAR AL RECREO ↗</span>
                 </div>
               </div>
             </div>
