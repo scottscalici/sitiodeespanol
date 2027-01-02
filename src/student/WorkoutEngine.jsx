@@ -751,7 +751,7 @@ export default function WorkoutEngine({ course, segment, history = [], sentenceH
                       return [...siblings, ...getWordDistractors(count - siblings.length, [...exclude, ...siblings])];
                   };
                   const options = await buildGrammarOptions(target, answer, smartFallback);
-                  generatedQueue.push({ id: `q_${i}`, type: 'mc', prompt: spaSentence.replace(/\[\[(.*?)\]\]/, '________'), engTrans: engTrans, options: options, correctAnswer: answer, altAnswers: targetAltAnswers, topic: target.tags || 'Gramática', _pointCategory: 'sentence' });
+                  generatedQueue.push({ id: `q_${i}`, type: 'mc', prompt: spaSentence.replace(/\[\[(.*?)\]\]/, '________'), engTrans: engTrans, options: options, correctAnswer: answer, altAnswers: targetAltAnswers, showEnglish: !!target.fullData?.showEnglish, topic: target.tags || 'Gramática', _pointCategory: 'sentence' });
               } else {
                   // --- SCRAMBLED SENTENCE: rebuild the whole sentence, blank filled in ---
                   let cleanDisplay = spaSentence.replace(onePartMatch[0], answer).replace(/[.,!?¿¡]/g, '').trim();
@@ -1451,6 +1451,8 @@ export default function WorkoutEngine({ course, segment, history = [], sentenceH
                   )}
                 </div>
               )}
+              {/* Only for sentences that ask for it (por / para): in others the English gives the answer away. */}
+              {currentQ.showEnglish && <p className="text-xl md:text-2xl font-bold text-slate-500 mb-4">{currentQ.engTrans}</p>}
               <h2 className="text-3xl md:text-4xl font-black text-slate-800 mb-8">{currentQ.prompt}</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full">
                 {currentQ.options.map((opt, i) => {

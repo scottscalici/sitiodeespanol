@@ -2241,6 +2241,8 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   subjuntivo/mandatos/por-para sentence pod does), not `[[respuesta]]`.
 - **Extra words in a sentence to put in order** (Scott, Jan 1, 2027; `extraTilesFor` in `WorkoutEngine.jsx`): none for Spanish 2, two for
   Spanish 4, in Rutas, circles and the recuperación practice. It goes by the class practicing (the `course` prop), not the path's own course.
+  So a sentence that is about choosing a word (por / para) must be one blank, never tiles: give its segment `questionMix: { mc }` and the sentence
+  `fullData: { mcOptions: ['por', 'para'], showEnglish: true }`, which puts the English above it. `s2-por-para` (ruta and circle) works this way.
 - **Verb labels per tense** (`utils/verbPatterns.js`, Dec 24, 2026): `tensePatterns(verb, tense)`
   gives what a verb practices in a tense AND the persons that show it (`{ gar: ['yo'] }` for
   llegar in the pretérito). They are worked out from the saved forms, never stored; only a
