@@ -690,11 +690,16 @@ export default function WorkoutEngine({ course, segment, history = [], sentenceH
               // than instructive), just typing the conjugated form is the
               // whole point.
               if (isSpeedRound || segment.conjugateOnly) {
+                  // Without the clock, it looks like the second half of an
+                  // "Ordena y Conjuga" question: English above, and the blank
+                  // inside the sentence (`inSentence`).
+                  const blankAt = spaSentence.indexOf(twoPartMatch[0]);
                   generatedQueue.push({
                       id: `q_${i}`, type: 'conjugate',
                       subject: cleanDisplay.replace(infinitive, '________'),
                       infinitive: infinitive, tense: 'Gramática', engTrans: engTrans,
-                      correctAnswer: targetVerb, altAnswers: targetAltAnswers, topic: 'Gramática (Velocidad)', isVerb: true,
+                      correctAnswer: targetVerb, altAnswers: targetAltAnswers, topic: isSpeedRound ? 'Gramática (Velocidad)' : 'Gramática', isVerb: true,
+                      inSentence: isSpeedRound ? null : { before: spaSentence.slice(0, blankAt).trim(), after: spaSentence.slice(blankAt + twoPartMatch[0].length).trim() },
                       _pointCategory: 'sentence'
                   });
               } else {
@@ -1279,6 +1284,20 @@ export default function WorkoutEngine({ course, segment, history = [], sentenceH
                            (!selectedOption && !userAnswer.trim() && builtSentence.length === 0 && currentQ.type !== 'matching' && currentQ.type !== 'sentence_builder_complex' && currentQ.type !== 'multi_cloze' && !isChecked) ||
                            isListening;
 
+  // A Spanish sentence with the verb left out, typed right inside it.
+  const renderConjugateCard = (before, after) => (
+    <div className="bg-white p-6 md:p-8 rounded-2xl border-2 border-slate-200 shadow-sm animate-fade-in">
+      <div className="flex flex-wrap items-center justify-center gap-3 text-2xl md:text-3xl font-bold text-slate-800">
+        {before && <span>{before}</span>}
+        <input key={currentQ.id} autoFocus type="text" value={userAnswer} onChange={e => setUserAnswer(e.target.value)} readOnly={isChecked}
+          className="w-56 max-w-full md:w-64 text-center border-b-4 border-blue-500 bg-blue-50 focus:bg-blue-100 text-blue-900 rounded-t-lg outline-none px-2 py-1 mx-1"
+          onKeyDown={(e) => { if (e.key === 'Enter' && !isButtonDisabled) isChecked ? handleNext() : handleCheck(); }} />
+        {after && <span>{after}</span>}
+      </div>
+      <p className="text-xs font-bold text-emerald-600 mt-6 uppercase tracking-widest">Conjuga el verbo: <span className="font-black text-emerald-800">{currentQ.infinitive}</span></p>
+    </div>
+  );
+
   return (
     <div className="fixed inset-0 z-[100] bg-slate-50 flex flex-col font-sans">
       <div className="flex-none p-4 flex items-center justify-between gap-4 max-w-3xl mx-auto w-full bg-slate-50 z-10">
@@ -1347,39 +1366,30 @@ export default function WorkoutEngine({ course, segment, history = [], sentenceH
                    </div>
                 </>
               ) : (
-                <div className="bg-white p-6 md:p-8 rounded-2xl border-2 border-slate-200 shadow-sm animate-fade-in">
-                   <div className="flex flex-wrap items-center justify-center gap-3 text-2xl md:text-3xl font-bold text-slate-800">
-                      {(() => {
-                          // The infinitive can be a multi-word phrase (e.g. "resolver
-                          // dudas"), which never equals any single space-split word, so
-                          // it's matched as a substring of the sentence instead — not
-                          // word-by-word — then split into the text before/after it.
-                          const syntax = currentQ.correctSyntax;
-                          const infinitive = currentQ.infinitive;
-                          const idx = syntax.toLowerCase().indexOf(infinitive.toLowerCase());
-                          const before = idx === -1 ? syntax : syntax.slice(0, idx).trim();
-                          const after = idx === -1 ? '' : syntax.slice(idx + infinitive.length).trim();
-                          const input = (
-                            <input key="input" autoFocus type="text" value={userAnswer} onChange={e => setUserAnswer(e.target.value)} readOnly={isChecked}
-                                className="w-32 md:w-56 text-center border-b-4 border-blue-500 bg-blue-50 focus:bg-blue-100 text-blue-900 rounded-t-lg outline-none px-2 py-1 mx-1"
-                                onKeyDown={(e) => { if (e.key === 'Enter' && !isButtonDisabled) isChecked ? handleNext() : handleCheck(); }} />
-                          );
-                          return (
-                            <>
-                              {before && <span key="before">{before}</span>}
-                              {input}
-                              {after && <span key="after">{after}</span>}
-                            </>
-                          );
-                      })()}
-                   </div>
-                   <p className="text-xs font-bold text-emerald-600 mt-6 uppercase tracking-widest">Conjuga el verbo: <span className="font-black text-emerald-800">{currentQ.infinitive}</span></p>
-                </div>
+                (() => {
+                    // The infinitive can be a multi-word phrase (e.g. "resolver
+                    // dudas"), which never equals any single space-split word, so
+                    // it's matched as a substring of the sentence instead — not
+                    // word-by-word — then split into the text before/after it.
+                    const syntax = currentQ.correctSyntax;
+                    const infinitive = currentQ.infinitive;
+                    const idx = syntax.toLowerCase().indexOf(infinitive.toLowerCase());
+                    const before = idx === -1 ? syntax : syntax.slice(0, idx).trim();
+                    const after = idx === -1 ? '' : syntax.slice(idx + infinitive.length).trim();
+                    return renderConjugateCard(before, after);
+                })()
               )}
             </div>
           )}
 
-          {currentQ.type === 'conjugate' && (
+          {currentQ.type === 'conjugate' && currentQ.inSentence && (
+            <div className="animate-fade-in w-full max-w-2xl mx-auto text-center">
+              <h2 className="text-2xl md:text-3xl font-black text-slate-800 mb-8">{currentQ.engTrans}</h2>
+              {renderConjugateCard(currentQ.inSentence.before, currentQ.inSentence.after)}
+            </div>
+          )}
+
+          {currentQ.type === 'conjugate' && !currentQ.inSentence && (
             <div className="animate-fade-in">
               <div className="flex flex-wrap items-center justify-center gap-3 mb-1">
                 <span className="bg-emerald-100 text-emerald-800 font-black px-4 py-2 rounded-xl border border-emerald-300 shadow-sm text-lg">
