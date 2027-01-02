@@ -50,17 +50,14 @@ export default function ChestPrize({ result }) {
         </>
       ) : (
         <>
-          {result.item && (
-            <img src={result.item.imageUrl} alt={result.item.label} className="w-24 h-24 object-contain mx-auto" />
-          )}
-          {result.item && !result.isDupe && <p className="text-xl font-black">¡Nuevo! {result.item.label}</p>}
-          {result.item && result.isDupe && (
+          <img src={result.item.imageUrl} alt={result.item.label} className="w-24 h-24 object-contain mx-auto" />
+          {!result.isDupe && <p className="text-xl font-black">¡Nuevo! {result.item.label}</p>}
+          {result.isDupe && (
             <p className="text-sm text-slate-400">
               Ya tenías "{result.item.label}" — este es un duplicado que puedes usar en el{' '}
               <Link to="/mercado" className="underline text-sky-400">Mercado de Intercambios</Link>.
             </p>
           )}
-          {!result.item && <p className="text-sm text-slate-400">Bono de cofre.</p>}
         </>
       )}
       {result.collectionReward && <CollectionDone reward={result.collectionReward} />}

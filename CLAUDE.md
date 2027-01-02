@@ -144,7 +144,8 @@ checking if something similar is ever reported elsewhere.
 **Opening chests is one function now** (`rollChests`, `utils/openChests.js`), for one chest or a whole
 pile ("Abrir los 42 cofres"). It returns ONE `updateDoc` payload with the chests' removal and every prize
 together, so it's all or nothing. It used to be two writes, and a student could lose the chest without
-getting the prize: never split it. Points go last, in their own call.
+getting the prize: never split it. A chest with no prize to give stays closed (Jan 2, 2027): one clicked before the
+catalog had loaded used to be spent for nothing ("Bono de cofre"). Points go last, in their own call.
 Until Dec 25, 2026 no student ever won a power-up token: the token copied fields its item didn't have,
 and Firestore refuses a whole save over one `undefined`. Only copy fields that exist (`paramsOf`), here
 and anywhere else a record is built from a catalog item.

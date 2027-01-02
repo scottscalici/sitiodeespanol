@@ -52,15 +52,17 @@ function logChestAlertIfNeeded({ uid, studentName, course, section, rarity, item
   }).catch((err) => console.error('Error logging chest alert:', err));
 }
 
+// Everything that can come out of a chest. Asked for again when it came back empty, which is
+// what Firestore answers without a connection.
+async function loadCatalog() {
+  const items = await getCachedCollection('unlockables');
+  const all = items.length ? items : await getCachedCollection('unlockables', { force: true });
+  return all.filter((u) => u.type === 'avatar_accessory' || u.type === 'perk' || u.type === 'pet');
+}
+
 export default function MisCofresPage() {
   const { currentUser, userData, refreshUserData } = useAuth();
 
-  // The cosmetic (avatar_accessory), perk-token, and pet catalog items all
-  // drop from chests the same way (rarity-pool + weight), so they share one
-  // load and one pool-filter step — only the dupe-check/grant branch in
-  // handleOpen differs by type. `collection_reward` items never enter a
-  // pool at all (granted automatically on completion, never rolled).
-  const [catalogItems, setCatalogItems] = useState([]);
   const [chestConfig, setChestConfig] = useState(DEFAULT_CHEST_CONFIG);
   const [opening, setOpening] = useState(false);
   const [result, setResult] = useState(null); // what came out, one per chest (rollChests)
@@ -80,11 +82,7 @@ export default function MisCofresPage() {
   const [shaking, setShaking] = useState(false);
 
   useEffect(() => {
-    getCachedCollection('unlockables')
-      .then((items) =>
-        setCatalogItems(items.filter((u) => u.type === 'avatar_accessory' || u.type === 'perk' || u.type === 'pet'))
-      )
-      .catch((err) => console.error('Error loading chest catalog:', err));
+    loadCatalog().catch((err) => console.error('Error loading chest catalog:', err)); // ready before the first click
     getChestConfig()
       .then(setChestConfig)
       .catch((err) => console.error('Error loading chest config:', err));
@@ -126,19 +124,24 @@ export default function MisCofresPage() {
   const handleOpen = async (picked) => {
     const chests = picked.filter((c) => !openedIds.has(c.id));
     if (!currentUser?.uid || !chests.length) return;
+    const putBack = (list) => setOpenedIds((prev) => new Set([...prev].filter((id) => !list.some((c) => c.id === id))));
     setOpenedIds((prev) => new Set([...prev, ...chests.map((c) => c.id)]));
     setOpening(true);
     setFailed(false);
     try {
-      const { payload, results, points } = await rollChests(chests, { tiers: chestConfig.tiers, catalog: catalogItems, userData });
+      let rolled;
       try {
-        await updateDoc(doc(db, 'users', currentUser.uid), payload);
+        // Wait for the prizes here: a chest opened before they had loaded used to come out empty.
+        rolled = await rollChests(chests, { tiers: (await getChestConfig()).tiers, catalog: await loadCatalog(), userData });
+        await updateDoc(doc(db, 'users', currentUser.uid), rolled.payload);
       } catch (error) {
         // Nothing was saved, so the chests are still theirs.
-        setOpenedIds((prev) => new Set([...prev].filter((id) => !chests.some((c) => c.id === id))));
+        putBack(chests);
         setFailed(true);
         throw error;
       }
+      const { results, points } = rolled;
+      putBack(chests.filter((c) => !results.some((r) => r.id === c.id)));
       // The prizes are in now, whatever happens to the points or the log.
       setResult(results);
       results.forEach((r) =>

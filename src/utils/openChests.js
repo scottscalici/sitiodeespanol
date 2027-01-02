@@ -17,6 +17,8 @@ const PASSES_PER_COLLECTION = 10;
 // them, the chests' own removal included, so either the chests are gone and every prize is
 // in, or nothing happened and they are still there. Never split it: a chest removed in its
 // own write was lost with its prize when the connection dropped.
+// A chest with no prize to give is left out of `results` and stays the student's; if that's
+// all of them, this fails.
 // A copy of something the student already has (or just got from an earlier chest in the same
 // pile) is a duplicate, which the market takes. A token keeps the numbers the item had when
 // it was won, so changing the catalog later doesn't change it.
@@ -38,11 +40,10 @@ export const rollChests = async (chests, { tiers, catalog, userData }) => {
   for (const chest of chests) {
     const tier = tiers.find((t) => t.id === chest.rarity) || tiers[tiers.length - 1];
     const result = { id: chest.id, rarity: chest.rarity, points: tier?.points || 0 };
-    results.push(result);
-    // A seasonal item out of season can't come out. With nothing to give, the chest only
-    // pays its points.
+    // A seasonal item out of season can't come out.
     const pool = catalog.filter((a) => a.rarity === chest.rarity && isAccessoryActive(a));
-    if (!pool.length) continue;
+    if (!pool.length) continue; // it stays closed
+    results.push(result);
     const item = pickRandomItem(pool);
     result.item = item;
 
@@ -77,7 +78,9 @@ export const rollChests = async (chests, { tiers, catalog, userData }) => {
     add('passCards', PASSES_PER_COLLECTION);
   }
 
-  const payload = { pendingChests: arrayRemove(...chests) };
+  if (!results.length) throw new Error('No prizes to give');
+  const opened = new Set(results.map((r) => r.id));
+  const payload = { pendingChests: arrayRemove(...chests.filter((c) => opened.has(c.id))) };
   Object.entries(unions).forEach(([field, list]) => {
     if (list.length) payload[field] = arrayUnion(...list);
   });
@@ -92,11 +95,11 @@ export const groupPrizes = (results, tiers) => {
   const rank = (id) => (tiers.findIndex((t) => t.id === id) + 1 || tiers.length) - 1;
   const groups = new Map();
   for (const r of results) {
-    const key = r.item?.id || 'nada';
+    const key = r.item.id;
     const group = groups.get(key) || { ...r, key, times: 0, total: 0, isNew: false };
     group.times += 1;
     group.total += r.qty || 1;
-    group.isNew ||= Boolean(r.item && r.isDupe === false);
+    group.isNew ||= r.isDupe === false;
     groups.set(key, group);
   }
   return [...groups.values()].sort((a, b) => rank(a.rarity) - rank(b.rarity) || b.isNew - a.isNew);
