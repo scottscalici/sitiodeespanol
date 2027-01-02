@@ -83,22 +83,23 @@ export default function StudentAvatarArt({ avatarConfig, uid, size = 40, classNa
           const item = avatarConfig?.slotAccessories?.[slot];
           if (!item?.imageUrl) return null;
           const pos = getSlotPosition(slotPositions, avatarConfig?.style, slot);
-          return (
+          // `both`: on a face that shows both ears, the same earring hangs from the other one too.
+          return (pos.both ? [pos.x, 100 - pos.x] : [pos.x]).map((x, i) => (
             <img
-              key={slot}
+              key={`${slot}${i}`}
               src={item.imageUrl}
               alt=""
               aria-hidden="true"
-              className="absolute pointer-events-none"
+              className="absolute pointer-events-none max-w-none"
               style={{
                 width: size * (pos.scale / 100),
                 height: size * (pos.scale / 100),
-                left: `${pos.x}%`,
+                left: `${x}%`,
                 top: `${pos.y}%`,
-                transform: 'translate(-50%, -50%)',
+                transform: `translate(-50%, -50%) rotate(${pos.rotate || 0}deg)`,
               }}
             />
-          );
+          ));
         })}
       </div>
       {/* A pet is deliberately NOT layered inside the circle like

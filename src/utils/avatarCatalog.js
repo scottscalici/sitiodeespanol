@@ -419,7 +419,8 @@ const FALLBACK_SLOT_POSITIONS = {
 };
 
 // `allPositions` is the whole config/avatar_slot_positions doc (or null/{}
-// while it's still loading) — shaped `{ [styleId]: { [slot]: {x,y,scale} } }`.
+// while it's still loading) — shaped `{ [styleId]: { [slot]: {x, y, scale, rotate?, both?} } }`:
+// `rotate` in degrees, `both` to repeat an earring on the other ear (the same spot, mirrored).
 // Falls back one level at a time: a style with no entry at all, or one
 // that's missing just this particular slot, both land on the same generic
 // fallback above rather than crashing or rendering at 0,0.

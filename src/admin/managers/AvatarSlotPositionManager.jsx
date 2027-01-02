@@ -222,7 +222,7 @@ export default function AvatarSlotPositionManager() {
           <div className="flex flex-col sm:flex-row gap-6 items-start">
             <div
               ref={containerRef}
-              className="relative rounded-2xl overflow-hidden bg-slate-900 border border-slate-700 shrink-0"
+              className="relative m-8 rounded-2xl bg-slate-900 border border-slate-700 shrink-0"
               style={{ width: PREVIEW_SIZE, height: PREVIEW_SIZE, touchAction: 'none' }}
             >
               <StudentAvatar
@@ -230,20 +230,24 @@ export default function AvatarSlotPositionManager() {
                 uid="slot-position-preview"
                 size={PREVIEW_SIZE}
               />
-              <img
-                src={previewImageUrl}
-                alt=""
-                onPointerDown={startDrag}
-                className="absolute cursor-move select-none"
-                draggable={false}
-                style={{
-                  width: PREVIEW_SIZE * (draft.scale / 100),
-                  height: PREVIEW_SIZE * (draft.scale / 100),
-                  left: `${draft.x}%`,
-                  top: `${draft.y}%`,
-                  transform: 'translate(-50%, -50%)',
-                }}
-              />
+              {/* The other ear moves along, as a mirror image, and only shows. */}
+              {(draft.both ? [100 - draft.x, draft.x] : [draft.x]).map((x, i, all) => (
+                <img
+                  key={all.length - i}
+                  src={previewImageUrl}
+                  alt=""
+                  onPointerDown={i === all.length - 1 ? startDrag : undefined}
+                  className={`absolute max-w-none select-none ${i === all.length - 1 ? 'cursor-move' : 'pointer-events-none'}`}
+                  draggable={false}
+                  style={{
+                    width: PREVIEW_SIZE * (draft.scale / 100),
+                    height: PREVIEW_SIZE * (draft.scale / 100),
+                    left: `${x}%`,
+                    top: `${draft.y}%`,
+                    transform: `translate(-50%, -50%) rotate(${draft.rotate || 0}deg)`,
+                  }}
+                />
+              ))}
             </div>
 
             <div className="space-y-3 w-full">
@@ -254,12 +258,32 @@ export default function AvatarSlotPositionManager() {
                 <input
                   type="range"
                   min={5}
-                  max={90}
+                  max={110}
                   value={draft.scale}
                   onChange={(e) => setDraft((prev) => ({ ...prev, scale: Number(e.target.value) }))}
                   className="w-full"
                 />
               </div>
+              <div>
+                <label htmlFor="slot-tilt" className="text-xs font-black uppercase tracking-widest text-slate-400 block mb-1">
+                  Inclinación ({draft.rotate || 0}°)
+                </label>
+                <input
+                  id="slot-tilt"
+                  type="range"
+                  min={-45}
+                  max={45}
+                  value={draft.rotate || 0}
+                  onChange={(e) => setDraft((prev) => ({ ...prev, rotate: Number(e.target.value) }))}
+                  className="w-full"
+                />
+              </div>
+              {slot === 'earrings' && (
+                <label className="flex items-center gap-2 text-sm font-bold text-white">
+                  <input type="checkbox" checked={!!draft.both} onChange={(e) => setDraft((prev) => ({ ...prev, both: e.target.checked }))} />
+                  Ponerlo en las dos orejas
+                </label>
+              )}
               <p className="text-xs text-slate-500">
                 x: {Math.round(draft.x)}%, y: {Math.round(draft.y)}%
               </p>
