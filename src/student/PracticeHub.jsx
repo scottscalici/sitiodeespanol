@@ -5,7 +5,7 @@ import { getCachedCollection } from '../utils/firestoreCache';
 import { awardPoints } from '../utils/pointsHelper';
 import { fetchEvaluacionOptions, resolveCurrentEvalDia } from '../utils/evaluaciones';
 import WorkoutEngine from './WorkoutEngine';
-import { circleSegment } from '../utils/circleSegment';
+import { circleSegment, hasTwoWays } from '../utils/circleSegment';
 
 // WorkoutEngine's question-generation effect depends on this reference (see
 // its own [segment, history] dependency array) — a fresh `[]` literal here
@@ -79,6 +79,7 @@ export default function PracticeHub() {
   const [hablarUnlockPoints, setHablarUnlockPoints] = useState(DEFAULT_HABLAR_UNLOCK_POINTS);
 
   const [activeCircle, setActiveCircle] = useState(null);
+  const [choosing, setChoosing] = useState(null); // a circle waiting for "full sentence or just the verb?"
   const [sessionNonce, setSessionNonce] = useState(0);
   const [feedbackModal, setFeedbackModal] = useState(null);
 
@@ -122,6 +123,7 @@ export default function PracticeHub() {
                 evalLink,
                 wordCount: segment.introduced_concepts?.length || segment.pinned_sentences?.length || 0,
                 segment,
+                twoWays: hasTwoWays(segment),
               });
             });
           });
@@ -132,7 +134,8 @@ export default function PracticeHub() {
         if (wanted) {
           linkedCircle.current = null;
           setView('quiz');
-          setActiveCircle(wanted);
+          if (wanted.twoWays) setChoosing(wanted);
+          else setActiveCircle(wanted);
         }
       } catch (err) {
         console.error('Error loading practice hub:', err);
@@ -247,10 +250,14 @@ export default function PracticeHub() {
 
   const hablarUnlocked = (userData?.total_points || 0) >= hablarUnlockPoints;
 
-  const playCircle = (circle) => {
+  const startCircle = (circle) => {
+    setChoosing(null);
     setActiveCircle(circle);
     setSessionNonce((n) => n + 1);
   };
+  const playCircle = (circle) => (circle.twoWays ? setChoosing(circle) : startCircle(circle));
+  const startWay = (conjugateOnly) =>
+    startCircle({ ...choosing, segment: { ...choosing.segment, conjugateOnly } });
 
   const handleComplete = async (segId, score, numQs, regularCount = 0, sentenceCount = 0) => {
     // --- Same base scale as the graded learning path (1 pt/regular question,
@@ -444,6 +451,42 @@ export default function PracticeHub() {
           onClose={() => setActiveCircle(null)}
           onComplete={handleComplete}
         />
+      )}
+
+      {choosing && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-[100] p-4" onClick={() => setChoosing(null)}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="two-ways-title"
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => { if (e.key === 'Escape') setChoosing(null); }}
+            className="bg-white rounded-2xl shadow-2xl p-6 max-w-sm w-full text-center border border-slate-200"
+          >
+            <p className="text-xs font-black text-purple-700 uppercase tracking-widest mb-1">{choosing.title}</p>
+            <h2 id="two-ways-title" className="text-xl font-black text-slate-800 mb-5">¿Cómo quieres practicar?</h2>
+            <div className="flex flex-col gap-3">
+              <button
+                autoFocus
+                onClick={() => startWay(true)}
+                className="text-left rounded-xl border-2 border-slate-200 hover:border-blue-500 hover:bg-blue-50 p-4 transition-colors"
+              >
+                <span className="block font-black text-slate-800">✏️ Solo el verbo</span>
+                <span className="block text-sm text-slate-600 mt-1">La oración ya está. Tú escribes el verbo.</span>
+              </button>
+              <button
+                onClick={() => startWay(false)}
+                className="text-left rounded-xl border-2 border-slate-200 hover:border-blue-500 hover:bg-blue-50 p-4 transition-colors"
+              >
+                <span className="block font-black text-slate-800">🧩 La oración completa</span>
+                <span className="block text-sm text-slate-600 mt-1">Ordenas las palabras y después escribes el verbo.</span>
+              </button>
+              <button onClick={() => setChoosing(null)} className="min-h-[44px] text-sm font-bold text-slate-500 hover:text-slate-700">
+                Volver
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {feedbackModal && (

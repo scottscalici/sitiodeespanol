@@ -32,3 +32,17 @@ export const circleSegment = (pod) => {
     pinned_sentences: segments.flatMap((s) => s.pinned_sentences || []),
   };
 };
+
+// Circles made only of sentences with one verb to conjugate can be practiced
+// two ways: the full sentence (put it in order, then conjugate) or just the
+// verb. A `conjugateOnly` circle has just the verb, because its sentences can
+// go in more than one order, unless it says `alsoOrder`.
+const isVerbSentence = (s) => /^(?!.*\[\[.*\[\[).*\[\[[^\]|]+\|[^\]]+\]\]/.test(s.label || '');
+
+export const hasTwoWays = (segment) =>
+  !segment.speakingOnly &&
+  !segment.isSpeedRound &&
+  !segment.introduced_concepts?.length &&
+  segment.pinned_sentences?.length > 0 &&
+  segment.pinned_sentences.every(isVerbSentence) &&
+  (!segment.conjugateOnly || !!segment.alsoOrder);

@@ -2245,7 +2245,9 @@ reach `handleNext`'s finishing branch at all) — it would always show 100%.
   `fullData: { mcOptions: ['por', 'para'], showEnglish: true }`, which puts the English above it. `s2-por-para` and `posesivos` (ruta and circle) work this way;
   `relativos_que_quien` too, without the English. After a comma both *quien* and *que* are right, so those never offer *que*.
   To only type the verb inside its sentence, English above, with no putting in order: `conjugateOnly: true` on the segment
-  (`reflexivos_reciprocos` and its two circles; the ruta's last segment keeps both steps on purpose).
+  (`reflexivos_reciprocos`, whose last segment keeps both steps on purpose, and the three pretérito e imperfecto rutas).
+  **A circle made only of verb sentences asks first** (his idea, Jan 2, 2027; `hasTwoWays` in `circleSegment.js`): just the verb, or the full sentence.
+  A `conjugateOnly` circle doesn't ask (a si clause can go first or last) unless its segment has `alsoOrder: true`, like recíprocos.
 - **Verb labels per tense** (`utils/verbPatterns.js`, Dec 24, 2026): `tensePatterns(verb, tense)`
   gives what a verb practices in a tense AND the persons that show it (`{ gar: ['yo'] }` for
   llegar in the pretérito). They are worked out from the saved forms, never stored; only a
